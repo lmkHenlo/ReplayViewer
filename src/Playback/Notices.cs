@@ -1,0 +1,132 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ReplayViewer
+{
+    /// <summary>Tells the player something in one line at the bottom left of the screen.</summary>
+    internal static class Notices
+    {
+        /// <summary>Null when there is no screen to write on, as in the tests.</summary>
+        internal static NoticeBoard Board;
+
+        /// <summary>Shows a line and logs it.</summary>
+        internal static void Say(string line)
+        {
+            Plugin.Log?.LogInfo(line);
+            Show(line);
+        }
+
+        /// <summary>Shows a line that is in the log already.</summary>
+        internal static void Show(string line)
+        {
+            if (Board is object)
+                Board.Show(line);
+        }
+    }
+
+    /// <summary>The lines to show now, the newest last.</summary>
+    internal sealed class NoticeList
+    {
+        private const double Seconds = 6;
+        private const int Most = 4;
+
+        private readonly List<string> _lines = new List<string>();
+        /// <summary>When each line goes.</summary>
+        private readonly List<double> _ends = new List<double>();
+
+        internal void Add(string line, double now)
+        {
+            if (string.IsNullOrEmpty(line))
+                return;
+            int at = _lines.IndexOf(line);
+            if (at < 0)
+            {
+                at = _lines.Count;
+                _lines.Add(line);
+                _ends.Add(0);
+            }
+            _ends[at] = now + Seconds;
+            if (_lines.Count > Most)
+                RemoveAt(0);
+        }
+
+        internal IReadOnlyList<string> At(double now)
+        {
+            for (int i = _lines.Count - 1; i >= 0; i--)
+                if (_ends[i] <= now)
+                    RemoveAt(i);
+            return _lines;
+        }
+
+        private void RemoveAt(int at)
+        {
+            _lines.RemoveAt(at);
+            _ends.RemoveAt(at);
+        }
+    }
+
+    /// <summary>Draws the lines. It is switched off while there are none, so it costs nothing in a match.</summary>
+    internal sealed class NoticeBoard : MonoBehaviour
+    {
+        /// <summary>Lines of text that fit on the screen's height, so that they are as readable on a bigger one.</summary>
+        private const float LinesOnScreen = 45;
+        /// <summary>How much of the screen's width one may take before it goes on below.</summary>
+        private const float Widest = 0.6f;
+
+        private readonly NoticeList _list = new NoticeList();
+        private readonly GUIContent _text = new GUIContent();
+        private GUIStyle _style;
+
+        internal void Show(string line)
+        {
+            _list.Add(line, Time.realtimeSinceStartupAsDouble);
+            enabled = true;
+        }
+
+        private void Awake()
+        {
+            Notices.Board = this;
+            useGUILayout = false;
+            enabled = false;
+        }
+
+        private void OnDestroy() => Notices.Board = null;
+
+        private void OnGUI()
+        {
+            if (Event.current.type != EventType.Repaint)
+                return;
+            IReadOnlyList<string> lines = _list.At(Time.realtimeSinceStartupAsDouble);
+            if (lines.Count == 0)
+            {
+                enabled = false;
+                return;
+            }
+
+            int size = Mathf.RoundToInt(Screen.height / LinesOnScreen), gap = size / 2;
+            if (_style == null || _style.fontSize != size)
+                _style = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = size,
+                    padding = new RectOffset(gap, gap, gap / 2, gap / 2),
+                    wordWrap = true,
+                    // Names from a file can hold tags, which must stay text.
+                    richText = false,
+                    normal = { textColor = Color.white },
+                };
+
+            float bottom = Screen.height - 2 * gap;
+            for (int i = lines.Count - 1; i >= 0; i--)
+            {
+                _text.text = lines[i];
+                // One more, as rounding could make the last word wrap.
+                float width = Mathf.Min(_style.CalcSize(_text).x + 1, Screen.width * Widest);
+                float height = _style.CalcHeight(_text, width);
+                var place = new Rect(2 * gap, bottom - height, width, height);
+                GUI.DrawTexture(place, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, new Color(0, 0, 0, 0.8f), 0, 0);
+                GUI.Label(place, _text, _style);
+                bottom -= height + gap / 2;
+            }
+        }
+    }
+}

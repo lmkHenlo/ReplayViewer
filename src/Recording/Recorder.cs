@@ -27,6 +27,9 @@ namespace ReplayViewer
 
         internal static Recorder Current;
 
+        /// <summary>Kept, as making it anew every frame would leave garbage.</summary>
+        private static readonly Action<string> OnScreen = Notices.Show;
+
         /// <summary>Ticks since the hole started, by the game's own clock.</summary>
         internal int Now;
         /// <summary>What this hole's captures add to.</summary>
@@ -460,7 +463,12 @@ namespace ReplayViewer
             _onHole = false;
             Out = null;
             if (_match != null)
+            {
                 CloseMatch("recording stopped on hole " + _phase.HoleNumber);
+                // When the game quits there is nobody left to read it.
+                if (!_disposed)
+                    Notices.Show("Recording stopped because of an error. Details are in the log.");
+            }
             StartOver();
         }
 
@@ -497,9 +505,9 @@ namespace ReplayViewer
 
         private void LookAtFiles()
         {
-            _match?.Look();
+            _match?.Look(OnScreen);
             for (int i = _closing.Count - 1; i >= 0; i--)
-                if (!_closing[i].Look())
+                if (!_closing[i].Look(OnScreen))
                     _closing.RemoveAt(i);
             _reports.Look();
         }
