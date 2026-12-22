@@ -51,7 +51,8 @@ namespace ReplayViewer
             Shuffled = "showing shuffled objects", Wind = "showing the wind", Invites = "joining from an invite while a replay is open",
             Connection = "keeping a replay open when the connection drops",
             ShowPlayers = "showing players", ShowOutfits = "showing outfits", ShowItems = "showing items in hand", ShowBalls = "showing balls",
-            NearFade = "fading players near the camera";
+            NearFade = "fading players near the camera", ShowObjects = "showing carts and other objects", ShowHazards = "showing pendulums and lava spitters",
+            ShowThrown = "showing thrown items", ShowTees = "showing tees that fly off", ShowIce = "showing ice around frozen things", ShowWalls = "showing walls";
 
         /// <summary>The one script here that is a library's and not the game's own.</summary>
         internal const string Trail = "Ara.AraTrail";
@@ -266,6 +267,28 @@ namespace ReplayViewer
             new Need("Mirror.NetworkManager", "spawnPrefabs", Kind.Field, ShowBalls),
 
             new Need("PlayerShaderDataManager", "playerPositions", Kind.Field, NearFade),
+
+            new Need("Mirror.NetworkManager", "singleton", Kind.Property, ShowObjects),
+            new Need("Mirror.NetworkManager", "spawnPrefabs", Kind.Field, ShowObjects),
+            new Need("Mirror.NetworkIdentity", "assetId", Kind.Property, ShowObjects),
+            new Need("Mirror.NetworkIdentity", "sceneId", Kind.Field, ShowObjects),
+            new Need("IngameSceneBootstrap", "Instance", Kind.Property, ShowObjects),
+            new Need("SingletonInitializer", null, Kind.Type, ShowObjects),
+
+            new Need("Brimstone.Level.EntitySpawnerBase", "SpawnInstance", Kind.Method, ShowHazards),
+            new Need("IngameSceneBootstrap", "Awake", Kind.Method, ShowHazards),
+
+            new Need("ThrownUsedItemManager", "prefabPerType", Kind.StaticField, ShowThrown),
+
+            new Need("GolfTeeManager", "hitTeePrefab", Kind.Field, ShowTees),
+
+            new Need("FreezeBombManager", "iceBlockPrefab", Kind.Field, ShowIce),
+            new Need("FreezeBombIceBlock", "vfx", Kind.Field, ShowIce),
+
+            new Need("Wall", null, Kind.Type, ShowWalls),
+            new Need("WallManager", "wallTypeByPrefab", Kind.Field, ShowWalls),
+            new Need("HoleData", "ParentCourse", Kind.Property, ShowWalls),
+            new Need("CourseData", "WallPrefabVariantType", Kind.Property, ShowWalls),
         };
 
         // Typed access to private fields. Each group is looked up when it is first used, so that a type an update removed
@@ -290,6 +313,32 @@ namespace ReplayViewer
             /// <summary>The part of an ice block that is drawn.</summary>
             internal static readonly AccessTools.FieldRef<FreezeBombIceBlock, FrozenEntityVfx> Drawn =
                 AccessTools.FieldRefAccess<FreezeBombIceBlock, FrozenEntityVfx>("vfx");
+        }
+
+        /// <summary>Apart from the above, which recording needs, too.</summary>
+        internal static class IceModelFields
+        {
+            internal static readonly AccessTools.FieldRef<FreezeBombManager, FreezeBombIceBlock> Prefab =
+                AccessTools.FieldRefAccess<FreezeBombManager, FreezeBombIceBlock>("iceBlockPrefab");
+        }
+
+        internal static class ThrownFields
+        {
+            internal static readonly AccessTools.FieldRef<Dictionary<ThrownUsedItemType, ThrownUsedItem>> Prefabs =
+                AccessTools.StaticFieldRefAccess<Dictionary<ThrownUsedItemType, ThrownUsedItem>>(Field(nameof(ThrownUsedItemManager), "prefabPerType"));
+        }
+
+        internal static class TeeFields
+        {
+            internal static readonly AccessTools.FieldRef<GolfTeeManager, HitGolfTee> Prefab =
+                AccessTools.FieldRefAccess<GolfTeeManager, HitGolfTee>("hitTeePrefab");
+        }
+
+        internal static class WallFields
+        {
+            /// <summary>What a wall looks like on each kind of course.</summary>
+            internal static readonly AccessTools.FieldRef<WallManager, Dictionary<WallType, WallVariantVisuals>> Looks =
+                AccessTools.FieldRefAccess<WallManager, Dictionary<WallType, WallVariantVisuals>>("wallTypeByPrefab");
         }
 
         internal static class MenuFields

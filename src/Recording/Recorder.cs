@@ -380,6 +380,10 @@ namespace ReplayViewer
         {
             int done = 0;
             foreach (MethodInfo method in methods)
+            {
+                // Mono ends the whole game when it is asked for the code of a method whose types are still open.
+                if (method.ContainsGenericParameters)
+                    continue;
                 try
                 {
                     method.MethodHandle.GetFunctionPointer();
@@ -389,6 +393,7 @@ namespace ReplayViewer
                 {
                     // It fails again where it is used, and is told about there.
                 }
+            }
             return done;
         }
 

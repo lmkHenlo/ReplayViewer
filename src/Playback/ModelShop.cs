@@ -5,9 +5,8 @@ using UnityEngine;
 namespace ReplayViewer
 {
     /// <summary>
-    /// Gives copies of the game's models without what makes them part of a match. Each model is copied and stripped once,
-    /// under an object that is switched off, and handed out from there: so none of the game's scripts ever wakes up that
-    /// shouldn't. All of it is in the hole's scene.
+    /// Gives copies of the game's models of players and balls without what makes them part of a match. Each model is copied
+    /// and stripped once and handed out from there. Those of all other things are in <see cref="ThingModels"/>.
     /// </summary>
     internal sealed class ModelShop
     {
@@ -16,7 +15,7 @@ namespace ReplayViewer
 
         /// <summary>Null for one there is no model for.</summary>
         private readonly Dictionary<(EntityKind Kind, string Key), GameObject> _templates = new Dictionary<(EntityKind, string), GameObject>();
-        private GameObject _holder;
+        private readonly ModelHolder _holder = new ModelHolder();
 
         /// <summary>A copy that is switched off, or null for something this version of the game has no model for.</summary>
         internal GameObject Take(EntityKind kind, string key)
@@ -30,8 +29,7 @@ namespace ReplayViewer
         internal void Clear()
         {
             _templates.Clear();
-            if (_holder != null)
-                Object.Destroy(_holder);
+            _holder.Clear();
         }
 
         private GameObject Template(EntityKind kind, string key)
@@ -87,19 +85,6 @@ namespace ReplayViewer
             return null;
         }
 
-        private GameObject Copy(GameObject prefab)
-        {
-            if (prefab == null)
-                return null;
-            if (_holder == null)
-            {
-                _holder = new GameObject("Replay models");
-                _holder.SetActive(false);
-            }
-            GameObject copy = Object.Instantiate(prefab, _holder.transform);
-            // What is copied from it is off as well then, and can be got ready before it wakes up.
-            copy.SetActive(false);
-            return copy;
-        }
+        private GameObject Copy(GameObject prefab) => prefab == null ? null : _holder.Copy(prefab);
     }
 }
