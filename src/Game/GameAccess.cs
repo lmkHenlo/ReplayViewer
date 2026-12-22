@@ -44,7 +44,9 @@ namespace ReplayViewer
         internal const string Matches = "recording matches", Players = "recording players", Animation = "recording animations",
             Scores = "recording scores", Outfits = "recording outfits", Balls = "recording balls", View = "recording your camera",
             ScreenEffects = "recording screen effects", MenuReport = "the check report of the main menu",
-            ExitCause = "telling a lost connection from leaving";
+            ExitCause = "telling a lost connection from leaving",
+            Playback = "playing replays", Colours = "showing the course's colours", Scenery = "showing mist and other scenery effects",
+            Shuffled = "showing shuffled objects", Wind = "showing the wind", Invites = "joining from an invite while a replay is open";
 
         internal static readonly Need[] Needs =
         {
@@ -100,6 +102,46 @@ namespace ReplayViewer
             new Need("Game.Rendering.CRT.CRTFeature", "Enabled", Kind.Property, ScreenEffects),
 
             new Need("MainMenu", "finishedIntro", Kind.Field, MenuReport),
+
+            new Need("MainMenu", null, Kind.Type, Playback),
+            new Need("LoadingScreen", "Show", Kind.Method, Playback),
+            new Need("LoadingScreen", "Hide", Kind.Method, Playback),
+            new Need("LoadingScreen", "IsVisible", Kind.Property, Playback),
+            new Need("LoadingScreen", "IsFadingScreenIn", Kind.Property, Playback),
+            new Need("LoadingScreen", "IsFadingScreenOut", Kind.Property, Playback),
+            new Need("InputManager", "CurrentModeMask", Kind.Property, Playback),
+            new Need("GameManager", "AllCourses", Kind.Property, Playback),
+            new Need("CourseCollection", "allHoles", Kind.Field, Playback),
+            new Need("HoleData", "Scene", Kind.Property, Playback),
+            new Need("GameManager", "Camera", Kind.Property, Playback),
+            new Need("IngameSceneBootstrap", "HasInstance", Kind.Property, Playback),
+            new Need("GameplayScreenspaceUiCanvas", null, Kind.Type, Playback),
+            new Need("CameraModuleController", null, Kind.Type, Playback),
+            new Need("BUpdate", "DeregisterCallback", Kind.Method, Playback),
+            new Need("GolfHole", "IsMainHole", Kind.Property, Playback),
+            new Need("Mirror.NetworkClient", "active", Kind.Property, Playback),
+            new Need("Mirror.NetworkServer", "active", Kind.Property, Playback),
+            new Need("Mirror.NetworkManager", "singleton", Kind.Property, Playback),
+            new Need("Mirror.NetworkManager", "offlineScene", Kind.Field, Playback),
+
+            new Need("PostProcessingManager", "courseVolume", Kind.Field, Colours),
+            new Need("HoleData", "PostProcessingVolumeProfileOverride", Kind.Property, Colours),
+            new Need("HoleData", "ParentCourse", Kind.Property, Colours),
+            new Need("CourseData", "VolumeProfile", Kind.Property, Colours),
+
+            new Need("AmbientVfxManager", "seed", Kind.Field, Scenery),
+            new Need("AmbientVfxManager", "OnSeedChanged", Kind.Method, Scenery),
+
+            new Need("ObjectRandomizationManager", "seed", Kind.Field, Shuffled),
+            new Need("ObjectRandomizationManager", "OnSeedChanged", Kind.Method, Shuffled),
+
+            new Need("HoleData", "ParentCourse", Kind.Property, Wind),
+            new Need("GameManager", "SharedPrefabs", Kind.Property, Wind),
+            new Need("SharedPrefabsCollection", "GetCourseWindPrefabs", Kind.Method, Wind),
+            new Need("CourseWindVfx", "SetInterpolation", Kind.Method, Wind),
+
+            new Need("BNetworkManager", "ConnectToEosLobby", Kind.Method, Invites),
+            new Need("BNetworkManager", "EosLobbyToConnectToFromMainMenu", Kind.Property, Invites),
         };
 
         // Typed access to private fields. Each group is looked up when it is first used, so that a type an update removed
@@ -123,6 +165,36 @@ namespace ReplayViewer
         {
             internal static readonly AccessTools.FieldRef<MainMenu, bool> IntroDone =
                 AccessTools.FieldRefAccess<MainMenu, bool>("finishedIntro");
+        }
+
+        internal static class ColourFields
+        {
+            internal static readonly AccessTools.FieldRef<PostProcessingManager, UnityEngine.Rendering.Volume> CourseVolume =
+                AccessTools.FieldRefAccess<PostProcessingManager, UnityEngine.Rendering.Volume>("courseVolume");
+        }
+
+        internal static class SceneryFields
+        {
+            internal static readonly AccessTools.FieldRef<AmbientVfxManager, int> Seed =
+                AccessTools.FieldRefAccess<AmbientVfxManager, int>("seed");
+            /// <summary>The manager, the seed before and the one now.</summary>
+            internal static readonly Action<AmbientVfxManager, int, int> OnSeedChanged =
+                AccessTools.MethodDelegate<Action<AmbientVfxManager, int, int>>(Method(nameof(AmbientVfxManager), "OnSeedChanged"));
+        }
+
+        internal static class ShuffleFields
+        {
+            internal static readonly AccessTools.FieldRef<ObjectRandomizationManager, uint> Seed =
+                AccessTools.FieldRefAccess<ObjectRandomizationManager, uint>("seed");
+            internal static readonly Action<ObjectRandomizationManager, uint, uint> OnSeedChanged =
+                AccessTools.MethodDelegate<Action<ObjectRandomizationManager, uint, uint>>(Method(nameof(ObjectRandomizationManager), "OnSeedChanged"));
+        }
+
+        internal static class InviteFields
+        {
+            /// <summary>Sets the address that the main menu joins when it starts. Null when the game has no way to.</summary>
+            internal static readonly Action<string> KeepAddress =
+                (Action<string>)AccessTools.PropertySetter(typeof(BNetworkManager), nameof(BNetworkManager.EosLobbyToConnectToFromMainMenu))?.CreateDelegate(typeof(Action<string>));
         }
 
         private static readonly HashSet<string> _brokenFeatures = new HashSet<string>();
