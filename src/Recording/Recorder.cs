@@ -64,7 +64,7 @@ namespace ReplayViewer
         /// <summary>When this frame's work began, and when the first frame's last part ended.</summary>
         private long _from, _lap;
         private Notice _notice;
-        private bool _listening, _practised, _inMatch, _wanted, _onHole, _disposed, _loginLost;
+        private bool _listening, _ready, _practised, _inMatch, _wanted, _onHole, _disposed, _loginLost;
 
         internal Recorder()
         {
@@ -102,7 +102,7 @@ namespace ReplayViewer
             {
                 Listen();
                 if (Settings.RecordMatches.Value)
-                    new GuardedStep("practising at the game's start", PractiseWithoutScene).Try();
+                    new GuardedStep("practising at the game's start", PractiseAtStart).Try();
             }
             _everything.Run();
             _writing.Run();
@@ -264,11 +264,17 @@ namespace ReplayViewer
         /// </summary>
         private void PractiseWithoutScene()
         {
-            long from = Stopwatch.GetTimestamp();
+            _ready = true;
             new GuardedStep("practising to write", () => MatchFile.Practise()).Try();
             // The methods that can't be practised, as they would start a match.
             new GuardedStep("practising to start",
                 () => Compile(typeof(Recorder).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))).Try();
+        }
+
+        private void PractiseAtStart()
+        {
+            long from = Stopwatch.GetTimestamp();
+            PractiseWithoutScene();
             SayPractice(from, null);
         }
 
@@ -280,6 +286,9 @@ namespace ReplayViewer
         {
             long from = Stopwatch.GetTimestamp();
             _practised = true;
+            // Recording was turned on after the game's start.
+            if (!_ready)
+                PractiseWithoutScene();
             StartOver();
             Out = new SegmentData();
             PlayerTick = CameraTick = true;
