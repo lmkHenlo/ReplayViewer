@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Mirror;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace ReplayViewer
 {
@@ -62,6 +64,7 @@ namespace ReplayViewer
         /// <summary>Whether carts can be recorded in this version of the game. If not, a rider is saved like anyone else.</summary>
         private readonly bool _knowsCarts = GameAccess.Works(GameAccess.Objects);
         private int _round, _nextOutfit, _outfitDue, _resultDue;
+        private bool _toldOfCart;
 
         internal PlayerCapture(Recorder to) => _to = to;
 
@@ -78,6 +81,7 @@ namespace ReplayViewer
             _all.Clear();
             _byGuid.Clear();
             _outfitDue = _resultDue = 0;
+            _toldOfCart = false;
             Result = "";
         }
 
@@ -146,8 +150,7 @@ namespace ReplayViewer
         private void SavePlace(SeenPlayer seen)
         {
             seen.Place.GetPositionAndRotation(out Vector3 p, out Quaternion r);
-            GolfCartSeat seat = seen.Player.ActiveGolfCartSeat;
-            int carrier = _knowsCarts && seat.IsValid() ? PutInCart(seat, ref p, ref r) : 0;
+            int carrier = _knowsCarts ? InCart(seen, ref p, ref r) : 0;
             Mark mark = Mark.None;
             if (carrier != seen.Carrier)
             {
@@ -157,6 +160,25 @@ namespace ReplayViewer
                 mark = Mark.Jump;
             }
             _to.SavePlace(ref seen.Gate, seen.Id, p, r, carrier, mark);
+        }
+
+        /// <summary>One odd cart costs only that: who is in it is saved like anyone else.</summary>
+        private int InCart(SeenPlayer seen, ref Vector3 p, ref Quaternion r)
+        {
+            GolfCartSeat seat = seen.Player.ActiveGolfCartSeat;
+            if (!seat.IsValid())
+                return 0;
+            try
+            {
+                return PutInCart(seat, ref p, ref r);
+            }
+            catch (Exception e)
+            {
+                if (!_toldOfCart && !_to.Practising)
+                    _to.Note($"Couldn't tell which cart someone is in ({MessageTally.Causes(e)}). They are recorded without it.");
+                _toldOfCart = true;
+                return 0;
+            }
         }
 
         /// <summary>
