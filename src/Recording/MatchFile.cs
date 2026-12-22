@@ -115,10 +115,10 @@ namespace ReplayViewer
             return false;
         }
 
-        /// <summary>For when the game quits: writes what waits, 2 seconds at most, and says how it went.</summary>
-        internal void Close()
+        /// <summary>For when the game quits: writes what waits, for this long at most, and says how it went.</summary>
+        internal void Close(int milliseconds = 2000)
         {
-            _pump.Dispose();
+            _pump.Dispose(milliseconds);
             Look();
         }
 

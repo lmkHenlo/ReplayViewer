@@ -18,7 +18,7 @@ namespace ReplayViewer
         internal int Players, Things;
 
         private readonly int[] _samples = new int[Types.Length];
-        private int _frames, _slow, _worstAt;
+        private int _frames, _slow, _worstAt, _corners, _jumps;
         private long _first, _total, _worst;
 
         /// <param name="number">The course's number of the hole, from 1.</param>
@@ -56,6 +56,11 @@ namespace ReplayViewer
             _samples[10] += data.Screen.Count;
             _samples[11] += data.Events.Count;
             _samples[12] += data.Players.Count;
+            foreach (PoseSample pose in data.Poses)
+                if (pose.Mark == Mark.Corner)
+                    _corners++;
+                else if (pose.Mark == Mark.Jump)
+                    _jumps++;
         }
 
         internal string Line(long bytes) =>
@@ -72,6 +77,7 @@ namespace ReplayViewer
             var text = new StringBuilder();
             for (int i = 0; i < Types.Length; i++)
                 text.Append(i == 0 ? "" : ", ").Append(Types[i]).Append(' ').Append(_samples[i].ToString("N0", CultureInfo.InvariantCulture));
+            text.Append(Text($", Corner marks {_corners:N0}, Jump marks {_jumps:N0}"));
             return text.ToString();
         }
 

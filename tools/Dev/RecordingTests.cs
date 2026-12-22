@@ -153,12 +153,13 @@ namespace ReplayViewer.Dev
             Check(small.Details().Length > 0, "has details too");
 
             var data = new SegmentData();
-            data.Poses.Add(default);
-            data.Poses.Add(default);
+            data.Poses.Add(new PoseSample { Mark = Mark.Corner });
+            data.Poses.Add(new PoseSample { Mark = Mark.Jump });
             data.Players.Add(new PlayerRecord());
             small.Count(data);
             small.Count(data);
             Check(small.Samples().Contains("Poses 4") && small.Samples().Contains("Records 2") && small.Samples().Contains("Camera 0"), "samples are counted by type: " + small.Samples());
+            Check(small.Samples().Contains("Corner marks 2, Jump marks 2"), "and the marks on places: " + small.Samples());
         }
 
         // The description
@@ -201,6 +202,12 @@ namespace ReplayViewer.Dev
             Check(text.Contains("3x Broken") && text.Contains("at A.B ()") && !text.Contains("C.D"), "the same message is counted, with where it came from: " + text);
             Check(text.Contains("2x Player # left") && !text.Contains("7656"), "ids are taken out");
             Check(MessageTally.WithoutIds("id 0002a1b2c3d4e5f60718293a4b5c6d7e, 6f9619ff-8b86-d011-b42d-00cf4fc964ff.") == "id #, #.", "of every kind");
+            foreach ((string from, string clean) in new[]
+                     {
+                         ("Player_76561198012345678 left", "Player_# left"), ("at 0x0110000105e1a2b3.", "at 0x#."),
+                         ("xy76561198012345678zz", "xy#zz"), ("user765611980123456789_", "user#_"),
+                     })
+                Check(MessageTally.WithoutIds(from) == clean, $"an id stuck to a word goes too: {MessageTally.WithoutIds(from)}");
             Check(MessageTally.WithoutIds("2026-12-21 ---------------- 1234567 facade") == "2026-12-21 ---------------- 1234567 facade", "and nothing else");
             for (int i = 0; i < 100; i++)
                 tally.Add("Number " + (char)('A' + i % 26) + i, "");

@@ -10,6 +10,8 @@ namespace ReplayViewer
         internal bool LastHole;
         /// <summary>An exit to the main menu has been announced.</summary>
         internal bool Leaving;
+        /// <summary>An exit has been announced because the online login was lost: the game leaves by itself.</summary>
+        internal bool LoginLost;
         /// <summary>The match state, one of the numbers in <see cref="MatchPhase"/>.</summary>
         internal int State;
         /// <summary>Which hole of the course, from 0.</summary>
@@ -38,6 +40,9 @@ namespace ReplayViewer
         /// <summary>False when you left the match, or lost it, before it was over.</summary>
         internal bool SeenToTheEnd => _stopped == null;
 
+        /// <summary>The scene is being left: nothing in it counts.</summary>
+        internal bool Exiting => _exiting;
+
         /// <summary>Null for a whole match. It stays until the next match starts.</summary>
         internal string PartialReason =>
             _joined == null ? _stopped : _stopped == null ? _joined : _joined + ", " + _stopped;
@@ -46,14 +51,14 @@ namespace ReplayViewer
         internal Signal Step(in MatchInputs now)
         {
             // The scene being left stays for a while after the exit is announced, and nothing in it counts.
-            if (now.Leaving)
+            if (now.Leaving || now.LoginLost)
                 _exiting = true;
             else if (!now.InCourse || now.DrivingRange)
                 _exiting = false;
             if (_inMatch)
             {
                 _leaving |= now.Leaving;
-                _lost |= !now.Connected;
+                _lost |= !now.Connected || now.LoginLost;
             }
 
             if (_inHole)

@@ -41,7 +41,8 @@ namespace ReplayViewer
             int fov = SegmentCodec.InSteps(zoom, SegmentCodec.FovSteps, SegmentCodec.MaxNumber);
             bool moved = _gate.Step(now.Time, p, r, true, out bool alsoPrevious, out _, out Mark mark);
             // The tick before a move or a cut: how things stood until then.
-            if (moved && alsoPrevious)
+            // One from before this segment went with the last one, and would be moved to this one's start.
+            if (moved && alsoPrevious && _last.Time >= _to.Out.Start)
                 _to.Out.Camera.Add(_last);
             // Only a cut matters here. A sharp turn of the camera is no bounce.
             now.Mark = mark & Mark.Jump;

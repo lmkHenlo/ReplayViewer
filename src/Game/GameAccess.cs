@@ -43,7 +43,8 @@ namespace ReplayViewer
         // The features, in words a player understands: the log says "Turned off: recording outfits".
         internal const string Matches = "recording matches", Players = "recording players", Animation = "recording animations",
             Scores = "recording scores", Outfits = "recording outfits", Balls = "recording balls", View = "recording your camera",
-            ScreenEffects = "recording screen effects", MenuReport = "the check report of the main menu";
+            ScreenEffects = "recording screen effects", MenuReport = "the check report of the main menu",
+            ExitCause = "telling a lost connection from leaving";
 
         internal static readonly Need[] Needs =
         {
@@ -53,6 +54,9 @@ namespace ReplayViewer
             new Need("GameManager", "CurrentCourse", Kind.Property, Matches),
             new Need("GameManager", "LocalPlayerInfo", Kind.Property, Matches),
             new Need("Mirror.NetworkClient", "isConnected", Kind.Property, Matches),
+
+            new Need("BNetworkManager", "IsOfflineOrLoggedOut", Kind.Property, ExitCause),
+            new Need("BNetworkManager", "CurrentlyPlayingOffline", Kind.Property, ExitCause),
 
             new Need("GameManager", "RemotePlayers", Kind.Property, Players),
             new Need("PlayerInfo", "PlayerId", Kind.Property, Players),

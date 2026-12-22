@@ -108,7 +108,10 @@ namespace ReplayViewer
         /// Writes what waits and closes the file, waiting 2 seconds at most; a slower disk is left to finish behind the
         /// game. Without <see cref="Finish"/> the replay stays partial.
         /// </summary>
-        public void Dispose()
+        public void Dispose() => Dispose(ClosingWait);
+
+        /// <summary>The same, waiting this long at most.</summary>
+        internal void Dispose(int milliseconds)
         {
             lock (_lock)
             {
@@ -116,7 +119,7 @@ namespace ReplayViewer
                 Monitor.PulseAll(_lock);
             }
             if (Thread.CurrentThread != _thread)
-                _thread.Join(ClosingWait);
+                _thread.Join(milliseconds);
         }
 
         private void Add(in Job job)

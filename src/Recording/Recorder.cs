@@ -17,19 +17,11 @@ namespace ReplayViewer
     {
         internal const int PlayerRate = 30, CameraRate = 60;
         private const int SegmentTicks = 2 * Ticks.PerSecond;
-        /// <summary>How long a hole's start waits for you to be in it, in seconds.</summary>
-        private const float LongestWait = 10;
+        /// <summary>How long quitting waits for the disk, for everything together, in milliseconds.</summary>
+        private const int ClosingWait = 2000;
 
         /// <summary>What the game has just announced, while that is dealt with.</summary>
-        private enum Notice { None, SceneChange, Exit }
-
-        private struct Thing
-        {
-            internal EntityKind Kind;
-            internal ulong Key;
-            /// <summary>Its transform's instance id.</summary>
-            internal int Place;
-        }
+        private enum Notice { None, SceneChange, Exit, LostLogin }
 
         internal static Recorder Current;
 
@@ -39,10 +31,8 @@ namespace ReplayViewer
         internal SegmentData Out;
 
         private readonly MatchPhase _phase = new MatchPhase();
-        private readonly EntityIds _ids = new EntityIds();
-        /// <summary>The hole's things: the one with id 1 is the first.</summary>
-        private readonly List<Thing> _things = new List<Thing>();
-        private readonly Dictionary<int, int> _byPlace = new Dictionary<int, int>();
+        private readonly ArrivalWait _wait = new ArrivalWait();
+        private readonly RecordedThings _things;
 
         private readonly HoleReader _reader = new HoleReader();
         private readonly PlayerCapture _players;
@@ -51,7 +41,7 @@ namespace ReplayViewer
         private readonly CameraCapture _camera;
 
         private readonly GuardedStep _everything, _writing, _menu;
-        private readonly GuardedStep _who, _bodies, _scores, _outfits, _records, _ball, _view, _screen;
+        private readonly GuardedStep _who, _bodies, _scores, _outfits, _records, _ball, _view, _screen, _exitCause;
         private readonly List<GuardedStep> _steps = new List<GuardedStep>();
 
         private readonly string _folder = Path.Combine(BepInEx.Paths.BepInExRootPath, "Replays");
@@ -68,14 +58,14 @@ namespace ReplayViewer
         private string _result = "";
         private double _start;
         private long _from;
-        private float _waiting = -1;
         private Notice _notice;
-        private bool _listening, _practised, _inMatch, _wanted, _onHole, _disposed;
+        private bool _listening, _practised, _inMatch, _wanted, _onHole, _disposed, _loginLost;
 
         internal Recorder()
         {
             Current = this;
             _reports = new Reports(Path.Combine(_folder, "reports"));
+            _things = new RecordedThings(this);
             _players = new PlayerCapture(this);
             _animations = new AnimationCapture(this, _players);
             _balls = new BallCapture(this, _players);
@@ -92,6 +82,7 @@ namespace ReplayViewer
             _ball = Part(GameAccess.Balls, _balls.Save);
             _view = Part(GameAccess.View, _camera.SaveView);
             _screen = Part(GameAccess.ScreenEffects, _camera.SaveScreen);
+            _exitCause = Part(GameAccess.ExitCause, SeeWhyExiting);
 
             Application.quitting += Dispose;
         }
@@ -110,7 +101,7 @@ namespace ReplayViewer
                 Run(_menu);
         }
 
-        /// <summary>When the game quits or the plugin goes: ends the match as left and gives the disk 2 seconds.</summary>
+        /// <summary>When the game quits or the plugin goes: ends the match as left and gives the disk 2 seconds in all.</summary>
         public void Dispose()
         {
             if (_disposed)
@@ -119,10 +110,12 @@ namespace ReplayViewer
             Announce(Notice.Exit);
             Application.quitting -= Dispose;
             new GuardedStep("letting go of the game", LetGo).Run();
+            var spent = Stopwatch.StartNew();
+            int Remaining() => (int)Math.Max(0, ClosingWait - spent.ElapsedMilliseconds);
             foreach (MatchFile file in _closing)
-                file.Close();
+                file.Close(Remaining());
             _closing.Clear();
-            _reports.Flush(1000);
+            _reports.Flush(Remaining());
             Current = null;
         }
 
@@ -146,7 +139,19 @@ namespace ReplayViewer
 
         private void OnWillChangeScene() => Announce(Notice.SceneChange);
 
-        private void OnWillExit() => Announce(Notice.Exit);
+        private void OnWillExit()
+        {
+            _loginLost = false;
+            Run(_exitCause);
+            Announce(_loginLost ? Notice.LostLogin : Notice.Exit);
+        }
+
+        /// <summary>
+        /// Losing the online login makes the game exit to the main menu by itself (BNetworkManager.UpdateConnectionStatus),
+        /// and that is a lost connection, not you leaving.
+        /// </summary>
+        private void SeeWhyExiting() =>
+            _loginLost = BNetworkManager.IsOfflineOrLoggedOut && !BNetworkManager.CurrentlyPlayingOffline;
 
         /// <summary>
         /// These come from inside the game's own code before anything is destroyed, so the hole is closed right here.
@@ -171,6 +176,7 @@ namespace ReplayViewer
                         started = true;
                         break;
                     case Signal.EndHole:
+                        _wait.HoleEnded();
                         EndHole();
                         break;
                     case Signal.EndMatch:
@@ -187,6 +193,8 @@ namespace ReplayViewer
             {
                 // The disk is full or gone: the rest of the match costs nothing more.
                 _onHole = false;
+                Out = null;
+                StartOver();
                 return;
             }
             if (!started)
@@ -212,32 +220,26 @@ namespace ReplayViewer
                 ChangingScene = BNetworkManager.IsChangingScene || _notice == Notice.SceneChange,
                 Connected = NetworkClient.isConnected,
                 Leaving = _notice == Notice.Exit,
+                LoginLost = _notice == Notice.LostLogin,
             };
-            if (!now.InCourse)
-                return now;
-            now.State = (int)CourseManager.MatchState;
-            if (now.State >= MatchPhase.TeeOff && !_onHole && !HasArrived())
-                now.State = MatchPhase.Initializing;
-            now.CourseHole = CourseManager.CurrentHoleCourseIndex;
-            CourseData course = GameManager.CurrentCourse;
-            now.LastHole = course != null && course.Holes != null && now.CourseHole == course.Holes.Length - 1;
-            return now;
-        }
-
-        /// <summary>
-        /// A hole reaches a client one object at a time, your own player last. Only then are the wind, the rules and the
-        /// scenery's numbers sure to be there.
-        /// </summary>
-        private bool HasArrived()
-        {
-            if (GameManager.LocalPlayerInfo != null)
+            int scene = 0;
+            bool arrived = false;
+            if (now.InCourse)
             {
-                _waiting = -1;
-                return true;
+                now.State = (int)CourseManager.MatchState;
+                now.CourseHole = CourseManager.CurrentHoleCourseIndex;
+                CourseData course = GameManager.CurrentCourse;
+                now.LastHole = course != null && course.Holes != null && now.CourseHole == course.Holes.Length - 1;
+                if (!_onHole)
+                {
+                    scene = SingletonNetworkBehaviour<CourseManager>.Instance.GetInstanceID();
+                    arrived = GameManager.LocalPlayerInfo != null;
+                }
             }
-            if (_waiting < 0)
-                _waiting = Time.realtimeSinceStartup;
-            return Time.realtimeSinceStartup - _waiting > LongestWait;
+            // Until the wait is over, a hole that isn't recorded yet looks like one that hasn't begun.
+            if (!_onHole && !_wait.Step(now, _phase.Exiting, scene, arrived, Time.realtimeSinceStartup) && now.State >= MatchPhase.TeeOff)
+                now.State = MatchPhase.Initializing;
+            return now;
         }
 
         private static bool AmHere()
@@ -271,9 +273,7 @@ namespace ReplayViewer
         private void StartOver()
         {
             Now = 0;
-            _ids.NewHole();
-            _things.Clear();
-            _byPlace.Clear();
+            _things.NewHole();
             _players.NewHole();
             _balls.NewHole();
             _camera.NewHole();
@@ -300,7 +300,7 @@ namespace ReplayViewer
             foreach (string note in _reader.Notes)
                 _match.Report?.Note(note);
             if (GameManager.LocalPlayerInfo == null)
-                Note($"You weren't in hole {info.Number} yet {LongestWait} seconds after it began, so its recording started without you.");
+                Note($"You weren't in hole {info.Number} yet {ArrivalWait.Longest} seconds after it began, so its recording started without you.");
 
             StartOver();
             _stats = new HoleStats(info.Number);
@@ -346,14 +346,12 @@ namespace ReplayViewer
             Send();
             Out = null;
             _stats.Length = Now;
-            foreach (Thing thing in _things)
-                if (thing.Kind == EntityKind.Player)
-                    _stats.Players++;
-                else
-                    _stats.Things++;
+            _things.Count(_stats);
             _result = _players.Result;
             _stats.Add(Stopwatch.GetTimestamp() - _from, Now);
             _match.EndHole(_stats);
+            // What the captures hold is destroyed with the scene, and mustn't be kept until the next hole.
+            StartOver();
         }
 
         private void EndMatch()
@@ -380,6 +378,7 @@ namespace ReplayViewer
             Out = null;
             if (_match != null)
                 CloseMatch("recording stopped on hole " + _phase.HoleNumber);
+            StartOver();
         }
 
         private void MoveClock() => Now = Math.Max(Now, Ticks.From(Time.timeAsDouble - _start));
@@ -470,36 +469,13 @@ namespace ReplayViewer
         /// <param name="thing">The component or transform whose place is saved, for <see cref="EntityOf"/>.</param>
         /// <param name="key">Names its model.</param>
         /// <param name="owner">The id of the player it belongs to, or 0.</param>
-        internal int IdOf(Object thing, EntityKind kind, string key, int owner)
-        {
-            ulong number = kind == EntityKind.Player ? ((PlayerInfo)thing).PlayerId.Guid : unchecked((uint)thing.GetInstanceID());
-            int id = _ids.Of(kind, number, out bool isNew);
-            if (!isNew)
-                return id;
-            int place = thing is Component part ? part.transform.GetInstanceID() : 0;
-            // Ids count up from 1, so only someone who comes back is in the list already.
-            if (id > _things.Count)
-                _things.Add(default);
-            _things[id - 1] = new Thing { Kind = kind, Key = number, Place = place };
-            if (place != 0)
-                _byPlace[place] = id;
-            Out.Entities.Add(new EntitySample { Id = id, Time = Now, Kind = kind, Here = true, Key = key, Owner = owner });
-            return id;
-        }
+        internal int IdOf(Object thing, EntityKind kind, string key, int owner) => _things.IdOf(thing, kind, key, owner);
 
         /// <summary>A thing is gone.</summary>
-        internal void Left(int id)
-        {
-            Thing thing = _things[id - 1];
-            _ids.Gone(thing.Kind, thing.Key);
-            if (_byPlace.TryGetValue(thing.Place, out int there) && there == id)
-                _byPlace.Remove(thing.Place);
-            Out.Entities.Add(new EntitySample { Id = id, Time = Now, Kind = thing.Kind, Key = "" });
-        }
+        internal void Left(int id) => _things.Left(id);
 
         /// <summary>The recorded thing whose place this transform is, or 0.</summary>
-        internal int EntityOf(Transform place) =>
-            place != null && _byPlace.TryGetValue(place.GetInstanceID(), out int id) ? id : 0;
+        internal int EntityOf(Transform place) => _things.EntityOf(place);
 
         /// <summary>Takes a thing's place this frame and saves it when its gate says so.</summary>
         /// <param name="carrier">What the place is relative to, or 0 for the world.</param>
