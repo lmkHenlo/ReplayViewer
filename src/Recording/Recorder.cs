@@ -27,7 +27,7 @@ namespace ReplayViewer
         private static readonly Type[] _usedLater =
         {
             typeof(Recorder), typeof(RigShape), typeof(RigScripts), typeof(RigCapture), typeof(ShaderCapture), typeof(RigShare), typeof(Newcomers), typeof(DrawnPlace), typeof(ThingGroup),
-            typeof(LevelGroup), typeof(LevelShapes), typeof(ObjectCapture), typeof(ThrownCapture), typeof(PooledGroup), typeof(TakenThings), typeof(IceCapture),
+            typeof(LevelGroup), typeof(LevelShapes), typeof(ObjectCapture), typeof(ThrownCapture), typeof(PooledGroup), typeof(TakenThings), typeof(TeeCapture), typeof(IceCapture),
             typeof(HeldCapture), typeof(ExtrasCapture),
         };
 
@@ -59,7 +59,7 @@ namespace ReplayViewer
         private readonly Newcomers _newcomers;
         private readonly RigShare _share;
         private readonly LevelGroup _objects, _hazards;
-        private readonly ThingGroup _thrown, _ice, _held, _extras;
+        private readonly ThingGroup _thrown, _tees, _ice, _held, _extras;
         private readonly ThingGroup[] _groups;
 
         private readonly GuardedStep _everything, _writing, _menu;
@@ -118,10 +118,11 @@ namespace ReplayViewer
             _objects = new ObjectCapture(this, _share, _newcomers);
             _hazards = new LevelGroup(this, _share, GameAccess.Hazards, _ => LevelObjects.Made());
             _thrown = new ThrownCapture(this, _share);
+            _tees = new TeeCapture(this, _share);
             _ice = new IceCapture(this, _share);
             _held = new HeldCapture(this, _share, _players);
             _extras = new ExtrasCapture(this, _share, _players);
-            _groups = new[] { _objects, _hazards, _thrown, _ice, _held, _extras };
+            _groups = new[] { _objects, _hazards, _thrown, _tees, _ice, _held, _extras };
 
             Application.quitting += Dispose;
         }
@@ -568,6 +569,7 @@ namespace ReplayViewer
         {
             long from = Stopwatch.GetTimestamp();
             _thrown.Follow();
+            _tees.Follow();
             _ice.Follow();
             _held.Follow();
             _extras.Follow();
