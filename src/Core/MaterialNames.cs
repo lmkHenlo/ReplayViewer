@@ -9,6 +9,7 @@ namespace ReplayViewer
     /// </summary>
     internal static class MaterialNames
     {
+        internal const char Between = '|';
         private const string Copy = " (Instance)";
 
         internal static string Plain(string name)
@@ -23,7 +24,7 @@ namespace ReplayViewer
         {
             string all = names.Count == 0 ? "" : Plain(names[0]);
             for (int i = 1; i < names.Count; i++)
-                all += "|" + Plain(names[i]);
+                all += Between + Plain(names[i]);
             return all;
         }
     }

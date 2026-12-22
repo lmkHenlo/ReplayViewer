@@ -95,6 +95,9 @@ namespace ReplayViewer
 
         internal static uint Bit(int number) => 1u << number;
 
+        /// <summary>Whether it is a value of what is drawn by a renderer. The others are those of decals.</summary>
+        internal static bool IsRenderers(in Row row) => row.From == Source.Material || row.From == Source.Block;
+
         /// <summary>The engine's number for a row's property. Not before the engine runs.</summary>
         internal static int PropertyOf(in Row row)
         {

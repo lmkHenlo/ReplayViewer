@@ -5,8 +5,9 @@ namespace ReplayViewer
     /// <summary>
     /// What a part of a thing is like while the recording doesn't say. The recorder saves only what isn't standard, and when
     /// it first isn't (<see cref="RigCapture"/>), so a value that was never saved, or not yet, is this one, whatever the
-    /// model has. Materials, shader values and animations are always saved the first time a part is seen: before that, the
-    /// first one counts, which is what their tracks give.
+    /// model has. Materials, animations and the shader values of materials are always saved the first time a part is seen:
+    /// before that, the first one counts, which is what their tracks give. Other shader values are part of nothing until they
+    /// are first saved.
     /// </summary>
     internal static class Standard
     {

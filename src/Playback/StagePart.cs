@@ -1,0 +1,26 @@
+using System.Collections;
+
+namespace ReplayViewer
+{
+    /// <summary>
+    /// What is put on a hole once its scene is up: its players and balls, or its carts, items and hazards. The session
+    /// treats all of them alike, and goes on without one that fails.
+    /// </summary>
+    internal abstract class StagePart
+    {
+        /// <summary>Whether all is there that can be.</summary>
+        internal bool IsBuilt { get; private protected set; }
+
+        /// <summary>For stepped work behind the loading screen. Gives up when it is told to stop.</summary>
+        internal abstract IEnumerator Build();
+
+        /// <summary>To be called before the animations run.</summary>
+        internal abstract void Move(int time);
+
+        /// <summary>To be called every frame once the animations have run.</summary>
+        internal abstract void Finish(int time);
+
+        /// <summary>To be called while the hole's scene is still there. Whatever goes wrong, all of it is let go of.</summary>
+        internal abstract void LetGo();
+    }
+}

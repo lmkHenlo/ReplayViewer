@@ -83,7 +83,7 @@ namespace ReplayViewer.Dev
 
             checks.Weight(7, 7, .75f, .755f, "");
             checks.Weight(7, 8, .75f, 1, "");
-            Check(Text().Contains("1 wrong weight of the upper body (worst 0.250)") && Text().Contains("asked weight at 00000007, shown 00000008, no name: 1"), "how much of the upper body shows: " + Text());
+            Check(Text().Contains("1 wrong weight of an upper layer (worst 0.250)") && Text().Contains("asked weight at 00000007, shown 00000008, no name: 1"), "how much of the upper body shows: " + Text());
         }
 
         private static void Reported()
@@ -103,9 +103,11 @@ namespace ReplayViewer.Dev
             hole.Parts.Begin();
             hole.Parts.StopWaiting();
             hole.Parts.End(true);
-            report.Place(.001f, false);
-            report.Place(.5f, false);
-            report.Place(.25f, true);
+            hole.Things.Count(EntityKind.Ice);
+            report.Place(.001f, EntityKind.Player);
+            report.Place(.5f, EntityKind.Player);
+            report.Place(.25f, EntityKind.Ball);
+            report.Place(.125f, EntityKind.Ice);
             report.NotDrawn();
             long ms = System.Diagnostics.Stopwatch.Frequency / 1000;
             report.Frame(1 * ms, 2 * ms, 0, .010);
@@ -117,9 +119,9 @@ namespace ReplayViewer.Dev
             string text = report.Text();
             foreach (string part in new[]
                      {
-                         "Hole 3, Twin Beach: 16 players, 1 ball. Unpacking 120 ms, scene 480 ms, bodies 300 ms, outfits 900 ms. Outfit parts and ball skins: 2, 1 failed, 2 late.",
+                         "Hole 3, Twin Beach: 16 players, 1 ball. Unpacking 120 ms, scene 480 ms, bodies 300 ms, outfits 900 ms. Outfit parts and ball skins: 2, 1 failed, 2 late.\n  Things: Ice 1. 0 models, 0 ms.\n  0 unknown.",
                          "Animations: Nothing was compared.",
-                         "Places: players at most 0.5000 m from where they were recorded, balls 0.2500 m; 1 times a ball wasn't drawn.",
+                         "Places: players at most 0.5000 m from where they were recorded, balls 0.2500 m, objects 0.1250 m; 1 times a ball wasn't drawn.",
                          "2 frames while it played, 15.0 ms each on average (67 a second).",
                          "before the animations 2.00 ms on average, 3.00 ms at worst; after them 2.00 ms, 2.00 ms; the rest 0.50 ms, 1.00 ms.",
                          "Turned off:\n  showing player 3 (Exception: #)\n",
