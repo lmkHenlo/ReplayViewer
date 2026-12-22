@@ -1,12 +1,11 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
 
 namespace ReplayViewer
 {
     /// <summary>
     /// What was recorded of one thing, sorted by the parts of its model, so that a frame only goes through what there is.
-    /// Worked out once for each thing, before it is shown.
+    /// Worked out once for each thing, before it is shown, and never changed: what a model was given of it is the model's.
     /// </summary>
     internal sealed class RigTracks
     {
@@ -23,10 +22,6 @@ namespace ReplayViewer
             internal LineTrack Line;
             /// <summary>Null when there is none.</summary>
             internal ShaderTrack[] Shaders;
-            /// <summary>What the part was given of those last.</summary>
-            internal Vector4[] Given;
-            /// <summary>Which of them it has, a bit for each row of <see cref="RigTables"/>.</summary>
-            internal uint Set;
             /// <summary>By layer. Null when the part has no animator.</summary>
             internal AnimTrack[] Layers;
         }
@@ -105,7 +100,6 @@ namespace ReplayViewer
                 int count = part.Shaders?.Length ?? 0;
                 Array.Resize(ref part.Shaders, count + 1);
                 part.Shaders[count] = track;
-                part.Given = new Vector4[count + 1];
                 used[at] = true;
             }
             foreach (AnimTrack track in thing.Anims)
