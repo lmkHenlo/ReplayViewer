@@ -209,7 +209,8 @@ namespace ReplayViewer
                 throw new ReplayFormatException();
 
             byte[] stored = NewArray(found.Stored);
-            if (Fill(_file, stored, stored.Length) < stored.Length || Crc32.Of(stored, 0, stored.Length) != found.Crc)
+            uint headerCrc = Crc32.Of(header, 0, ReplayLimits.ChunkCrcAt);
+            if (Fill(_file, stored, stored.Length) < stored.Length || Crc32.Of(stored, 0, stored.Length, headerCrc) != found.Crc)
                 throw new ReplayFormatException();
 
             if (packed == 0 && found.Raw == found.Stored)
@@ -266,11 +267,20 @@ namespace ReplayViewer
             {
                 throw new ReplayFormatException(ReplayFormatException.Gone, e);
             }
-            catch (Exception e)
+            catch (IOException e) when (IsBlocked(e))
             {
                 throw new ReplayFormatException(ReplayFormatException.InUse, e);
             }
+            catch (Exception e)
+            {
+                throw new ReplayFormatException(ReplayFormatException.CantOpen, e);
+            }
         }
+
+        /// <summary>Whether someone else's hold on the file is why it didn't open.</summary>
+        private static bool IsBlocked(IOException e) =>
+            // Windows' sharing and lock violations, as the game reports them; 11 is Linux's, where the tests run.
+            e.HResult == unchecked((int)0x80070020) || e.HResult == unchecked((int)0x80070021) || e.HResult == 11;
 
         /// <summary>Runs a read so that nothing but a <see cref="ReplayFormatException"/> comes out of it.</summary>
         private static T Guard<T>(Func<T> read)
@@ -289,8 +299,7 @@ namespace ReplayViewer
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                // Windows lets a file be opened and still refuse to be read while another program has part of it locked.
-                throw new ReplayFormatException(ReplayFormatException.InUse, e);
+                throw new ReplayFormatException(ReplayFormatException.CantOpen, e);
             }
             catch (Exception e)
             {

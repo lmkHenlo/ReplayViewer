@@ -5,9 +5,10 @@ namespace ReplayViewer
     {
         private static readonly uint[] Table = MakeTable();
 
-        internal static uint Of(byte[] data, int offset, int count)
+        /// <summary>To run over pieces one after another, pass the CRC so far as <paramref name="previous"/>.</summary>
+        internal static uint Of(byte[] data, int offset, int count, uint previous = 0)
         {
-            uint crc = uint.MaxValue;
+            uint crc = ~previous;
             for (int i = offset, end = offset + count; i < end; i++)
                 crc = Table[(byte)(crc ^ data[i])] ^ (crc >> 8);
             return ~crc;

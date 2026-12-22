@@ -24,13 +24,27 @@ namespace ReplayViewer
 
         private readonly Stream _stream;
         private readonly MemoryStream _packed = new MemoryStream();
-        private readonly byte[] _header = new byte[ReplayLimits.ChunkHeaderSize];
         private readonly ByteWriter _fields = new ByteWriter(ReplayLimits.ChunkHeaderSize);
+        /// <summary>Where the last whole block ends.</summary>
+        private long _end = ReplayLimits.FrontSize;
 
         /// <summary>Starts a replay on an empty stream that can be read, written and sought, and takes it over.</summary>
         internal ReplayWriter(Stream stream, ReplayInfo info)
         {
             _stream = stream;
+            try
+            {
+                Start(info);
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+        }
+
+        private void Start(ReplayInfo info)
+        {
             var front = new byte[ReplayLimits.FrontSize];
             var header = new ByteWriter(ReplayLimits.HeaderSize);
             foreach (char c in ReplayLimits.Magic)
@@ -39,8 +53,8 @@ namespace ReplayViewer
             header.U16(0);
             header.I32(ReplayLimits.SlotSize);
             Array.Copy(header.Buffer, front, header.Length);
-            stream.Position = 0;
-            stream.Write(front, 0, front.Length);
+            _stream.Position = 0;
+            _stream.Write(front, 0, front.Length);
             SaveInfo(info);
         }
 
@@ -66,20 +80,25 @@ namespace ReplayViewer
             _fields.U16((ushort)hole);
             _fields.I32(length);
             _fields.I32(count);
-            _fields.U32(Crc32.Of(bytes, 0, count));
-            Array.Copy(_fields.Buffer, _header, _header.Length);
+            // The CRC covers the header so far as well as the bytes.
+            _fields.U32(Crc32.Of(bytes, 0, count, Crc32.Of(_fields.Buffer, 0, _fields.Length)));
 
-            _stream.Seek(0, SeekOrigin.End);
-            _stream.Write(_header, 0, _header.Length);
+            // A write that failed partway may have left part of a block behind; this one goes over it.
+            if (_stream.Length > _end)
+                _stream.SetLength(_end);
+            _stream.Position = _end;
+            _stream.Write(_fields.Buffer, 0, _fields.Length);
             _stream.Write(bytes, 0, count);
             Flush(_stream);
+            _end += _fields.Length + count;
         }
 
         internal void SaveInfo(ReplayInfo info) => WriteInfo(_stream, info);
 
         /// <summary>
         /// Writes the description into the slot that doesn't hold the newest good one, so there is a good one at every
-        /// moment. When the names don't all fit, they are all shortened.
+        /// moment. When the names don't all fit, they are all shortened; if it still doesn't fit, nothing is written
+        /// and a <see cref="ReplayFormatException"/> says so.
         /// </summary>
         internal static void WriteInfo(Stream stream, ReplayInfo info)
         {
@@ -91,7 +110,7 @@ namespace ReplayViewer
             do
             {
                 if (maxName < 0)
-                    throw new InvalidOperationException("The description doesn't fit its slot.");
+                    throw new ReplayFormatException(ReplayFormatException.NoRoom);
                 payload.Clear();
                 info.Write(payload, maxName--);
             }
