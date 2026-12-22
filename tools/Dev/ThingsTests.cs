@@ -172,7 +172,7 @@ namespace ReplayViewer.Dev
         /// <summary>A part as a shape has it. None of the engine runs here, so what is on it is never asked anything.</summary>
         private static RigPart Has(string path, int end, bool isAnimated = false, Type renderer = null, bool animator = false)
         {
-            T Bare<T>(Type type) where T : class => type == null ? null : (T)Activator.CreateInstance(type);
+            T Bare<T>(Type type) where T : class => type == null ? null : (T)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(type);
             var drawn = Bare<Renderer>(renderer);
             return new RigPart
             {
