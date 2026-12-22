@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+
+namespace ReplayViewer
+{
+    /// <summary>
+    /// One match's replay while it is written: its file, its description, and what the log and the report say about it.
+    /// All calls are for the game's thread and none waits for the disk, except <see cref="Close"/>.
+    /// </summary>
+    internal sealed class MatchFile
+    {
+        /// <summary>Names the replays recorded on this computer: only those are ever deleted to make room.</summary>
+        internal const string ListName = "recorded-here.txt";
+
+        internal readonly string Folder;
+        internal readonly MatchDescription Description;
+        /// <summary>Null when reports are off.</summary>
+        internal readonly MatchReport Report;
+
+        private readonly Reports _reports;
+        private readonly SegmentPump _pump;
+        /// <summary>Holes that ended, until their last block is written.</summary>
+        private readonly Queue<(HoleStats Stats, int Blocks)> _ended = new Queue<(HoleStats, int)>();
+        private int _hole = -1, _blocks;
+        private long _bytes = ReplayLimits.FrontSize;
+        private bool _finished, _told, _toldList;
+        private string _partial;
+        private volatile string _name;
+        private volatile Exception _listProblem;
+
+        /// <param name="reports">Where the match's report goes, or null for none.</param>
+        internal MatchFile(string folder, MatchDescription description, Reports reports)
+        {
+            Folder = folder;
+            Description = description;
+            _reports = reports;
+            Report = reports == null ? null : new MatchReport();
+            string wanted = ReplayNames.For(description.StartedUtc.ToLocalTime(), description.Course);
+            _pump = new SegmentPump(() => Open(wanted), description.Make());
+        }
+
+        /// <summary>The file's name, once there is a file.</summary>
+        internal string Name => _name;
+
+        internal bool Failed => _pump.Failed != null;
+
+        internal SegmentData Rent() => _pump.Rent();
+
+        /// <summary>What is passed in belongs to the writing thread from here on, as in <see cref="Send"/>.</summary>
+        internal void StartHole(HoleInfo info, SegmentData state)
+        {
+            Description.StartHole(info);
+            _hole++;
+            _blocks++;
+            _pump.StartHole(_hole, info, state, Description.Make());
+        }
+
+        internal void Send(SegmentData data)
+        {
+            _blocks++;
+            _pump.Send(_hole, data);
+        }
+
+        internal void EndHole(HoleStats stats)
+        {
+            Description.EndHole(stats.Length);
+            _blocks++;
+            _pump.EndHole(_hole, stats.Length, Description.Make());
+            _ended.Enqueue((stats, _blocks));
+        }
+
+        /// <param name="partial">Why the replay isn't whole, or null.</param>
+        internal void Finish(string partial)
+        {
+            _partial = partial;
+            _finished = true;
+            _pump.Finish(Description.Make(partial));
+        }
+
+        /// <summary>
+        /// Says what has been written since the last time, or that recording stopped. False once there is nothing more to
+        /// say. Called every frame.
+        /// </summary>
+        internal bool Look()
+        {
+            if (_told)
+                return false;
+            if (_listProblem != null && !_toldList)
+            {
+                _toldList = true;
+                Say(LogLevel.Warning, $"{_name} couldn't be added to {ListName}, so it is never deleted to make room ({What(_listProblem)}).");
+            }
+            // Done first: what was written before it is there to be seen.
+            bool done = _pump.Done;
+            if (_pump.Failed != null)
+            {
+                string cause = _pump.Cause == null ? "" : $" ({What(_pump.Cause)})";
+                End(LogLevel.Error, _pump.Failed + cause);
+                return false;
+            }
+            while (_ended.Count > 0 && _pump.Blocks >= _ended.Peek().Blocks)
+            {
+                HoleStats stats = _ended.Dequeue().Stats;
+                long bytes = _pump.Bytes;
+                string line = stats.Line(bytes - _bytes);
+                _bytes = bytes;
+                Plugin.Log?.LogInfo(line);
+                Report?.Hole(line, stats);
+                WriteReport();
+            }
+            if (!_finished || !done)
+                return true;
+            End(LogLevel.Info, Saved());
+            return false;
+        }
+
+        /// <summary>For when the game quits: writes what waits, 2 seconds at most, and says how it went.</summary>
+        internal void Close()
+        {
+            _pump.Dispose();
+            Look();
+        }
+
+        private enum LogLevel { Info, Warning, Error }
+
+        private void End(LogLevel level, string line)
+        {
+            _told = true;
+            Say(level, line);
+            Report?.End(line);
+            WriteReport();
+        }
+
+        private static void Say(LogLevel level, string line)
+        {
+            switch (level)
+            {
+                case LogLevel.Info: Plugin.Log?.LogInfo(line); break;
+                case LogLevel.Warning: Plugin.Log?.LogWarning(line); break;
+                default: Plugin.Log?.LogError(line); break;
+            }
+        }
+
+        private string Saved()
+        {
+            ReplayInfo info = Description.Make();
+            return (_partial == null ? "Replay saved: " : "Partial replay saved: ")
+                   + $"{_name}, {HoleStats.Many(info.Holes.Count, "hole")}, {HoleStats.Clock(info.Seconds * Ticks.PerSecond)}, {HoleStats.Size(_pump.Bytes)}"
+                   + (_partial == null ? "." : $" ({_partial}).");
+        }
+
+        private void WriteReport()
+        {
+            if (Report != null && _name != null)
+                _reports.Write(_name + ".txt", Report.Text(Description));
+        }
+
+        private static string What(Exception e) => $"{e.GetType().Name}: {e.Message}";
+
+        // On the writing thread.
+        private Stream Open(string wanted)
+        {
+            FileStream stream = ReplayNames.Create(Folder, wanted, out string name);
+            _name = name;
+            try
+            {
+                File.AppendAllText(Path.Combine(Folder, ListName), name + Environment.NewLine);
+            }
+            catch (Exception e)
+            {
+                _listProblem = e;
+            }
+            return stream;
+        }
+    }
+}

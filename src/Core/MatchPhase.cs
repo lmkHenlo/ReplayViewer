@@ -1,7 +1,5 @@
 namespace ReplayViewer
 {
-    // Only the reader of the game fills these; without one the compiler takes them for never set.
-#pragma warning disable CS0649
     /// <summary>What the game is doing, as far as recording cares.</summary>
     internal struct MatchInputs
     {
@@ -17,7 +15,6 @@ namespace ReplayViewer
         /// <summary>Which hole of the course, from 0.</summary>
         internal int CourseHole;
     }
-#pragma warning restore CS0649
 
     internal enum Signal { None, StartHole, EndHole, EndMatch }
 
@@ -37,6 +34,9 @@ namespace ReplayViewer
         internal int HoleNumber;
 
         internal bool Partial => _joined != null || _stopped != null;
+
+        /// <summary>False when you left the match, or lost it, before it was over.</summary>
+        internal bool SeenToTheEnd => _stopped == null;
 
         /// <summary>Null for a whole match. It stays until the next match starts.</summary>
         internal string PartialReason =>

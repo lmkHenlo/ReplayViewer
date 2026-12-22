@@ -259,8 +259,7 @@ namespace ReplayViewer
             _expected.Keep(_value++, value);
         }
 
-        private void Stepped(float value, int steps, int max) =>
-            Whole(float.IsNaN(value) || float.IsInfinity(value) ? 0 : (int)Math.Round(Math.Min(Math.Max((double)value, -max), max) * steps), moving: true);
+        private void Stepped(float value, int steps, int max) => Whole(InSteps(value, steps, max), moving: true);
 
         private void Number(float value) => Stepped(value, NumberSteps, MaxNumber);
 

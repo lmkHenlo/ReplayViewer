@@ -80,6 +80,10 @@ namespace ReplayViewer
 
         internal static bool CanSave(Vector3 p, Quaternion r) => CanSave(p) && Rotation.IsFinite(r);
 
+        /// <summary>A number as it is saved: in whole steps, so many to 1. Two that give the same are the same in the file.</summary>
+        internal static int InSteps(float value, int steps, int max) =>
+            float.IsNaN(value) || float.IsInfinity(value) ? 0 : (int)Math.Round(Math.Min(Math.Max((double)value, -max), max) * steps);
+
         /// <summary>
         /// Adds a segment's bytes to <paramref name="to"/>. Never fails over what a sample holds: a place that can't be
         /// saved is left out, a bad number is saved as 0, and a time outside the segment moves to its edge.
