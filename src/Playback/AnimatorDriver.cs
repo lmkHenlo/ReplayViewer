@@ -24,6 +24,8 @@ namespace ReplayViewer
             internal AnimTrack Track;
             /// <summary>What it shows. State is 0 when it is left alone, and Next is 0 when it isn't changing.</summary>
             internal AnimPose Now;
+            /// <summary>The state it was put in last. It stays there while it is left alone.</summary>
+            internal int Stays;
             /// <summary>
             /// How much further, in rounds, the engine puts what it is changing to than it was told: it counts the part of
             /// the change that is behind as played. That is only known from trying.
@@ -79,7 +81,7 @@ namespace ReplayViewer
                     _animator.SetFloat(hashes[i], _numbers[i].At(time));
             for (int i = 0; i < _layers.Length; i++)
                 Read(i, time);
-            _hold.Set(_animator, _layers[0].Now.State, _layers[1].Now.State);
+            _hold.Set(_animator, _layers[0].Stays, _layers[1].Stays);
             // The first layer's is always 1.
             if (_layers[1].Track != null)
                 _animator.SetLayerWeight(1, _layers[1].Now.Weight);
@@ -144,6 +146,9 @@ namespace ReplayViewer
             if (!_animator.isInitialized)
                 _animator.Rebind();
             _hold.Forget();
+            // It is in the states it begins with.
+            _layers[0].Stays = 0;
+            _layers[1].Stays = AnimatorHold.UpperBodyAtRest;
         }
 
         /// <summary>Also after each new set: Unity doesn't say what of this one that starts anew keeps.</summary>
@@ -177,6 +182,8 @@ namespace ReplayViewer
             if (now.State != 0 && !Has(i, now.State))
                 now.State = now.Next = 0;
             layer.Now = now;
+            if (now.State != 0)
+                layer.Stays = now.State;
             if (now.State == layer.From && now.Next == layer.To)
                 return;
             layer.From = now.State;
@@ -277,6 +284,9 @@ namespace ReplayViewer
             internal static Parameter Int(string name, int value) => new Parameter(name, false, value);
         }
 
+        /// <summary>The state in which the second layer does nothing, and which it begins with.</summary>
+        internal static readonly int UpperBodyAtRest = Animator.StringToHash("Upper body.Swing.Empty");
+
         private static readonly List<Parameter> Parameters = new List<Parameter>();
 
         // On: no state of standing or running begins to fall.
@@ -315,8 +325,8 @@ namespace ReplayViewer
         internal void Forget() => _known = false;
 
         /// <summary>Sets what keeps the two layers in their states, and only what has another value than before.</summary>
-        /// <param name="body">The state the first layer plays, or 0.</param>
-        /// <param name="upperBody">The state the second layer plays, or 0.</param>
+        /// <param name="body">The state the first layer is in, or 0 for the one it begins with.</param>
+        /// <param name="upperBody">The state the second layer is in.</param>
         internal void Set(Animator animator, int body, int upperBody)
         {
             for (int i = 0; i < _wanted.Length; i++)

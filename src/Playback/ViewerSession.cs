@@ -214,7 +214,8 @@ namespace ReplayViewer
         /// </summary>
         private void LateUpdate()
         {
-            if (Hole == null || _cantFinish)
+            // Without its camera the scene is gone, and the game has put another in its place.
+            if (Hole == null || _cantFinish || _stage.Camera == null)
                 return;
             long from = Now();
             try
