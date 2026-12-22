@@ -45,7 +45,7 @@ namespace ReplayViewer
             return text.ToString();
         }
 
-        private static void List(StringBuilder text, string title, IEnumerable<string> lines)
+        internal static void List(StringBuilder text, string title, IEnumerable<string> lines)
         {
             text.Append(title).Append(':');
             int start = text.Length;

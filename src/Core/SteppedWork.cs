@@ -41,6 +41,36 @@ namespace ReplayViewer
             }
         }
 
+        /// <summary>
+        /// For stepped work: does something that the rest can go on without. What goes wrong in it ends only that, and is
+        /// told.
+        /// </summary>
+        internal static IEnumerator Apart(IEnumerator work, Action<Exception> onFail)
+        {
+            var steps = new SteppedWork(work);
+            try
+            {
+                while (true)
+                {
+                    try
+                    {
+                        if (!steps.Step())
+                            yield break;
+                    }
+                    catch (Exception e)
+                    {
+                        onFail(e);
+                        yield break;
+                    }
+                    yield return null;
+                }
+            }
+            finally
+            {
+                steps.Dispose();
+            }
+        }
+
         /// <summary>Gives up what is left. All its "finally" blocks run, the innermost first.</summary>
         public void Dispose()
         {

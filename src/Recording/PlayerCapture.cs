@@ -262,7 +262,7 @@ namespace ReplayViewer
             bool same = last != null && last.Skin == now.skinColorIndex && last.VictoryDance == (int)now.victoryDance;
             for (int i = 0; same && i < Outfit.Parts; i++)
             {
-                PlayerCosmeticsSwitcher.CosmeticKey part = Part(now, i);
+                PlayerCosmeticsSwitcher.CosmeticKey part = OutfitParts.Get(now, i);
                 same = last.Keys[i] == (part?.metadataKey ?? "") && last.Variations[i] == (part?.variationIndex ?? 0);
             }
             if (same)
@@ -271,32 +271,11 @@ namespace ReplayViewer
             var outfit = new Outfit { Skin = now.skinColorIndex, VictoryDance = (int)now.victoryDance };
             for (int i = 0; i < Outfit.Parts; i++)
             {
-                PlayerCosmeticsSwitcher.CosmeticKey part = Part(now, i);
+                PlayerCosmeticsSwitcher.CosmeticKey part = OutfitParts.Get(now, i);
                 outfit.Keys[i] = part?.metadataKey ?? "";
                 outfit.Variations[i] = part?.variationIndex ?? 0;
             }
             seen.Outfit = outfit;
-        }
-
-        private static PlayerCosmeticsSwitcher.CosmeticKey Part(in PlayerCosmetics.Loadout from, int part)
-        {
-            switch (part)
-            {
-                case 0: return from.head;
-                case 1: return from.hair;
-                case 2: return from.hat;
-                case 3: return from.upperFace;
-                case 4: return from.lowerFace;
-                case 5: return from.body;
-                case 6: return from.club;
-                case 7: return from.mouth;
-                case 8: return from.eyes;
-                case 9: return from.cheeks;
-                case 10: return from.brows;
-                case 11: return from.golfBall;
-                case 12: return from.shoes;
-                default: return from.scoreVfx;
-            }
         }
 
         /// <summary>A player's record, when they are new or anything in it changed. Last, so that it has this tick's values.</summary>

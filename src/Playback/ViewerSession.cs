@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 using Mirror;
@@ -31,6 +32,7 @@ namespace ReplayViewer
         private const string EndsEarly = "This replay ends early: the file wasn't finished.";
         private const string MatchBegan = "This replay was closed because a match began.";
         private const string Failed = "This replay was closed because of an error. Details are in the log.";
+        private const string NoPlayers = "Players and balls can't be shown in this hole.";
         private const string NoMenu = "The main menu didn't come back. Please restart the game.";
 
         /// <summary>Null when no replay is open.</summary>
@@ -41,8 +43,20 @@ namespace ReplayViewer
 
         private readonly SessionFlow _flow = new SessionFlow();
         private readonly HoleStage _stage = new HoleStage();
+        /// <summary>Who is on the hole whose scene is up. Null when they can't be shown.</summary>
+        private Cast _cast;
+        /// <summary>Another hole was asked for before everyone was there.</summary>
+        private bool _castCutShort;
         private OpenReplay _replay;
         private SteppedWork _work;
+        private SimpleControls _controls;
+        /// <summary>
+        /// The time that this frame shows. Everything goes by this one, as the clock can be moved in the middle of a frame.
+        /// </summary>
+        private int _time;
+        /// <summary>For the check report: what this mod did in this frame, by the <see cref="Stopwatch"/>, and whether it played.</summary>
+        private long _moving, _finishing, _all;
+        private bool _played;
         private string _name, _menuScene;
         /// <summary>For each hole of the replay. Null until the file is open.</summary>
         private bool[] _playable;
@@ -51,12 +65,23 @@ namespace ReplayViewer
         /// <summary>What to tell the player once the menu is back.</summary>
         private string _message;
         private bool _leftMenu, _leaving, _invited, _hasShown;
+        /// <summary>The report's part about the hole that was loaded last. Null when reports are off.</summary>
+        private WatchedHole _watched;
 
         /// <summary>The hole that is shown, or null.</summary>
         internal HoleTimeline Hole { get; private set; }
 
         /// <summary>The replay's number of that hole, from 0.</summary>
         internal int HoleNumber { get; private set; }
+
+        /// <summary>Writes the check report. Null when reports are off.</summary>
+        internal WatchReporter Reporter { get; private set; }
+
+        /// <summary>A hole is there to be watched, and nothing is loading.</summary>
+        internal bool IsShowing => _flow.State == State.Showing && Hole != null;
+
+        /// <summary>The clock stands still, whatever it says itself: its time is being picked by hand.</summary>
+        internal bool ClockHeld;
 
         /// <summary>A hole is up and its clock is set. The loading screen is still there.</summary>
         internal event Action HoleShown;
@@ -105,6 +130,8 @@ namespace ReplayViewer
             _replay = new OpenReplay(path);
             _name = Path.GetFileName(path);
             _menuScene = NetworkManager.singleton.offlineScene;
+            Reporter = WatchReporter.Begin(_name);
+            _controls = gameObject.AddComponent<SimpleControls>();
             // Which hole is first is known once the file is open.
             _flow.Open(0, 0);
             GamePatches.Watch();
@@ -118,6 +145,14 @@ namespace ReplayViewer
         {
             if (_playable != null && hole >= 0 && hole < _playable.Length && _playable[hole])
                 _flow.GoTo(hole, time);
+        }
+
+        /// <summary>Goes to the start of the next hole that can be played, or of the one before, if there is one.</summary>
+        internal void GoToNext(bool before)
+        {
+            int? next = HoleOrder.Next(HoleNumber, before, _playable);
+            if (next != null)
+                GoTo(next.Value, 0);
         }
 
         /// <summary>Goes back to the menu, as soon as what is loading has ended.</summary>
@@ -149,6 +184,8 @@ namespace ReplayViewer
 
         private void Update()
         {
+            _played = false;
+            long from = Now();
             try
             {
                 if (!_leaving && Keyboard.current?.escapeKey.wasPressedThisFrame == true)
@@ -166,14 +203,17 @@ namespace ReplayViewer
             {
                 Fail(e);
             }
+            _all = Now() - from;
         }
 
         private void LateUpdate()
         {
             if (_flow.State != State.Showing)
                 return;
+            long from = Now();
             try
             {
+                FinishCast();
                 MoveCamera();
                 _stage.MoveWind();
             }
@@ -181,14 +221,22 @@ namespace ReplayViewer
             {
                 Fail(e);
             }
+            _all += Now() - from;
+            if (_played && Reporter is object)
+                Reporter.Report.Frame(_moving, _finishing, _all - _moving - _finishing, Time.unscaledDeltaTime);
         }
 
         /// <summary>The plugin goes while a replay is open, or the session has ended already.</summary>
         private void OnDestroy()
         {
             _work?.Dispose();
+            // The game holds on to some of it, and goes on without the plugin.
+            Try("letting go of the hole", LetGo);
             LetGoOfFile();
         }
+
+        /// <summary>0 when nobody wants to know.</summary>
+        private long Now() => Reporter is object ? Stopwatch.GetTimestamp() : 0;
 
         private SteppedWork NextWork()
         {
@@ -218,7 +266,10 @@ namespace ReplayViewer
                 Close();
                 return;
             }
-            if (Clock.Advance(Math.Min(Time.unscaledDeltaTime, LongestFrame)) == Edge.None)
+            Edge edge = ClockHeld ? Edge.None : Clock.Advance(Math.Min(Time.unscaledDeltaTime, LongestFrame));
+            _played = Clock.Playing && !ClockHeld;
+            MoveCast();
+            if (edge == Edge.None)
                 return;
             int? next = HoleOrder.Next(HoleNumber, Clock.Reverse, _playable);
             if (next == null)
@@ -227,12 +278,63 @@ namespace ReplayViewer
                 GoTo(next.Value, Clock.Reverse ? double.MaxValue : 0);
         }
 
+        private void MoveCast()
+        {
+            _time = (int)Clock.Time;
+            _moving = 0;
+            if (_cast == null)
+                return;
+            long from = Now();
+            try
+            {
+                _cast.Move(_time);
+            }
+            catch (Exception e)
+            {
+                DropCast(e);
+            }
+            _moving = Now() - from;
+        }
+
+        private void FinishCast()
+        {
+            _finishing = 0;
+            if (_cast == null)
+                return;
+            long from = Now();
+            try
+            {
+                _cast.Finish(_time);
+            }
+            catch (Exception e)
+            {
+                DropCast(e);
+            }
+            _finishing = Now() - from;
+        }
+
+        /// <summary>The hole plays on without anyone on it.</summary>
+        private void DropCast(Exception e)
+        {
+            Plugin.Log.LogError($"Failed: {GameAccess.ShowPlayers} ({MessageTally.Causes(e)}).\n{e.StackTrace}");
+            Reporter?.Report.Off($"{GameAccess.ShowPlayers} ({MessageTally.Causes(e)})");
+            Notices.Show(NoPlayers);
+            LetGoOfCast();
+        }
+
+        private void LetGoOfCast()
+        {
+            Cast cast = _cast;
+            _cast = null;
+            cast?.LetGo();
+        }
+
         /// <summary>Your view as it was recorded. With nothing recorded, the camera stays where it is.</summary>
         private void MoveCamera()
         {
             if (Hole.Camera.Count == 0)
                 return;
-            Hole.Camera.At((int)Clock.Time, out CameraPose view);
+            Hole.Camera.At(_time, out CameraPose view);
             _stage.Camera.transform.SetPositionAndRotation(view.P, view.R);
             // The file can say anything.
             _stage.Camera.fieldOfView = Mathf.Clamp(view.Fov, 1, 179);
@@ -281,7 +383,7 @@ namespace ReplayViewer
 
         /// <summary>
         /// Loads the hole that is wanted until there is one to show or the replay closes. A hole is unpacked before
-        /// anything is taken down for it, so one that can't be costs nothing.
+        /// anything is taken down for it, so one that can't be costs nothing: the one before is shown again.
         /// </summary>
         private IEnumerator LoadWanted()
         {
@@ -290,10 +392,23 @@ namespace ReplayViewer
             HoleTimeline up = null;
             int number = 0;
             double time = 0;
-            bool missed = false;
+            // Missed: the hole that was wanted can't be shown, so the one that is shown instead waits at its start. Going
+            // back: that is the one that is up.
+            bool missed = false, goingBack = false;
             while (_flow.State == State.Loading)
             {
                 int wanted = _flow.Wanted.Value.Hole;
+                if (up != null && wanted == number)
+                {
+                    // Its scene is still there. All that is missing is who wasn't there yet when another hole was asked for.
+                    missed &= goingBack;
+                    goingBack = false;
+                    yield return MakeCast(up);
+                    time = _flow.Stale ? 0 : _flow.Wanted.Value.Time;
+                    _flow.Loaded();
+                    continue;
+                }
+                long from = Now();
                 Task<HoleTimeline> unpacking = null;
                 while (!_flow.Stale && (unpacking == null || !unpacking.IsCompleted))
                     // One that isn't wanted any more can still be unpacking.
@@ -301,6 +416,7 @@ namespace ReplayViewer
                         unpacking = _replay.Unpack(wanted);
                     else
                         yield return null;
+                double unpacked = WatchReport.Milliseconds(Now() - from);
                 yield return Until(() => _flow.Stale || !LoadingScreen.IsFadingScreenIn, LongestFade);
                 if (_flow.Stale)
                 {
@@ -328,6 +444,11 @@ namespace ReplayViewer
                         _message ??= Why(e);
                     else
                         Notices.Show(Why(e));
+                    if (_flow.State == State.Showing && _castCutShort)
+                    {
+                        goingBack = true;
+                        _flow.GoTo(number, 0);
+                    }
                     continue;
                 }
                 if (InMatch)
@@ -340,9 +461,17 @@ namespace ReplayViewer
                 LetGo();
                 _leftMenu = true;
                 missed = false;
+                _watched = Reporter?.Report.Begin(hole.Info);
+                from = Now();
                 yield return _stage.Load(hole.Info);
+                if (_watched != null)
+                {
+                    _watched.Unpacking = unpacked;
+                    _watched.Scene = WatchReport.Milliseconds(Now() - from);
+                }
                 up = hole;
                 number = wanted;
+                yield return MakeCast(hole);
                 // The time that is wanted now can be one in another hole.
                 time = _flow.Stale ? 0 : _flow.Wanted.Value.Time;
                 _flow.Loaded();
@@ -356,12 +485,28 @@ namespace ReplayViewer
             LoadingScreen.Hide();
         }
 
+        /// <summary>
+        /// Puts everyone on a hole, or as many as there is time for until it isn't wanted any more. Without them it still
+        /// plays.
+        /// </summary>
+        private IEnumerator MakeCast(HoleTimeline hole)
+        {
+            LetGoOfCast();
+            _castCutShort = true;
+            if (_flow.Stale)
+                yield break;
+            _cast = new Cast(hole, () => _flow.Stale, Reporter, _watched);
+            yield return SteppedWork.Apart(_cast.Build(), DropCast);
+            _castCutShort = _cast != null && !_cast.IsBuilt;
+        }
+
         private void Show(HoleTimeline hole, int number, double time)
         {
             Hole = hole;
             HoleNumber = number;
             Clock.Length = hole.Length;
             Clock.Seek(time);
+            MoveCast();
             HoleShown?.Invoke();
             if (hole.LostBlocks > 0)
                 Notices.Say(PartsLost);
@@ -377,6 +522,8 @@ namespace ReplayViewer
         private void LetGo()
         {
             Hole = null;
+            _castCutShort = false;
+            LetGoOfCast();
             _stage.Unload();
         }
 
@@ -430,7 +577,11 @@ namespace ReplayViewer
         {
             LetGoOfFile();
             _flow.Gone();
+            if (_controls != null)
+                Destroy(_controls);
             Destroy(this);
+            if (Reporter != null)
+                Reporter.Close(_invited);
             if (_message != null)
                 Notices.Show(_message);
             if (_invited && !_leftMenu)
@@ -482,7 +633,7 @@ namespace ReplayViewer
         /// <summary>What to tell the player about a file. The log gets the cause as well.</summary>
         private string Why(ReplayFormatException e)
         {
-            Plugin.Log.LogWarning($"{_name}: {e.Message}" + (e.InnerException == null ? "" : $" ({e.InnerException.GetType().Name}: {e.InnerException.Message})"));
+            Plugin.Log.LogWarning($"{_name}: {MessageTally.Causes(e)}");
             return e.Message;
         }
     }

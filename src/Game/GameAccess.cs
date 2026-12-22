@@ -47,7 +47,9 @@ namespace ReplayViewer
             ExitCause = "telling a lost connection from leaving",
             Playback = "playing replays", Colours = "showing the course's colours", Scenery = "showing mist and other scenery effects",
             Shuffled = "showing shuffled objects", Wind = "showing the wind", Invites = "joining from an invite while a replay is open",
-            Connection = "keeping a replay open when the connection drops";
+            Connection = "keeping a replay open when the connection drops",
+            ShowPlayers = "showing players", ShowOutfits = "showing outfits", ShowItems = "showing items in hand", ShowBalls = "showing balls",
+            NearFade = "fading players near the camera";
 
         internal static readonly Need[] Needs =
         {
@@ -145,6 +147,51 @@ namespace ReplayViewer
             new Need("BNetworkManager", "EosLobbyToConnectToFromMainMenu", Kind.Property, Invites),
 
             new Need("BNetworkManager", "CurrentlyPlayingOffline", Kind.Property, Connection),
+
+            new Need("GameManager", "SharedPrefabs", Kind.Property, ShowPlayers),
+            new Need("SharedPrefabsCollection", "drivingRangeStaticScenePrefabs", Kind.Field, ShowPlayers),
+            new Need("CustomizationMenuPreview", "playerModelPrefab", Kind.Field, ShowPlayers),
+
+            new Need("PlayerCosmeticsSwitcher", "isCharacterPreview", Kind.Field, ShowOutfits),
+            new Need("PlayerCosmeticsSwitcher", "characterPreviewTeam", Kind.Field, ShowOutfits),
+            new Need("PlayerCosmeticsSwitcher", "cosmeticsSettings", Kind.Field, ShowOutfits),
+            new Need("PlayerCosmeticsSettings", "skinColors", Kind.Field, ShowOutfits),
+            new Need("PlayerCosmeticsSwitcher", "bodyRenderer", Kind.Field, ShowOutfits),
+            new Need("PlayerCosmeticsSwitcher", "shoesRenderer", Kind.Field, ShowOutfits),
+            new Need("PlayerCosmeticsSwitcher", "SetSkinColor", Kind.Method, ShowOutfits),
+            new Need("PlayerCosmeticsSwitcher", "SetKnockedOut", Kind.Method, ShowOutfits),
+            new Need("PlayerCosmeticsSwitcher", "SetIsBlinded", Kind.Method, ShowOutfits),
+            new Need("PlayerCosmeticsSwitcher", "SetRenderingFeature", Kind.Method, ShowOutfits),
+            new Need("PlayerCosmeticsSwitcher", "ApplyActiveRenderFeaturesToChildren", Kind.Method, ShowOutfits),
+            new Need("PlayerCosmeticsSwitcher", "CancelLoading", Kind.Method, ShowOutfits),
+            new Need("PlayerCosmetics+Loadout", "Apply", Kind.Method, ShowOutfits),
+            new Need("PlayerCosmetics+Loadout", "Get", Kind.Method, ShowOutfits),
+            new Need("PlayerCosmeticsObjectSwitcher", "OverrideModel", Kind.Method, ShowOutfits),
+
+            new Need("PlayerCosmeticsSwitcher", "rightHand", Kind.Field, ShowItems),
+            new Need("PlayerCosmeticsSwitcher", "leftHand", Kind.Field, ShowItems),
+            new Need("EquipmentSwitcher", "GetEquipment", Kind.Method, ShowItems),
+            new Need("EquipmentSwitcher", "OnWillBeDestroyed", Kind.Method, ShowItems),
+            new Need("EquipmentManager", "GetUnusedEquipment", Kind.Method, ShowItems),
+            new Need("GameManager", "LayerSettings", Kind.Property, ShowItems),
+            new Need("LayerSettings", "ItemsLayer", Kind.Property, ShowItems),
+            new Need("MineVfx", "SetTeam", Kind.Method, ShowItems),
+            new Need("GolfCartEquipment", "SetTeam", Kind.Method, ShowItems),
+            new Need("RailgunEquipmentVfx", "SetTeam", Kind.Method, ShowItems),
+            new Need("GameManager", "AllItems", Kind.Property, ShowItems),
+            new Need("ItemCollection", "Count", Kind.Property, ShowItems),
+            new Need("ItemCollection", "GetItemAtIndex", Kind.Method, ShowItems),
+            new Need("ItemData", "AnimatorOverrideController", Kind.Property, ShowItems),
+            new Need("ItemData", "AnimatorItemUseOnlyOverrideController", Kind.Property, ShowItems),
+            new Need("GameManager", "ItemSettings", Kind.Property, ShowItems),
+            new Need("ItemSettings", "SmokeBombInvisibilityAnimatorController", Kind.Property, ShowItems),
+            new Need("ItemSettings", "JumboBurgerGiantFormAnimatorController", Kind.Property, ShowItems),
+            new Need("ItemSettings", "BurningAnimatorController", Kind.Property, ShowItems),
+
+            new Need("Mirror.NetworkManager", "singleton", Kind.Property, ShowBalls),
+            new Need("Mirror.NetworkManager", "spawnPrefabs", Kind.Field, ShowBalls),
+
+            new Need("PlayerShaderDataManager", "playerPositions", Kind.Field, NearFade),
         };
 
         // Typed access to private fields. Each group is looked up when it is first used, so that a type an update removed
@@ -198,6 +245,19 @@ namespace ReplayViewer
             /// <summary>Sets the address that the main menu joins when it starts. Null when the game has no way to.</summary>
             internal static readonly Action<string> KeepAddress =
                 (Action<string>)AccessTools.PropertySetter(typeof(BNetworkManager), nameof(BNetworkManager.EosLobbyToConnectToFromMainMenu))?.CreateDelegate(typeof(Action<string>));
+        }
+
+        internal static class ModelFields
+        {
+            /// <summary>The character that the game's wardrobe shows.</summary>
+            internal static readonly AccessTools.FieldRef<CustomizationMenuPreview, GameObject> Character =
+                AccessTools.FieldRefAccess<CustomizationMenuPreview, GameObject>("playerModelPrefab");
+        }
+
+        internal static class ShaderFields
+        {
+            internal static readonly AccessTools.FieldRef<PlayerShaderDataManager, Vector4[]> Places =
+                AccessTools.FieldRefAccess<PlayerShaderDataManager, Vector4[]>("playerPositions");
         }
 
         private static readonly HashSet<string> _brokenFeatures = new HashSet<string>();
