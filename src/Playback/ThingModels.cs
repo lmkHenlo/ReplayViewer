@@ -29,8 +29,8 @@ namespace ReplayViewer
         }
 
         /// <summary>
-        /// The scripts that go on in a replay, and what are components of the engine's own but scripts to it. They follow
-        /// the camera, spin, or pass what an animation changes on to a material. By name, as an update can remove one.
+        /// The scripts that stay on a model. Those of the game follow the camera, spin, or pass on to a material what an
+        /// animation changes; the last three belong to lights, decals and trails. By name, as an update can remove one.
         /// </summary>
         private static readonly HashSet<string> Kept = new HashSet<string>
         {
@@ -85,14 +85,13 @@ namespace ReplayViewer
             Find(kind, key).Spare.Push(model);
         }
 
-        /// <summary>Makes one more to have ready. False when there can't be another.</summary>
-        internal bool Prepare(EntityKind kind, string key)
+        /// <summary>Makes one more to have ready, if there can be another. Only for a key that has a model.</summary>
+        internal void Prepare(EntityKind kind, string key)
         {
             Template template = Find(kind, key);
-            RigPlayer model = template == null ? null : Make(template);
+            RigPlayer model = Make(template);
             if (model != null)
                 template.Spare.Push(model);
-            return model != null;
         }
 
         /// <summary>To be called while the hole's scene is still there.</summary>

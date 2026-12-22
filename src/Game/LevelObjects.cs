@@ -11,13 +11,6 @@ namespace ReplayViewer
     /// </summary>
     internal static class LevelObjects
     {
-        internal static List<(string Key, GameObject Thing)> Collect(Scene hole)
-        {
-            List<(string, GameObject)> all = Networked(hole);
-            all.AddRange(Made());
-            return all;
-        }
-
         /// <summary>
         /// The ones with a network number, those that are off included: on a client they are until the host brings them in.
         /// </summary>
