@@ -24,11 +24,26 @@ namespace ReplayViewer
         }
 
         /// <summary>
+        /// That far from one value to another, for a fraction from 0 to 1. Worked out so that no difference between two
+        /// values is ever taken, which between huge ones would be infinite.
+        /// </summary>
+        internal static float Blend(float from, float to, float fraction) => (float)(from * (1.0 - fraction) + to * (double)fraction);
+
+        internal static Vector3 Blend(Vector3 from, Vector3 to, float fraction) =>
+            new Vector3(Blend(from.x, to.x, fraction), Blend(from.y, to.y, fraction), Blend(from.z, to.z, fraction));
+
+        internal static Vector4 Blend(Vector4 from, Vector4 to, float fraction) =>
+            new Vector4(Blend(from.x, to.x, fraction), Blend(from.y, to.y, fraction), Blend(from.z, to.z, fraction), Blend(from.w, to.w, fraction));
+
+        /// <summary>
         /// The speed at a sample, from the ways to both sides of it and the ticks they took. The nearer side counts for
-        /// more. At most three times the slower side's: more would swing out past the samples.
+        /// more. At most three times the slower side's: more would swing out past the samples. None where the path turns
+        /// back, its two sides pointing more than a right angle apart.
         /// </summary>
         internal static Vector3 Speed(Vector3 before, float ticksBefore, Vector3 after, float ticksAfter)
         {
+            if (Vector3.Dot(before, after) < 0)
+                return Vector3.zero;
             before /= ticksBefore;
             after /= ticksAfter;
             Vector3 speed = (before * ticksAfter + after * ticksBefore) / (ticksBefore + ticksAfter);

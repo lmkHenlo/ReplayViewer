@@ -2,34 +2,9 @@ using UnityEngine;
 
 namespace ReplayViewer
 {
-    /// <summary>
-    /// The numbers of the player's animator that a replay holds, by the animator's own names. A number's place here is its
-    /// slot in the files: add new ones at the end only.
-    /// </summary>
-    internal static class PlayerNumbers
+    /// <summary>What the engine knows the animator's numbers by.</summary>
+    internal static partial class PlayerNumbers
     {
-        /// <summary>Wraps: an angle that goes on at -180 after 180.</summary>
-        internal static readonly (string Name, bool Wraps)[] Slots =
-        {
-            ("Item aim pitch", false),
-            ("Golf cart forward acceleration", false),
-            ("Golf cart right acceleration", false),
-            ("Golf cart steering", false),
-            ("Smooth input forward", false),
-            ("Smooth input right", false),
-            ("Smoothed horizontal speed", false),
-            ("Movement local yaw", true),
-            ("Last grounded leading foot float", false),
-            ("Strafe strength", false),
-            ("Wading in water float", false),
-            ("Water wading speed", false),
-            ("Knockout hit flinch", false),
-            ("Knockout roll normalized yaw", false),
-            ("Knockout groundedness", false),
-            ("Is grounded float", false),
-            ("Swing charge", false),
-        };
-
         private static int[] _hashes;
 
         /// <summary>The animator's hash of each name.</summary>

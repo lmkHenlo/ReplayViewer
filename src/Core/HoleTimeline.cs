@@ -262,7 +262,7 @@ namespace ReplayViewer
             foreach (AnimSample s in part.Anims)
                 Track(_tracks.Anims, new TrackKey(s.Id, s.Node, s.Layer), e => e.Anims, k => new AnimTrack { Node = k.Node, Layer = k.Part })?.Add(s.Time, s, _budget);
             foreach (NumberSample s in part.Numbers)
-                Track(_tracks.Numbers, new TrackKey(s.Id, 0, s.Slot), e => e.Numbers, k => new NumberTrack { Slot = k.Part })?.Add(s.Time, s.Value, _budget);
+                Track(_tracks.Numbers, new TrackKey(s.Id, 0, s.Slot), e => e.Numbers, k => new NumberTrack { Slot = k.Part, HalfTurn = PlayerNumbers.HalfTurn(k.Part) })?.Add(s.Time, s.Value, _budget);
             foreach (StepSample s in part.Steps)
             {
                 StepSample kept = s;
