@@ -11,8 +11,13 @@ namespace ReplayViewer
     internal abstract class Track<T>
     {
         internal int Count;
-        internal int[] Times = new int[4];
-        internal T[] Values = new T[4];
+        internal int[] Times = Array.Empty<int>();
+        internal T[] Values = Array.Empty<T>();
+
+        /// <summary>What a sample takes in both arrays.</summary>
+        private readonly int _bytes;
+
+        protected Track(int bytes) => _bytes = bytes;
 
         /// <summary>The last sample at or before a time, or -1 when the track starts later.</summary>
         internal int Find(int time)
@@ -30,63 +35,92 @@ namespace ReplayViewer
         }
 
         /// <summary>
-        /// Adds a sample. One from before the last is left out, and of two at the same moment the later one added
-        /// counts, unless it comes from an opening: that only knows what the track may have missed.
+        /// Adds a sample, and says whether it counts. One from before the last doesn't, and at the same moment the new
+        /// one replaces it. So a sample the track has already changes nothing, and an opening can be added as it is.
         /// </summary>
-        internal void Add(int time, T value, bool opening)
+        internal bool Add(int time, T value, MemoryBudget budget)
         {
             if (Count > 0 && time <= Times[Count - 1])
             {
-                if (time == Times[Count - 1] && !opening)
-                    Values[Count - 1] = value;
-                return;
+                if (time < Times[Count - 1])
+                    return false;
+                Values[Count - 1] = value;
+                return true;
             }
             if (Count == Times.Length)
             {
-                Array.Resize(ref Times, Count * 2);
-                Array.Resize(ref Values, Count * 2);
+                int length = Math.Max(MemoryBudget.Bigger(Count), 4);
+                budget.Take((long)(length - Count) * _bytes);
+                Array.Resize(ref Times, length);
+                Array.Resize(ref Values, length);
+                budget.LetGo((long)Count * _bytes);
             }
             Times[Count] = time;
             Values[Count++] = value;
+            return true;
         }
     }
 
     /// <summary>Whether something is there.</summary>
-    internal sealed class HereTrack : Track<bool> { }
+    internal sealed class HereTrack : Track<bool>
+    {
+        internal HereTrack() : base(4 + 1) { }
+    }
 
-    internal sealed class PoseTrack : Track<PoseSample> { }
+    internal sealed class PoseTrack : Track<PoseSample>
+    {
+        internal const int Bytes = 4 + 48;
+
+        internal PoseTrack() : base(Bytes) { }
+    }
 
     internal sealed class AnimTrack : Track<AnimSample>
     {
+        internal const int Bytes = 4 + 40;
         internal uint Node;
         internal int Layer;
+
+        internal AnimTrack() : base(Bytes) { }
     }
 
     internal sealed class NumberTrack : Track<float>
     {
         internal int Slot;
+
+        internal NumberTrack() : base(4 + 4) { }
     }
 
     internal sealed class StepTrack : Track<StepSample>
     {
+        internal const int Bytes = 4 + 32;
         internal StepKind Kind;
         internal uint Node;
+
+        internal StepTrack() : base(Bytes) { }
     }
 
     internal sealed class NodeTrack : Track<NodeSample>
     {
+        internal const int Bytes = 4 + 52;
         internal uint Node;
+
+        internal NodeTrack() : base(Bytes) { }
     }
 
     internal sealed class ShaderTrack : Track<Vector4>
     {
         internal uint Node;
         internal byte Property;
+
+        internal ShaderTrack() : base(4 + 16) { }
     }
 
     internal sealed class PointTrack : Track<LineSample>
     {
+        internal const int Bytes = 4 + 32;
         internal byte Point;
+
+        internal PointTrack() : base(Bytes) { }
     }
 
     /// <summary>A line, each of its points moving on its own.</summary>
@@ -99,23 +133,34 @@ namespace ReplayViewer
 
     internal sealed class CallTrack : Track<CallSample>
     {
+        internal const int Bytes = 4 + 48;
         internal byte Call;
+
+        internal CallTrack() : base(Bytes) { }
     }
 
-    internal sealed class CameraTrack : Track<CameraSample> { }
+    internal sealed class CameraTrack : Track<CameraSample>
+    {
+        internal const int Bytes = 4 + 40;
+
+        internal CameraTrack() : base(Bytes) { }
+    }
 
     /// <summary>The effects that cover the recording player's screen, one track for each slot that was saved.</summary>
     internal sealed class ScreenTrack
     {
         internal readonly List<NumberTrack> Slots = new List<NumberTrack>();
+        private readonly NumberTrack[] _bySlot = new NumberTrack[byte.MaxValue + 1];
 
         /// <summary>Null when nothing was saved.</summary>
-        internal NumberTrack Slot(int slot)
+        internal NumberTrack Slot(int slot) => slot >= 0 && slot < _bySlot.Length ? _bySlot[slot] : null;
+
+        internal void Add(ScreenSample s, MemoryBudget budget)
         {
-            foreach (NumberTrack track in Slots)
-                if (track.Slot == slot)
-                    return track;
-            return null;
+            NumberTrack track = _bySlot[s.Slot];
+            if (track == null)
+                Slots.Add(_bySlot[s.Slot] = track = new NumberTrack { Slot = s.Slot });
+            track.Add(s.Time, s.Value, budget);
         }
     }
 
@@ -145,8 +190,9 @@ namespace ReplayViewer
 
         /// <summary>Whether the hole began with it.</summary>
         internal readonly bool FromStart;
-        /// <summary>The number of the last opening that listed it.</summary>
+        /// <summary>The number of the last opening that listed it, and whether the openings are being watched for it.</summary>
         internal int LastOpening;
+        internal bool Watched;
 
         private readonly HoleTracks _hole;
 
