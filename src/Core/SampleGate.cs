@@ -13,7 +13,10 @@ namespace ReplayViewer
         private const double Turned = .1;
         /// <summary>A change of velocity between two frames, in metres a second, that is a hit and not a curve.</summary>
         private const float Hit = 4;
-        /// <summary>Over this many metres and three times the last frame's step is a teleport.</summary>
+        /// <summary>
+        /// Over this many metres and three times the last frame's step is a teleport. So is, right after one, a step of
+        /// over this many that goes this far another way.
+        /// </summary>
         private const float Leap = 2;
 
         /// <summary>The frame before the one last given: what to save when <c>alsoPrevious</c> says so.</summary>
@@ -22,10 +25,11 @@ namespace ReplayViewer
         internal Quaternion PreviousR;
 
         private int _time;
-        private Vector3 _p, _savedP, _velocity;
+        private Vector3 _p, _savedP, _move, _velocity;
         private Quaternion _r, _savedR;
         private float _step;
-        private bool _started, _hasVelocity, _cornered, _resting;
+        private int _interval;
+        private bool _started, _moving, _jumped, _hasVelocity, _cornered, _resting;
 
         /// <summary>
         /// Takes this frame's place. True means: save it with <paramref name="mark"/>, and before it the frame before
@@ -57,13 +61,31 @@ namespace ReplayViewer
             _p = p;
             _r = r;
 
-            float step = Vector3.Distance(p, PreviousP);
-            Vector3 velocity = (p - PreviousP) * (float)(Ticks.PerSecond / (double)(time - PreviousTime));
-            bool jump = step > Leap + 3 * _step;
+            Vector3 move = p - PreviousP;
+            float step = move.magnitude;
+            int interval = time - PreviousTime;
+            Vector3 velocity = move * (float)(Ticks.PerSecond / (double)interval);
+            // The first step has nothing to be compared with: it may as well be something fast.
+            bool jump = _moving && step > Leap + 3 * _step
+                        || _jumped && step > Leap && (move - _move).sqrMagnitude > Leap * Leap;
+            // A second jump's frame before is the first jump, which keeps its mark.
+            if (jump && _jumped)
+                previousMark = Mark.Jump;
             // A hit between two frames changes the velocity on both sides of it; only the first is the corner.
-            bool corner = !jump && !_cornered && _hasVelocity && (velocity - _velocity).sqrMagnitude > Hit * Hit;
-            // The leap is not a speed, so the next frame has nothing to be compared with.
-            _step = jump ? 0 : step;
+            bool corner = false;
+            if (!jump && !_cornered && _hasVelocity)
+            {
+                // Times are whole ticks, which by itself changes a fast thing's velocity, the more the shorter the frames.
+                float speed = Mathf.Max(velocity.magnitude, _velocity.magnitude);
+                float limit = Hit + speed * (1f / interval + 1f / _interval);
+                corner = (velocity - _velocity).sqrMagnitude > limit * limit;
+            }
+            _moving = true;
+            _jumped = jump;
+            _step = step;
+            _move = move;
+            _interval = interval;
+            // The leap is not a speed, so the next frame's has nothing to be compared with.
             _velocity = velocity;
             _hasVelocity = !jump;
             _cornered = corner;

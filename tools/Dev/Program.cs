@@ -131,6 +131,7 @@ namespace ReplayViewer.Dev
             var counts = new int[names.Length];
             var sizes = new long[names.Length];
             long stored = 0;
+            int corners = 0, jumps = 0;
             var bytes = new ByteWriter();
             var data = new SegmentData();
             foreach (ChunkRef chunk in index.Chunks)
@@ -150,6 +151,8 @@ namespace ReplayViewer.Dev
                 {
                     continue;
                 }
+                corners += data.Poses.Count(pose => pose.Mark == Mark.Corner);
+                jumps += data.Poses.Count(pose => pose.Mark == Mark.Jump);
                 for (int i = 0; i < names.Length; i++)
                 {
                     SegmentData only = Only(data, i);
@@ -168,7 +171,8 @@ namespace ReplayViewer.Dev
             double all = Math.Max(sizes.Sum(), 1);
             to.WriteLine(Text($"\n  {"Type",-10} {"Samples",10} {"Share",6} {"Packed",10}     ({stored / 1000.0:N0} KB in {index.Chunks.Count} blocks)"));
             for (int i = 0; i < names.Length; i++)
-                to.WriteLine(Text($"  {names[i],-10} {counts[i],10:N0} {100 * sizes[i] / all,5:F1}% {sizes[i] / 1000.0,7:N1} KB"));
+                to.WriteLine(Text($"  {names[i],-10} {counts[i],10:N0} {100 * sizes[i] / all,5:F1}% {sizes[i] / 1000.0,7:N1} KB")
+                             + (i == 1 ? Text($"  ({corners:N0} corner marks, {jumps:N0} jump marks)") : ""));
         }
 
         /// <summary>A segment with only one of its lists, or only its opening.</summary>

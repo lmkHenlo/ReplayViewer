@@ -14,6 +14,7 @@ namespace ReplayViewer.Dev
         {
             GateChecks();
             PhaseChecks();
+            WaitChecks();
             IdChecks();
             PumpChecks();
         }
@@ -34,16 +35,18 @@ namespace ReplayViewer.Dev
         }
 
         /// <summary>Feeds a gate frame by frame, at 30 ticks a second, and keeps what it asks to have saved.</summary>
-        private static Gated Film(double seconds, Func<double, Vector3> place, Func<double, Quaternion> turn = null)
+        private static Gated Film(double seconds, Func<double, Vector3> place, Func<double, Quaternion> turn = null) =>
+            Film(Enumerable.Range(0, (int)Math.Round(seconds * Fps) + 1).Select(i => i / (double)Fps), place, turn);
+
+        private static Gated Film(IEnumerable<double> frames, Func<double, Vector3> place, Func<double, Quaternion> turn = null)
         {
             var gate = new SampleGate();
             var film = new Gated();
             int ticks = -1;
-            for (int i = 0; i <= (int)Math.Round(seconds * Fps); i++)
+            foreach (double t in frames)
             {
-                double t = i / (double)Fps;
-                bool tick = (int)(t * 30) != ticks;
-                ticks = (int)(t * 30);
+                bool tick = (int)(t * 30 + 1e-6) != ticks;
+                ticks = (int)(t * 30 + 1e-6);
                 Vector3 p = place(t);
                 int time = Ticks.From(t);
                 film.Frames.Add((time, p));
@@ -54,6 +57,27 @@ namespace ReplayViewer.Dev
                 film.Saved[time] = (p, mark);
             }
             return film;
+        }
+
+        /// <summary>Two seconds of frames that come up to a third early or late.</summary>
+        private static List<double> Uneven(int perSecond, int seed)
+        {
+            var random = new System.Random(seed);
+            var frames = new List<double>();
+            for (double t = 0; t <= 2; t += (1 + (random.NextDouble() - .5) * .66) / perSecond)
+                frames.Add(t);
+            return frames;
+        }
+
+        /// <summary>A 70 m/s shot that bounces once, at one second: the corners, and whether there is one there and no other.</summary>
+        private static (bool Right, string Corners) Shot(int perSecond, int seed)
+        {
+            const double at = 1.0013;
+            var into = new Vector3(42, -56, 0);
+            var off = new Vector3(35, 35, 0);
+            Gated film = Film(Uneven(perSecond, seed), t => t <= at ? into * (float)t : into * (float)at + off * (float)(t - at));
+            List<int> corners = film.Saved.Where(s => s.Value.Mark == Mark.Corner).Select(s => s.Key).ToList();
+            return (corners.Count == 1 && Math.Abs(corners[0] - Ticks.From(at)) <= 2 * Ticks.PerSecond / perSecond, string.Join(" ", corners.Take(8)));
         }
 
         private static Gated Bounce(float speed, double at = 100.5 / Fps)
@@ -112,6 +136,24 @@ namespace ReplayViewer.Dev
             Gated spun = Film(1, t => Vector3.zero, t => new Quaternion(0, (float)Math.Sin(t * 40), 0, (float)Math.Cos(t * 40)));
             Check(spun.Saved.Count >= 29 && spun.Saved.Count <= 31, $"turning alone is saved on ticks only, not {spun.Saved.Count} times");
 
+            Gated fast = Film(Enumerable.Range(0, 61).Select(i => i / 30.0), t => new Vector3((float)t * 90, 0, 0));
+            Check(fast.Marks.All(m => m == Mark.None), $"a ball at 90 m/s seen 30 times a second never jumps: {fast.Marks.Count(m => m != Mark.None)} marks");
+            Check(fast.PerSecond > 29 && fast.PerSecond < 32, $"and is saved 30 times a second, not {fast.PerSecond:F1}");
+            // Away and back again, or on to somewhere else, on the very next frame.
+            foreach (Vector3 second in new[] { new Vector3(12, 0, 12), Vector3.zero, new Vector3(200, 0, 0) })
+            {
+                double one = 144 / (double)Fps, two = 145 / (double)Fps;
+                Gated twice = Film(2, t => (t < one ? Vector3.zero : t < two ? new Vector3(12, 0, 0) : second) + new Vector3(0, 0, (float)t * 5));
+                Check(new[] { one, two }.All(t => twice.Saved.TryGetValue(Ticks.From(t), out var s) && s.Mark == Mark.Jump)
+                      && twice.Marks.Count(m => m != Mark.None) == 2, $"two teleports in two frames are two jumps and no more, to {second.x}, {second.z}");
+            }
+            foreach (int perSecond in new[] { 360, 500 })
+                for (int seed = 1; seed <= 10; seed++)
+                {
+                    (bool right, string corners) = Shot(perSecond, seed);
+                    Check(right, $"a 70 m/s shot at {perSecond} frames has one corner, at its bounce (run {seed}): {corners}");
+                }
+
             var gate = new SampleGate();
             Quaternion still = Quaternion.identity;
             Check(gate.Step(100, Vector3.zero, still, false, out bool previous, out _, out Mark mark) && !previous && mark == Mark.None,
@@ -148,6 +190,7 @@ namespace ReplayViewer.Dev
                     case "next": now.ChangingScene = true; hole++; break;
                     case "range": now.DrivingRange = true; state = 0; hole = 0; break;
                     case "menu": now.Leaving = true; break;
+                    case "logout": now.LoginLost = true; break;
                     case "drop": now.Connected = false; now.InCourse = false; break;
                     case "loading": now.InCourse = false; break;
                     default: throw new ArgumentException(word);
@@ -185,6 +228,12 @@ namespace ReplayViewer.Dev
             Check(Walk("range overview teeoff last range") == ("start end finished", null), "a range visit before the first match");
             Check(Walk("teeoff menu playing playing").Signals == "start end finished", "nothing starts in the scene that is being left");
 
+            // Losing the online login, the game exits to the menu by itself, while everything is still there and connected.
+            Check(Walk("teeoff playing logout") == ("start end finished", "connection lost on hole 1"), "a lost login ends the hole and the match at once");
+            Check(Walk("teeoff ended logout") == ("start end finished", "connection lost after hole 1"), "between holes too");
+            Check(Walk("teeoff logout playing playing") == ("start end finished", "connection lost on hole 1"), "and nothing starts in the scene being left");
+            Check(Walk("teeoff logout loading teeoff").Signals == "start end finished start", "the next scene records again");
+
             var phase = new MatchPhase();
             Check(Walk("playing", phase, 3).Partial == "joined on hole 4" && phase.HoleNumber == 4, "the hole's number counts from 1");
             Walk("range", phase);
@@ -197,6 +246,58 @@ namespace ReplayViewer.Dev
             now.Leaving = true;
             Check(phase.Step(now) == Signal.EndHole && phase.Step(now) == Signal.EndMatch && phase.Step(now) == Signal.None,
                 "leaving ends the hole, then the match, one a call");
+        }
+
+        // ArrivalWait
+
+        private static bool Waits(ArrivalWait wait, double at, bool arrived = false, int scene = 1, int state = MatchPhase.TeeOff, Action<Spoil> spoil = null)
+        {
+            var now = new Spoil { Inputs = new MatchInputs { InCourse = true, Connected = true, State = state } };
+            spoil?.Invoke(now);
+            return wait.Step(now.Inputs, now.Exiting, scene, arrived, at);
+        }
+
+        private sealed class Spoil
+        {
+            internal MatchInputs Inputs;
+            internal bool Exiting;
+        }
+
+        private static void WaitChecks()
+        {
+            var wait = new ArrivalWait();
+            Check(Waits(wait, 0, arrived: true), "a hole with you in it starts at once");
+            Check(!Waits(wait, 1) && !Waits(wait, 10.9) && Waits(wait, 11.1), "without you, 10 seconds after it could first start");
+            Check(!Waits(wait, 12, state: MatchPhase.HoleOverview) && !Waits(wait, 30) && !Waits(wait, 39) && Waits(wait, 40.5),
+                "the fly-over doesn't count");
+
+            var spoils = new (string What, Action<Spoil> How)[]
+            {
+                ("out of a course", s => s.Inputs.InCourse = false),
+                ("on the driving range", s => s.Inputs.DrivingRange = true),
+                ("changing scene", s => s.Inputs.ChangingScene = true),
+                ("disconnected", s => s.Inputs.Connected = false),
+                ("leaving", s => s.Inputs.Leaving = true),
+                ("losing the login", s => s.Inputs.LoginLost = true),
+                ("in a scene being left", s => s.Exiting = true),
+            };
+            foreach ((string what, Action<Spoil> how) in spoils)
+            {
+                wait = new ArrivalWait();
+                Waits(wait, 0);
+                Check(!Waits(wait, 20, arrived: true, spoil: how), $"nothing starts while {what}");
+                Check(!Waits(wait, 21) && Waits(wait, 31.5), $"and the wait starts over after being {what}");
+            }
+
+            wait = new ArrivalWait();
+            Waits(wait, 0, arrived: true);
+            wait.HoleEnded();
+            Check(!Waits(wait, 1, state: MatchPhase.Ended) && !Waits(wait, 20, state: MatchPhase.Ended) && !Waits(wait, 21, arrived: true, state: MatchPhase.Ended),
+                "nothing starts in a scene whose hole has ended");
+            Check(!Waits(wait, 30, scene: 2) && !Waits(wait, 39, scene: 2) && Waits(wait, 40.5, scene: 2), "and the next scene's wait counts from its own start");
+            wait.HoleEnded();
+            Waits(wait, 50, scene: 2, state: MatchPhase.Initializing);
+            Check(Waits(wait, 51, arrived: true, scene: 2), "a course that begins another hole is a new one");
         }
 
         // EntityIds

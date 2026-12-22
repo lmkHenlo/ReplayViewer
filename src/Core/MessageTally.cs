@@ -9,7 +9,7 @@ namespace ReplayViewer
         private const int Most = 50;
 
         /// <summary>12 or more digits, or of hexadecimal, with at least one that is a digit.</summary>
-        private static readonly Regex Id = new Regex(@"\b(?=[A-Fa-f-]*[0-9])[0-9A-Fa-f][0-9A-Fa-f-]{10,}[0-9A-Fa-f]\b", RegexOptions.CultureInvariant);
+        private static readonly Regex Id = new Regex(@"(?<![0-9A-Fa-f])(?=[A-Fa-f-]*[0-9])[0-9A-Fa-f][0-9A-Fa-f-]{10,}[0-9A-Fa-f](?![0-9A-Fa-f])", RegexOptions.CultureInvariant);
 
         private readonly Dictionary<string, int> _counts = new Dictionary<string, int>();
         private readonly List<string> _order = new List<string>();

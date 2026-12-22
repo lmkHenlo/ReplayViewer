@@ -11,6 +11,7 @@ namespace ReplayViewer.Dev
         {
             int resets = 0, runs = 0;
             bool fail = true;
+            var telling = new GuardedStep("telling", () => throw new Exception("no player 76561198012345678"), () => throw new Exception("nor Player_76561198012345678"));
             var bad = new GuardedStep("recording players", () => { runs++; if (fail) throw new InvalidOperationException("boom"); }, () => resets++);
             var good = new GuardedStep("recording balls", () => runs++);
             var quiet = new GuardedStep("quiet", () => throw new Exception("a"));
@@ -21,6 +22,10 @@ namespace ReplayViewer.Dev
             Plugin.Log.LogEvent += (_, e) => lines.Add(e.Data.ToString());
             try
             {
+                telling.Run();
+                Check(telling.Problem == "Exception: no player #" && lines.Count == 2 && !string.Join("\n", lines).Contains("7656"),
+                    "ids are taken out of what went wrong, in the log too: " + telling.Problem);
+                lines.Clear();
                 bad.Try();
                 Check(!bad.Off && runs == 1 && lines.Count == 0 && resets == 0, "a step that is only tried may throw");
                 Check(!bad.Run() && bad.Off, "a step that throws is turned off");
