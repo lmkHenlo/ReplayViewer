@@ -27,6 +27,9 @@ namespace ReplayViewer
 
         internal static Recorder Current;
 
+        /// <summary>Where the replays are.</summary>
+        internal static string Folder => Path.Combine(BepInEx.Paths.BepInExRootPath, "Replays");
+
         /// <summary>Kept, as making it anew every frame would leave garbage.</summary>
         private static readonly Action<string> OnScreen = Notices.Show;
 
@@ -49,7 +52,7 @@ namespace ReplayViewer
         private readonly GuardedStep _who, _bodies, _scores, _outfits, _records, _ball, _view, _screen, _exitCause;
         private readonly List<GuardedStep> _steps = new List<GuardedStep>();
 
-        private readonly string _folder = Path.Combine(BepInEx.Paths.BepInExRootPath, "Replays");
+        private readonly string _folder = Folder;
         private readonly Reports _reports;
         /// <summary>The match being recorded, and earlier ones that are still being written.</summary>
         private MatchFile _match;

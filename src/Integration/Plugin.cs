@@ -1,6 +1,7 @@
 using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
+using UnityEngine;
 
 namespace ReplayViewer
 {
@@ -14,6 +15,8 @@ namespace ReplayViewer
 
         internal static ManualLogSource Log;
         internal static Harmony Harmony;
+        /// <summary>What the mod's own components go on. It stays when scenes change.</summary>
+        internal static GameObject Home;
 
         private Recorder _recorder;
 
@@ -21,10 +24,12 @@ namespace ReplayViewer
         {
             Log = Logger;
             Harmony = new Harmony(Guid);
+            Home = gameObject;
             Settings.Bind(Config);
             GameAccess.Init();
-            gameObject.AddComponent<NoticeBoard>();
+            Home.AddComponent<NoticeBoard>();
             new GuardedStep(GameAccess.Matches, StartRecorder).Run();
+            Home.AddComponent<NewestReplay>();
             Log.LogInfo($"{Name} {Version} ready");
         }
 

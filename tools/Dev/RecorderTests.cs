@@ -376,7 +376,7 @@ namespace ReplayViewer.Dev
             return info;
         }
 
-        private static SegmentData State(SegmentPump pump)
+        private static SegmentData FirstState(SegmentPump pump)
         {
             SegmentData data = pump.Rent();
             data.Entities.Add(new EntitySample { Id = 1, Kind = EntityKind.Player, Here = true, Key = "" });
@@ -395,7 +395,7 @@ namespace ReplayViewer.Dev
 
         private static void Hole(SegmentPump pump, int hole, int segments)
         {
-            pump.StartHole(hole, new HoleInfo { Name = "Hole " + (hole + 1) }, State(pump), Description(hole + 1));
+            pump.StartHole(hole, new HoleInfo { Name = "Hole " + (hole + 1) }, FirstState(pump), Description(hole + 1));
             for (int i = 0; i < segments; i++)
                 pump.Send(hole, Seconds(pump, i));
             pump.EndHole(hole, segments * Sample.SegmentTicks, Description(hole + 1));
@@ -465,7 +465,7 @@ namespace ReplayViewer.Dev
                     release.Wait(diskDelayMs);
                 }), Description());
                 writing.Wait(20000);
-                SegmentData state = State(pump);
+                SegmentData state = FirstState(pump);
                 SegmentData[] parts = Enumerable.Range(0, 20).Select(i => Seconds(pump, i)).ToArray();
                 var info = new HoleInfo();
                 ReplayInfo soFar = Description(), end = Description();
@@ -555,7 +555,7 @@ namespace ReplayViewer.Dev
         {
             string path = Sample.TempPath("sbgreplay");
             var pump = new SegmentPump(() => new TestFile(path, null), Description(0));
-            pump.StartHole(0, new HoleInfo(), State(pump), Description(1));
+            pump.StartHole(0, new HoleInfo(), FirstState(pump), Description(1));
             Check(Until(() => pump.Blocks == 1), "a hole's start gets written");
             ReplayInfo during = InfoOf(path);
             Check(during.Holes.Count == 1 && during.Partial && during.PartialReason == "the game closed",
