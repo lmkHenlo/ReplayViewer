@@ -23,6 +23,7 @@ namespace ReplayViewer
             Harmony = new Harmony(Guid);
             Settings.Bind(Config);
             GameAccess.Init();
+            gameObject.AddComponent<NoticeBoard>();
             new GuardedStep(GameAccess.Matches, StartRecorder).Run();
             Log.LogInfo($"{Name} {Version} ready");
         }

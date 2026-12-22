@@ -353,6 +353,7 @@ namespace ReplayViewer.Dev
         {
             string folder = Sample.TempPath("txt");
             File.WriteAllText(folder, "in the way");
+            var shown = new List<string>();
             List<string> lines = Logged(() =>
             {
                 var file = new MatchFile(folder, Coast(), null);
@@ -360,10 +361,11 @@ namespace ReplayViewer.Dev
                 OneHole(file, 1);
                 file.Finish(null);
                 for (int i = 0; i < 3; i++)
-                    file.Look();
+                    file.Look(shown.Add);
                 file.Close();
-                Check(!file.Look(), "a file that failed needs no more looking after");
+                Check(!file.Look(shown.Add), "a file that failed needs no more looking after");
             });
+            Check(shown.SequenceEqual(new[] { "Recording stopped: the replay file couldn't be written." }), "whoever looks is told once, without the cause: " + string.Join(" | ", shown));
             Check(lines.Count == 1 && lines[0].StartsWith("Error: Recording stopped: the replay file couldn't be written."), "a file that can't be made gives one line: " + string.Join(" | ", lines));
 
             // The list can't be written, the replay can.

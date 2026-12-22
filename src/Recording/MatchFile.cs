@@ -134,7 +134,8 @@ namespace ReplayViewer
         /// Says what has been written since the last time, or that recording stopped. False once there is nothing more to
         /// say. Called every frame.
         /// </summary>
-        internal bool Look()
+        /// <param name="onFail">Is told, once, why recording stopped.</param>
+        internal bool Look(Action<string> onFail = null)
         {
             if (_told)
                 return false;
@@ -149,6 +150,7 @@ namespace ReplayViewer
             {
                 string cause = _pump.Cause == null ? "" : $" ({What(_pump.Cause)})";
                 End(LogLevel.Error, _pump.Failed + cause);
+                onFail?.Invoke(_pump.Failed);
                 return false;
             }
             while (_ended.Count > 0 && _pump.Blocks >= _ended.Peek().Blocks)
