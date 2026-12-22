@@ -11,15 +11,13 @@ namespace ReplayViewer
     {
         private readonly RuntimeAnimatorController _usual;
         private readonly Dictionary<string, RuntimeAnimatorController> _byName = new Dictionary<string, RuntimeAnimatorController>();
-        private readonly Gaps _gaps;
-        /// <summary>States, by hash, that are known to be missing. They are asked for again every frame.</summary>
-        private readonly HashSet<int> _missing = new HashSet<int>();
+        internal readonly Gaps Gaps;
 
         /// <param name="usual">The one the body comes with.</param>
         internal AnimationSets(RuntimeAnimatorController usual, IEnumerable<RuntimeAnimatorController> others, Gaps gaps)
         {
             _usual = usual;
-            _gaps = gaps;
+            Gaps = gaps;
             foreach (RuntimeAnimatorController set in others)
                 if (set != null)
                     _byName[set.name] = set;
@@ -42,16 +40,9 @@ namespace ReplayViewer
         {
             if (_byName.TryGetValue(name, out RuntimeAnimatorController set))
                 return set;
-            _gaps.Add($"This version of the game has no animations \"{name}\", so the usual ones are shown.");
+            Gaps.Add($"This version of the game has no animations \"{name}\", so the usual ones are shown.");
             _byName.Add(name, _usual);
             return _usual;
-        }
-
-        /// <summary>This version of the game has no such state.</summary>
-        internal void Misses(int state)
-        {
-            if (_missing.Add(state))
-                _gaps.Add($"This version of the game has no animation state {state:x8}, so it isn't shown.");
         }
 
         private static void Find(List<RuntimeAnimatorController> into)

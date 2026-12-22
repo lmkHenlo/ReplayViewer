@@ -19,9 +19,13 @@ namespace ReplayViewer
         internal uint Node;
         /// <summary>Where the part it is in is in the list; -1 for the thing itself.</summary>
         internal int Up;
+        /// <summary>Which child of that part it is.</summary>
+        internal int Child;
         /// <summary>Where the next part that isn't below it is in the list.</summary>
         internal int End;
         internal Placing Placing;
+        /// <summary>It is below an animator of the thing, which can move it, switch it on or off and change how it looks.</summary>
+        internal bool IsAnimated;
 
         internal Transform Transform;
         internal GameObject Object;
@@ -61,8 +65,8 @@ namespace ReplayViewer
         // Kept from one shape to the next.
         private static readonly List<Component> _found = new List<Component>();
         private static readonly List<RigPart> _parts = new List<RigPart>();
-        private static readonly List<bool> _animated = new List<bool>(), _facing = new List<bool>();
-        private static readonly List<Transform> _containers = new List<Transform>(), _shaken = new List<Transform>(), _scaled = new List<Transform>();
+        private static readonly List<bool> _facing = new List<bool>();
+        private static readonly List<Transform> _containers = new List<Transform>(), _shaken = new List<Transform>(), _scaled = new List<Transform>(), _others = new List<Transform>();
         private static readonly List<string> _names = new List<string>();
         private static uint _everywhere;
 
@@ -71,6 +75,10 @@ namespace ReplayViewer
         internal readonly Transform Root;
         /// <summary>How many transforms there were in the whole tree the thing is in.</summary>
         internal readonly int Transforms;
+        /// <summary>
+        /// What hangs on the thing but is no part of it, as it is recorded on its own or not at all. Null when there is none.
+        /// </summary>
+        internal readonly Transform[] Others;
 
         private RigShape(Transform root)
         {
@@ -79,7 +87,29 @@ namespace ReplayViewer
             Parts = _parts.ToArray();
             for (int i = 0; i < Parts.Length; i++)
                 Finish(ref Parts[i], i);
+            Others = _others.Count == 0 ? null : _others.ToArray();
             Name();
+        }
+
+        private RigShape(RigShape of, Transform root)
+        {
+            Root = root;
+            Transforms = of.Transforms;
+            Parts = (RigPart[])of.Parts.Clone();
+            for (int i = 0; i < Parts.Length; i++)
+            {
+                ref RigPart part = ref Parts[i];
+                part.Transform = i == 0 ? root : Parts[part.Up].Transform.GetChild(part.Child);
+                part.Object = part.Transform.gameObject;
+                part.Renderer = Same(part.Renderer, part.Transform);
+                part.PlainTrail = part.Renderer as TrailRenderer;
+                part.Line = part.Renderer as LineRenderer;
+                part.Light = Same(part.Light, part.Transform);
+                part.Decal = Same(part.Decal, part.Transform);
+                part.Particles = Same(part.Particles, part.Transform);
+                part.Trail = Same(part.Trail, part.Transform);
+                part.Animator = Same(part.Animator, part.Transform);
+            }
         }
 
         internal static RigShape Of(Transform root)
@@ -87,7 +117,7 @@ namespace ReplayViewer
             Clear();
             try
             {
-                Walk(root, -1, default);
+                Walk(root, -1, 0, default);
                 return new RigShape(root);
             }
             finally
@@ -97,15 +127,23 @@ namespace ReplayViewer
             }
         }
 
+        /// <summary>
+        /// The same for a copy of the thing. The copy may have lost its scripts, and with them what they say about its parts.
+        /// </summary>
+        internal RigShape For(Transform root) => new RigShape(this, root);
+
+        /// <summary>What a copy has where the original has this.</summary>
+        private static T Same<T>(T part, Transform place) where T : Component => part is null ? null : (T)place.GetComponent(part.GetType());
+
         private static void Clear()
         {
             _found.Clear();
             _parts.Clear();
-            _animated.Clear();
             _facing.Clear();
             _containers.Clear();
             _shaken.Clear();
             _scaled.Clear();
+            _others.Clear();
             _names.Clear();
             _everywhere = 0;
         }
@@ -142,10 +180,10 @@ namespace ReplayViewer
         }
 
         /// <summary>Adds a transform and what is below it, unless nothing there shows or it belongs to something else.</summary>
-        private static void Walk(Transform place, int up, Above above)
+        private static void Walk(Transform place, int up, int child, Above above)
         {
-            var part = new RigPart { Up = up, Transform = place };
-            bool animated = above.Animator, facing = false, pooled = false;
+            var part = new RigPart { Up = up, Child = child, Transform = place, IsAnimated = above.Animator };
+            bool facing = false, pooled = false;
             // One question for everything that is on it: far cheaper than one for each type.
             place.GetComponents(_found);
             foreach (Component one in _found)
@@ -173,7 +211,10 @@ namespace ReplayViewer
                         break;
                     case Canvas _:
                         if (up >= 0)
+                        {
+                            _others.Add(place);
                             return;
+                        }
                         break;
                     case DecalProjector decal:
                         part.Decal = decal;
@@ -182,7 +223,10 @@ namespace ReplayViewer
                     case MonoBehaviour script:
                         RigScript known = RigScripts.Of(script.GetType());
                         if (up >= 0 && (known.Means & Meaning.SomethingElse) != 0)
+                        {
+                            _others.Add(place);
                             return;
+                        }
                         facing |= (known.Means & Meaning.Turns) != 0;
                         pooled |= (known.Means & Meaning.Pooled) != 0;
                         above.HidesByCamera |= (known.Means & Meaning.HidesByCamera) != 0;
@@ -202,17 +246,15 @@ namespace ReplayViewer
             part.Rows = above.Rows;
             int at = _parts.Count;
             _parts.Add(part);
-            _animated.Add(animated);
             _facing.Add(facing);
             int children = place.childCount;
             for (int i = 0; i < children; i++)
-                Walk(place.GetChild(i), at, above);
+                Walk(place.GetChild(i), at, i, above);
 
             bool shows = !(part.Renderer is null && part.Particles is null && part.Light is null && part.Decal is null && part.Trail is null);
             if (up >= 0 && !shows && _parts.Count == at + 1)
             {
                 _parts.RemoveAt(at);
-                _animated.RemoveAt(at);
                 _facing.RemoveAt(at);
                 return;
             }
@@ -234,7 +276,7 @@ namespace ReplayViewer
         /// <summary>What can only be told once all of the thing is known.</summary>
         private static void Finish(ref RigPart part, int at)
         {
-            part.Placing = PlacingOf(part.Transform, at);
+            part.Placing = PlacingOf(part.Transform, part.IsAnimated, _facing[at]);
             uint rows = part.Rows;
             if (part.Renderer is MeshRenderer)
                 rows |= _everywhere;
@@ -250,19 +292,19 @@ namespace ReplayViewer
             }
         }
 
-        private static Placing PlacingOf(Transform place, int at)
+        private static Placing PlacingOf(Transform place, bool animated, bool facing)
         {
             // What shakes when it is hit isn't part of any animation, even below an animator.
             if (Has(_shaken, place))
                 return Placing.All;
             // The animator's state says it.
-            if (_animated[at])
+            if (animated)
                 return Placing.Nothing;
             // The game moves these to hide corrections, and the thing's own place has that already.
             if (Has(_containers, place))
                 return Placing.Size;
             Placing placing = Placing.All;
-            if (_facing[at])
+            if (facing)
                 placing &= ~Placing.Turn;
             // By how far away your camera is.
             if (Has(_scaled, place))

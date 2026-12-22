@@ -28,8 +28,8 @@ namespace ReplayViewer
             Settings.Bind(Config);
             GameAccess.Init();
             Home.AddComponent<NoticeBoard>();
-            // These only listen, from before the first scene on.
-            if (GameAccess.Works(GameAccess.Hazards))
+            // These only listen, from before the first scene on. A replay needs the first of them, too.
+            if (GameAccess.Works(GameAccess.Hazards) || GameAccess.Works(GameAccess.ShowHazards))
                 new GuardedStep(GameAccess.Hazards, SpawnerLog.Listen).Run();
             if (GameAccess.Works(GameAccess.Ice))
                 new GuardedStep(GameAccess.Ice, IceBlocks.Listen).Run();

@@ -26,7 +26,7 @@ namespace ReplayViewer
             _animator = animator;
             _sets = sets;
             _set = animator.runtimeAnimatorController;
-            _layers = new LayerDriver(animator, sets.Misses);
+            _layers = new LayerDriver(animator, sets.Gaps.NoState);
             var tracks = new AnimTrack[AnimationCapture.Layers];
             for (int i = 0; i < tracks.Length; i++)
                 tracks[i] = player.Anim(0, i);
