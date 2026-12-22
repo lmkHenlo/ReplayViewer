@@ -14,7 +14,10 @@ namespace ReplayViewer
         private readonly bool _list;
 
         internal string Name => Entry.Definition.Key;
-        /// <summary>One key, or one per entry of a list setting, in order.</summary>
+        /// <summary>
+        /// One key, or one per entry of a list setting, in order. Empty when the setting is empty; an empty entry of
+        /// a list keeps its place with <see cref="KeyChord.Main"/> none.
+        /// </summary>
         internal KeyChord[] Keys { get; private set; }
         /// <summary>False when the text names a key that doesn't exist, so <see cref="Keys"/> are the default ones.</summary>
         internal bool Parses { get; private set; }
@@ -42,12 +45,17 @@ namespace ReplayViewer
 
         private bool TryRead(string text, out KeyChord[] keys, out string bad)
         {
+            bad = null;
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                keys = Array.Empty<KeyChord>();
+                return true;
+            }
             string[] parts = _list ? text.Split(',') : new[] { text };
             keys = new KeyChord[parts.Length];
-            bad = null;
             for (int i = 0; i < parts.Length; i++)
             {
-                if (KeyChord.TryParse(parts[i], out keys[i]))
+                if (string.IsNullOrWhiteSpace(parts[i]) || KeyChord.TryParse(parts[i], out keys[i]))
                     continue;
                 bad = parts[i].Trim();
                 return false;
@@ -95,7 +103,7 @@ namespace ReplayViewer
             ShowNames = cfg.Bind("Viewer", "ShowNames", true, "Show names above players in a replay.");
 
             _allKeys.Clear();
-            ThirdPerson = Key(cfg, "ThirdPerson", "Space", "Switches between the player's view and third person.");
+            ThirdPerson = Key(cfg, "ThirdPerson", "Space", "Switches between the player's view and third person. Clear a key setting to turn that key off.");
             Ball = Key(cfg, "Ball", "B", "Switches between the player and their ball.");
             Players = Keys(cfg, "Players", "F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12", "Watch a player, one key each in the order along the top, separated by commas.");
             PreviousPlayer = Key(cfg, "PreviousPlayer", "Z", "Watch the previous player.");
@@ -124,7 +132,7 @@ namespace ReplayViewer
             Panels = Key(cfg, "Panels", "N", "Hide or show the panels.");
             Back = Key(cfg, "Back", "Escape", "Go back to the replay list.");
 
-            ConfigEntry<string> cut = cfg.Bind("Keys", "CutButtons", "BackButton, ForwardButton", "Mouse buttons to hold so the camera cuts straight to the next view: BackButton, ForwardButton, LeftButton, RightButton or MiddleButton, separated by commas.");
+            ConfigEntry<string> cut = cfg.Bind("Keys", "CutButtons", "BackButton, ForwardButton", "Mouse buttons to hold so the camera cuts straight to the next view: BackButton, ForwardButton, LeftButton, RightButton or MiddleButton, separated by commas. Empty means none.");
             ReadCutButtons(cut);
             cut.SettingChanged += (_, __) => ReadCutButtons(cut);
 
@@ -132,29 +140,31 @@ namespace ReplayViewer
             Reports = cfg.Bind("Advanced", "Reports", false, "Write check reports to BepInEx/Replays/reports, for troubleshooting.");
         }
 
-        /// <summary>Reads a comma list of mouse button names, any case.</summary>
+        /// <summary>Reads a comma list of mouse button names, any case. Empty text or entries name no button.</summary>
         internal static bool TryParseButtons(string text, out MouseButton[] buttons) => TryParseButtons(text, out buttons, out _);
 
         private static bool TryParseButtons(string text, out MouseButton[] buttons, out string bad)
         {
-            string[] parts = text.Split(',');
-            buttons = new MouseButton[parts.Length];
+            var found = new List<MouseButton>();
+            buttons = Array.Empty<MouseButton>();
             bad = null;
-            for (int i = 0; i < parts.Length; i++)
+            foreach (string part in text.Split(','))
             {
-                string name = parts[i].Trim();
+                string name = part.Trim();
                 switch (name.ToLowerInvariant())
                 {
-                    case "backbutton": buttons[i] = MouseButton.Back; break;
-                    case "forwardbutton": buttons[i] = MouseButton.Forward; break;
-                    case "leftbutton": buttons[i] = MouseButton.Left; break;
-                    case "rightbutton": buttons[i] = MouseButton.Right; break;
-                    case "middlebutton": buttons[i] = MouseButton.Middle; break;
+                    case "": break;
+                    case "backbutton": found.Add(MouseButton.Back); break;
+                    case "forwardbutton": found.Add(MouseButton.Forward); break;
+                    case "leftbutton": found.Add(MouseButton.Left); break;
+                    case "rightbutton": found.Add(MouseButton.Right); break;
+                    case "middlebutton": found.Add(MouseButton.Middle); break;
                     default:
                         bad = name;
                         return false;
                 }
             }
+            buttons = found.ToArray();
             return true;
         }
 

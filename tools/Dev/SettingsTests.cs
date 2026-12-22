@@ -45,6 +45,38 @@ namespace ReplayViewer.Dev
             Check(!Settings.TryParseButtons("BackButton, SideButton", out _) && !Settings.TryParseButtons("3", out _), "unknown mouse button names are refused");
 
             BadNames();
+            EmptyMeansNone();
+        }
+
+        /// <summary>A setting left empty turns its key off; an empty list entry keeps its place.</summary>
+        private static void EmptyMeansNone()
+        {
+            string path = Sample.TempPath("cfg");
+            File.WriteAllText(path, "[Keys]\nBall =\nReverse =    \nPlayers = F1,,F3\nSpots =\nCutButtons =\n");
+
+            var lines = new List<string>();
+            Plugin.Log = new ManualLogSource("test");
+            Plugin.Log.LogEvent += (_, e) => lines.Add(e.Data.ToString());
+            try
+            {
+                Settings.Bind(new ConfigFile(path, false));
+                Check(Settings.Ball.Parses && Settings.Ball.Keys.Length == 0, "an empty key setting means no key");
+                Check(Settings.Reverse.Parses && Settings.Reverse.Keys.Length == 0, "so does one of only spaces");
+                Check(Settings.Spots.Parses && Settings.Spots.Keys.Length == 0, "and an empty list");
+                Check(Settings.Players.Parses && Settings.Players.Keys.Select(k => k.Main).SequenceEqual(new[] { Key.F1, Key.None, Key.F3 }), "an empty entry keeps its place");
+                Check(Settings.CutButtons.Length == 0, "empty cut buttons mean none");
+                Check(Settings.TryParseButtons("  ", out MouseButton[] none) && none.Length == 0, "spaces name no mouse button");
+                Check(Settings.TryParseButtons("BackButton, ,", out MouseButton[] one) && one.SequenceEqual(new[] { MouseButton.Back }), "empty mouse button entries are skipped");
+                Check(lines.Count == 0, "nothing is logged for empty settings");
+
+                Settings.Players.Entry.Value = "F1,,Bee";
+                Check(!Settings.Players.Parses && Settings.Players.Keys.Length == 12 && lines.Count == 1, "a bad name beside an empty entry still falls back");
+                Check(Settings.ThirdPerson.Entry.Description.Description.Contains("Clear a key setting to turn that key off"), "players are told that clearing a key turns it off");
+            }
+            finally
+            {
+                Plugin.Log = null;
+            }
         }
 
         /// <summary>A name that doesn't exist falls back to the default and is logged once.</summary>

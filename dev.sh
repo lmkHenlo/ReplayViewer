@@ -9,7 +9,11 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE"
 # The tool needs no packages, so restore reads an empty folder and works offline.
 mkdir -p "$HERE/obj/no-packages"
-if [ "${1:-}" = check ]; then set -- check "$MANAGED"; fi
+# check looks at the built plugin, so it builds the current source first.
+if [ "${1:-}" = check ]; then
+  MANAGED="$MANAGED" BEPINEX_CORE="$BEPINEX_CORE" ./build.sh
+  set -- check "$MANAGED"
+fi
 export DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 dotnet run --project tools/Dev -c Release -p:ManagedDir="$MANAGED" -p:BepInExCore="$BEPINEX_CORE" \
   -p:RestoreSources="$HERE/obj/no-packages" -- "$@"
