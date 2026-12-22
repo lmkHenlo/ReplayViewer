@@ -2,7 +2,7 @@
 
 A BepInEx 5 mod for Super Battle Golf that records the matches you play and plays them back offline, forward or in reverse.
 
-It is in development: it records every match you play to `BepInEx/Replays`. F9 on the main menu opens the newest replay, for now without the players: only the holes, through your own camera. Esc goes back.
+It is in development: it records every match you play to `BepInEx/Replays`. F9 on the main menu opens the newest replay: all players and balls move as they did, forward or in reverse, seen through your own camera, with plain buttons at the bottom of the screen. Carts, tees, item boxes and effects aren't shown yet. Esc goes back.
 
 ## Building
 

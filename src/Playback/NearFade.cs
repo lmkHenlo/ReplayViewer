@@ -1,0 +1,79 @@
+using System;
+using UnityEngine;
+
+namespace ReplayViewer
+{
+    /// <summary>
+    /// Players near the camera fade, and grass bends around them. The game's shaders do both from a list of the players'
+    /// places, which the game sends them every frame; with no match running nobody else writes in it. A material says
+    /// which place is its player's.
+    /// </summary>
+    internal sealed class NearFade
+    {
+        private static readonly int PlacesId = Shader.PropertyToID("_PlayerPositions");
+        private static readonly int IndexId = Shader.PropertyToID("_CameraFadePlayerIndex"), NearId = Shader.PropertyToID("_CameraFadeNearDistance"),
+            FarId = Shader.PropertyToID("_CameraFadeFarDistance");
+        // As in the game's PlayerShaderDataHelper and PlayerShaderDataManager. Your own body fades from further away.
+        private const float Near = 1.5f, Far = 2.5f, Mine = 1.5f, Others = 1;
+        private static readonly Vector3 Middle = new Vector3(0, .5f, 0);
+
+        /// <summary>The game's own list.</summary>
+        private readonly Vector4[] _places;
+        private int _used;
+
+        private NearFade(Vector4[] places) => _places = places;
+
+        /// <summary>Null when this version of the game has nothing to write in.</summary>
+        internal static NearFade Find(Gaps gaps)
+        {
+            NearFade found = null;
+            if (GameAccess.Works(GameAccess.NearFade))
+                gaps.Try(GameAccess.NearFade, () => found = new NearFade(ReadPlaces()));
+            return found;
+        }
+
+        /// <summary>A new player's place in the list, or -1 when it is full.</summary>
+        internal int Add() => _used < _places.Length ? _used++ : -1;
+
+        internal void Put(int index, Vector3 place, bool me)
+        {
+            if (index < 0)
+                return;
+            Vector4 at = place + Middle;
+            at.w = me ? Mine : Others;
+            _places[index] = at;
+        }
+
+        /// <summary>A player who isn't shown bends no grass.</summary>
+        internal void Clear(int index)
+        {
+            if (index >= 0)
+                _places[index] = Vector4.zero;
+        }
+
+        /// <summary>Tells all materials of a body, and of what hangs on it, whose they are.</summary>
+        internal void Mark(int index, GameObject body)
+        {
+            if (index < 0)
+                return;
+            foreach (Renderer part in body.GetComponentsInChildren<Renderer>(true))
+                foreach (Material material in part.materials)
+                {
+                    material.SetFloat(IndexId, index);
+                    material.SetFloat(NearId, Near);
+                    material.SetFloat(FarId, Far);
+                }
+        }
+
+        /// <summary>The game may not send its list again before the hole is gone, and the shaders would keep the last one.</summary>
+        internal void LetGo()
+        {
+            Array.Clear(_places, 0, _used);
+            _used = 0;
+            Shader.SetGlobalVectorArray(PlacesId, _places);
+        }
+
+        private static Vector4[] ReadPlaces() =>
+            GameAccess.ShaderFields.Places(SingletonBehaviour<PlayerShaderDataManager>.Instance) ?? throw new InvalidOperationException("There is no list of places.");
+    }
+}

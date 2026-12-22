@@ -8,6 +8,8 @@ namespace ReplayViewer
     {
         /// <summary>Null when there is no screen to write on, as in the tests.</summary>
         internal static NoticeBoard Board;
+        /// <summary>How much of the screen's bottom something else takes, in pixels. The lines go above it.</summary>
+        internal static float Below;
 
         /// <summary>Shows a line and logs it.</summary>
         internal static void Say(string line)
@@ -115,7 +117,7 @@ namespace ReplayViewer
                     normal = { textColor = Color.white },
                 };
 
-            float bottom = Screen.height - 2 * gap;
+            float bottom = Screen.height - 2 * gap - Notices.Below;
             for (int i = lines.Count - 1; i >= 0; i--)
             {
                 _text.text = lines[i];

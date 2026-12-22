@@ -43,7 +43,10 @@ namespace ReplayViewer
 
         internal static string WithoutIds(string text) => Id.Replace(text, "#");
 
-        /// <summary>An error and what caused it, without ids. The cause is often all that says what happened.</summary>
+        /// <summary>
+        /// An error and what caused it, which is often all that says what happened. Without ids: a game's error can name a
+        /// player's account.
+        /// </summary>
         internal static string Causes(Exception e)
         {
             string text = $"{e.GetType().Name}: {e.Message}";

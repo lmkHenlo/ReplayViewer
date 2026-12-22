@@ -1,0 +1,126 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Text;
+
+namespace ReplayViewer
+{
+    /// <summary>What it took to show a hole, in milliseconds, and what was there to show.</summary>
+    internal sealed class WatchedHole
+    {
+        internal string Title;
+        internal int Players, Balls;
+        internal double Unpacking, Scene, Bodies, Outfits;
+        internal PartLoads Parts = new PartLoads();
+    }
+
+    /// <summary>
+    /// What is worth knowing about how a replay was watched. Hardly anything of it can be tried outside the game, so this
+    /// says whether what was shown is what was recorded, and what it cost.
+    /// </summary>
+    internal sealed class WatchReport
+    {
+        /// <summary>Unity's errors while the replay was open.</summary>
+        internal readonly MessageTally Errors = new MessageTally();
+        internal readonly AnimatorChecks Animations = new AnimatorChecks();
+        /// <summary>How closing went.</summary>
+        internal string End = "Still open.";
+
+        private readonly string _file, _mod, _game;
+        private readonly List<WatchedHole> _holes = new List<WatchedHole>();
+        private readonly List<string> _off = new List<string>();
+        private float _worstPlayer, _worstBall;
+        private int _frames;
+        private double _seconds;
+        private Cost _before, _after, _rest;
+
+        /// <summary>By the <see cref="Stopwatch"/>.</summary>
+        private struct Cost
+        {
+            private long _total, _worst;
+
+            internal void Add(long cost)
+            {
+                _total += cost;
+                _worst = Math.Max(_worst, cost);
+            }
+
+            internal double Average(int frames) => Milliseconds(_total) / frames;
+            internal double Worst => Milliseconds(_worst);
+        }
+
+        internal WatchReport(string file, string mod, string game)
+        {
+            _file = file;
+            _mod = mod;
+            _game = game;
+        }
+
+        internal static double Milliseconds(long cost) => cost * 1000.0 / Stopwatch.Frequency;
+
+        internal WatchedHole Begin(HoleInfo hole)
+        {
+            var watched = new WatchedHole { Title = $"Hole {hole.Number}, {hole.Name}" };
+            _holes.Add(watched);
+            return watched;
+        }
+
+        /// <summary>Something that isn't shown any more, or never was. Said once.</summary>
+        internal void Off(string what)
+        {
+            what = MessageTally.WithoutIds(what);
+            if (!_off.Contains(what))
+                _off.Add(what);
+        }
+
+        /// <summary>How far, in metres, a player or a ball is from where they were recorded.</summary>
+        internal void Place(float off, bool ball)
+        {
+            if (ball)
+                _worstBall = Math.Max(_worstBall, off);
+            else
+                _worstPlayer = Math.Max(_worstPlayer, off);
+        }
+
+        /// <summary>A frame while the replay plays, and what this mod did in it, by the <see cref="Stopwatch"/>.</summary>
+        internal void Frame(long beforeAnimations, long afterAnimations, long rest, double seconds)
+        {
+            _frames++;
+            _seconds += seconds;
+            _before.Add(beforeAnimations);
+            _after.Add(afterAnimations);
+            _rest.Add(rest);
+        }
+
+        internal string Text()
+        {
+            var text = new StringBuilder();
+            text.Append("Replay Viewer ").Append(_mod).Append(", game ").Append(_game).Append('\n').Append(_file).Append("\n\n");
+            if (_holes.Count == 0)
+                text.Append("No hole was shown.\n");
+            foreach (WatchedHole hole in _holes)
+                text.Append(hole.Title).Append(": ").Append(HoleStats.Many(hole.Players, "player")).Append(", ").Append(HoleStats.Many(hole.Balls, "ball"))
+                    .Append(Text($". Unpacking {hole.Unpacking:F0} ms, scene {hole.Scene:F0} ms, bodies {hole.Bodies:F0} ms, outfits {hole.Outfits:F0} ms. "))
+                    .Append(Text($"Outfit parts and ball skins: {hole.Parts.Asked}, {hole.Parts.Failed} failed, {hole.Parts.Late} late.\n"));
+            text.Append("\nAnimations: ").Append(string.Join("\n  ", Animations.Lines()));
+            text.Append(Text($"\nPlaces: players at most {_worstPlayer:F4} m from where they were recorded, balls {_worstBall:F4} m.\n"));
+            text.Append(Costs()).Append('\n');
+            MatchReport.List(text, "Turned off", _off);
+            MatchReport.List(text, "Unity errors", Errors.Lines());
+            text.Append('\n').Append(End).Append('\n');
+            return text.ToString();
+        }
+
+        private string Costs()
+        {
+            if (_frames == 0)
+                return "It never played.";
+            double frame = _seconds / _frames;
+            return Text($"{_frames:N0} frames while it played, {frame * 1000:F1} ms each on average ({1 / Math.Max(frame, 1e-6):F0} a second). ")
+                   + Text($"Of that, before the animations {_before.Average(_frames):F2} ms on average, {_before.Worst:F2} ms at worst; ")
+                   + Text($"after them {_after.Average(_frames):F2} ms, {_after.Worst:F2} ms; the rest {_rest.Average(_frames):F2} ms, {_rest.Worst:F2} ms.");
+        }
+
+        private static string Text(FormattableString text) => FormattableString.Invariant(text);
+    }
+}

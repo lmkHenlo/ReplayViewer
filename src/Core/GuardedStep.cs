@@ -53,8 +53,7 @@ namespace ReplayViewer
             catch (Exception e)
             {
                 Off = true;
-                // A game's error can name a player's account.
-                Problem = MessageTally.WithoutIds($"{e.GetType().Name}: {e.Message}");
+                Problem = MessageTally.Causes(e);
                 Plugin.Log?.LogError($"Turned off for this session: {Name} failed ({Problem}).\n{e.StackTrace}");
                 try
                 {
@@ -62,7 +61,7 @@ namespace ReplayViewer
                 }
                 catch (Exception cleanUp)
                 {
-                    Plugin.Log?.LogError($"Cleaning up after {Name} also failed ({cleanUp.GetType().Name}: {MessageTally.WithoutIds(cleanUp.Message)}).");
+                    Plugin.Log?.LogError($"Cleaning up after {Name} also failed ({MessageTally.Causes(cleanUp)}).");
                 }
                 return false;
             }

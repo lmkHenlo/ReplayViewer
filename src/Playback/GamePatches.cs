@@ -1,5 +1,6 @@
 using System;
 using HarmonyLib;
+using Mirror;
 
 namespace ReplayViewer
 {
@@ -61,7 +62,8 @@ namespace ReplayViewer
         private static void AfterPlayingOffline(ref bool __result)
         {
             ViewerSession session = ViewerSession.Current;
-            if (!(session is null) && !session.IsBackInMenu)
+            // A match that begins has its own answer.
+            if (!(session is null) && !session.IsBackInMenu && !NetworkClient.active && !NetworkServer.active)
                 __result = true;
         }
     }

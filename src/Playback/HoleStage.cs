@@ -78,6 +78,7 @@ namespace ReplayViewer
         private static void Extra(string feature, Action show)
         {
             // When the game lacks something for it, the log has said so at the start.
+            string problem = "not in this version of the game";
             if (GameAccess.Works(feature))
                 try
                 {
@@ -86,9 +87,11 @@ namespace ReplayViewer
                 }
                 catch (Exception e)
                 {
-                    Plugin.Log.LogWarning($"Something went wrong with {feature} ({MessageTally.Causes(e)}).\n{e.StackTrace}");
+                    problem = MessageTally.Causes(e);
+                    Plugin.Log.LogWarning($"Something went wrong with {feature} ({problem}).\n{e.StackTrace}");
                 }
             Notices.Show($"Not working in this hole: {feature}.");
+            ViewerSession.Current?.Reporter?.Report.Off($"{feature} ({problem})");
         }
 
         /// <summary>The game does this for the hole of a running match (PostProcessingManager.UpdateCoursePostProcessing).</summary>

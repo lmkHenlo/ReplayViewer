@@ -10,5 +10,12 @@ namespace ReplayViewer
         internal static int From(double seconds) => (int)Math.Round(seconds * PerSecond);
 
         internal static double ToSeconds(int ticks) => ticks / (double)PerSecond;
+
+        /// <summary>Minutes, seconds and tenths, as a clock shows them: a tenth shows once it has begun.</summary>
+        internal static string Clock(int ticks)
+        {
+            int tenths = Math.Max(ticks, 0) / (PerSecond / 10);
+            return FormattableString.Invariant($"{tenths / 600}:{tenths / 10 % 60:00}.{tenths % 10}");
+        }
     }
 }

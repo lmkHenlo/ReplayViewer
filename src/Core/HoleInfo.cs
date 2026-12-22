@@ -108,6 +108,8 @@ namespace ReplayViewer
     /// <summary>What is true for a whole hole: which one it is, its conditions and rules, and who is on it.</summary>
     internal sealed class HoleInfo
     {
+        /// <summary>The <see cref="Mode"/> in which the players' teams count.</summary>
+        internal const string Teams = "Teams";
         /// <summary>The asset id of the hole's scene.</summary>
         internal string Guid = "";
         internal string Name = "", Course = "", GameVersion = "", Mode = "";

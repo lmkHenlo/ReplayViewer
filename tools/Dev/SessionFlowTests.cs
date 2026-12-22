@@ -19,6 +19,7 @@ namespace ReplayViewer.Dev
             RequestsInAnyOrder();
             SteppingThroughWork();
             WorkThatFails();
+            WorkApart();
             WorkCutShort();
             ReadingBehindTheGame();
         }
@@ -293,6 +294,54 @@ namespace ReplayViewer.Dev
             thrown = null;
             try { new SteppedWork(Odd()).Step(); } catch (Exception e) { thrown = e; }
             Check(thrown is InvalidOperationException, "waiting for something it doesn't know is a mistake, not a wait of one step");
+        }
+
+        /// <summary>Work that the rest can do without.</summary>
+        private static void WorkApart()
+        {
+            var done = new List<string>();
+            IEnumerator Bad(int waits)
+            {
+                try
+                {
+                    for (int i = 0; i < waits; i++)
+                        yield return null;
+                    throw new InvalidOperationException("boom");
+                }
+                finally
+                {
+                    done.Add("cleaned up");
+                }
+            }
+            IEnumerator Outer(int waits)
+            {
+                yield return SteppedWork.Apart(Bad(waits), e => done.Add(e.Message));
+                done.Add("on");
+                yield return SteppedWork.Apart(Fine(), e => done.Add("never"));
+            }
+            IEnumerator Fine()
+            {
+                done.Add("fine");
+                yield return null;
+                done.Add("too");
+            }
+            int Steps(SteppedWork w)
+            {
+                int steps = 1;
+                while (w.Step())
+                    steps++;
+                return steps;
+            }
+            int taken = Steps(new SteppedWork(Outer(2)));
+            Check(string.Join(",", done) == "cleaned up,boom,on,fine,too" && taken == 4, $"what goes wrong in it is told, and the rest goes on: {string.Join(",", done)} in {taken} steps");
+            done.Clear();
+            Steps(new SteppedWork(Outer(0)));
+            Check(string.Join(",", done) == "cleaned up,boom,on,fine,too", "at once, too: " + string.Join(",", done));
+            done.Clear();
+            var work = new SteppedWork(Outer(2));
+            work.Step();
+            work.Dispose();
+            Check(string.Join(",", done) == "cleaned up", "given up, it cleans up as well: " + string.Join(",", done));
         }
 
         private static void WorkCutShort()
