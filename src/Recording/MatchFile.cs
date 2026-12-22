@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using UnityEngine;
 
 namespace ReplayViewer
 {
@@ -48,26 +49,47 @@ namespace ReplayViewer
         }
 
         /// <summary>
-        /// Goes through a short match once for nothing, in memory: all the code is compiled then, the writing thread's
-        /// too, which would hold up a first frame that needs some of the same. Makes no file and says nothing.
+        /// Goes through a short made-up match once for nothing, in memory: all the code is compiled then, the writing
+        /// thread's too, which would hold up a first frame that needs some of the same. Makes no file and says nothing.
+        /// It touches nothing of the game's.
         /// </summary>
-        /// <param name="state">What the captures' practice run saw. The writing thread keeps it.</param>
-        internal static void Practise(HoleInfo hole, SegmentData state)
+        internal static MatchFile Practise()
         {
             var description = new MatchDescription { StartedUtc = DateTime.UtcNow };
             description.Met(0, "", true);
             var file = new MatchFile("", description, new Reports(""), () => new MemoryStream());
             // Something to take out, so that the search for it is compiled as well.
             file.Report.Note("0123456789abcdef");
+            var hole = new HoleInfo();
+            hole.Players.Add(new PlayerRecord());
+            SegmentData state = OneOfEach(), data = OneOfEach();
             var stats = new HoleStats(hole.Number);
-            stats.Count(state);
+            stats.Count(data);
             stats.Line(0);
-            hole.Players.AddRange(state.Players);
-            state.Players.Clear();
             file.StartHole(hole, state);
-            file.Send(file.Rent());
+            file.Send(data);
             file.EndHole(stats);
             file.Finish(null);
+            return file;
+        }
+
+        /// <summary>A sample of every kind, so that the code for each is run.</summary>
+        private static SegmentData OneOfEach()
+        {
+            var data = new SegmentData();
+            data.Entities.Add(new EntitySample { Id = 1, Here = true, Key = "" });
+            data.Poses.Add(new PoseSample { Id = 1, R = Quaternion.identity });
+            data.Anims.Add(new AnimSample { Id = 1 });
+            data.Numbers.Add(new NumberSample { Id = 1 });
+            data.Steps.Add(new StepSample { Id = 1, Text = "" });
+            data.Nodes.Add(new NodeSample { Id = 1, R = Quaternion.identity });
+            data.Shaders.Add(new ShaderSample { Id = 1 });
+            data.Lines.Add(new LineSample { Id = 1 });
+            data.Calls.Add(new CallSample { Id = 1 });
+            data.Camera.Add(new CameraSample { R = Quaternion.identity });
+            data.Screen.Add(new ScreenSample());
+            data.Events.Add(new MatchEvent { Text = "" });
+            return data;
         }
 
         /// <summary>The file's name, once there is a file.</summary>

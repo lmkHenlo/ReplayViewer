@@ -97,6 +97,8 @@ namespace ReplayViewer
     internal sealed class NumberTrack : Track<float>
     {
         internal int Slot;
+        /// <summary>For an angle, half of a whole turn in its own measure; 0 for a plain number.</summary>
+        internal float HalfTurn;
 
         internal NumberTrack() : base(4 + 4) { }
 
@@ -107,7 +109,16 @@ namespace ReplayViewer
             if (Count == 0)
                 return 0;
             int i = Find(time, interval, out float fraction);
-            return fraction == 0 ? Values[i] : Mathf.Lerp(Values[i], Values[i + 1], fraction);
+            if (fraction == 0)
+                return Values[i];
+            return HalfTurn == 0 ? Stretch.Blend(Values[i], Values[i + 1], fraction) : Turned(Values[i], Values[i + 1], fraction);
+        }
+
+        /// <summary>Goes the short way round from one angle to another, and stays within half a turn of 0.</summary>
+        private float Turned(float from, float to, float fraction)
+        {
+            double turn = 2.0 * HalfTurn, angle = from + Math.IEEERemainder((double)to - from, turn) * fraction;
+            return (float)(Math.Abs(angle) > HalfTurn ? Math.IEEERemainder(angle, turn) : angle);
         }
 
         /// <summary>For a number that is a switch: what it was last set to.</summary>
@@ -165,9 +176,9 @@ namespace ReplayViewer
             if (fraction == 0)
                 return;
             ref NodeSample to = ref Values[i + 1];
-            pose.P = Vector3.Lerp(from.P, to.P, fraction);
+            pose.P = Stretch.Blend(from.P, to.P, fraction);
             pose.R = Rotation.Slerp(from.R, to.R, fraction);
-            pose.S = Vector3.Lerp(from.S, to.S, fraction);
+            pose.S = Stretch.Blend(from.S, to.S, fraction);
         }
     }
 
@@ -183,7 +194,7 @@ namespace ReplayViewer
             if (Count == 0)
                 return Vector4.zero;
             int i = Find(time, Stretch.Interval, out float fraction);
-            return fraction == 0 ? Values[i] : Vector4.Lerp(Values[i], Values[i + 1], fraction);
+            return fraction == 0 ? Values[i] : Stretch.Blend(Values[i], Values[i + 1], fraction);
         }
     }
 
@@ -204,8 +215,8 @@ namespace ReplayViewer
             width = from.Width;
             if (fraction == 0)
                 return from.P;
-            width = Mathf.Lerp(width, Values[i + 1].Width, fraction);
-            return Vector3.Lerp(from.P, Values[i + 1].P, fraction);
+            width = Stretch.Blend(width, Values[i + 1].Width, fraction);
+            return Stretch.Blend(from.P, Values[i + 1].P, fraction);
         }
     }
 

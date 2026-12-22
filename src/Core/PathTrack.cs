@@ -108,7 +108,7 @@ namespace ReplayViewer
                 return;
             pose.P = Along(i, fraction);
             pose.R = Rotation.Slerp(from.R, Values[i + 1].R, fraction);
-            pose.Fov = Mathf.Lerp(from.Fov, Values[i + 1].Fov, fraction);
+            pose.Fov = Stretch.Blend(from.Fov, Values[i + 1].Fov, fraction);
         }
 
         protected override Vector3 Place(int i) => Values[i].P;

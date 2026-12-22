@@ -155,6 +155,10 @@ namespace ReplayViewer.Dev
             stats.AddFirst(FirstFrame.Captures, Clock(2));
             Check(stats.First() == "The first frame: reading the hole 0.75 ms, preparing the file 0.00 ms, starting its thread 0.40 ms, the captures 2.00 ms, the rest 0.35 ms.", "where the first frame's time went: " + stats.First());
             Check(HoleStats.Practice(Clock(41.3), "Driving range") == "Practice run: 41 ms on entering Driving range.", "what a practice run cost: " + HoleStats.Practice(Clock(41.3), "Driving range"));
+            Check(HoleStats.Practice(Clock(41.3), null) == "Practice run: 41 ms at the game's start.", "and the one of the first frame: " + HoleStats.Practice(Clock(41.3), null));
+            MatchFile practice = MatchFile.Practise();
+            practice.Close(5000);
+            Check(!practice.Failed, "the practice match is written without trouble");
             var small = new HoleStats(1) { Players = 1, Things = 1 };
             Check(small.Line(35_400) == "Hole 1 recorded: 0:00, 35 KB, 0.00 ms a frame on average, 0.00 ms at worst, 1 player, 1 thing.", "a hole that hardly was: " + small.Line(35_400));
             Check(small.Details().Length > 0, "has details too");
@@ -244,7 +248,7 @@ namespace ReplayViewer.Dev
         {
             Check(PlayerNumbers.Slots.Length == 17 && PlayerNumbers.Slots.Select(s => s.Name).Distinct().Count() == 17, "17 numbers of the player's animator");
             Check(PlayerNumbers.Slots[0].Name == "Item aim pitch" && PlayerNumbers.Slots[16].Name == "Swing charge", "in the order the files use");
-            Check(PlayerNumbers.Slots.Single(s => s.Wraps).Name == "Movement local yaw", "one is an angle");
+            Check(PlayerNumbers.Slots.Where(s => s.HalfTurn != 0).SequenceEqual(new[] { ("Movement local yaw", 180f), ("Knockout roll normalized yaw", 1f) }), "two are angles, in degrees and as a share of 180");
             Check(PlayerNodes.Spine != PlayerNodes.Bones && PlayerNodes.Spine != 0 && PlayerNodes.Bones != 0, "two parts of a player");
             Check(ScreenSlots.FlashOn == 0 && ScreenSlots.FlashOffset == 3 && ScreenSlots.StealthOn == 4 && ScreenSlots.ImpactOn == 6 && ScreenSlots.CrtOn == 9 && ScreenSlots.Count == 10, "the screen's slots");
             Check(SegmentCodec.InSteps(1.0004f, 1024, 100) == 1024 && SegmentCodec.InSteps(1.0006f, 1024, 100) == 1025, "numbers are compared as they are saved");

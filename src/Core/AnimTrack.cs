@@ -21,6 +21,8 @@ namespace ReplayViewer
     internal sealed class AnimTrack : Track<AnimSample>
     {
         internal const int Bytes = 4 + 40;
+        /// <summary>The most rounds a tick that an animation plays on at, far above any real one.</summary>
+        private const float Fastest = 4f / Stretch.Interval;
         internal uint Node;
         internal int Layer;
 
@@ -48,10 +50,10 @@ namespace ReplayViewer
             ref AnimSample from = ref Values[i], to = ref Values[i + 1];
             int ticks = Moving(i);
             float passed = ticks * fraction;
-            pose.Weight = Mathf.Lerp(from.Weight, to.Weight, fraction);
+            pose.Weight = Stretch.Blend(from.Weight, to.Weight, fraction);
 
             bool same = to.State == from.State && to.Phase >= from.Phase;
-            pose.Phase = same ? Mathf.Lerp(from.Phase, to.Phase, fraction) : from.Phase + Onward(i, false) * passed;
+            pose.Phase = same ? Stretch.Blend(from.Phase, to.Phase, fraction) : from.Phase + Onward(i, false) * passed;
             if (same && from.Next == 0 && to.Next != 0)
             {
                 // The change began somewhere in between.
@@ -77,8 +79,8 @@ namespace ReplayViewer
                 nextPhase = to.Phase;
                 blend = 1;
             }
-            pose.NextPhase = nextPhase >= from.NextPhase ? Mathf.Lerp(from.NextPhase, nextPhase, fraction) : from.NextPhase + Onward(i, true) * passed;
-            pose.Blend = Mathf.Lerp(from.Blend, blend, fraction);
+            pose.NextPhase = nextPhase >= from.NextPhase ? Stretch.Blend(from.NextPhase, nextPhase, fraction) : from.NextPhase + Onward(i, true) * passed;
+            pose.Blend = Stretch.Blend(from.Blend, blend, fraction);
         }
 
         /// <summary>How far an animation gets in a tick when it plays on after a sample: its state, or its next one.</summary>
@@ -112,7 +114,7 @@ namespace ReplayViewer
             float way = (toNext ? to.NextPhase : to.Phase) - (fromNext ? from.NextPhase : from.Phase);
             if ((fromNext ? from.Next : from.State) != (toNext ? to.Next : to.State) || way < 0)
                 return false;
-            speed = way / Moving(i);
+            speed = Mathf.Min(way / Moving(i), Fastest);
             return true;
         }
 

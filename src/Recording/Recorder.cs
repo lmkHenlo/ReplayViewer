@@ -99,7 +99,11 @@ namespace ReplayViewer
         public void OnPostPostLateBUpdate()
         {
             if (!_listening)
+            {
                 Listen();
+                if (Settings.RecordMatches.Value)
+                    new GuardedStep("practising at the game's start", PractiseWithoutScene).Try();
+            }
             _everything.Run();
             _writing.Run();
             if (!_inMatch)
@@ -254,9 +258,23 @@ namespace ReplayViewer
         }
 
         /// <summary>
-        /// Goes through what a hole's first frame does once for nothing, as soon as a scene has you in it, usually behind
-        /// its loading screen. The first time takes far longer than any other, because all the code is compiled then, and
-        /// at a tee-off that would be seen. A failure means nothing here: if it is real, the hole will show it.
+        /// Goes through writing a match and compiles the methods here, once, while the game starts: the first time takes
+        /// far longer than any other, and at a tee-off that would be seen. This is the part that needs no scene. A failure
+        /// means nothing here: if it is real, a hole will show it.
+        /// </summary>
+        private void PractiseWithoutScene()
+        {
+            long from = Stopwatch.GetTimestamp();
+            new GuardedStep("practising to write", () => MatchFile.Practise()).Try();
+            // The methods that can't be practised, as they would start a match.
+            new GuardedStep("practising to start",
+                () => Compile(typeof(Recorder).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))).Try();
+            SayPractice(from, null);
+        }
+
+        /// <summary>
+        /// The part that needs you: reading the players and the hole, as soon as a scene has you in it, usually behind its
+        /// loading screen.
         /// </summary>
         private void Practise()
         {
@@ -267,16 +285,18 @@ namespace ReplayViewer
             PlayerTick = CameraTick = true;
             foreach (GuardedStep step in _steps)
                 step.Try();
-            SegmentData seen = Out;
             Out = null;
             StartOver();
-            HoleInfo hole = _reader.Practise();
-            new GuardedStep("practising to write", () => MatchFile.Practise(hole, seen)).Try();
-            new GuardedStep("practising to start", CompileMe).Try();
+            _reader.Practise();
+            SayPractice(from, SceneManager.GetActiveScene().name);
+        }
 
+        /// <param name="scene">The scene that was entered, or null at the game's start.</param>
+        private void SayPractice(long from, string scene)
+        {
             if (!Settings.ReportsOn)
                 return;
-            string line = HoleStats.Practice(Stopwatch.GetTimestamp() - from, SceneManager.GetActiveScene().name);
+            string line = HoleStats.Practice(Stopwatch.GetTimestamp() - from, scene);
             Plugin.Log.LogInfo(line);
             if (_match == null)
                 _practices.Add(line);
@@ -285,13 +305,23 @@ namespace ReplayViewer
         }
 
         /// <summary>
-        /// For the methods here that can't be practised, as they would start a match: asking where the code is makes Mono
-        /// compile it.
+        /// Asking where a method's code is makes Mono compile it. Each on its own: one that can't be, for a member the
+        /// game no longer has, leaves the others. Says how many could.
         /// </summary>
-        private static void CompileMe()
+        private static int Compile(MethodInfo[] methods)
         {
-            foreach (MethodInfo method in typeof(Recorder).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-                method.MethodHandle.GetFunctionPointer();
+            int done = 0;
+            foreach (MethodInfo method in methods)
+                try
+                {
+                    method.MethodHandle.GetFunctionPointer();
+                    done++;
+                }
+                catch (Exception)
+                {
+                    // It fails again where it is used, and is told about there.
+                }
+            return done;
         }
 
         /// <summary>Forgets the last hole.</summary>

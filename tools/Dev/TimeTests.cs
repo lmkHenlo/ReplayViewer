@@ -18,6 +18,9 @@ namespace ReplayViewer.Dev
             BrokenPaths();
             HeldStretches();
             StraightValues();
+            Angles();
+            TurningBack();
+            Hostile();
             ScreenValues();
             SteadyAnimations();
             ChangingAnimations();
@@ -318,6 +321,142 @@ namespace ReplayViewer.Dev
             return part;
         }
 
+        private static void Angles()
+        {
+            NumberTrack Angle(float half, float from, float to)
+            {
+                NumberTrack track = Values((0, from), (300, to));
+                track.HalfTurn = half;
+                return track;
+            }
+            NumberTrack yaw = Angle(180, -176.4f, 172);
+            Check(Near(yaw.At(150), 177.8, 1e-4), $"an angle goes the short way round: {yaw.At(150)}");
+            Check(Near(yaw.At(75), -179.3, 1e-4) && Near(Angle(180, 172, -176.4f).At(225), -179.3, 1e-4), "either way, and stays within half a turn of 0");
+            Check(yaw.At(0) == -176.4f && yaw.At(300) == 172 && yaw.At(-5) == -176.4f, "on a sample it is the sample");
+            Check(Near(Angle(1, -.98f, .96f).At(150), .99, 1e-6) && Near(Angle(1, .96f, -.98f).At(150), .99, 1e-6), "a share of half a turn too");
+            Check(Near(Angle(0, -176.4f, 172).At(150), -2.2, 1e-4), "a plain number goes straight");
+            Check(Near(Angle(180, 10, 30).At(150), 20, 1e-5) && Near(Angle(180, -90, 80).At(150), -5, 1e-5), "so does an angle that needn't go round");
+
+            NumberTrack opposite = Angle(180, -90, 90);
+            float[] forward = Enumerable.Range(0, 301).Select(t => opposite.At(t)).ToArray();
+            float[] back = Enumerable.Range(0, 301).Reverse().Select(t => opposite.At(t)).Reverse().ToArray();
+            Check(forward.SequenceEqual(back) && Math.Abs(forward[150]) is 0 or 180, "between opposite angles it goes one way, in any order of asking");
+
+            var part = new SegmentData { End = 1000 };
+            part.Entities.Add(new EntitySample { Id = 1, Kind = EntityKind.Player, Here = true, Key = "" });
+            foreach (byte slot in new byte[] { 0, 7, 13, 200 })
+                part.Numbers.Add(new NumberSample { Id = 1, Slot = slot });
+            EntityTrack player = HoleTimeline.Build(new HoleInfo(), new[] { part }).Entity(1);
+            Check(player.Number(0).HalfTurn == 0 && player.Number(7).HalfTurn == 180 && player.Number(13).HalfTurn == 1 && player.Number(200).HalfTurn == 0, "a hole's numbers know which are angles");
+        }
+
+        private static void TurningBack()
+        {
+            Check(Near(X(Poses(Pose(0, 0), Pose(300, 3), Pose(600, 2)), 150), 1.875, 1e-6), "where a path turns back it has no speed");
+            PoseSample[] Bent(double degrees) => new[] { Pose(0, 0), Pose(300, 1), Pose(600, 1 + (float)Math.Cos(degrees * Math.PI / 180), (float)Math.Sin(degrees * Math.PI / 180)) };
+            Check(Near(Place(Poses(Bent(100)), 150).y, 0, 1e-6) && Near(X(Poses(Bent(100)), 150), .625, 1e-6), "also at a little over a right angle");
+            Check(Place(Poses(Bent(80)), 150).y < -.05f, "and under one it keeps it");
+
+            HoleTimeline hole = Load(Sample.Match(8, 30));
+            double worst = 0;
+            void Look(Vector3 p, Vector3 from, Vector3 to)
+            {
+                Vector3 way = to - from;
+                if (way.magnitude < .001f)
+                    return;
+                float along = Mathf.Clamp01(Vector3.Dot(p - from, way) / way.sqrMagnitude);
+                worst = Math.Max(worst, (p - from - way * along).magnitude / way.magnitude);
+            }
+            for (int time = 0; time < hole.Length; time += 41)
+            {
+                foreach (EntityTrack e in hole.Entities)
+                {
+                    int i = e.Pose == null ? -1 : e.Pose.Find(time);
+                    if (i < 0 || i + 1 >= e.Pose.Count)
+                        continue;
+                    e.Pose.At(time, out Vector3 p, out _, out _, out _);
+                    Look(p, e.Pose.Values[i].P, e.Pose.Values[i + 1].P);
+                }
+                int c = hole.Camera.Find(time);
+                if (c < 0 || c + 1 >= hole.Camera.Count)
+                    continue;
+                hole.Camera.At(time, out CameraPose view);
+                Look(view.P, hole.Camera.Values[c].P, hole.Camera.Values[c + 1].P);
+            }
+            Check(worst <= .5, $"no place of the sample match is further from the straight line than half the way ({worst:F3})");
+        }
+
+        // Values a hostile file could hold
+
+        private static void Hostile()
+        {
+            bool finite = true, same = true;
+            string threw = null;
+            try
+            {
+                for (int seed = 0; seed < 40; seed++)
+                    HostileTracks(seed, ref finite, ref same);
+            }
+            catch (Exception e)
+            {
+                threw = e.ToString();
+            }
+            Check(threw == null, "hostile values throw nothing: " + threw);
+            Check(finite, "and give only numbers");
+            Check(same, "the same in any order");
+        }
+
+        private static void HostileTracks(int seed, ref bool finite, ref bool same)
+        {
+            var random = new Random(seed);
+            float Huge() => random.Next(4) switch { 0 => float.MaxValue, 1 => -float.MaxValue, 2 => 0, _ => (float)(random.NextDouble() * 2 - 1) };
+            float Up(float most) => random.Next(3) == 0 ? (random.Next(2) == 0 ? most : -most) : (float)(random.NextDouble() * 2 - 1) * most;
+            int State() => random.Next(3) * 11;
+
+            // From the start of a hole, or up to the last tick there is.
+            var times = new int[30];
+            int time = seed % 2 == 0 ? 0 : int.MaxValue - 30_000;
+            for (int i = 0; i < times.Length; i++)
+                times[i] = time += random.Next(3) == 0 ? 1 : random.Next(1, 1000);
+
+            var budget = new MemoryBudget();
+            var anims = new AnimTrack();
+            var yaw = new NumberTrack { HalfTurn = seed % 3 == 0 ? 0 : seed % 3 == 1 ? 1 : 180 };
+            var shader = new ShaderTrack();
+            var path = new PoseTrack();
+            foreach (int at in times)
+            {
+                anims.Add(at, Anim(at, State(), Up(200_000), State(), Up(200_000), Up(3), Up(3)), budget);
+                yaw.Add(at, Up(2_000_000), budget);
+                shader.Add(at, new Vector4(Huge(), Huge(), Huge(), Huge()), budget);
+                path.Add(at, Pose(at, Up(20_000), Up(20_000), random.Next(5) == 0 ? Mark.Corner : Mark.None), budget);
+            }
+
+            int[] asked = times.SelectMany(t => new[] { t - 1, t, t > int.MaxValue - 1 ? t : t + 1, t - 167, t - random.Next(900) }).Concat(new[] { 0, int.MaxValue, int.MinValue }).ToArray();
+            ulong Ask(int at)
+            {
+                var all = new Mix { Sum = 14695981039346656037, Finite = true };
+                anims.At(at, out AnimPose pose);
+                all.Add(pose.State);
+                all.Add(pose.Phase);
+                all.Add(pose.Next);
+                all.Add(pose.NextPhase);
+                all.Add(pose.Blend);
+                all.Add(pose.Weight);
+                all.Add(yaw.At(at));
+                Vector4 v = shader.At(at);
+                all.Add(new Quaternion(v.x, v.y, v.z, v.w));
+                path.At(at, out Vector3 p, out _, out _, out _);
+                all.Add(p);
+                return all.Finite ? all.Sum | 1 : NotFinite;
+            }
+            ulong[] forward = asked.Select(Ask).ToArray();
+            ulong[] back = asked.Reverse().Select(Ask).Reverse().ToArray();
+            int[] order = Enumerable.Range(0, asked.Length).OrderBy(_ => random.Next()).ToArray();
+            finite &= !forward.Contains(NotFinite);
+            same &= forward.SequenceEqual(back) && order.All(i => Ask(asked[i]) == forward[i]);
+        }
+
         private static void ScreenValues()
         {
             var screen = new ScreenTrack();
@@ -343,6 +482,7 @@ namespace ReplayViewer.Dev
             CheckShows(Playing(Anims(Anim(0, A, .5f, B, .1f, .2f), Anim(300, A, .6f, B, .3f, .6f), Anim(600, A, .7f, B, .1f, .8f)), 450), "what it changes to began again", A, .65, B, .4, .7);
             CheckShows(Playing(Anims(Anim(0, A, .5f), Anim(3000, A, .6f)), 2667), "an animation that stood still still does", A, .5);
             CheckShows(Playing(Anims(Anim(0, A, .5f), Anim(3000, A, .6f)), 2800), "until its last tick", A, .5 + .1 * 133 / 333);
+            CheckShows(Playing(Anims(Anim(299, A, 0), Anim(300, A, 1), Anim(600, B, 0)), 450), "it plays on at 4 rounds a sampling interval at most", A, 1 + 4 * 150 / 333.0);
             CheckShows(Playing(Anims(Anim(0, A, .5f, B, .1f, 1.25f, -.5f)), 0), "shares stay within 0 and 1", A, .5, B, .1, 1, 0);
         }
 
@@ -580,6 +720,13 @@ namespace ReplayViewer.Dev
             Check(t.Speed == .5f, "and faster one step up");
             foreach ((float asked, float got) in new[] { (3.5f, 4f), (.1f, .25f), (-2, .25f), (1.1f, 1), (100, 4), (1.4f, 1.5f) })
             {
+                t.Speed = asked;
+                Check(t.Speed == got, $"{asked}x becomes {got}x");
+            }
+
+            foreach ((float asked, float got) in new[] { (1e30f, 4f), (float.MaxValue, 4f), (-float.MaxValue, .25f) })
+            {
+                t.Speed = 1;
                 t.Speed = asked;
                 Check(t.Speed == got, $"{asked}x becomes {got}x");
             }

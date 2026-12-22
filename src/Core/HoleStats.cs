@@ -98,8 +98,12 @@ namespace ReplayViewer
             return text.ToString();
         }
 
-        /// <summary>What the practice run on entering a scene cost, for telling it from the game's own loading.</summary>
-        internal static string Practice(long cost, string scene) => Text($"Practice run: {Milliseconds(cost):F0} ms on entering {scene}.");
+        /// <summary>
+        /// What a practice run cost, for telling it from the game's own loading: on entering a scene, or for null at the
+        /// game's start.
+        /// </summary>
+        internal static string Practice(long cost, string scene) =>
+            Text($"Practice run: {Milliseconds(cost):F0} ms {(scene == null ? "at the game's start" : "on entering " + scene)}.");
 
         /// <summary>Minutes and seconds, rounded like the seconds of a description.</summary>
         internal static string Clock(int ticks)

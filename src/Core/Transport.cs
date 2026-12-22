@@ -39,7 +39,10 @@ namespace ReplayViewer
             get => Speeds[_speed];
             set
             {
-                // With NaN or infinity none is nearer than another, so the speed stays.
+                if (!float.IsFinite(value))
+                    return;
+                // Far outside the list, all of it would look equally near.
+                value = Math.Min(Math.Max(value, Speeds[0]), Speeds[Speeds.Length - 1]);
                 for (int i = 0; i < Speeds.Length; i++)
                     if (Math.Abs(Speeds[i] - value) < Math.Abs(Speed - value))
                         _speed = i;
