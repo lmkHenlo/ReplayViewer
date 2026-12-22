@@ -5,6 +5,9 @@ using System.Text;
 
 namespace ReplayViewer
 {
+    /// <summary>What a hole's first frame does beside what every frame does.</summary>
+    internal enum FirstFrame { Reading, File, Thread, Captures }
+
     /// <summary>What recording a hole cost, and how much was recorded: a line for the log and details for the report.</summary>
     internal sealed class HoleStats
     {
@@ -18,6 +21,7 @@ namespace ReplayViewer
         internal int Players, Things;
 
         private readonly int[] _samples = new int[Types.Length];
+        private readonly long[] _firstParts = new long[4];
         private int _frames, _slow, _worstAt, _corners, _jumps;
         private long _first, _total, _worst;
 
@@ -40,6 +44,9 @@ namespace ReplayViewer
             _worst = cost;
             _worstAt = now;
         }
+
+        /// <summary>Tells what part of the first frame's cost went to one thing. Can be told in several goes.</summary>
+        internal void AddFirst(FirstFrame part, long cost) => _firstParts[(int)part] += cost;
 
         internal void Count(SegmentData data)
         {
@@ -72,6 +79,16 @@ namespace ReplayViewer
             Text($"{_frames:N0} frames, {_frames / Math.Max(Ticks.ToSeconds(Length), .001):F0} a second. The first took {Milliseconds(_first):F2} ms, ")
             + Text($"the slowest after it {Milliseconds(_worst):F2} ms at {Clock(_worstAt)}. {_slow:N0} took over {Slow} ms.");
 
+        internal string First()
+        {
+            double Part(FirstFrame part) => Milliseconds(_firstParts[(int)part]);
+            long rest = _first;
+            foreach (long part in _firstParts)
+                rest -= part;
+            return Text($"The first frame: reading the hole {Part(FirstFrame.Reading):F2} ms, preparing the file {Part(FirstFrame.File):F2} ms, ")
+                   + Text($"starting its thread {Part(FirstFrame.Thread):F2} ms, the captures {Part(FirstFrame.Captures):F2} ms, the rest {Milliseconds(rest):F2} ms.");
+        }
+
         internal string Samples()
         {
             var text = new StringBuilder();
@@ -80,6 +97,9 @@ namespace ReplayViewer
             text.Append(Text($", Corner marks {_corners:N0}, Jump marks {_jumps:N0}"));
             return text.ToString();
         }
+
+        /// <summary>What the practice run on entering a scene cost, for telling it from the game's own loading.</summary>
+        internal static string Practice(long cost, string scene) => Text($"Practice run: {Milliseconds(cost):F0} ms on entering {scene}.");
 
         /// <summary>Minutes and seconds, rounded like the seconds of a description.</summary>
         internal static string Clock(int ticks)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 
 namespace ReplayViewer
@@ -17,6 +18,8 @@ namespace ReplayViewer
         internal readonly MatchDescription Description;
         /// <summary>Null when reports are off.</summary>
         internal readonly MatchReport Report;
+        /// <summary>What starting the writing thread took, by the <see cref="Stopwatch"/>.</summary>
+        internal readonly long ThreadCost;
 
         private readonly Reports _reports;
         private readonly SegmentPump _pump;
@@ -30,14 +33,41 @@ namespace ReplayViewer
         private volatile Exception _listProblem;
 
         /// <param name="reports">Where the match's report goes, or null for none.</param>
-        internal MatchFile(string folder, MatchDescription description, Reports reports)
+        /// <param name="open">Makes something else to write to than a new file in the folder.</param>
+        internal MatchFile(string folder, MatchDescription description, Reports reports, Func<Stream> open = null)
         {
             Folder = folder;
             Description = description;
             _reports = reports;
             Report = reports == null ? null : new MatchReport();
             string wanted = ReplayNames.For(description.StartedUtc.ToLocalTime(), description.Course);
-            _pump = new SegmentPump(() => Open(wanted), description.Make());
+            ReplayInfo info = description.Make();
+            long from = Stopwatch.GetTimestamp();
+            _pump = new SegmentPump(open ?? (() => Open(wanted)), info);
+            ThreadCost = Stopwatch.GetTimestamp() - from;
+        }
+
+        /// <summary>
+        /// Goes through a short match once for nothing, in memory: all the code is compiled then, the writing thread's
+        /// too, which would hold up a first frame that needs some of the same. Makes no file and says nothing.
+        /// </summary>
+        /// <param name="state">What the captures' practice run saw. The writing thread keeps it.</param>
+        internal static void Practise(HoleInfo hole, SegmentData state)
+        {
+            var description = new MatchDescription { StartedUtc = DateTime.UtcNow };
+            description.Met(0, "", true);
+            var file = new MatchFile("", description, new Reports(""), () => new MemoryStream());
+            // Something to take out, so that the search for it is compiled as well.
+            file.Report.Note("0123456789abcdef");
+            var stats = new HoleStats(hole.Number);
+            stats.Count(state);
+            stats.Line(0);
+            hole.Players.AddRange(state.Players);
+            state.Players.Clear();
+            file.StartHole(hole, state);
+            file.Send(file.Rent());
+            file.EndHole(stats);
+            file.Finish(null);
         }
 
         /// <summary>The file's name, once there is a file.</summary>

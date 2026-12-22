@@ -25,6 +25,7 @@ namespace ReplayViewer.Dev
             SeenToTheEnd();
             FileOfAMatch();
             FailedFile();
+            InMemory();
             ReportFiles();
         }
 
@@ -148,6 +149,12 @@ namespace ReplayViewer.Dev
             Check(stats.Line(1_100_000) == "Hole 3 recorded: 2:41, 1.1 MB, 0.08 ms a frame on average, 3.50 ms at worst, 16 players, 18 things.", "the line at a hole's end: " + stats.Line(1_100_000));
             string details = stats.Details();
             Check(details.Contains("1,000 frames") && details.Contains("The first took 3.50 ms") && details.Contains("0.61 ms at 1:20"), "and what the report adds: " + details);
+            stats.AddFirst(FirstFrame.Reading, Clock(.5));
+            stats.AddFirst(FirstFrame.Reading, Clock(.25));
+            stats.AddFirst(FirstFrame.Thread, Clock(.4));
+            stats.AddFirst(FirstFrame.Captures, Clock(2));
+            Check(stats.First() == "The first frame: reading the hole 0.75 ms, preparing the file 0.00 ms, starting its thread 0.40 ms, the captures 2.00 ms, the rest 0.35 ms.", "where the first frame's time went: " + stats.First());
+            Check(HoleStats.Practice(Clock(41.3), "Driving range") == "Practice run: 41 ms on entering Driving range.", "what a practice run cost: " + HoleStats.Practice(Clock(41.3), "Driving range"));
             var small = new HoleStats(1) { Players = 1, Things = 1 };
             Check(small.Line(35_400) == "Hole 1 recorded: 0:00, 35 KB, 0.00 ms a frame on average, 0.00 ms at worst, 1 player, 1 thing.", "a hole that hardly was: " + small.Line(35_400));
             Check(small.Details().Length > 0, "has details too");
@@ -376,6 +383,20 @@ namespace ReplayViewer.Dev
             });
         }
 
+        private static void InMemory()
+        {
+            var memory = new MemoryStream();
+            MatchFile file = null;
+            Logged(() =>
+            {
+                file = new MatchFile("", Coast(), null, () => memory);
+                OneHole(file, 1);
+                file.Finish(null);
+                file.Close();
+            });
+            Check(!file.Failed && file.Name == null && memory.ToArray().Length > ReplayLimits.FrontSize, "a match can be written to memory, with no file");
+        }
+
         private static void ReportFiles()
         {
             string folder = NewFolder(), reports = Path.Combine(folder, "reports");
@@ -387,6 +408,7 @@ namespace ReplayViewer.Dev
                 file.Report.Note("The scenery's random number is 0.");
                 file.Report.Note("The scenery's random number is 0.");
                 file.Report.Errors.Add("Broken", "at A.B ()");
+                file.Report.Say("Practice run: 41 ms on entering Driving range.");
                 file.Report.TurnedOff = () => new[] { "recording outfits" };
                 OneHole(file, 1);
                 Until(() => { file.Look(); return File.Exists(Path.Combine(reports, file.Name + ".txt")); });
@@ -396,6 +418,7 @@ namespace ReplayViewer.Dev
             });
             Check(writer.Flush(20000), "reports are written behind the game");
             string text = File.ReadAllText(Path.Combine(reports, file.Name + ".txt"));
+            Check(text.IndexOf("Practice run: 41 ms") is int practice && practice > 0 && practice < text.IndexOf("Hole 1 recorded") && text.Contains("The first frame: "), "the practice run comes before the hole, and the first frame's parts with it");
             Check(text.Contains("Hole 1 recorded") && text.Contains("Hole 2 recorded") && text.Contains("Poses 2") && text.Contains("1,000 frames"), "the report has every hole with its samples: " + text);
             Check(text.Contains("Turned off: recording outfits") && text.Contains("random number is 0") && text.Contains("1x Broken"), "what was turned off, what was noted and Unity's errors");
             Check(text.IndexOf("random number") == text.LastIndexOf("random number"), "a note is said once");
