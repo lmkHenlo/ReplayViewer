@@ -9,7 +9,8 @@ namespace ReplayViewer
     {
         private sealed class SeenBall
         {
-            internal GolfBall Ball;
+            /// <summary>As an object only: if its type were gone from the game, nothing at all could be recorded.</summary>
+            internal Component Ball;
             internal uint NetId;
             internal Transform Place;
             internal int Id, Owner;
@@ -47,7 +48,7 @@ namespace ReplayViewer
                 _to.SavePlace(ref seen.Gate, seen.Id, p, r);
                 if (!_to.PlayerTick)
                     continue;
-                _to.SaveStep(seen.Id, StepKind.Shown, ref seen.Shown, seen.Ball.IsHidden ? 0 : 1);
+                _to.SaveStep(seen.Id, StepKind.Shown, ref seen.Shown, ((GolfBall)seen.Ball).IsHidden ? 0 : 1);
                 if (seen.Owner == 0)
                     FindOwner(seen);
             }
@@ -86,7 +87,7 @@ namespace ReplayViewer
         /// <summary>A ball can reach a client before its player does. It is entered again once they are known.</summary>
         private void FindOwner(SeenBall seen)
         {
-            seen.Owner = OwnerOf(seen.Ball);
+            seen.Owner = OwnerOf((GolfBall)seen.Ball);
             if (seen.Owner != 0)
                 _to.Out.Entities.Add(new EntitySample { Id = seen.Id, Time = _to.Now, Kind = EntityKind.Ball, Here = true, Key = "Ball", Owner = seen.Owner });
         }

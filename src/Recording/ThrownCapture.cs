@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace ReplayViewer
 {
@@ -8,7 +9,8 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class ThrownCapture : ThingGroup
     {
-        private readonly HashSet<ThrownUsedItem> _known = new HashSet<ThrownUsedItem>();
+        /// <summary>As objects only: if their type were gone from the game, nothing at all could be recorded.</summary>
+        private readonly HashSet<Object> _known = new HashSet<Object>();
 
         internal ThrownCapture(Recorder to, RigShare share) : base(to, share, GameAccess.ThrownItems) { }
 
@@ -31,7 +33,13 @@ namespace ReplayViewer
             }
             foreach (ThrownUsedItem item in now)
                 if (item != null && _known.Add(item))
-                    Enter(item, EntityKind.Thrown, item.Type.ToString(), RigShape.Of(item.transform), Placed.EveryFrame);
+                    TryEnter(item);
+        }
+
+        protected override void Enter(Object source, uint number, SeenPlayer player)
+        {
+            var item = (ThrownUsedItem)source;
+            Add(source, EntityKind.Thrown, item.Type.ToString(), RigShape.Of(item.transform), Placed.EveryFrame);
         }
     }
 }

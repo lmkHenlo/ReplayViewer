@@ -24,10 +24,19 @@ namespace ReplayViewer
                 NetworkIdentity identity = one.Value;
                 if (identity.sceneId != 0 || identity.TryGetComponent(out PlayerInfo _) || identity.TryGetComponent(out GolfBall _))
                     continue;
-                Enter(identity, EntityKind.Spawned, ThingKey.Spawned(identity.name, identity.assetId), RigShape.Of(identity.transform), Placed.EveryFrame).NetId = one.Key;
+                TryEnter(identity, one.Key);
             }
         }
 
-        protected override bool IsGone(SeenThing thing) => base.IsGone(thing) || thing.NetId != 0 && !NetworkClient.spawned.ContainsKey(thing.NetId);
+        /// <param name="number">A spawned one's network number.</param>
+        protected override void Enter(Object source, uint number, SeenPlayer player)
+        {
+            if (source is NetworkIdentity identity)
+                Add(source, EntityKind.Spawned, ThingKey.Spawned(identity.name, identity.assetId), RigShape.Of(identity.transform), Placed.EveryFrame, number);
+            else
+                base.Enter(source, number, player);
+        }
+
+        protected override bool IsGone(SeenThing thing) => base.IsGone(thing) || thing.Number != 0 && !NetworkClient.spawned.ContainsKey(thing.Number);
     }
 }

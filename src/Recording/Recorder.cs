@@ -26,8 +26,9 @@ namespace ReplayViewer
         /// <summary>Their methods are compiled at the game's start: some are first used in the middle of a hole.</summary>
         private static readonly Type[] _usedLater =
         {
-            typeof(Recorder), typeof(RigShape), typeof(RigCapture), typeof(ShaderCapture), typeof(RigShare), typeof(Newcomers), typeof(DrawnPlace), typeof(ThingGroup),
-            typeof(LevelGroup), typeof(LevelShapes), typeof(ObjectCapture), typeof(ThrownCapture), typeof(IceCapture), typeof(HeldCapture), typeof(ExtrasCapture),
+            typeof(Recorder), typeof(RigShape), typeof(RigScripts), typeof(RigCapture), typeof(ShaderCapture), typeof(RigShare), typeof(Newcomers), typeof(DrawnPlace), typeof(ThingGroup),
+            typeof(LevelGroup), typeof(LevelShapes), typeof(ObjectCapture), typeof(ThrownCapture), typeof(PooledGroup), typeof(TakenThings), typeof(IceCapture),
+            typeof(HeldCapture), typeof(ExtrasCapture),
         };
 
         /// <summary>What the game has just announced, while that is dealt with.</summary>
@@ -70,6 +71,8 @@ namespace ReplayViewer
         /// <summary>The match being recorded, and earlier ones that are still being written.</summary>
         private MatchFile _match;
         private readonly List<MatchFile> _closing = new List<MatchFile>();
+        /// <summary>What was said to be left out of this match: the thing's name and the failure.</summary>
+        private readonly HashSet<(string, Type)> _saidLeftOut = new HashSet<(string, Type)>();
         /// <summary>What was noted before any match, for every match's report.</summary>
         private readonly List<string> _early = new List<string>();
         /// <summary>What the practice runs since the last match cost, for the next one's report.</summary>
@@ -351,8 +354,8 @@ namespace ReplayViewer
         private void Prepare()
         {
             long until = Stopwatch.GetTimestamp() + PrepareTime;
-            _objects.Prepare(until);
-            _hazards.Prepare(until);
+            if (_objects.Prepare(until))
+                _hazards.Prepare(until);
         }
 
         /// <param name="scene">The scene that was entered, or null at the game's start.</param>
@@ -512,6 +515,7 @@ namespace ReplayViewer
             _match.Finish(partial);
             _closing.Add(_match);
             _match = null;
+            _saidLeftOut.Clear();
         }
 
         /// <summary>Recording itself failed. What was saved so far is kept.</summary>
@@ -627,6 +631,30 @@ namespace ReplayViewer
                 _early.Add(text);
             else
                 _match.Report?.Note(text);
+        }
+
+        /// <summary>Says that one thing couldn't be recorded: once a match for each name and kind of failure.</summary>
+        internal void SayLeftOut(Object thing, Exception e)
+        {
+            // What fails in a practice run means nothing.
+            if (Practising)
+                return;
+            string name = NameOf(thing);
+            if (_saidLeftOut.Add((name, e.GetType())))
+                Note($"Couldn't record {("AEIOUaeiou".IndexOf(name[0]) < 0 ? "a" : "an")} {name} ({MessageTally.Causes(e)}). It is left out.");
+        }
+
+        private static string NameOf(Object thing)
+        {
+            try
+            {
+                string name = NodePath.Plain(thing.name);
+                return name == "" ? "thing without a name" : name;
+            }
+            catch (Exception)
+            {
+                return "thing that is gone";
+            }
         }
 
         /// <summary>Tells the replay's description of a person. The guid goes no further.</summary>

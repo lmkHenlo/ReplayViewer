@@ -53,6 +53,10 @@ namespace ReplayViewer
             ShowPlayers = "showing players", ShowOutfits = "showing outfits", ShowItems = "showing items in hand", ShowBalls = "showing balls",
             NearFade = "fading players near the camera";
 
+        /// <summary>The one script here that is a library's and not the game's own.</summary>
+        internal const string Trail = "Ara.AraTrail";
+        private const string TrailLibrary = "AraTrail";
+
         internal static readonly Need[] Needs =
         {
             new Need("CourseManager", "MatchState", Kind.Property, Matches),
@@ -114,33 +118,48 @@ namespace ReplayViewer
             new Need("BPredictedRigidbody", "GetFirstVisualsContainer", Kind.Method, Objects),
             new Need("BPredictedRigidbody", "IsApplyingVisualSmoothing", Kind.Property, Objects),
             new Need("BPredictedRigidbody", "visualsContainers", Kind.Field, Objects),
-            new Need("Shake", "shakeTarget", Kind.Field, Objects),
-            new Need("VfxDistanceScaler", "scaleTarget", Kind.Field, Objects),
-            new Need("LookAtCamera", null, Kind.Type, Objects),
-            new Need("ForceRotation", null, Kind.Type, Objects),
-            new Need("PoolableParticleSystem", null, Kind.Type, Objects),
-            new Need("BLevelOfDetailParticles", null, Kind.Type, Objects),
-            new Need("ThunderstormSpiritVfx", null, Kind.Type, Objects),
-            new Need("ThunderstormCloudVfx", null, Kind.Type, Objects),
+            new Need("GolfBall", null, Kind.Type, Objects),
 
             new Need("Brimstone.Level.EntitySpawnerBase", "SpawnInstance", Kind.Method, Hazards),
             new Need("IngameSceneBootstrap", "Awake", Kind.Method, Hazards),
             new Need("IngameSceneBootstrap", "Instance", Kind.Property, Hazards),
+            new Need("BPredictedRigidbody", "GetFirstVisualsContainer", Kind.Method, Hazards),
+            new Need("BPredictedRigidbody", "IsApplyingVisualSmoothing", Kind.Property, Hazards),
+            new Need("BPredictedRigidbody", "visualsContainers", Kind.Field, Hazards),
 
             new Need("ThrownUsedItem", "ActiveInstances", Kind.StaticField, ThrownItems),
             new Need("ThrownUsedItem", "Type", Kind.Property, ThrownItems),
+            new Need("BPredictedRigidbody", "GetFirstVisualsContainer", Kind.Method, ThrownItems),
+            new Need("BPredictedRigidbody", "IsApplyingVisualSmoothing", Kind.Property, ThrownItems),
+            new Need("BPredictedRigidbody", "visualsContainers", Kind.Field, ThrownItems),
 
             new Need("FreezeBombIceBlock", "Initialize", Kind.Method, Ice),
             new Need("FreezeBombIceBlock", "InformReturnedToPool", Kind.Method, Ice),
             new Need("FreezeBombIceBlock", "vfx", Kind.Field, Ice),
+            new Need("BPredictedRigidbody", "GetFirstVisualsContainer", Kind.Method, Ice),
+            new Need("BPredictedRigidbody", "IsApplyingVisualSmoothing", Kind.Property, Ice),
+            new Need("BPredictedRigidbody", "visualsContainers", Kind.Field, Ice),
 
             new Need("PlayerInfo", "RightHandEquipmentSwitcher", Kind.Property, HeldItems),
             new Need("PlayerInfo", "LeftHandEquipmentSwitcher", Kind.Property, HeldItems),
             new Need("EquipmentSwitcher", "CurrentEquipment", Kind.Property, HeldItems),
             new Need("Equipment", "Type", Kind.Property, HeldItems),
             new Need("Equipment", "HasCosmetics", Kind.Property, HeldItems),
+            new Need("BPredictedRigidbody", "visualsContainers", Kind.Field, HeldItems),
 
-            // The scripts of RigTables. One that is gone costs only what it changed.
+            new Need("BPredictedRigidbody", "visualsContainers", Kind.Field, Extras),
+
+            // The scripts of RigScripts and RigTables. One that is gone costs only what they say of it.
+            new Need("FreezeBombIceBlock", null, Kind.Type, Looks),
+            new Need("ThunderstormSpiritVfx", null, Kind.Type, Looks),
+            new Need("ThunderstormCloudVfx", null, Kind.Type, Looks),
+            new Need("PoolableParticleSystem", null, Kind.Type, Looks),
+            new Need("LookAtCamera", null, Kind.Type, Looks),
+            new Need("ForceRotation", null, Kind.Type, Looks),
+            new Need("BLevelOfDetailParticles", null, Kind.Type, Looks),
+            new Need(Trail, "emit", Kind.Field, Looks),
+            new Need("Shake", "shakeTarget", Kind.Field, Looks),
+            new Need("VfxDistanceScaler", "scaleTarget", Kind.Field, Looks),
             new Need("MineVfx", null, Kind.Type, Looks),
             new Need("ItemSpawnerFillingVisuals", null, Kind.Type, Looks),
             new Need("TrafficVehicle", null, Kind.Type, Looks),
@@ -260,17 +279,6 @@ namespace ReplayViewer
                 AccessTools.FieldRefAccess<StealthOverlayController, StealthFrameFeature>("stealthFrame");
         }
 
-        internal static class RigFields
-        {
-            /// <summary>What the game moves on its own to hide corrections of a networked thing's place.</summary>
-            internal static readonly AccessTools.FieldRef<BPredictedRigidbody, Transform[]> Containers =
-                AccessTools.FieldRefAccess<BPredictedRigidbody, Transform[]>("visualsContainers");
-            internal static readonly AccessTools.FieldRef<Shake, Transform> Shaken =
-                AccessTools.FieldRefAccess<Shake, Transform>("shakeTarget");
-            internal static readonly AccessTools.FieldRef<VfxDistanceScaler, Transform> Scaled =
-                AccessTools.FieldRefAccess<VfxDistanceScaler, Transform>("scaleTarget");
-        }
-
         internal static class IceFields
         {
             /// <summary>The part of an ice block that is drawn.</summary>
@@ -355,7 +363,13 @@ namespace ReplayViewer
         internal static Type TypeOf(string name)
         {
             if (!_types.TryGetValue(name, out Type type))
-                _types[name] = type = AccessTools.TypeByName(name);
+            {
+                // The game loads a library when it first needs something of it. Until then its types aren't found by their
+                // name alone, and would seem to be gone.
+                if (name == Trail)
+                    type = Type.GetType(name + ", " + TrailLibrary);
+                _types[name] = type ??= AccessTools.TypeByName(name);
+            }
             return type;
         }
 

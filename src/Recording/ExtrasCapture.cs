@@ -27,7 +27,7 @@ namespace ReplayViewer
                 player.HasExtras = true;
                 Transform extras = player.Place.Find(Part);
                 if (extras != null)
-                    Enter(extras, EntityKind.PlayerExtras, ThingKey.Extras, RigShape.Of(extras), Placed.WithPlayer, player);
+                    TryEnter(extras, player: player);
                 else if (!_told)
                 {
                     _told = true;
@@ -35,5 +35,8 @@ namespace ReplayViewer
                 }
             }
         }
+
+        protected override void Enter(Object source, uint number, SeenPlayer player) =>
+            Add(source, EntityKind.PlayerExtras, ThingKey.Extras, RigShape.Of((Transform)source), Placed.WithPlayer, player: player);
     }
 }

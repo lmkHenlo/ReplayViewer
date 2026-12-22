@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace ReplayViewer
@@ -30,21 +29,29 @@ namespace ReplayViewer
             }
         }
 
-        private static Equipment Held(SeenPlayer player, bool right) =>
+        private static Object Held(SeenPlayer player, bool right) =>
             (right ? player.Player.RightHandEquipmentSwitcher : player.Player.LeftHandEquipmentSwitcher).CurrentEquipment;
 
-        private void Meet(SeenPlayer player, bool right, ref Equipment last)
+        private void Meet(SeenPlayer player, bool right, ref Object last)
         {
-            Equipment now = Held(player, right);
+            Object now = Held(player, right);
             if (ReferenceEquals(now, last))
                 return;
             last = now;
+            if (now != null)
+                TryEnter(now, right ? 1u : 0, player);
+        }
+
+        /// <param name="number">1 for the right hand.</param>
+        protected override void Enter(Object source, uint number, SeenPlayer player)
+        {
+            var item = (Equipment)source;
             // What a club looks like is the outfit's.
-            if (now == null || now.HasCosmetics)
+            if (item.HasCosmetics)
                 return;
-            RigShape shape = RigShape.Of(now.transform);
+            RigShape shape = RigShape.Of(item.transform);
             if (!shape.IsPlain)
-                Enter(now, EntityKind.Held, ThingKey.Held(right, now.Type.ToString()), shape, Placed.WithPlayer, player);
+                Add(source, EntityKind.Held, ThingKey.Held(number == 1, item.Type.ToString()), shape, Placed.WithPlayer, player: player);
         }
     }
 }

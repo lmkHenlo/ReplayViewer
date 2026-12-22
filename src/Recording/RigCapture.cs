@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using Ara;
 using UnityEngine;
 
 namespace ReplayViewer
@@ -59,14 +61,14 @@ namespace ReplayViewer
 
         /// <param name="savesMaterials">Not for what a player wears or holds: their outfit and team say that.</param>
         /// <param name="watchesTree">
-        /// Looks at every visit whether parts came or went. Only for a thing that is in nothing else, as all of the tree it
-        /// is in is counted.
+        /// Looks at every visit whether parts came or went. Only for a thing at the top of its tree, as all of the tree is
+        /// counted.
         /// </param>
         internal RigCapture(int id, RigShape shape, bool savesMaterials = true, bool watchesTree = false)
         {
             _id = id;
             _savesMaterials = savesMaterials;
-            _watchesTree = watchesTree && shape.Root.parent == null;
+            _watchesTree = watchesTree;
             _shape = shape;
             _saved = new Saved[shape.Parts.Length];
             for (int i = 0; i < _saved.Length; i++)
@@ -77,8 +79,14 @@ namespace ReplayViewer
         {
             Saved saved = Saved.Standard;
             saved.Node = part.Node;
-            if (part.Rows != 0)
-                saved.Shaders = new ShaderCapture(part.Rows);
+            return Watching(saved, part);
+        }
+
+        /// <summary>Other scripts on a thing change other values.</summary>
+        private static Saved Watching(Saved saved, in RigPart part)
+        {
+            if ((saved.Shaders?.Rows ?? 0) != part.Rows)
+                saved.Shaders = part.Rows == 0 ? null : new ShaderCapture(part.Rows);
             return saved;
         }
 
@@ -147,7 +155,7 @@ namespace ReplayViewer
             bool live = part.IsSolid;
             if (part.Renderer != null)
             {
-                if (!(part.HidesByDistance && part.Renderer is ParticleSystemRenderer))
+                if (!(part.HidesByCamera && part.Renderer is ParticleSystemRenderer))
                     Step(part.Node, StepKind.Drawn, ref saved.Drawn, part.Renderer.enabled ? 1 : 0);
                 if (_savesMaterials)
                     SampleMaterials(part, ref saved);
@@ -164,7 +172,7 @@ namespace ReplayViewer
                 live |= SampleParticles(part, ref saved);
             if (part.Trail != null || part.PlainTrail != null)
             {
-                bool emits = part.Trail != null ? part.Trail.emit : part.PlainTrail.emitting;
+                bool emits = part.Trail != null ? Emits(part.Trail) : part.PlainTrail.emitting;
                 Step(part.Node, StepKind.Trail, ref saved.Trail, emits ? 1 : 0);
                 live |= emits;
             }
@@ -174,6 +182,10 @@ namespace ReplayViewer
                 saved.Live = _visit;
             return true;
         }
+
+        /// <summary>A method of its own: one that names a type that is gone can't run, and no part would be looked at.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool Emits(Component trail) => ((AraTrail)trail).emit;
 
         private bool Step(uint node, StepKind kind, ref int last, int value)
         {
@@ -204,16 +216,17 @@ namespace ReplayViewer
             _to.Steps.Add(new StepSample { Id = _id, Time = _time, Kind = StepKind.Material, Node = part.Node, Text = names });
         }
 
-        /// <summary>True while something of it can be seen.</summary>
+        /// <summary>True while something of it can be seen, by you or by someone who is there.</summary>
         private bool SampleParticles(in RigPart part, ref Saved saved)
         {
             ParticleSystem system = part.Particles;
             bool playing = system.isPlaying, emitting = system.isEmitting;
             // Most systems do nothing most of the time, and the rest needn't be asked then.
-            if ((emitting || saved.Particles.Emitting)
-                && saved.Particles.Visit(emitting, playing, !emitting && system.isPaused, !emitting || system.main.loop, emitting ? system.time : 0))
+            bool paused = !playing && !emitting && (saved.Particles.Emitting || saved.Particles.AwaitsStart) && system.isPaused;
+            if ((emitting || paused || saved.Particles.Emitting)
+                && saved.Particles.Visit(emitting, playing, paused, !emitting || system.main.loop, emitting ? system.time : 0))
                 _to.Steps.Add(new StepSample { Id = _id, Time = _time, Kind = StepKind.Particles, Node = part.Node, Value = saved.Particles.Value });
-            return playing;
+            return playing || saved.Particles.Emitting;
         }
 
         private void SampleLine(in RigPart part, ref Saved saved)
@@ -295,7 +308,11 @@ namespace ReplayViewer
             // They are nearly all where they were.
             int from = 0;
             for (int i = 0; i < _saved.Length; i++)
-                _saved[i] = Take(before, _shape.Parts[i].Node, ref from) ?? Returned(_shape.Parts[i].Node) ?? New(_shape.Parts[i]);
+            {
+                ref RigPart part = ref _shape.Parts[i];
+                Saved? known = Take(before, part.Node, ref from) ?? Returned(part.Node);
+                _saved[i] = known == null ? New(part) : Watching(known.Value, part);
+            }
             foreach (Saved gone in before)
                 if (gone.Node != Taken)
                     Leave(gone);
@@ -337,7 +354,7 @@ namespace ReplayViewer
             Finish(gone.Layers, _to);
             gone.Particles.SwitchOff();
             Step(gone.Node, StepKind.Shown, ref gone.Shown, 0);
-            // Another copy of it has other materials and maybe other scripts.
+            // Another copy of it has other materials.
             gone.Materials = null;
             (_gone ??= new List<Saved>()).Add(gone);
         }

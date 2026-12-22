@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
 
 namespace ReplayViewer
 {
@@ -13,10 +14,14 @@ namespace ReplayViewer
     internal sealed class LevelShapes
     {
         private readonly Func<Scene, List<(string Key, GameObject Thing)>> _collect;
-        private IngameSceneBootstrap _scene;
+        /// <summary>As an object only: if its type were gone from the game, nothing at all could be recorded.</summary>
+        private Object _scene;
         private List<(string Key, GameObject Thing)> _things;
 
-        /// <summary>In the order of the things, as far as they are ready. Null for one that was destroyed before its turn.</summary>
+        /// <summary>
+        /// In the order of the things, as far as they are ready. Null for one that was destroyed before its turn, or whose
+        /// shape can't be made: that is told about when it is entered.
+        /// </summary>
         internal readonly List<RigShape> Shapes = new List<RigShape>();
 
         internal LevelShapes(Func<Scene, List<(string Key, GameObject Thing)>> collect) => _collect = collect;
@@ -25,24 +30,44 @@ namespace ReplayViewer
 
         internal GameObject ThingOf(int i) => _things[i].Thing;
 
-        /// <summary>Makes at least one, and goes on until all are ready or it is this late, by the <see cref="Stopwatch"/>.</summary>
-        internal void Prepare(long until)
+        /// <summary>Looks for the things of the scene that is there now. False when that was done before.</summary>
+        internal bool Find()
         {
             IngameSceneBootstrap scene = IngameSceneBootstrap.Instance;
-            if (!ReferenceEquals(scene, _scene) || _things == null)
+            if (_things != null && ReferenceEquals(scene, _scene))
+                return false;
+            LetGo();
+            if (scene != null)
             {
-                LetGo();
-                if (scene == null)
-                    return;
                 _scene = scene;
                 _things = _collect(scene.gameObject.scene);
             }
-            while (Shapes.Count < _things.Count)
+            return true;
+        }
+
+        /// <summary>Makes at least one shape, and goes on until all are ready or it is this late, by the <see cref="Stopwatch"/>.</summary>
+        internal void Make(long until)
+        {
+            while (Shapes.Count < (_things?.Count ?? 0))
             {
-                GameObject thing = _things[Shapes.Count].Thing;
-                Shapes.Add(thing == null ? null : RigShape.Of(thing.transform));
+                Shapes.Add(ShapeOf(_things[Shapes.Count].Thing));
                 if (Stopwatch.GetTimestamp() >= until)
                     return;
+            }
+        }
+
+        private static RigShape ShapeOf(GameObject thing)
+        {
+            if (thing == null)
+                return null;
+            try
+            {
+                return RigShape.Of(thing.transform);
+            }
+            catch (Exception)
+            {
+                // It fails again when it is entered.
+                return null;
             }
         }
 
