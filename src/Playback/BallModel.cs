@@ -44,7 +44,10 @@ namespace ReplayViewer
             if (_drawn == null || !_drawn.enabled || !_drawn.gameObject.activeInHierarchy)
                 _drawn = FirstDrawn();
             if (_drawn == null)
+            {
+                report.NotDrawn();
                 return;
+            }
             _track.Pose.At(time, out Vector3 place, out _, out _, out _);
             report.Place(Vector3.Distance(_drawn.bounds.center, place), true);
         }

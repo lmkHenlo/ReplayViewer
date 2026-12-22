@@ -30,6 +30,7 @@ namespace ReplayViewer
         private readonly List<WatchedHole> _holes = new List<WatchedHole>();
         private readonly List<string> _off = new List<string>();
         private float _worstPlayer, _worstBall;
+        private int _notDrawn;
         private int _frames;
         private double _seconds;
         private Cost _before, _after, _rest;
@@ -73,6 +74,9 @@ namespace ReplayViewer
                 _off.Add(what);
         }
 
+        /// <summary>A ball that should be seen has nothing to draw it with, in one frame.</summary>
+        internal void NotDrawn() => _notDrawn++;
+
         /// <summary>How far, in metres, a player or a ball is from where they were recorded.</summary>
         internal void Place(float off, bool ball)
         {
@@ -103,7 +107,7 @@ namespace ReplayViewer
                     .Append(Text($". Unpacking {hole.Unpacking:F0} ms, scene {hole.Scene:F0} ms, bodies {hole.Bodies:F0} ms, outfits {hole.Outfits:F0} ms. "))
                     .Append(Text($"Outfit parts and ball skins: {hole.Parts.Asked}, {hole.Parts.Failed} failed, {hole.Parts.Late} late.\n"));
             text.Append("\nAnimations: ").Append(string.Join("\n  ", Animations.Lines()));
-            text.Append(Text($"\nPlaces: players at most {_worstPlayer:F4} m from where they were recorded, balls {_worstBall:F4} m.\n"));
+            text.Append(Text($"\nPlaces: players at most {_worstPlayer:F4} m from where they were recorded, balls {_worstBall:F4} m; {_notDrawn} times a ball wasn't drawn.\n"));
             text.Append(Costs()).Append('\n');
             MatchReport.List(text, "Turned off", _off);
             MatchReport.List(text, "Unity errors", Errors.Lines());

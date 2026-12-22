@@ -106,6 +106,7 @@ namespace ReplayViewer.Dev
             report.Place(.001f, false);
             report.Place(.5f, false);
             report.Place(.25f, true);
+            report.NotDrawn();
             long ms = System.Diagnostics.Stopwatch.Frequency / 1000;
             report.Frame(1 * ms, 2 * ms, 0, .010);
             report.Frame(3 * ms, 2 * ms, 1 * ms, .020);
@@ -118,7 +119,7 @@ namespace ReplayViewer.Dev
                      {
                          "Hole 3, Twin Beach: 16 players, 1 ball. Unpacking 120 ms, scene 480 ms, bodies 300 ms, outfits 900 ms. Outfit parts and ball skins: 2, 1 failed, 2 late.",
                          "Animations: Nothing was compared.",
-                         "Places: players at most 0.5000 m from where they were recorded, balls 0.2500 m.",
+                         "Places: players at most 0.5000 m from where they were recorded, balls 0.2500 m; 1 times a ball wasn't drawn.",
                          "2 frames while it played, 15.0 ms each on average (67 a second).",
                          "before the animations 2.00 ms on average, 3.00 ms at worst; after them 2.00 ms, 2.00 ms; the rest 0.50 ms, 1.00 ms.",
                          "Turned off:\n  showing player 3 (Exception: #)\n",
