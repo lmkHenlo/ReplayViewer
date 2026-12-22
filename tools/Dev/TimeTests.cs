@@ -150,10 +150,10 @@ namespace ReplayViewer.Dev
             Check(new LineTrack().At(5, points) == 0 && points.Count == 0, "a line without points clears the list");
 
             var steps = new StepTrack();
-            Check(steps.At(5) == 0 && steps.TextAt(5) == null, "an empty step is 0 with no text");
+            Check(steps.At(5) == 0 && steps.TextAt(5) == "", "an empty step is 0 with no text");
             steps.Add(100, new StepSample { Value = 3, Text = "three" }, new MemoryBudget());
             steps.Add(5000, new StepSample { Value = 8, Text = "" }, new MemoryBudget());
-            Check(steps.At(99) == 0 && steps.TextAt(99) == null, "a step is 0 with no text before its first sample");
+            Check(steps.At(99) == 0 && steps.TextAt(99) == "", "a step is 0 with no text before its first sample");
             Check(steps.At(100) == 3 && steps.At(4999) == 3 && steps.TextAt(4999) == "three" && steps.At(5000) == 8 && steps.TextAt(9000) == "", "and changes at once");
 
             var calls = new CallTrack();
@@ -590,7 +590,7 @@ namespace ReplayViewer.Dev
                 foreach (NumberTrack track in e.Numbers)
                     all.Add(track.At(time));
                 foreach (StepTrack track in e.Steps)
-                    all.Add(track.At(time) + (track.TextAt(time)?.Length ?? -1));
+                    all.Add(track.At(time) + track.TextAt(time).Length);
                 foreach (NodeTrack track in e.Nodes)
                 {
                     track.At(time, out NodePose pose);

@@ -20,11 +20,17 @@ namespace ReplayViewer
         internal int SpineShown = SeenPlayer.Nothing;
         internal ulong Spine;
         internal int SizeX = SeenPlayer.Nothing, SizeY, SizeZ;
+        /// <summary>The set of animations that was looked at last, and the name that was saved last: null when none was.</summary>
+        internal RuntimeAnimatorController Set;
+        internal string SetName;
 
         internal SeenAnimation() => Array.Fill(Numbers, SeenPlayer.Nothing);
     }
 
-    /// <summary>Records how the players' bodies move: their animator's states and numbers, the straightened spine and their size.</summary>
+    /// <summary>
+    /// Records how the players' bodies move: which set of animations they use, their animator's states and numbers, the
+    /// straightened spine and their size.
+    /// </summary>
     internal sealed class AnimationCapture
     {
         /// <summary>The whole body, and the upper body over it.</summary>
@@ -54,11 +60,25 @@ namespace ReplayViewer
                 // Asking one that doesn't run only makes Unity complain.
                 if (animator == null || !animator.isInitialized)
                     continue;
+                SaveSet(seen.Id, last, animator.runtimeAnimatorController);
                 _slots ??= FindSlots(animator);
                 for (int i = 0; i < Layers && i < animator.layerCount; i++)
                     SaveLayer(seen.Id, i, ref last.Layers[i], animator);
                 SaveNumbers(seen.Id, last.Numbers, animator);
             }
+        }
+
+        /// <summary>
+        /// The game swaps the whole set with what a player holds or suffers from. The states keep their hashes, so without
+        /// this someone with a gun would swing a club. A name is a new text each time it is asked for, so that only happens
+        /// for another set.
+        /// </summary>
+        private void SaveSet(int id, SeenAnimation last, RuntimeAnimatorController set)
+        {
+            if (last.SetName != null && ReferenceEquals(set, last.Set))
+                return;
+            last.Set = set;
+            _to.SaveStep(id, StepKind.Animations, ref last.SetName, set == null ? "" : set.name);
         }
 
         private void SaveLayer(int id, int layer, ref SeenAnimation.Layer last, Animator animator)

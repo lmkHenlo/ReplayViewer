@@ -16,7 +16,8 @@ namespace ReplayViewer
     [Flags]
     internal enum Look { Visible = 1, SmokeHidden = 2, Blinded = 4, KnockedOut = 8, SpringBoots = 16, AimingSwing = 32, AimingItem = 64 }
 
-    internal enum StepKind : byte { Shown = 1, Drawn, Material, Particles, Trail, RightHand, LeftHand, Look, Team, Strokes, Score, Result }
+    /// <summary>Animations: which set of them a body uses, by its name, in the text.</summary>
+    internal enum StepKind : byte { Shown = 1, Drawn, Material, Particles, Trail, RightHand, LeftHand, Look, Team, Strokes, Score, Result, Animations }
 
     internal enum EventKind : byte
     {

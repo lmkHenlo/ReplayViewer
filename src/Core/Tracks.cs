@@ -140,11 +140,11 @@ namespace ReplayViewer
             return i < 0 ? 0 : Values[i].Value;
         }
 
-        /// <summary>Null before the first sample.</summary>
+        /// <summary>Empty before the first sample.</summary>
         internal string TextAt(int time)
         {
             int i = Find(time);
-            return i < 0 ? null : Values[i].Text;
+            return i < 0 ? "" : Values[i].Text;
         }
     }
 
