@@ -101,7 +101,7 @@ namespace ReplayViewer.Dev
                 d.Poses.Add(new PoseSample { Id = 1, Time = Ticks.From(4), R = Quaternion.identity, Mark = Mark.Jump });
                 d.Looks(1, 0, Look.Visible | Look.SmokeHidden);
             });
-            Check(LookAt(rider, 1.99).Shown && !LookAt(rider, 2).Shown && !LookAt(rider, 3.99).Shown && LookAt(rider, 4).Shown, "someone who is carried isn't shown until they are off");
+            Check(LookAt(rider, 1.99).Shown && LookAt(rider, 2).Shown && LookAt(rider, 3.99).Faint && LookAt(rider, 4).Shown, "someone who is carried looks as they did, wherever that is");
         }
 
         private static void WhatShowsOnThem()

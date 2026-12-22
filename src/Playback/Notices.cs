@@ -10,6 +10,7 @@ namespace ReplayViewer
         internal static NoticeBoard Board;
         /// <summary>How much of the screen's bottom something else takes, in pixels. The lines go above it.</summary>
         internal static float Below;
+        private static NoticeLog _said = new NoticeLog();
 
         /// <summary>Shows a line and logs it.</summary>
         internal static void Say(string line)
@@ -17,6 +18,16 @@ namespace ReplayViewer
             Plugin.Log?.LogInfo(line);
             Show(line);
         }
+
+        /// <summary>Shows and logs a line, but only the first with its key since a replay was opened.</summary>
+        internal static void SayOnce(string key, string line)
+        {
+            if (_said.First(key))
+                Say(line);
+        }
+
+        /// <summary>What was said once may be said again.</summary>
+        internal static void NewReplay() => _said = new NoticeLog();
 
         /// <summary>Shows a line that is in the log already.</summary>
         internal static void Show(string line)

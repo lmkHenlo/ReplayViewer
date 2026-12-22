@@ -74,12 +74,11 @@ namespace ReplayViewer
             if (_out)
                 return;
             PlayerLook look = PlayerLook.At(_track, time);
-            bool on = look.Shown && !(_me && firstPerson);
+            bool on = _kit.Hole.PlaceOf(_track, time, out Vector3 place, out Quaternion turn) && look.Shown && !(_me && firstPerson);
             if (on != _on)
                 Switch(on);
             if (!on)
                 return;
-            _track.Pose.At(time, out Vector3 place, out Quaternion turn, out _, out _);
             _root.SetPositionAndRotation(place, turn);
             _animation.Show(time, look.Animations);
             // Something new hangs on the body: at first all of it.
@@ -123,7 +122,7 @@ namespace ReplayViewer
             if (!_on)
                 return;
             _animation.Check(report.Animations);
-            _track.Pose.At(time, out Vector3 place, out _, out _, out _);
+            _kit.Hole.PlaceOf(_track, time, out Vector3 place, out _);
             report.Place(Vector3.Distance((_bones != null ? _bones : _root).position, place), false);
         }
 
@@ -179,7 +178,7 @@ namespace ReplayViewer
             // It wakes up when it is switched on, and has to know its team by then.
             if (GameAccess.Works(GameAccess.ShowOutfits))
                 MakeClothes(player);
-            _track.Pose.At(int.MinValue, out Vector3 place, out Quaternion turn, out _, out _);
+            _kit.Hole.PlaceOf(_track, int.MinValue, out Vector3 place, out Quaternion turn);
             _root.SetPositionAndRotation(place, turn);
             _body.SetActive(true);
             _on = true;

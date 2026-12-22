@@ -71,9 +71,6 @@ namespace ReplayViewer
             r = still ? from.R : Rotation.Slerp(from.R, Values[i + 1].R, fraction);
         }
 
-        /// <summary>What it is on at a time, or 0. For a path that isn't empty.</summary>
-        internal int CarrierAt(int time) => Values[Math.Max(Find(time), 0)].Carrier;
-
         protected override Vector3 Place(int i) => Values[i].P;
 
         protected override Mark MarkOf(int i) => Values[i].Mark;

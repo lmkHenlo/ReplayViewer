@@ -18,11 +18,10 @@ namespace ReplayViewer
         {
             var look = new PlayerLook { Animations = "" };
             StepTrack looks = player.Step(StepKind.Look, 0);
-            if (!player.Here(time) || !HasPlace(player) || looks == null || looks.Find(time) < 0)
+            if (!player.Here(time) || !player.HasPlace || looks == null || looks.Find(time) < 0)
                 return look;
             var now = (Look)looks.At(time);
-            // What carries them isn't shown yet, and their place says nothing without it.
-            if ((now & (Look.Visible | Look.SmokeHidden)) == 0 || player.Pose.CarrierAt(time) != 0)
+            if ((now & (Look.Visible | Look.SmokeHidden)) == 0)
                 return look;
             look.Shown = true;
             look.Faint = (now & Look.SmokeHidden) != 0;
@@ -37,9 +36,6 @@ namespace ReplayViewer
 
         /// <summary>Whether a ball shows at a moment.</summary>
         internal static bool OfBall(EntityTrack ball, int time) =>
-            ball.Here(time) && HasPlace(ball) && ball.Step(StepKind.Shown, 0)?.At(time) == 1;
-
-        /// <summary>Someone who joined to watch was in the match without a body.</summary>
-        internal static bool HasPlace(EntityTrack thing) => thing.Pose != null && thing.Pose.Count > 0;
+            ball.Here(time) && ball.HasPlace && ball.Step(StepKind.Shown, 0)?.At(time) == 1;
     }
 }

@@ -5,6 +5,7 @@ namespace ReplayViewer
     /// <summary>What the doubles of a hole share.</summary>
     internal sealed class CastKit
     {
+        internal readonly HoleTimeline Hole;
         internal readonly ModelShop Models = new ModelShop();
         internal readonly PartLoads Loads;
         internal readonly Gaps Gaps;
@@ -15,9 +16,10 @@ namespace ReplayViewer
         /// <summary>Known from the first body on.</summary>
         internal AnimationSets Sets;
 
-        internal CastKit(bool teams, PartLoads loads, Gaps gaps)
+        internal CastKit(HoleTimeline hole, PartLoads loads, Gaps gaps)
         {
-            _teams = teams;
+            Hole = hole;
+            _teams = hole.Info.Mode == HoleInfo.Teams;
             Loads = loads;
             Gaps = gaps;
             Fade = NearFade.Find(gaps);

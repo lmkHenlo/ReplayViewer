@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using UnityEngine;
 
 namespace ReplayViewer
 {
@@ -14,6 +15,11 @@ namespace ReplayViewer
         // What things take in memory beside their samples: the object, its arrays' headers, its place in the lists and
         // in the dictionary. An event counts for what putting many in order takes.
         private const int EntityBytes = 700, TrackBytes = 240, TextBytes = 100, EventBytes = 200;
+        /// <summary>
+        /// How many things can carry each other: ice is on a player who rides a cart. A file can hold ones that go round in
+        /// circles.
+        /// </summary>
+        private const int MostCarriers = 4;
 
         private readonly HoleTracks _tracks = new HoleTracks();
         private readonly List<EntityTrack> _entities = new List<EntityTrack>();
@@ -52,6 +58,43 @@ namespace ReplayViewer
 
         /// <summary>Null for an id that never appeared.</summary>
         internal EntityTrack Entity(int id) => _tracks.Entities.TryGetValue(new TrackKey(id), out EntityTrack entity) ? entity : null;
+
+        /// <summary>
+        /// The time to ask where a carrier is: this one while it is there, else the last moment it was, or its first when it
+        /// hasn't come yet. What it carried stays there then.
+        /// </summary>
+        internal int CarrierTime(int carrier, int time)
+        {
+            HereTrack here = Entity(carrier)?.Presence;
+            if (here == null)
+                return time;
+            int at = here.Find(time);
+            return at < 0 ? here.Times[0] : here.Values[at] ? time : here.Times[at];
+        }
+
+        /// <summary>
+        /// Where something is in the world, whatever carries it. False when that can't be told: it has no place, or what
+        /// carries it is unknown or has none. It asks only the tracks, so it doesn't matter who is shown or moved first.
+        /// </summary>
+        internal bool PlaceOf(EntityTrack thing, int time, out Vector3 p, out Quaternion r)
+        {
+            p = Vector3.zero;
+            r = Quaternion.identity;
+            if (!thing.HasPlace)
+                return false;
+            thing.Pose.At(time, out p, out r, out int carrier, out _);
+            for (int carriers = 0; carrier != 0; carriers++)
+            {
+                EntityTrack on = Entity(carrier);
+                if (carriers == MostCarriers || on == null || !on.HasPlace)
+                    return false;
+                time = CarrierTime(carrier, time);
+                on.Pose.At(time, out Vector3 place, out Quaternion turn, out carrier, out _);
+                p = place + turn * p;
+                r = turn * r;
+            }
+            return true;
+        }
 
         /// <summary>
         /// Puts a hole together from its first state and its segments, in order. Any segment may be missing: the opening

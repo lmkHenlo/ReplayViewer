@@ -6,6 +6,7 @@ namespace ReplayViewer
     /// <summary>One of the golf balls of a hole. Its owner's skin is put on by <see cref="StandIn.DressBall"/>.</summary>
     internal sealed class BallModel
     {
+        private readonly HoleTimeline _hole;
         private readonly EntityTrack _track;
         private readonly Transform _root;
         private bool _on = true, _out;
@@ -14,12 +15,14 @@ namespace ReplayViewer
         private static readonly List<Renderer> Found = new List<Renderer>();
 
         /// <param name="model">Switched off. It is switched on once in any case: what never woke up doesn't clean up when it is destroyed.</param>
-        internal BallModel(EntityTrack track, GameObject model)
+        internal BallModel(HoleTimeline hole, EntityTrack track, GameObject model)
         {
+            _hole = hole;
             _track = track;
             Body = model;
             _root = model.transform;
-            Place(int.MinValue);
+            _hole.PlaceOf(track, int.MinValue, out Vector3 place, out Quaternion turn);
+            _root.SetPositionAndRotation(place, turn);
             model.SetActive(true);
         }
 
@@ -29,11 +32,11 @@ namespace ReplayViewer
         {
             if (_out)
                 return;
-            bool on = PlayerLook.OfBall(_track, time);
+            bool on = _hole.PlaceOf(_track, time, out Vector3 place, out Quaternion turn) && PlayerLook.OfBall(_track, time);
             if (on != _on)
                 Body.SetActive(_on = on);
             if (on)
-                Place(time);
+                _root.SetPositionAndRotation(place, turn);
         }
 
         /// <summary>For the check report.</summary>
@@ -48,7 +51,7 @@ namespace ReplayViewer
                 report.NotDrawn();
                 return;
             }
-            _track.Pose.At(time, out Vector3 place, out _, out _, out _);
+            _hole.PlaceOf(_track, time, out Vector3 place, out _);
             report.Place(Vector3.Distance(_drawn.bounds.center, place), true);
         }
 
@@ -75,12 +78,6 @@ namespace ReplayViewer
                 if (part.enabled)
                     return part;
             return null;
-        }
-
-        private void Place(int time)
-        {
-            _track.Pose.At(time, out Vector3 place, out Quaternion turn, out _, out _);
-            _root.SetPositionAndRotation(place, turn);
         }
     }
 }

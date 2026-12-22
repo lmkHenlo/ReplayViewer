@@ -45,7 +45,7 @@ namespace ReplayViewer
             _watched = watched;
             if (watched != null)
                 watched.Parts = _loads;
-            _kit = new CastKit(hole.Info.Mode == HoleInfo.Teams, _loads, new Gaps(reporter?.Report));
+            _kit = new CastKit(hole, _loads, new Gaps(reporter?.Report));
         }
 
         /// <summary>Whether everyone is there who can be.</summary>
@@ -162,7 +162,7 @@ namespace ReplayViewer
             var wanted = new List<EntityTrack>();
             foreach (EntityTrack track in _hole.Entities)
             {
-                if (track.Kind != kind || !PlayerLook.HasPlace(track))
+                if (track.Kind != kind || !track.HasPlace)
                     continue;
                 if (wanted.Count == most)
                 {
@@ -199,7 +199,7 @@ namespace ReplayViewer
                 Notices.Show(NoBall);
                 return;
             }
-            var ball = new BallModel(track, model);
+            var ball = new BallModel(_hole, track, model);
             _balls.Add(ball);
             if (_players.TryGetValue(track.Owner, out StandIn owner))
                 owner.DressBall(model);
