@@ -129,7 +129,7 @@ namespace ReplayViewer
             _isDone = false;
             _time = time;
             RigTracks.Part[] parts = _thing.Parts;
-                        _on = Standard.Step(StepKind.Shown, parts.Length > 0 && parts[0].At == 0 ? parts[0].Shown : null, time) != 0;
+            _on = Standard.Step(StepKind.Shown, parts.Length > 0 && parts[0].At == 0 ? parts[0].Shown : null, time) != 0;
             if (Body.activeSelf != _on)
             {
                 Body.SetActive(_on);
