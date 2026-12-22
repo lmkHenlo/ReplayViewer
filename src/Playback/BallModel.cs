@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ReplayViewer
@@ -8,6 +9,9 @@ namespace ReplayViewer
         private readonly EntityTrack _track;
         private readonly Transform _root;
         private bool _on = true, _out;
+        /// <summary>For the check report: what shows of it. A skin brings a model of its own.</summary>
+        private Renderer _drawn;
+        private static readonly List<Renderer> Found = new List<Renderer>();
 
         /// <param name="model">Switched off. It is switched on once in any case: what never woke up doesn't clean up when it is destroyed.</param>
         internal BallModel(EntityTrack track, GameObject model)
@@ -37,8 +41,12 @@ namespace ReplayViewer
         {
             if (!_on)
                 return;
+            if (_drawn == null || !_drawn.enabled || !_drawn.gameObject.activeInHierarchy)
+                _drawn = FirstDrawn();
+            if (_drawn == null)
+                return;
             _track.Pose.At(time, out Vector3 place, out _, out _, out _);
-            report.Place(Vector3.Distance(_root.position, place), true);
+            report.Place(Vector3.Distance(_drawn.bounds.center, place), true);
         }
 
         /// <summary>It isn't shown any more, whatever was recorded.</summary>
@@ -55,6 +63,15 @@ namespace ReplayViewer
             _on = false;
             if (Body != null)
                 Object.Destroy(Body);
+        }
+
+        private Renderer FirstDrawn()
+        {
+            Body.GetComponentsInChildren(false, Found);
+            foreach (Renderer part in Found)
+                if (part.enabled)
+                    return part;
+            return null;
         }
 
         private void Place(int time)

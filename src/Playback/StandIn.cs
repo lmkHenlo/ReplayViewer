@@ -124,7 +124,7 @@ namespace ReplayViewer
                 return;
             _animation.Check(report.Animations);
             _track.Pose.At(time, out Vector3 place, out _, out _, out _);
-            report.Place(Vector3.Distance(_root.position, place), false);
+            report.Place(Vector3.Distance((_bones != null ? _bones : _root).position, place), false);
         }
 
         /// <summary>It isn't shown any more, whatever was recorded.</summary>
@@ -149,8 +149,8 @@ namespace ReplayViewer
             {
                 try
                 {
-                    if (_hands != null)
-                        LetGoOfHands();
+                    if (_body != null)
+                        LetGoOfSwitchers();
                 }
                 finally
                 {
@@ -158,6 +158,16 @@ namespace ReplayViewer
                         Object.Destroy(_body);
                 }
             }
+        }
+
+        /// <summary>
+        /// Each hand of a body listens for a change of game mode from the moment it wakes, whether or not anything is ever
+        /// put in it, and destroys the outfit's club when it is told that it goes.
+        /// </summary>
+        private void LetGoOfSwitchers()
+        {
+            foreach (EquipmentSwitcher hand in _body.GetComponentsInChildren<EquipmentSwitcher>(true))
+                new GuardedStep("letting go of a hand", hand.OnWillBeDestroyed).Run();
         }
 
         private void Build(PlayerRecord player)
@@ -217,7 +227,5 @@ namespace ReplayViewer
         private void MakeHands(PlayerRecord player) => _hands = HeldItems.For(_body, player, _kit);
 
         private bool Hold(in PlayerLook look) => _hands.Show(look.Right, look.Left);
-
-        private void LetGoOfHands() => _hands.LetGo();
     }
 }

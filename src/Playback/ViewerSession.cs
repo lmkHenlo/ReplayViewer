@@ -65,6 +65,8 @@ namespace ReplayViewer
         /// <summary>What to tell the player once the menu is back.</summary>
         private string _message;
         private bool _leftMenu, _leaving, _invited, _hasShown;
+        /// <summary>Finishing a frame of the hole has failed, and the replay is closing for it.</summary>
+        private bool _cantFinish;
         /// <summary>The report's part about the hole that was loaded last. Null when reports are off.</summary>
         private WatchedHole _watched;
 
@@ -206,9 +208,13 @@ namespace ReplayViewer
             _all = Now() - from;
         }
 
+        /// <summary>
+        /// For as long as a hole is up, whatever happens next: it stays on screen while the loading screen comes in, and its
+        /// animators go on moving what is put right here.
+        /// </summary>
         private void LateUpdate()
         {
-            if (_flow.State != State.Showing)
+            if (Hole == null || _cantFinish)
                 return;
             long from = Now();
             try
@@ -219,7 +225,12 @@ namespace ReplayViewer
             }
             catch (Exception e)
             {
-                Fail(e);
+                _cantFinish = true;
+                // Closing goes on as it is.
+                if (_leaving)
+                    Plugin.Log.LogError($"Failed while closing {_name} ({MessageTally.Causes(e)}).\n{e.StackTrace}");
+                else
+                    Fail(e);
             }
             _all += Now() - from;
             if (_played && Reporter is object)
@@ -404,18 +415,12 @@ namespace ReplayViewer
                     missed &= goingBack;
                     goingBack = false;
                     yield return MakeCast(up);
-                    time = _flow.Stale ? 0 : _flow.Wanted.Value.Time;
-                    _flow.Loaded();
+                    time = Arrive();
                     continue;
                 }
                 long from = Now();
                 Task<HoleTimeline> unpacking = null;
-                while (!_flow.Stale && (unpacking == null || !unpacking.IsCompleted))
-                    // One that isn't wanted any more can still be unpacking.
-                    if (unpacking == null && !_replay.Busy)
-                        unpacking = _replay.Unpack(wanted);
-                    else
-                        yield return null;
+                yield return Unpack(wanted, started => unpacking = started);
                 double unpacked = WatchReport.Milliseconds(Now() - from);
                 yield return Until(() => _flow.Stale || !LoadingScreen.IsFadingScreenIn, LongestFade);
                 if (_flow.Stale)
@@ -427,23 +432,12 @@ namespace ReplayViewer
                 HoleTimeline hole;
                 try
                 {
-                    hole = unpacking.GetAwaiter().GetResult();
-                    if (GameHoles.Find(hole.Info.Guid) == null)
-                        throw new ReplayFormatException(NoSuchHole);
+                    hole = Unpacked(unpacking);
                 }
                 catch (ReplayFormatException e)
                 {
                     missed = true;
-                    _playable[wanted] = false;
-                    // With no hole to go back to, the next one is tried, unless another has been asked for.
-                    int? next = _hasShown || _flow.Stale ? null : HoleOrder.Next(wanted, false, _playable);
-                    if (next != null)
-                        _flow.GoTo(next.Value, 0);
-                    _flow.Missed();
-                    if (_flow.State == State.Closing)
-                        _message ??= Why(e);
-                    else
-                        Notices.Show(Why(e));
+                    Miss(wanted, e);
                     if (_flow.State == State.Showing && _castCutShort)
                     {
                         goingBack = true;
@@ -458,23 +452,11 @@ namespace ReplayViewer
                     continue;
                 }
 
-                LetGo();
-                _leftMenu = true;
                 missed = false;
-                _watched = Reporter?.Report.Begin(hole.Info);
-                from = Now();
-                yield return _stage.Load(hole.Info);
-                if (_watched != null)
-                {
-                    _watched.Unpacking = unpacked;
-                    _watched.Scene = WatchReport.Milliseconds(Now() - from);
-                }
+                yield return PutUp(hole, unpacked);
                 up = hole;
                 number = wanted;
-                yield return MakeCast(hole);
-                // The time that is wanted now can be one in another hole.
-                time = _flow.Stale ? 0 : _flow.Wanted.Value.Time;
-                _flow.Loaded();
+                time = Arrive();
             }
             if (_flow.State != State.Showing)
                 yield break;
@@ -483,6 +465,69 @@ namespace ReplayViewer
             if (missed)
                 Clock.Playing = false;
             LoadingScreen.Hide();
+        }
+
+        /// <summary>For stepped work: unpacks a hole, unless it isn't wanted any more before that can start.</summary>
+        private IEnumerator Unpack(int hole, Action<Task<HoleTimeline>> started)
+        {
+            Task<HoleTimeline> unpacking = null;
+            while (!_flow.Stale && (unpacking == null || !unpacking.IsCompleted))
+                // One that isn't wanted any more can still be unpacking.
+                if (unpacking == null && !_replay.Busy)
+                    started(unpacking = _replay.Unpack(hole));
+                else
+                    yield return null;
+        }
+
+        /// <summary>What was unpacked, if this version of the game can show it.</summary>
+        private static HoleTimeline Unpacked(Task<HoleTimeline> unpacking)
+        {
+            HoleTimeline hole = unpacking.GetAwaiter().GetResult();
+            if (GameHoles.Find(hole.Info.Guid) == null)
+                throw new ReplayFormatException(NoSuchHole);
+            return hole;
+        }
+
+        /// <summary>A hole that was wanted can't be shown: says so, and asks for another or closes.</summary>
+        private void Miss(int hole, ReplayFormatException e)
+        {
+            _playable[hole] = false;
+            // With no hole to go back to, the next one is tried, unless another has been asked for.
+            int? next = _hasShown || _flow.Stale ? null : HoleOrder.Next(hole, false, _playable);
+            if (next != null)
+                _flow.GoTo(next.Value, 0);
+            _flow.Missed();
+            if (_flow.State == State.Closing)
+                _message ??= Why(e);
+            else
+                Notices.Show(Why(e));
+        }
+
+        /// <summary>For stepped work: takes down what is there, and puts up a hole's scene with everyone on it.</summary>
+        private IEnumerator PutUp(HoleTimeline hole, double unpacked)
+        {
+            LetGo();
+            _leftMenu = true;
+            _watched = Reporter?.Report.Begin(hole.Info);
+            long from = Now();
+            yield return _stage.Load(hole.Info);
+            if (_watched != null)
+            {
+                _watched.Unpacking = unpacked;
+                _watched.Scene = WatchReport.Milliseconds(Now() - from);
+            }
+            yield return MakeCast(hole);
+        }
+
+        /// <summary>
+        /// The hole that was loaded for is up. The time that is wanted by now can be one in another hole, which is loaded
+        /// next.
+        /// </summary>
+        private double Arrive()
+        {
+            double time = _flow.Stale ? 0 : _flow.Wanted.Value.Time;
+            _flow.Loaded();
+            return time;
         }
 
         /// <summary>

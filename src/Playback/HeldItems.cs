@@ -42,19 +42,6 @@ namespace ReplayViewer
         /// <summary>Puts items in the hands, by the game's numbers. Whether one of them is new on the body.</summary>
         internal bool Show(int right, int left) => Show(_right, right) | Show(_left, left);
 
-        /// <summary>The items hang on the body and go with it, except for what the hands keep for themselves.</summary>
-        internal void LetGo()
-        {
-            try
-            {
-                LetGo(_right);
-            }
-            finally
-            {
-                LetGo(_left);
-            }
-        }
-
         private bool Show(Hand hand, int type)
         {
             if (type == hand.Shown)
@@ -138,13 +125,6 @@ namespace ReplayViewer
                         railgun.SetTeam(_team);
                     break;
             }
-        }
-
-        /// <summary>A hand listens for a change of game mode until it is told that it goes. It destroys the outfit's club, too.</summary>
-        private static void LetGo(Hand hand)
-        {
-            if (hand.Switcher != null)
-                hand.Switcher.OnWillBeDestroyed();
         }
     }
 }

@@ -86,6 +86,7 @@ namespace ReplayViewer
             _firstPerson = view.FirstPerson;
             foreach (GuardedStep move in _moves)
                 move.Run();
+            _kit.Fade?.Send();
         }
 
         /// <summary>To be called every frame once the animations have run.</summary>

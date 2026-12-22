@@ -58,6 +58,7 @@ namespace ReplayViewer
 
         private void Update()
         {
+            _to.Look();
             if (!_closed)
                 return;
             if (NetworkClient.active || NetworkServer.active || ViewerSession.Current is object)
