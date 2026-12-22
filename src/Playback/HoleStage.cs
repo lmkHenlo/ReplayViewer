@@ -19,7 +19,8 @@ namespace ReplayViewer
     {
         private const float LongestLoad = 90;
 
-        private readonly List<CourseWindVfx> _wind = new List<CourseWindVfx>();
+        // Not the wind's own type: a type named by a field is loaded with this one, and without it no hole could be.
+        private readonly List<Transform> _wind = new List<Transform>();
 
         internal Camera Camera { get; private set; }
 
@@ -69,8 +70,8 @@ namespace ReplayViewer
         /// <summary>The wind is only drawn around the camera, so it goes where that goes.</summary>
         internal void MoveWind()
         {
-            foreach (CourseWindVfx wind in _wind)
-                wind.transform.position = Camera.transform.position;
+            foreach (Transform wind in _wind)
+                wind.position = Camera.transform.position;
         }
 
         /// <summary>Something a hole can be shown without. When it fails, the player is told and the rest goes on.</summary>
@@ -85,7 +86,7 @@ namespace ReplayViewer
                 }
                 catch (Exception e)
                 {
-                    Plugin.Log.LogWarning($"Something went wrong with {feature} ({e.GetType().Name}: {MessageTally.WithoutIds(e.Message)}).\n{e.StackTrace}");
+                    Plugin.Log.LogWarning($"Something went wrong with {feature} ({MessageTally.Causes(e)}).\n{e.StackTrace}");
                 }
             Notices.Show($"Not working in this hole: {feature}.");
         }
@@ -149,7 +150,7 @@ namespace ReplayViewer
             foreach (CourseWindVfx prefab in GameManager.SharedPrefabs.GetCourseWindPrefabs(course))
             {
                 CourseWindVfx wind = Object.Instantiate(prefab);
-                _wind.Add(wind);
+                _wind.Add(wind.transform);
                 wind.SetInterpolation(strength);
                 wind.transform.forward = direction;
             }

@@ -46,7 +46,8 @@ namespace ReplayViewer
             ScreenEffects = "recording screen effects", MenuReport = "the check report of the main menu",
             ExitCause = "telling a lost connection from leaving",
             Playback = "playing replays", Colours = "showing the course's colours", Scenery = "showing mist and other scenery effects",
-            Shuffled = "showing shuffled objects", Wind = "showing the wind", Invites = "joining from an invite while a replay is open";
+            Shuffled = "showing shuffled objects", Wind = "showing the wind", Invites = "joining from an invite while a replay is open",
+            Connection = "keeping a replay open when the connection drops";
 
         internal static readonly Need[] Needs =
         {
@@ -142,6 +143,8 @@ namespace ReplayViewer
 
             new Need("BNetworkManager", "ConnectToEosLobby", Kind.Method, Invites),
             new Need("BNetworkManager", "EosLobbyToConnectToFromMainMenu", Kind.Property, Invites),
+
+            new Need("BNetworkManager", "CurrentlyPlayingOffline", Kind.Property, Connection),
         };
 
         // Typed access to private fields. Each group is looked up when it is first used, so that a type an update removed

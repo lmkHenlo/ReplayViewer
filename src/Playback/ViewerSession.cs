@@ -50,7 +50,7 @@ namespace ReplayViewer
         private int _missing;
         /// <summary>What to tell the player once the menu is back.</summary>
         private string _message;
-        private bool _leftMenu, _leaving, _invited, _toldOnce;
+        private bool _leftMenu, _leaving, _invited, _hasShown;
 
         /// <summary>The hole that is shown, or null.</summary>
         internal HoleTimeline Hole { get; private set; }
@@ -107,7 +107,7 @@ namespace ReplayViewer
             _menuScene = NetworkManager.singleton.offlineScene;
             // Which hole is first is known once the file is open.
             _flow.Open(0, 0);
-            Invites.Watch();
+            GamePatches.Watch();
         }
 
         /// <summary>
@@ -211,8 +211,8 @@ namespace ReplayViewer
                 Close(MatchBegan);
                 return;
             }
-            // Not ours. When the online login is lost, the game goes to the menu, but without a match it gets no further
-            // than its loading screen.
+            // Not ours: the game is on its way somewhere else, and without a match it may get no further than its loading
+            // screen.
             if (LoadingScreen.IsVisible)
             {
                 Close();
@@ -319,6 +319,10 @@ namespace ReplayViewer
                 {
                     missed = true;
                     _playable[wanted] = false;
+                    // With no hole to go back to, the next one is tried, unless another has been asked for.
+                    int? next = _hasShown || _flow.Stale ? null : HoleOrder.Next(wanted, false, _playable);
+                    if (next != null)
+                        _flow.GoTo(next.Value, 0);
                     _flow.Missed();
                     if (_flow.State == State.Closing)
                         _message ??= Why(e);
@@ -361,9 +365,9 @@ namespace ReplayViewer
             HoleShown?.Invoke();
             if (hole.LostBlocks > 0)
                 Notices.Say(PartsLost);
-            if (_toldOnce)
+            if (_hasShown)
                 return;
-            _toldOnce = true;
+            _hasShown = true;
             if (_missing > 0)
                 Notices.Say(_missing == 1 ? "1 hole of this replay isn't in this version of the game." : _missing + " holes of this replay aren't in this version of the game.");
             if (_replay.CutOff)
@@ -388,7 +392,7 @@ namespace ReplayViewer
             }
             Try("letting go of the hole", LetGo);
             // A match that has begun loads a scene of its own, and takes the loading screen away when that is there.
-            if (_leftMenu && InMatch)
+            if (InMatch)
             {
                 End();
                 yield break;
@@ -430,7 +434,7 @@ namespace ReplayViewer
             if (_message != null)
                 Notices.Show(_message);
             if (_invited && !_leftMenu)
-                Try("joining from the invite", Invites.Join);
+                Try("joining from the invite", GamePatches.Join);
         }
 
         private void LetGoOfFile()
@@ -443,7 +447,7 @@ namespace ReplayViewer
 
         private void Fail(Exception e)
         {
-            Plugin.Log.LogError($"{_name} was closed because of an error ({e.GetType().Name}: {MessageTally.WithoutIds(e.Message)}).\n{e.StackTrace}");
+            Plugin.Log.LogError($"{_name} was closed because of an error ({MessageTally.Causes(e)}).\n{e.StackTrace}");
             _work = null;
             _message ??= Failed;
             if (_leaving)
@@ -451,7 +455,9 @@ namespace ReplayViewer
                 // Closing itself failed. This is all that is left to try.
                 if (_leftMenu && !InMatch && !SingletonBehaviour<MainMenu>.HasInstance)
                     Try("loading the main menu at once", LoadMenuAtOnce);
-                LoadingScreen.Hide();
+                // In a match the loading screen is the game's.
+                if (!InMatch)
+                    LoadingScreen.Hide();
                 End();
                 return;
             }
@@ -469,7 +475,7 @@ namespace ReplayViewer
             }
             catch (Exception e)
             {
-                Plugin.Log.LogError($"Closing a replay: {what} failed ({e.GetType().Name}: {MessageTally.WithoutIds(e.Message)}).\n{e.StackTrace}");
+                Plugin.Log.LogError($"Closing a replay: {what} failed ({MessageTally.Causes(e)}).\n{e.StackTrace}");
             }
         }
 

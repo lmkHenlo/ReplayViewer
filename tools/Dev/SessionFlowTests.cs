@@ -121,7 +121,16 @@ namespace ReplayViewer.Dev
             f.Open(0, 0);
             f.GoTo(1, 0);
             f.Missed();
-            Check(f.State == State.Closing, "with no hole to go back to, it closes though another was wanted");
+            Check(f.State == State.Loading && f.Wanted == (1, 0) && !f.Stale, "with none shown yet, another that is wanted is loaded");
+            f.Missed();
+            Check(f.State == State.Closing && f.Wanted == null, "and when that can't be shown either, it closes");
+
+            f = new SessionFlow();
+            f.Open(0, 0);
+            f.GoTo(1, 0);
+            f.Close();
+            f.Missed();
+            Check(f.State == State.Closing, "unless closing was asked");
         }
 
         private static void StaleLoads()
