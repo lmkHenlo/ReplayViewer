@@ -25,11 +25,15 @@ namespace ReplayViewer.Dev
             Blocks();
             Damaged();
             Refusals();
+            Unfitting();
+            TornWrites();
         }
 
         private static void Bytes()
         {
-            Check(Crc32.Of(System.Text.Encoding.ASCII.GetBytes("123456789"), 0, 9) == 0xCBF43926u, "CRC32 check value");
+            byte[] digits = System.Text.Encoding.ASCII.GetBytes("123456789");
+            Check(Crc32.Of(digits, 0, 9) == 0xCBF43926u, "CRC32 check value");
+            Check(Crc32.Of(digits, 4, 5, Crc32.Of(digits, 0, 4)) == 0xCBF43926u, "CRC32 over two pieces");
 
             var w = new ByteWriter(4);
             WriteOneOfEach(w);
@@ -232,7 +236,10 @@ namespace ReplayViewer.Dev
                 string cutFile = Cut(f, n);
                 OnlyFormatErrors(cutFile);
                 if (n < Front)
+                {
+                    File.Delete(cutFile);
                     continue;
+                }
                 List<ChunkRef> left = Chunks(cutFile, out bool cut);
                 int whole = all.Count(c => c.Offset + BlockHeader + c.Stored <= n);
                 bool atEdge = n == Front || all.Any(c => c.Offset + BlockHeader + c.Stored == n);
@@ -242,30 +249,147 @@ namespace ReplayViewer.Dev
             Check(wholeBlocks, "every block before a cut still reads, and the cut is reported");
 
             for (int i = 0; i < 2000; i++)
-                OnlyFormatErrors(Flip(f, seed: i));
+                ReadAndDelete(Flip(f, seed: i));
             for (int i = 0; i < 600; i++)
-                OnlyFormatErrors(FlipBehindCrc(f, seed: i));
+                ReadAndDelete(FlipBehindCrc(f, seed: i));
             Check(ReplayReader.LargestArrayAsked <= 16 << 20, "no damage claims more than a block's worth");
 
-            int before = ReplayReader.LargestArrayAsked;
-            ReplayReader.LargestArrayAsked = 0;
-            string huge = ClaimLength(f, all[1], 4, 2_000_000_000);
-            Check(Chunks(huge, out bool cutOff).Count == 1 && cutOff, "a false raw size ends the index there");
-            huge = ClaimLength(f, all[1], 8, 2_000_000_000);
-            Check(Chunks(huge, out cutOff).Count == 1 && cutOff, "so does a false stored size");
-            Check(Chunks(ClaimLength(f, all[1], 4, -1), out cutOff).Count == 1 && cutOff, "and a negative one");
-            Check(ReplayReader.LargestArrayAsked <= 16 << 20, "a false size never claims memory");
-            ReplayReader.LargestArrayAsked = before;
+            FalseSizes(f, all[1]);
 
             foreach (int off in new[] { -1, 1 })
                 Check(FirstReadFails(ClaimLength(f, all[1], 4, all[1].Raw + off), 1), "a block that unpacks to another size is damaged");
-            Check(FirstReadFails(SetByte(f, (int)all[1].Offset + 1, 9), 1), "an unknown packing is damage");
-            Check(FirstReadFails(SetByte(f, (int)all[1].Offset + 1, 0), 1), "so is a false one");
+            Check(FirstReadFails(Sealed(SetByte(f, (int)all[1].Offset + 1, 9), all[1]), 1), "an unknown packing is damage");
+            Check(FirstReadFails(Sealed(SetByte(f, (int)all[1].Offset + 1, 0), all[1]), 1), "so is a false one");
             Check(FirstReadFails(SetByte(f, (int)all[1].Offset + BlockHeader, (byte)(good[all[1].Offset + BlockHeader] ^ 1)), 1), "and a changed byte");
-            using (var r = ReplayReader.Open(SetByte(f, (int)all[1].Offset + 1, 9)))
+            using (var r = ReplayReader.Open(Sealed(SetByte(f, (int)all[1].Offset + 1, 9), all[1])))
                 Check(r.ReadIndex(out bool cut).Count == 2 && !cut && r.Read(all[2]).SequenceEqual(Sample.Block(0, 2)), "in that one block only");
             using (var r = ReplayReader.Open(f))
+            {
                 Fails(() => r.Read(new ChunkRef { Offset = 1L << 40 }), "a block that isn't there");
+            }
+
+            // The CRC covers the header too: a block can't pass for another kind, or for another hole's.
+            foreach ((int field, byte value) in new[] { (0, (byte)ChunkType.HoleEnd), (2, (byte)1) })
+                using (var r = ReplayReader.Open(SetByte(f, (int)all[1].Offset + field, value)))
+                    Fails(() => r.Read(all[1]), field == 0 ? "a block with a changed type" : "a block with a changed hole");
+        }
+
+        /// <summary>Blocks that claim false sizes under a good CRC are refused before anything is made for them.</summary>
+        private static void FalseSizes(string f, ChunkRef block)
+        {
+            int before = ReplayReader.LargestArrayAsked;
+            foreach ((int field, int value) in new[] { (4, 2_000_000_000), (8, 2_000_000_000), (4, -1), (8, -1), (4, (16 << 20) + 1), (8, (16 << 20) + 1) })
+            {
+                string path = Sealed(ClaimLength(f, block, field, value), block);
+                ReplayReader.LargestArrayAsked = 0;
+                Check(Chunks(path, out bool cutOff).Count == 1 && cutOff, "a false size ends the index there");
+                using (var r = ReplayReader.Open(path))
+                    Fails(() => r.Read(block), "a block with a false size");
+                Check(ReplayReader.LargestArrayAsked == 0, $"a false size never claims memory (asked for {ReplayReader.LargestArrayAsked})");
+                File.Delete(path);
+            }
+            using (var r = ReplayReader.Open(f))
+                r.Read(block);
+            Check(ReplayReader.LargestArrayAsked == block.Raw, "a sound block's arrays are counted");
+            ReplayReader.LargestArrayAsked = Math.Max(before, block.Raw);
+        }
+
+        /// <summary>Puts a block's CRC right after its header or bytes were changed.</summary>
+        private static string Sealed(string path, ChunkRef block) => Changed(path, file =>
+        {
+            SealBlock(file, (int)block.Offset, block.Stored);
+            return file;
+        });
+
+        private static void SealBlock(byte[] file, int at, int stored)
+        {
+            var covered = file.Skip(at).Take(12).Concat(file.Skip(at + BlockHeader).Take(stored)).ToArray();
+            BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(at + 12), Crc32.Of(covered, 0, covered.Length));
+        }
+
+        private static void ReadAndDelete(string path)
+        {
+            OnlyFormatErrors(path);
+            File.Delete(path);
+        }
+
+        /// <summary>A description too full to take a note: hole ids kept as text don't shrink.</summary>
+        private static void Unfitting()
+        {
+            string f = Sample.File();
+            ReplayReader.SaveInfo(f, TextIds(230));
+            byte[] before = File.ReadAllBytes(f);
+            ReplayInfo noted = Noted(f, new string('n', 280));
+            Fails(() => ReplayReader.SaveInfo(f, noted), "a note with no room", "This note doesn't fit in the file.");
+            Check(File.ReadAllBytes(f).SequenceEqual(before), "and the file is left as it was");
+            ReplayReader.SaveInfo(f, Noted(f, "short"));
+            Check(NoteOf(f) == "short", "a shorter note still goes in");
+
+            // More than the mod itself can write: every text and number as big as it goes. Only the names give way.
+            var worst = new ReplayInfo
+            {
+                Note = new string('€', 280), Result = new string('€', 280), PartialReason = new string('€', 280),
+                GameVersion = new string('€', 64), ModVersion = new string('€', 64), Course = new string('€', 64), Mode = new string('€', 64),
+                Seconds = int.MaxValue, PlayerCount = 1000, CourseHoles = 255, Pinned = true,
+            };
+            for (int i = 0; i < 255; i++)
+                worst.Holes.Add(new HoleSummary { Guid = i.ToString("x32"), Name = new string('€', 64), Number = int.MaxValue, Par = int.MaxValue, Seconds = int.MaxValue });
+            for (int i = 0; i < 1000; i++)
+                worst.Players.Add(new string('€', 64));
+            ReplayReader.SaveInfo(f, worst);
+            using var r = ReplayReader.Open(f);
+            Check(r.Info.Holes.Count == 255 && r.Info.Players.Count == 1000 && r.Info.Note == worst.Note
+                  && r.Info.Holes[254].Guid == worst.Holes[254].Guid, "255 holes, 1,000 players and a full note fit");
+
+            var stream = new FileStream(Sample.TempPath("sbgreplay"), FileMode.CreateNew, FileAccess.ReadWrite);
+            Fails(() => new ReplayWriter(stream, TextIds(255)).Dispose(), "a description with no room");
+            Check(!stream.CanRead, "a writer that can't start closes its stream");
+        }
+
+        private static ReplayInfo TextIds(int holes)
+        {
+            var info = new ReplayInfo();
+            for (int i = 0; i < holes; i++)
+                info.Holes.Add(new HoleSummary { Guid = new string('z', 64), Name = "", Number = 1, Par = 3, Seconds = 1 });
+            return info;
+        }
+
+        /// <summary>Fails a write halfway, as a full disk does.</summary>
+        private sealed class TornStream : FileStream
+        {
+            internal bool Tear;
+
+            internal TornStream(string path) : base(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read) { }
+
+            public override void Write(byte[] array, int offset, int count)
+            {
+                if (!Tear || count <= BlockHeader)
+                {
+                    base.Write(array, offset, count);
+                    return;
+                }
+                base.Write(array, offset, count - 1);
+                throw new IOException("disk full");
+            }
+        }
+
+        private static void TornWrites()
+        {
+            var noise = new byte[5000];
+            new Random(2).NextBytes(noise);
+            string path = Sample.TempPath("sbgreplay");
+            var stream = new TornStream(path);
+            using (var writer = new ReplayWriter(stream, new ReplayInfo()))
+            {
+                writer.Append(ChunkType.HoleStart, 0, Sample.Block(0, 0), 200);
+                stream.Tear = true;
+                Throws<IOException>(() => writer.Append(ChunkType.Segment, 0, noise, noise.Length), "a failed write is passed on");
+                stream.Tear = false;
+                writer.Append(ChunkType.HoleEnd, 0, Sample.Block(0, 1), 210);
+            }
+            using var r = ReplayReader.Open(path);
+            List<HoleIndex> holes = r.ReadIndex(out bool cut);
+            Check(!cut && holes[0].Chunks.Count == 2 && r.Read(holes[0].Chunks[1]).SequenceEqual(Sample.Block(0, 1)), "the block after a torn one is kept, and nothing is left over");
         }
 
         private static void Refusals()
@@ -293,6 +417,15 @@ namespace ReplayViewer.Dev
             Fails(() => ReplayReader.SaveInfo(Sample.TempPath("sbgreplay"), new ReplayInfo()), "a note on a missing file", "This file is no longer there.");
             using (new FileStream(f, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
                 Refused(f, "This file is in use by another program.");
+
+            // A folder in a file's place is refused with the same error as denied access or a read-only file.
+            string folder = Sample.TempPath("folder");
+            Directory.CreateDirectory(folder);
+            Refused(folder, "This file can't be opened.");
+            Fails(() => ReplayReader.SaveInfo(folder, new ReplayInfo()), "a note with access denied", "This file can't be opened.");
+            // Linux's view of this process's memory opens, then fails to read.
+            if (File.Exists("/proc/self/mem"))
+                Refused("/proc/self/mem", "This file can't be opened.");
         }
 
         // Helpers
@@ -391,22 +524,15 @@ namespace ReplayViewer.Dev
             {
                 var random = new Random(seed);
                 int pick = random.Next(chunks.Count + 1);
-                int start, length, crcAt;
-                if (seed % 2 == 0 || pick == chunks.Count)
-                {
-                    start = SlotStart + 12;
-                    length = BitConverter.ToInt32(file, SlotStart + 4);
-                    crcAt = SlotStart + 8;
-                }
-                else
-                {
-                    start = (int)chunks[pick].Offset + BlockHeader;
-                    length = chunks[pick].Stored;
-                    crcAt = (int)chunks[pick].Offset + 12;
-                }
+                bool slot = seed % 2 == 0 || pick == chunks.Count;
+                int start = slot ? SlotStart + 12 : (int)chunks[pick].Offset + BlockHeader;
+                int length = slot ? BitConverter.ToInt32(file, SlotStart + 4) : chunks[pick].Stored;
                 for (int i = random.Next(3); i >= 0; i--)
                     file[start + random.Next(length)] = (byte)(random.Next(2) == 0 ? 0xFF : random.Next(256));
-                BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(crcAt), Crc32.Of(file, start, length));
+                if (slot)
+                    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(SlotStart + 8), Crc32.Of(file, start, length));
+                else
+                    SealBlock(file, (int)chunks[pick].Offset, length);
                 return file;
             });
         }

@@ -19,12 +19,18 @@ namespace ReplayViewer
         internal const int FrontSize = HeaderSize + 2 * SlotSize;
         /// <summary>Type, packed, hole, raw length, stored length, CRC32.</summary>
         internal const int ChunkHeaderSize = 16;
+        /// <summary>Where a block header's CRC32 is; it covers the header up to there and the stored bytes.</summary>
+        internal const int ChunkCrcAt = 12;
 
         /// <summary>A block, unpacked or as stored.</summary>
         internal const int MaxChunk = 16 << 20;
-        /// <summary>Blocks in one file: days of play, and it keeps the index of a file of empty blocks small.</summary>
+        /// <summary>
+        /// Blocks in one file. A match never comes near it (it is days of play); it keeps the index of a file of empty
+        /// blocks small.
+        /// </summary>
         internal const int MaxChunks = 200000;
         internal const int MaxHoles = 255;
+        /// <summary>Far more people than a match ever meets.</summary>
         internal const int MaxPlayers = 1000;
         /// <summary>Characters in a note, a result or the reason a replay is partial.</summary>
         internal const int MaxNote = 280;
