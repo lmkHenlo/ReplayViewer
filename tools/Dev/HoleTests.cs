@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Threading;
 using UnityEngine;
 using File = System.IO.File;
 using Random = System.Random;
@@ -26,7 +29,9 @@ namespace ReplayViewer.Dev
             States();
             Timelines();
             LostBlocks();
+            SameMoment();
             Loading();
+            HostileFiles();
             Inspecting();
             Sizes();
         }
@@ -339,6 +344,10 @@ namespace ReplayViewer.Dev
 
             byte[][] number = { V(0), V(1), U(0), U(0), V(0), V(0) };
             Fails(() => Unpacked(ByHand(3, 2, number)), "more samples than there are bytes");
+            for (int i = 0; i < 6; i++)
+                if (i == 0 || i > 3)
+                    Fails(() => Unpacked(ByHand(3, 1000, number.Select((column, at) => at == i ? column : new byte[1000]).ToArray())), $"more samples than column {i} has bytes");
+            Fails(() => Unpacked(ByHand(6, 2, new[] { V(0, -1), V(1), U(0), U(0), V(0, 0), F(1, 1), F(1, 1), F(1, 1), F(1) })), "more samples than there are floats");
             Fails(() => Unpacked(ByHand(3, 1, number.Take(5).Append(V(0, 0)).ToArray())), "bytes left over in a column");
             Fails(() => Unpacked(ByHand(3, 1, number).Append((byte)0).ToArray()), "bytes left over at the end");
             Fails(() => Unpacked(ByHand(3, 0, number, players: 1)), "a player who isn't there");
@@ -347,7 +356,10 @@ namespace ReplayViewer.Dev
 
             long before = GC.GetAllocatedBytesForCurrentThread();
             Fails(() => Unpacked(ByHand(3, 4_000_000, number)), "a false number of samples");
-            Check(GC.GetAllocatedBytesForCurrentThread() - before < 100_000, "and nothing is made for them");
+            byte[] some = new byte[4_000_000];
+            byte[] poses = ByHand(1, 4_000_000, Enumerable.Range(0, 15).Select(i => i == 0 || i == 5 ? some : V(0)).ToArray());
+            Fails(() => Unpacked(poses), "a number of samples only some columns have");
+            Check(GC.GetAllocatedBytesForCurrentThread() - before < 60_000_000, "and no room is made for them");
             var many = new SegmentData();
             many.Screen.AddRange(new ScreenSample[4_000_000]);
             Check(Again(many).Screen.Count == 4_000_000, "4,000,000 samples");
@@ -373,7 +385,7 @@ namespace ReplayViewer.Dev
         {
             byte[] big = Packed(Sample.Segment(3, 16)), small = Packed(Sample.Segment(5, 3));
             for (int i = 0; i < 5000; i++)
-                OnlyFormatErrorsOrSaneValues(Flip(i % 10 == 0 ? big : small, seed: i), i);
+                OnlyFormatErrorsOrSaneValues(Flip(i % 20 < 2 ? big : small, seed: i), i);
         }
 
         /// <summary>One to three bytes changed: half the time near the front, where the tables and sizes are.</summary>
@@ -555,32 +567,43 @@ namespace ReplayViewer.Dev
             return copy;
         }).ToList();
 
-        /// <summary>Whether two timelines show the same from a moment on: who is there, and every value they have by then or get later.</summary>
+        /// <summary>
+        /// Whether two timelines show the same from a moment on: who is there when, and every value they have while they are.
+        /// Something away at that moment counts from when it comes back; when it left may not be known.
+        /// </summary>
         private static bool SameFrom(HoleTimeline a, HoleTimeline b, int from)
         {
             foreach (EntityTrack x in a.Entities)
             {
                 EntityTrack y = b.Entity(x.Id);
-                if (!IsHereFrom(x, from))
-                {
-                    if (y != null && IsHereFrom(y, from))
-                        return false;
-                    continue;
-                }
-                if (y == null || x.Kind != y.Kind || x.Key != y.Key || x.Owner != y.Owner || !SameTrack(x.Presence, y.Presence, from) || !SameTrack(x.Pose, y.Pose, from))
+                int since = HereSince(x, from);
+                if ((y == null ? int.MaxValue : HereSince(y, from)) != since)
                     return false;
-                if (!(x.Anims.All(t => SameTrack(t, y.Anim(t.Node, t.Layer), from)) && x.Numbers.All(t => SameTrack(t, y.Number(t.Slot), from))
-                      && x.Steps.All(t => SameTrack(t, y.Step(t.Kind, t.Node), from)) && x.Nodes.All(t => SameTrack(t, y.Node(t.Node), from))
-                      && x.Shaders.All(t => SameTrack(t, y.Shader(t.Node, t.Property), from)) && x.Calls.All(t => SameTrack(t, y.Call(t.Call), from))
-                      && x.Lines.All(t => t.Points.Zip(y.Line(t.Node).Points, (p, q) => p.Point == q.Point && SameTrack(p, q, from)).All(ok => ok))))
+                if (since == int.MaxValue)
+                    continue;
+                if (x.Kind != y.Kind || x.Key != y.Key || x.Owner != y.Owner || !SameTrack(x.Presence, y.Presence, since) || !SameTrack(x.Pose, y.Pose, since))
+                    return false;
+                if (!(x.Anims.All(t => SameTrack(t, y.Anim(t.Node, t.Layer), since)) && x.Numbers.All(t => SameTrack(t, y.Number(t.Slot), since))
+                      && x.Steps.All(t => SameTrack(t, y.Step(t.Kind, t.Node), since)) && x.Nodes.All(t => SameTrack(t, y.Node(t.Node), since))
+                      && x.Shaders.All(t => SameTrack(t, y.Shader(t.Node, t.Property), since)) && x.Calls.All(t => SameTrack(t, y.Call(t.Call), since))
+                      && x.Lines.All(t => t.Points.Zip(y.Line(t.Node).Points, (p, q) => p.Point == q.Point && SameTrack(p, q, since)).All(ok => ok))))
                     return false;
             }
-            return b.Entities.All(y => !IsHereFrom(y, from) || a.Entity(y.Id) != null) && a.Length == b.Length
+            return b.Entities.All(y => HereSince(y, from) == int.MaxValue || a.Entity(y.Id) != null) && a.Length == b.Length
                 && SameTrack(a.Camera, b.Camera, from) && a.Screen.Slots.All(t => SameTrack(t, b.Screen.Slot(t.Slot), from))
                 && a.Events.Where(e => e.Time >= from).SequenceEqual(b.Events.Where(e => e.Time >= from)) && SamePlayers(a.Info.Players, b.Info.Players);
         }
 
-        private static bool IsHereFrom(EntityTrack e, int from) => e.Here(from) || Enumerable.Range(0, e.Presence.Count).Any(i => e.Presence.Times[i] > from && e.Presence.Values[i]);
+        /// <summary>The first moment from a time on at which something is there.</summary>
+        private static int HereSince(EntityTrack e, int from)
+        {
+            if (e.Here(from))
+                return from;
+            for (int i = 0; i < e.Presence.Count; i++)
+                if (e.Presence.Times[i] > from && e.Presence.Values[i])
+                    return e.Presence.Times[i];
+            return int.MaxValue;
+        }
 
         private static bool SameTrack<T>(Track<T> a, Track<T> b, int from)
         {
@@ -612,6 +635,64 @@ namespace ReplayViewer.Dev
             Check(gap.Entity(5).Here(Ticks.From(3.4)) && !gap.Entity(5).Here(Ticks.From(3.5)) && gap.Entity(9) == null, "so has something of the first state that left");
             Check(gap.Info.Players.Any(p => p.Name == "Joined meanwhile"), "and a new player has a name");
             Check(SameFrom(all, gap, 4 * Second), "from then on all is as it was");
+        }
+
+        /// <summary>Two changes in one tick, the second of them in a block that was lost.</summary>
+        private static void SameMoment()
+        {
+            HoleTimeline gap = Build(Recorded(
+                Part(0, 0, d => { d.Comes(1, 0); d.Comes(2, 0); d.Is(1, 0, 1); d.Looks(1, 0, Look.Visible); }),
+                Part(0, 2, d => { d.Goes(2, 0); d.Looks(1, 0, Look.Blinded); d.Is(1, 0, 5); }),
+                Part(2, 4)), without: 0);
+            Check(!gap.Entity(2).Here(0) && !gap.Entity(2).Here(3 * Second), "something of the first state that left at once has left");
+            Check(gap.Entity(1).Step(StepKind.Look, 0).Values[0].Value == (int)Look.Blinded && gap.Entity(1).Step(StepKind.Look, 0).Count == 1 && XAt(gap.Entity(1), 0) == 5, "and what changed at once has changed");
+
+            gap = Build(Recorded(
+                Part(0, 0, d => d.Comes(1, 0)),
+                Part(0, 2, d => { d.Comes(7, 1); d.Is(7, 1, 7); d.Goes(7, 2); d.Goes(1, 2); }),
+                Part(2, 4, d => { d.Comes(7, 2); d.Is(7, 2, 8); d.Comes(1, 2); }),
+                Part(4, 6)), without: 1);
+            Check(gap.Entity(7).Here(5 * Second) && XAt(gap.Entity(7), 5) == 8 && gap.Entity(1).Here(5 * Second), "what left at a segment's end and came back in that tick is there");
+
+            int wrong = 0, changed = 0;
+            for (int seed = 0; seed < 600; seed++)
+            {
+                var random = new Random(seed);
+                List<SegmentData> parts = Recorded(World(random));
+                int lost = random.Next(4);
+                HoleTimeline all = Build(parts);
+                wrong += SameFrom(all, Build(parts, lost), (lost + 1) * 4) ? 0 : 1;
+                foreach (SegmentData part in parts)
+                    part.Opening = null;
+                changed += SameFrom(all, Build(parts), 0) ? 0 : 1;
+            }
+            Check(wrong == 0, $"no world is wrong after a lost block ({wrong} of 600)");
+            Check(changed == 0, $"and with none lost openings change nothing ({changed} of 600)");
+        }
+
+        /// <summary>Five things come, go and change at random in segments of only four ticks, so most of it coincides.</summary>
+        private static SegmentData[] World(Random random)
+        {
+            var here = new bool[6];
+            var parts = Enumerable.Range(0, 6).Select(i => new SegmentData { Start = Math.Max(i - 1, 0) * 4, End = i * 4 }).ToArray();
+            for (int tick = 0, i = 0; i < parts.Length; i++)
+                for (int n = i == 0 ? 6 : random.Next(12); n > 0; n--)
+                {
+                    SegmentData to = parts[i];
+                    tick = i == 0 ? 0 : random.Next(Math.Max(tick, to.Start), to.End + 1);
+                    int id = 1 + random.Next(5), what = random.Next(4);
+                    if (!here[id] || what == 0)
+                    {
+                        here[id] = !here[id];
+                        to.Entities.Add(new EntitySample { Id = id, Time = tick, Kind = EntityKind.Effect, Here = here[id], Key = "x" });
+                    }
+                    if (!here[id])
+                        continue;
+                    // Whatever comes back is saved whole again.
+                    to.Poses.Add(new PoseSample { Id = id, Time = tick, P = new Vector3(random.Next(9), 0, 0), R = Quaternion.identity });
+                    to.Steps.Add(new StepSample { Id = id, Time = tick, Kind = StepKind.Look, Value = random.Next(9), Text = "" });
+                }
+            return parts;
         }
 
         // Loading from a file
@@ -654,7 +735,6 @@ namespace ReplayViewer.Dev
             Fails(() => Load(match, hole => hole.Chunks.RemoveAt(0)), "a hole with no start", HoleDamaged);
             Fails(() => Load(WithBlocks(ByHandStart(end: 5))), "a first state that isn't the start", HoleDamaged);
             Fails(() => Load(match, hole => hole.Chunks.AddRange(Enumerable.Repeat(new ChunkRef { Type = ChunkType.Segment, Raw = 16 << 20 }, 17))), "a hole over 256 MB", "This hole is too big to open.");
-            Fails(() => Load(WithBlocks(ByHandStart(end: 0), Crowd(0), Crowd(1), Crowd(2), Crowd(3), Crowd(4))), "a hole of millions of things", "This hole is too big to open.");
 
             string small = Sample.TempPath("sbgreplay");
             Sample.WriteMatch(small, 3, 6);
@@ -678,21 +758,106 @@ namespace ReplayViewer.Dev
 
         private static byte[] ByHandStart(int end) => Written(new HoleInfo()).Concat(Packed(new SegmentData { End = end })).ToArray();
 
-        /// <summary>A segment in which 250,000 things appear.</summary>
-        private static byte[] Crowd(int index)
+        /// <summary>Small files made to claim memory or time.</summary>
+        private static void HostileFiles()
         {
-            var data = new SegmentData { Start = index * Sample.SegmentTicks, End = (index + 1) * Sample.SegmentTicks };
-            for (int i = 0; i < 250_000; i++)
-                data.Entities.Add(new EntitySample { Id = 1 + index * 250_000 + i, Time = data.Start, Here = true });
-            return Packed(data);
+            const string TooBig = "This hole is too big to open.";
+            Check(Unsafe.SizeOf<PoseSample>() + 4 == PoseTrack.Bytes && Unsafe.SizeOf<AnimSample>() + 4 == AnimTrack.Bytes && Unsafe.SizeOf<StepSample>() + 4 == StepTrack.Bytes
+                  && Unsafe.SizeOf<NodeSample>() + 4 == NodeTrack.Bytes && Unsafe.SizeOf<LineSample>() + 4 == PointTrack.Bytes && Unsafe.SizeOf<CallSample>() + 4 == CallTrack.Bytes
+                  && Unsafe.SizeOf<CameraSample>() + 4 == CameraTrack.Bytes, "samples are counted at their size");
+
+            var budget = new MemoryBudget();
+            int collections = GC.CollectionCount(2);
+            for (int i = 0; i < 1000; i++)
+                budget.LetGo(900_000);
+            Check(GC.CollectionCount(2) == collections, "what a real match lets go of is left to the runtime");
+            for (int i = 0; i < 5; i++)
+                budget.LetGo(20_000_000);
+            Check(GC.CollectionCount(2) == collections + 1, "100 MB of big pieces is collected");
+
+            // One part of a thing moves every tick, 1.3 million times a block. Nothing takes more memory for its bytes.
+            const int Many = 1_300_000;
+            byte[] Filled(byte value, byte first)
+            {
+                var column = Enumerable.Repeat(value, Many).ToArray();
+                column[0] = first;
+                return column;
+            }
+            byte[] zeros = new byte[Many], track = Filled(1, 0), ticks = Filled(2, 0);
+            var start = Written(new HoleInfo()).Concat(Packed(Part(0, 0, d => d.Comes(1, 0)))).ToArray();
+            byte[][] columns = Enumerable.Range(0, 15).Select(i => i == 0 ? track : i == 1 ? V(1) : i < 4 ? U(0) : i == 4 ? ticks : zeros).ToArray();
+            string bomb = WithBlocks(Enumerable.Range(-1, 7).Select(i => i < 0 ? start : ByHand(5, Many, columns, i * Many, Many)).ToArray());
+            Check(new FileInfo(bomb).Length < 400_000, "a small file");
+            long peak = PeakOf(() => Fails(() => Load(bomb), "a hole of millions of places", TooBig));
+            Check(peak < 1_000_000_000, $"never takes over 1 GB ({peak / 1e6:F0} MB)");
+
+            var crowd = new SegmentData { End = 1 };
+            for (int i = 0; i < 600_000; i++)
+                crowd.Entities.Add(new EntitySample { Id = 2 + i, Here = true });
+            string crowded = WithBlocks(start, Packed(crowd));
+            peak = PeakOf(() => Fails(() => Load(crowded), "a hole of 600,000 things", TooBig));
+            Check(peak < 1_000_000_000, $"nor do they ({peak / 1e6:F0} MB)");
+
+            // Something comes and goes all the time, then thousands of empty segments follow.
+            var toggles = new SegmentData { End = 600_000 };
+            for (int i = 0; i < 600_000; i++)
+                toggles.Entities.Add(new EntitySample { Id = 7, Time = i, Here = i % 2 == 1 });
+            var opening = new SegmentData { Entities = { toggles.Entities.Last() } };
+            var blocks = new List<byte[]> { start, Packed(toggles) };
+            for (int i = 0; i < 5000; i++)
+                blocks.Add(Packed(new SegmentData { Start = 600_000 + i, End = 600_001 + i, Opening = opening }));
+            string slow = WithBlocks(blocks.ToArray());
+            var watch = Stopwatch.StartNew();
+            HoleTimeline hole = Load(slow);
+            Check(hole.LostBlocks == 0 && hole.Entity(7).Here(int.MaxValue) && watch.Elapsed.TotalSeconds < 1.5, $"thousands of segments load at once ({watch.Elapsed.TotalSeconds:F2} s)");
+
+            string match = Sample.Match(16, 60);
+            using var stream = new FailingStream(match);
+            var reader = (ReplayReader)Activator.CreateInstance(typeof(ReplayReader), BindingFlags.NonPublic | BindingFlags.Instance, null, new object[] { stream, new ReplayInfo() }, null);
+            HoleIndex index = reader.ReadIndex(out _)[0];
+            stream.Fail = true;
+            Fails(() => HoleTimeline.Load(reader, index), "a hole on a disk that is gone", "This file can't be opened.");
+        }
+
+        /// <summary>The most memory in use while something runs, over what was in use before.</summary>
+        private static long PeakOf(Action action)
+        {
+            long before = GC.GetTotalMemory(true), peak = 0;
+            bool done = false;
+            var watcher = new Thread(() =>
+            {
+                while (!Volatile.Read(ref done))
+                {
+                    peak = Math.Max(peak, GC.GetTotalMemory(false));
+                    Thread.Sleep(1);
+                }
+            });
+            watcher.Start();
+            action();
+            Volatile.Write(ref done, true);
+            watcher.Join();
+            return peak - before;
+        }
+
+        /// <summary>Fails to read once told to, as a disk that was unplugged does.</summary>
+        private sealed class FailingStream : FileStream
+        {
+            internal bool Fail;
+
+            internal FailingStream(string path) : base(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite) { }
+
+            public override int Read(byte[] array, int offset, int count) => Fail ? throw new IOException("gone") : base.Read(array, offset, count);
         }
 
         private static string WithBlocks(params byte[][] blocks)
         {
+            // In memory first: a file is flushed to the disk after every block, which takes a while for thousands.
+            var file = new MemoryStream();
+            using (var writer = new ReplayWriter(file, new ReplayInfo()))
+                for (int i = 0; i < blocks.Length; i++)
+                    writer.Append(i == 0 ? ChunkType.HoleStart : ChunkType.Segment, 0, blocks[i], blocks[i].Length);
             string path = Sample.TempPath("sbgreplay");
-            using var writer = new ReplayWriter(new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite), new ReplayInfo());
-            for (int i = 0; i < blocks.Length; i++)
-                writer.Append(i == 0 ? ChunkType.HoleStart : ChunkType.Segment, 0, blocks[i], blocks[i].Length);
+            File.WriteAllBytes(path, file.ToArray());
             return path;
         }
 
@@ -703,7 +868,7 @@ namespace ReplayViewer.Dev
             string match = Sample.Match(16, 60);
             List<ChunkRef> chunks = Chunks(match, out _);
             string text = Inspected(match);
-            Check(new[] { "A made-up match", "Forest", "Hole 1", "16 players", "no blocks lost", "Poses", "Player 16", "Joined", "Finished" }.All(text.Contains), "inspect shows the description, sizes, players and events");
+            Check(new[] { "A made-up match", "Forest", "Hole 1", "16 players", "no blocks lost", "Poses", " KB ", "Records", "Player 16", "Joined", "Finished" }.All(text.Contains), "inspect shows the description, sizes, players and events");
             Check(Inspected(Broken(match, chunks[13])).Contains("1 block lost"), "a lost block");
             Check(Inspected(Broken(match, chunks[0])).Contains("This hole is damaged."), "a damaged hole");
             Check(Inspected(Cut(match, 100)).Contains("This file is damaged.") && Inspected("/nowhere").Contains("This file is no longer there."), "and a file it can't read");

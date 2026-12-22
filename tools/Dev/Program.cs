@@ -121,10 +121,13 @@ namespace ReplayViewer.Dev
             return hole.LostBlocks == 0;
         }
 
-        /// <summary>How many samples of each type a hole has, and what part of its bytes they take when packed on their own.</summary>
+        /// <summary>
+        /// How many samples of each type a hole has, and the bytes they take when each type is packed on its own. Records
+        /// are the players'.
+        /// </summary>
         private static void Shares(ReplayReader reader, HoleIndex index, TextWriter to)
         {
-            string[] names = { "Entities", "Poses", "Anims", "Numbers", "Steps", "Nodes", "Shaders", "Lines", "Calls", "Camera", "Screen", "Events", "Openings" };
+            string[] names = { "Entities", "Poses", "Anims", "Numbers", "Steps", "Nodes", "Shaders", "Lines", "Calls", "Camera", "Screen", "Events", "Records", "Openings" };
             var counts = new int[names.Length];
             var sizes = new long[names.Length];
             long stored = 0;
@@ -138,9 +141,10 @@ namespace ReplayViewer.Dev
                 try
                 {
                     var from = new ByteReader(reader.Read(chunk));
-                    if (chunk.Type == ChunkType.HoleStart)
-                        HoleInfo.Read(from);
+                    HoleInfo info = chunk.Type == ChunkType.HoleStart ? HoleInfo.Read(from) : null;
                     SegmentCodec.Unpack(from, data);
+                    if (info != null)
+                        data.Players.AddRange(info.Players);
                 }
                 catch (ReplayFormatException)
                 {
@@ -149,7 +153,7 @@ namespace ReplayViewer.Dev
                 for (int i = 0; i < names.Length; i++)
                 {
                     SegmentData only = Only(data, i);
-                    int count = only.Count + (only.Opening?.Count ?? 0);
+                    int count = only.Count + only.Players.Count + (only.Opening == null ? 0 : only.Opening.Count + only.Opening.Players.Count);
                     if (count == 0)
                         continue;
                     bytes.Clear();
@@ -162,9 +166,9 @@ namespace ReplayViewer.Dev
                 }
             }
             double all = Math.Max(sizes.Sum(), 1);
-            to.WriteLine(Text($"\n  {"Type",-10} {"Samples",10} {"Share",6}     ({stored / 1000.0:N0} KB in {index.Chunks.Count} blocks)"));
+            to.WriteLine(Text($"\n  {"Type",-10} {"Samples",10} {"Share",6} {"Packed",10}     ({stored / 1000.0:N0} KB in {index.Chunks.Count} blocks)"));
             for (int i = 0; i < names.Length; i++)
-                to.WriteLine(Text($"  {names[i],-10} {counts[i],10:N0} {100 * sizes[i] / all,5:F1}%"));
+                to.WriteLine(Text($"  {names[i],-10} {counts[i],10:N0} {100 * sizes[i] / all,5:F1}% {sizes[i] / 1000.0,7:N1} KB"));
         }
 
         /// <summary>A segment with only one of its lists, or only its opening.</summary>
@@ -185,6 +189,7 @@ namespace ReplayViewer.Dev
                 case 9: only.Camera.AddRange(data.Camera); break;
                 case 10: only.Screen.AddRange(data.Screen); break;
                 case 11: only.Events.AddRange(data.Events); break;
+                case 12: only.Players.AddRange(data.Players); break;
                 default: only.Opening = data.Opening; break;
             }
             return only;

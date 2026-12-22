@@ -9,19 +9,23 @@ namespace ReplayViewer
     {
         /// <summary>What a hole's blocks may unpack to, in bytes.</summary>
         private const long MaxRaw = 256L << 20;
-        /// <summary>
-        /// Samples in a hole, a track counting as 10 and an entity as 20, which is about the memory they take. Ten
-        /// minutes with 64 players come to about half; past it only a made-up file could go.
-        /// </summary>
-        private const int MaxLoad = 20_000_000;
-        private const int TrackLoad = 10, EntityLoad = 20;
+        /// <summary>A segment with more samples than this is unpacked in memory of its own, not kept for the next one.</summary>
+        private const int BigSegment = 100_000;
+        // What things take in memory beside their samples: the object, its arrays' headers, its place in the lists and
+        // in the dictionary. An event counts for what putting many in order takes.
+        private const int EntityBytes = 700, TrackBytes = 240, TextBytes = 100, EventBytes = 200;
 
         private readonly HoleTracks _tracks = new HoleTracks();
         private readonly List<EntityTrack> _entities = new List<EntityTrack>();
         private readonly List<MatchEvent> _events = new List<MatchEvent>();
-        /// <summary>What came after the first state. What has left again goes at the next opening.</summary>
+        /// <summary>What came after the first state, each once. What has left again goes at the next opening.</summary>
         private readonly List<EntityTrack> _cameLater = new List<EntityTrack>();
-        private int _end, _load, _openings;
+        /// <summary>Where each player is in the list.</summary>
+        private readonly Dictionary<TrackKey, int> _players = new Dictionary<TrackKey, int>();
+        /// <summary>One copy of every text, as each segment brings its own.</summary>
+        private readonly Dictionary<string, string> _texts = new Dictionary<string, string>();
+        private readonly MemoryBudget _budget = new MemoryBudget();
+        private int _end, _openings;
 
         /// <summary>The hole's description. Its players include those who joined later.</summary>
         internal readonly HoleInfo Info;
@@ -37,7 +41,12 @@ namespace ReplayViewer
         internal readonly CameraTrack Camera = new CameraTrack();
         internal readonly ScreenTrack Screen = new ScreenTrack();
 
-        private HoleTimeline(HoleInfo info) => Info = info.Copy();
+        private HoleTimeline(HoleInfo info)
+        {
+            Info = info.Copy();
+            for (int i = 0; i < Info.Players.Count; i++)
+                _players.TryAdd(new TrackKey(Info.Players[i].Id), i);
+        }
 
         /// <summary>Null for an id that never appeared.</summary>
         internal EntityTrack Entity(int id) => _tracks.Entities.TryGetValue(new TrackKey(id), out EntityTrack entity) ? entity : null;
@@ -89,6 +98,9 @@ namespace ReplayViewer
                 {
                     if (chunk.Type == ChunkType.Segment)
                         failed++;
+                    // It may have made room for far more than there was.
+                    data = new SegmentData();
+                    hole.LetGo(chunk);
                     continue;
                 }
                 if (data.Start < hole._end)
@@ -100,6 +112,11 @@ namespace ReplayViewer
                 hole.LostBlocks += Math.Max(failed, data.Start > hole._end ? 1 : 0);
                 failed = 0;
                 hole.Add(data);
+                if (data.Count > BigSegment)
+                {
+                    data = new SegmentData();
+                    hole.LetGo(chunk);
+                }
             }
             hole.LostBlocks += Math.Max(failed, length > hole._end ? 1 : 0);
             hole.Finish(length ?? hole._end);
@@ -124,7 +141,7 @@ namespace ReplayViewer
                     return hole;
                 }
             }
-            catch (ReplayFormatException e) when (e.Message != ReplayFormatException.HoleTooBig)
+            catch (ReplayFormatException e) when (e.Message == ReplayFormatException.Damaged)
             {
                 throw new ReplayFormatException(ReplayFormatException.HoleDamaged, e);
             }
@@ -146,12 +163,17 @@ namespace ReplayViewer
                 _openings++;
                 AddEntities(part.Opening, true);
                 EndForgotten();
-                AddSamples(part.Opening, true);
+                AddSamples(part.Opening);
             }
             AddEntities(part, false);
-            AddSamples(part, false);
+            AddSamples(part);
             foreach (MatchEvent e in part.Events)
-                _events.Add(e);
+            {
+                MatchEvent kept = e;
+                kept.Text = Shared(e.Text);
+                _budget.Take(EventBytes);
+                _events.Add(kept);
+            }
             _end = part.End;
         }
 
@@ -178,29 +200,33 @@ namespace ReplayViewer
                 {
                     if (!s.Here)
                         continue;
-                    Carry(EntityLoad);
+                    _budget.Take(EntityBytes);
                     entity = new EntityTrack(_tracks, s.Id, s.Kind, !opening && part.End == 0);
                     _tracks.Entities.Add(key, entity);
                     _entities.Add(entity);
                 }
                 if (opening)
                     entity.LastOpening = _openings;
-                if (s.Here && !entity.FromStart && !IsHereNow(entity))
-                    _cameLater.Add(entity);
-                entity.Presence.Add(s.Time, s.Here, opening);
-                if (s.Here)
+                if (s.Here && !entity.FromStart && !entity.Watched)
                 {
-                    entity.Key = s.Key ?? "";
+                    entity.Watched = true;
+                    _cameLater.Add(entity);
+                }
+                if (entity.Presence.Add(s.Time, s.Here, _budget) && s.Here)
+                {
+                    entity.Key = Shared(s.Key);
                     entity.Owner = s.Owner;
                 }
             }
             foreach (PlayerRecord player in part.Players)
             {
-                int at = Info.Players.FindIndex(p => p.Id == player.Id);
-                if (at >= 0)
+                if (_players.TryGetValue(new TrackKey(player.Id), out int at))
                     Info.Players[at] = player;
                 else if (Info.Players.Count < ReplayLimits.MaxPlayers)
+                {
+                    _players.Add(new TrackKey(player.Id), Info.Players.Count);
                     Info.Players.Add(player);
+                }
             }
         }
 
@@ -210,19 +236,17 @@ namespace ReplayViewer
         /// </summary>
         private void EndForgotten() => _cameLater.RemoveAll(entity =>
         {
-            if (!IsHereNow(entity))
-                return true;
-            if (entity.LastOpening == _openings)
+            bool here = entity.Presence.Values[entity.Presence.Count - 1];
+            if (here && entity.LastOpening == _openings)
                 return false;
-            entity.Presence.Add(_end, false, false);
+            if (here)
+                entity.Presence.Add(_end, false, _budget);
+            entity.Watched = false;
             return true;
         });
 
-        private static bool IsHereNow(EntityTrack entity) => entity.Presence.Count > 0 && entity.Presence.Values[entity.Presence.Count - 1];
-
-        private void AddSamples(SegmentData part, bool opening)
+        private void AddSamples(SegmentData part)
         {
-            Carry(part.Count);
             foreach (PoseSample s in part.Poses)
             {
                 EntityTrack entity = Entity(s.Id);
@@ -230,34 +254,33 @@ namespace ReplayViewer
                     continue;
                 if (entity.Pose == null)
                 {
-                    Carry(TrackLoad);
+                    _budget.Take(TrackBytes);
                     entity.Pose = new PoseTrack();
                 }
-                entity.Pose.Add(s.Time, s, opening);
+                entity.Pose.Add(s.Time, s, _budget);
             }
             foreach (AnimSample s in part.Anims)
-                Track(_tracks.Anims, new TrackKey(s.Id, s.Node, s.Layer), e => e.Anims, k => new AnimTrack { Node = k.Node, Layer = k.Part })?.Add(s.Time, s, opening);
+                Track(_tracks.Anims, new TrackKey(s.Id, s.Node, s.Layer), e => e.Anims, k => new AnimTrack { Node = k.Node, Layer = k.Part })?.Add(s.Time, s, _budget);
             foreach (NumberSample s in part.Numbers)
-                Track(_tracks.Numbers, new TrackKey(s.Id, 0, s.Slot), e => e.Numbers, k => new NumberTrack { Slot = k.Part })?.Add(s.Time, s.Value, opening);
+                Track(_tracks.Numbers, new TrackKey(s.Id, 0, s.Slot), e => e.Numbers, k => new NumberTrack { Slot = k.Part })?.Add(s.Time, s.Value, _budget);
             foreach (StepSample s in part.Steps)
-                Track(_tracks.Steps, new TrackKey(s.Id, s.Node, (byte)s.Kind), e => e.Steps, k => new StepTrack { Kind = (StepKind)k.Part, Node = k.Node })?.Add(s.Time, s, opening);
-            foreach (NodeSample s in part.Nodes)
-                Track(_tracks.Nodes, new TrackKey(s.Id, s.Node), e => e.Nodes, k => new NodeTrack { Node = k.Node })?.Add(s.Time, s, opening);
-            foreach (ShaderSample s in part.Shaders)
-                Track(_tracks.Shaders, new TrackKey(s.Id, s.Node, s.Property), e => e.Shaders, k => new ShaderTrack { Node = k.Node, Property = k.Part })?.Add(s.Time, s.V, opening);
-            foreach (CallSample s in part.Calls)
-                Track(_tracks.Calls, new TrackKey(s.Id, 0, s.Call), e => e.Calls, k => new CallTrack { Call = k.Part })?.Add(s.Time, s, opening);
-            foreach (LineSample s in part.Lines)
-                Point(s)?.Add(s.Time, s, opening);
-            foreach (CameraSample s in part.Camera)
-                Camera.Add(s.Time, s, opening);
-            foreach (ScreenSample s in part.Screen)
             {
-                NumberTrack slot = Screen.Slot(s.Slot);
-                if (slot == null)
-                    Screen.Slots.Add(slot = new NumberTrack { Slot = s.Slot });
-                slot.Add(s.Time, s.Value, opening);
+                StepSample kept = s;
+                kept.Text = Shared(s.Text);
+                Track(_tracks.Steps, new TrackKey(s.Id, s.Node, (byte)s.Kind), e => e.Steps, k => new StepTrack { Kind = (StepKind)k.Part, Node = k.Node })?.Add(s.Time, kept, _budget);
             }
+            foreach (NodeSample s in part.Nodes)
+                Track(_tracks.Nodes, new TrackKey(s.Id, s.Node), e => e.Nodes, k => new NodeTrack { Node = k.Node })?.Add(s.Time, s, _budget);
+            foreach (ShaderSample s in part.Shaders)
+                Track(_tracks.Shaders, new TrackKey(s.Id, s.Node, s.Property), e => e.Shaders, k => new ShaderTrack { Node = k.Node, Property = k.Part })?.Add(s.Time, s.V, _budget);
+            foreach (CallSample s in part.Calls)
+                Track(_tracks.Calls, new TrackKey(s.Id, 0, s.Call), e => e.Calls, k => new CallTrack { Call = k.Part })?.Add(s.Time, s, _budget);
+            foreach (LineSample s in part.Lines)
+                Point(s)?.Add(s.Time, s, _budget);
+            foreach (CameraSample s in part.Camera)
+                Camera.Add(s.Time, s, _budget);
+            foreach (ScreenSample s in part.Screen)
+                Screen.Add(s, _budget);
         }
 
         /// <summary>The track with a key, made and listed under its entity when it is new; null when there is no such entity.</summary>
@@ -268,7 +291,7 @@ namespace ReplayViewer
             EntityTrack entity = Entity(key.Id);
             if (entity == null)
                 return null;
-            Carry(TrackLoad);
+            _budget.Take(TrackBytes);
             track = make(key);
             tracks.Add(key, track);
             listOf(entity).Add(track);
@@ -283,7 +306,7 @@ namespace ReplayViewer
             LineTrack line = Track(_tracks.Lines, new TrackKey(s.Id, s.Node), e => e.Lines, k => new LineTrack { Node = k.Node });
             if (line == null)
                 return null;
-            Carry(TrackLoad);
+            _budget.Take(TrackBytes);
             point = new PointTrack { Point = s.Point };
             _tracks.Points.Add(key, point);
             int at = line.Points.FindIndex(p => p.Point > s.Point);
@@ -291,12 +314,19 @@ namespace ReplayViewer
             return point;
         }
 
-        /// <summary>Counts what is about to be kept, and stops before it is too much.</summary>
-        private void Carry(int load)
+        /// <summary>A block has been dealt with. Its samples took up to about ten times its bytes.</summary>
+        private void LetGo(ChunkRef chunk) => _budget.LetGo(chunk.Raw * 10L);
+
+        /// <summary>The one copy of a text that is kept.</summary>
+        private string Shared(string text)
         {
-            _load += load;
-            if (_load > MaxLoad)
-                throw new ReplayFormatException(ReplayFormatException.HoleTooBig);
+            if (string.IsNullOrEmpty(text))
+                return "";
+            if (_texts.TryGetValue(text, out string same))
+                return same;
+            _budget.Take(TextBytes + 2 * text.Length);
+            _texts.Add(text, text);
+            return text;
         }
     }
 }
