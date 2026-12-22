@@ -594,5 +594,14 @@ namespace ReplayViewer
             last = value;
             Out.Steps.Add(new StepSample { Id = id, Time = Now, Kind = kind, Node = node, Value = value });
         }
+
+        /// <summary>The same for a text. <paramref name="last"/> is null when none was saved yet.</summary>
+        internal void SaveStep(int id, StepKind kind, ref string last, string text)
+        {
+            if (text == last || _notice != Notice.None)
+                return;
+            last = text;
+            Out.Steps.Add(new StepSample { Id = id, Time = Now, Kind = kind, Text = text });
+        }
     }
 }
