@@ -1,0 +1,7 @@
+# Build output
+bin/
+obj/
+# Private plans, notes and scratch
+.superpowers/
+# Thunderstore packages (package.ps1)
+dist/
