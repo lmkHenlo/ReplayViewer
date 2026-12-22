@@ -21,6 +21,14 @@ namespace ReplayViewer
         private const int SegmentTicks = 2 * Ticks.PerSecond;
         /// <summary>How long quitting waits for the disk, for everything together, in milliseconds.</summary>
         private const int ClosingWait = 2000;
+        /// <summary>How much of a frame goes to getting the level's things ready before a hole, by the <see cref="Stopwatch"/>: 0.3 ms.</summary>
+        internal static readonly long PrepareTime = Stopwatch.Frequency * 3 / 10000;
+        /// <summary>Their methods are compiled at the game's start: some are first used in the middle of a hole.</summary>
+        private static readonly Type[] _usedLater =
+        {
+            typeof(Recorder), typeof(RigShape), typeof(RigCapture), typeof(ShaderCapture), typeof(RigShare), typeof(Newcomers), typeof(DrawnPlace), typeof(ThingGroup),
+            typeof(LevelGroup), typeof(LevelShapes), typeof(ObjectCapture), typeof(ThrownCapture), typeof(IceCapture), typeof(HeldCapture), typeof(ExtrasCapture),
+        };
 
         /// <summary>What the game has just announced, while that is dealt with.</summary>
         private enum Notice { None, SceneChange, Exit, LostLogin }
@@ -47,6 +55,11 @@ namespace ReplayViewer
         private readonly AnimationCapture _animations;
         private readonly BallCapture _balls;
         private readonly CameraCapture _camera;
+        private readonly Newcomers _newcomers;
+        private readonly RigShare _share;
+        private readonly LevelGroup _objects, _hazards;
+        private readonly ThingGroup _thrown, _ice, _held, _extras;
+        private readonly ThingGroup[] _groups;
 
         private readonly GuardedStep _everything, _writing, _menu;
         private readonly GuardedStep _who, _bodies, _scores, _outfits, _records, _ball, _view, _screen, _exitCause;
@@ -70,6 +83,8 @@ namespace ReplayViewer
         /// <summary>When this frame's work began, and when the first frame's last part ended.</summary>
         private long _from, _lap;
         private Notice _notice;
+        /// <summary>What this frame's work on things cost so far.</summary>
+        private long _thingsCost;
         private bool _listening, _ready, _practised, _inMatch, _wanted, _onHole, _disposed, _loginLost;
 
         internal Recorder()
@@ -79,7 +94,8 @@ namespace ReplayViewer
             _things = new RecordedThings(this);
             _players = new PlayerCapture(this);
             _animations = new AnimationCapture(this, _players);
-            _balls = new BallCapture(this, _players);
+            _newcomers = new Newcomers(this);
+            _balls = new BallCapture(this, _players, _newcomers);
             _camera = new CameraCapture(this);
 
             _everything = new GuardedStep(GameAccess.Matches, Step, GiveUp);
@@ -95,12 +111,25 @@ namespace ReplayViewer
             _screen = Part(GameAccess.ScreenEffects, _camera.SaveScreen);
             _exitCause = Part(GameAccess.ExitCause, SeeWhyExiting);
 
+            _share = new RigShare(this);
+            _objects = new ObjectCapture(this, _share, _newcomers);
+            _hazards = new LevelGroup(this, _share, GameAccess.Hazards, _ => LevelObjects.Made());
+            _thrown = new ThrownCapture(this, _share);
+            _ice = new IceCapture(this, _share);
+            _held = new HeldCapture(this, _share, _players);
+            _extras = new ExtrasCapture(this, _share, _players);
+            _groups = new[] { _objects, _hazards, _thrown, _ice, _held, _extras };
+
             Application.quitting += Dispose;
         }
 
         /// <summary>Whether this frame saves players and balls, and whether it saves your view.</summary>
         internal bool PlayerTick { get; private set; }
         internal bool CameraTick { get; private set; }
+        /// <summary>Whether the end of the hole was announced: the game may have hidden or cleared things already.</summary>
+        internal bool Ending => _notice != Notice.None;
+        /// <summary>Whether this is only a practice run, whose failures mean nothing.</summary>
+        internal bool Practising { get; private set; }
 
         public void OnPostPostLateBUpdate()
         {
@@ -199,9 +228,18 @@ namespace ReplayViewer
                         break;
                 }
             if (now.ChangingScene || !now.InCourse)
+            {
                 _practised = false;
-            else if (!_onHole && !_practised && _notice == Notice.None && Settings.RecordMatches.Value && AmHere())
-                Practise();
+                _objects.LetGoOfScene();
+                _hazards.LetGoOfScene();
+            }
+            else if (!_onHole && _notice == Notice.None && Settings.RecordMatches.Value)
+            {
+                if (!_practised && AmHere())
+                    Practise();
+                else if (!now.DrivingRange)
+                    Prepare();
+            }
             if (!_onHole || _notice != Notice.None)
                 return;
             if (_match.Failed)
@@ -272,9 +310,10 @@ namespace ReplayViewer
         {
             _ready = true;
             new GuardedStep("practising to write", () => MatchFile.Practise()).Try();
-            // The methods that can't be practised, as they would start a match.
-            new GuardedStep("practising to start",
-                () => Compile(typeof(Recorder).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))).Try();
+            // What can't be practised, as it would start a match or needs things that may not be there.
+            foreach (Type type in _usedLater)
+                new GuardedStep("practising to start",
+                    () => Compile(type.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))).Try();
         }
 
         private void PractiseAtStart()
@@ -297,13 +336,23 @@ namespace ReplayViewer
                 PractiseWithoutScene();
             StartOver();
             Out = new SegmentData();
-            PlayerTick = CameraTick = true;
+            PlayerTick = CameraTick = Practising = true;
             foreach (GuardedStep step in _steps)
                 step.Try();
+            _share.Step(true);
+            Practising = false;
             Out = null;
             StartOver();
             _reader.Practise();
             SayPractice(from, SceneManager.GetActiveScene().name);
+        }
+
+        /// <summary>Gets some of the level's things ready while the hole hasn't started.</summary>
+        private void Prepare()
+        {
+            long until = Stopwatch.GetTimestamp() + PrepareTime;
+            _objects.Prepare(until);
+            _hazards.Prepare(until);
         }
 
         /// <param name="scene">The scene that was entered, or null at the game's start.</param>
@@ -347,6 +396,10 @@ namespace ReplayViewer
             _players.NewHole();
             _balls.NewHole();
             _camera.NewHole();
+            _newcomers.NewHole();
+            _share.NewHole();
+            foreach (ThingGroup group in _groups)
+                group.NewHole();
         }
 
         private void StartHole()
@@ -432,6 +485,7 @@ namespace ReplayViewer
             MoveClock();
             if (_notice != Notice.None && NetworkClient.isConnected)
                 Capture(true, true);
+            _share.Finish();
             Send();
             Out = null;
             _stats.Length = Now;
@@ -481,6 +535,11 @@ namespace ReplayViewer
         {
             PlayerTick = playerTick;
             CameraTick = cameraTick;
+            // Before the players: the place of one who rides is saved from the cart's.
+            long from = Stopwatch.GetTimestamp();
+            _objects.Follow();
+            _hazards.Follow();
+            _thingsCost = Stopwatch.GetTimestamp() - from;
             Run(_who);
             if (playerTick)
             {
@@ -492,11 +551,27 @@ namespace ReplayViewer
                 Run(_records);
             }
             Run(_ball);
+            CaptureThings();
             if (cameraTick)
             {
                 Run(_view);
                 Run(_screen);
             }
+        }
+
+        /// <summary>What hangs on players and balls, and the turns of all things.</summary>
+        private void CaptureThings()
+        {
+            long from = Stopwatch.GetTimestamp();
+            _thrown.Follow();
+            _ice.Follow();
+            _held.Follow();
+            _extras.Follow();
+            if (Ending)
+                _share.StepAll();
+            else
+                _share.Step();
+            _stats.AddThings(_thingsCost + Stopwatch.GetTimestamp() - from, Now);
         }
 
         private void Send()
@@ -516,11 +591,11 @@ namespace ReplayViewer
         }
 
         /// <summary>A step for a feature; null when this version of the game lacks something for it.</summary>
-        private GuardedStep Part(string feature, Action body)
+        internal GuardedStep Part(string feature, Action body, Action onFail = null)
         {
             if (!GameAccess.Works(feature))
                 return null;
-            var step = new GuardedStep(feature, body);
+            var step = new GuardedStep(feature, body, onFail);
             _steps.Add(step);
             return step;
         }
@@ -563,7 +638,8 @@ namespace ReplayViewer
         /// <param name="thing">The component or transform whose place is saved, for <see cref="EntityOf"/>.</param>
         /// <param name="key">Names its model.</param>
         /// <param name="owner">The id of the player it belongs to, or 0.</param>
-        internal int IdOf(Object thing, EntityKind kind, string key, int owner) => _things.IdOf(thing, kind, key, owner);
+        /// <param name="also">Another transform that is it, too.</param>
+        internal int IdOf(Object thing, EntityKind kind, string key, int owner, Transform also = null) => _things.IdOf(thing, kind, key, owner, also);
 
         /// <summary>A thing is gone.</summary>
         internal void Left(int id) => _things.Left(id);
@@ -574,9 +650,10 @@ namespace ReplayViewer
         /// <summary>Takes a thing's place this frame and saves it when its gate says so.</summary>
         /// <param name="carrier">What the place is relative to, or 0 for the world.</param>
         /// <param name="mark">Added to the sample's own.</param>
-        internal void SavePlace(ref SampleGate gate, int id, Vector3 p, Quaternion r, int carrier = 0, Mark mark = Mark.None)
+        /// <param name="tick">For what is looked at only now and then: this is a time to save it, whatever the frame is for.</param>
+        internal void SavePlace(ref SampleGate gate, int id, Vector3 p, Quaternion r, int carrier = 0, Mark mark = Mark.None, bool tick = false)
         {
-            if (!gate.Step(Now, p, r, PlayerTick, out bool alsoPrevious, out Mark previousMark, out Mark own))
+            if (!gate.Step(Now, p, r, PlayerTick || tick, out bool alsoPrevious, out Mark previousMark, out Mark own))
                 return;
             if (alsoPrevious)
                 Out.Poses.Add(new PoseSample { Id = id, Time = gate.PreviousTime, P = gate.PreviousP, R = gate.PreviousR, Mark = previousMark, Carrier = carrier });

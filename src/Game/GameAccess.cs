@@ -43,7 +43,9 @@ namespace ReplayViewer
         // The features, in words a player understands: the log says "Turned off: recording outfits".
         internal const string Matches = "recording matches", Players = "recording players", Animation = "recording animations",
             Scores = "recording scores", Outfits = "recording outfits", Balls = "recording balls", View = "recording your camera",
-            ScreenEffects = "recording screen effects", MenuReport = "the check report of the main menu",
+            ScreenEffects = "recording screen effects", Objects = "recording carts and other objects", Hazards = "recording pendulums and lava spitters",
+            ThrownItems = "recording thrown items", Ice = "recording ice around frozen things", HeldItems = "recording items in hand",
+            Extras = "recording effects on players", Looks = "recording every change in how objects look", MenuReport = "the check report of the main menu",
             ExitCause = "telling a lost connection from leaving",
             Playback = "playing replays", Colours = "showing the course's colours", Scenery = "showing mist and other scenery effects",
             Shuffled = "showing shuffled objects", Wind = "showing the wind", Invites = "joining from an invite while a replay is open",
@@ -103,6 +105,53 @@ namespace ReplayViewer
             new Need("Game.Rendering.StealthFrame.StealthFrameFeature", "Enabled", Kind.Property, ScreenEffects),
             new Need("Game.Rendering.ImpactFrame.ImpactFrameFeature", "DistortionCenter", Kind.Property, ScreenEffects),
             new Need("Game.Rendering.CRT.CRTFeature", "Enabled", Kind.Property, ScreenEffects),
+
+            new Need("Mirror.NetworkClient", "spawned", Kind.StaticField, Objects),
+            new Need("Mirror.NetworkIdentity", "sceneId", Kind.Field, Objects),
+            new Need("Mirror.NetworkIdentity", "assetId", Kind.Property, Objects),
+            new Need("IngameSceneBootstrap", "Instance", Kind.Property, Objects),
+            new Need("SingletonInitializer", null, Kind.Type, Objects),
+            new Need("BPredictedRigidbody", "GetFirstVisualsContainer", Kind.Method, Objects),
+            new Need("BPredictedRigidbody", "IsApplyingVisualSmoothing", Kind.Property, Objects),
+            new Need("BPredictedRigidbody", "visualsContainers", Kind.Field, Objects),
+            new Need("Shake", "shakeTarget", Kind.Field, Objects),
+            new Need("VfxDistanceScaler", "scaleTarget", Kind.Field, Objects),
+            new Need("LookAtCamera", null, Kind.Type, Objects),
+            new Need("ForceRotation", null, Kind.Type, Objects),
+            new Need("PoolableParticleSystem", null, Kind.Type, Objects),
+            new Need("BLevelOfDetailParticles", null, Kind.Type, Objects),
+            new Need("ThunderstormSpiritVfx", null, Kind.Type, Objects),
+            new Need("ThunderstormCloudVfx", null, Kind.Type, Objects),
+
+            new Need("Brimstone.Level.EntitySpawnerBase", "SpawnInstance", Kind.Method, Hazards),
+            new Need("IngameSceneBootstrap", "Awake", Kind.Method, Hazards),
+            new Need("IngameSceneBootstrap", "Instance", Kind.Property, Hazards),
+
+            new Need("ThrownUsedItem", "ActiveInstances", Kind.StaticField, ThrownItems),
+            new Need("ThrownUsedItem", "Type", Kind.Property, ThrownItems),
+
+            new Need("FreezeBombIceBlock", "Initialize", Kind.Method, Ice),
+            new Need("FreezeBombIceBlock", "InformReturnedToPool", Kind.Method, Ice),
+            new Need("FreezeBombIceBlock", "vfx", Kind.Field, Ice),
+
+            new Need("PlayerInfo", "RightHandEquipmentSwitcher", Kind.Property, HeldItems),
+            new Need("PlayerInfo", "LeftHandEquipmentSwitcher", Kind.Property, HeldItems),
+            new Need("EquipmentSwitcher", "CurrentEquipment", Kind.Property, HeldItems),
+            new Need("Equipment", "Type", Kind.Property, HeldItems),
+            new Need("Equipment", "HasCosmetics", Kind.Property, HeldItems),
+
+            // The scripts of RigTables. One that is gone costs only what it changed.
+            new Need("MineVfx", null, Kind.Type, Looks),
+            new Need("ItemSpawnerFillingVisuals", null, Kind.Type, Looks),
+            new Need("TrafficVehicle", null, Kind.Type, Looks),
+            new Need("GolfCartVfx", null, Kind.Type, Looks),
+            new Need("MetalGeyserVfx", null, Kind.Type, Looks),
+            new Need("WallVfx", null, Kind.Type, Looks),
+            new Need("LevelHazardHeightController", null, Kind.Type, Looks),
+            new Need("RailgunEquipmentVfx", null, Kind.Type, Looks),
+            new Need("ThrownUsedItemMaterialHandler", null, Kind.Type, Looks),
+            new Need("RespawnVfx", null, Kind.Type, Looks),
+            new Need("TerrainExplosionDecal", null, Kind.Type, Looks),
 
             new Need("MainMenu", "finishedIntro", Kind.Field, MenuReport),
 
@@ -211,6 +260,24 @@ namespace ReplayViewer
                 AccessTools.FieldRefAccess<StealthOverlayController, StealthFrameFeature>("stealthFrame");
         }
 
+        internal static class RigFields
+        {
+            /// <summary>What the game moves on its own to hide corrections of a networked thing's place.</summary>
+            internal static readonly AccessTools.FieldRef<BPredictedRigidbody, Transform[]> Containers =
+                AccessTools.FieldRefAccess<BPredictedRigidbody, Transform[]>("visualsContainers");
+            internal static readonly AccessTools.FieldRef<Shake, Transform> Shaken =
+                AccessTools.FieldRefAccess<Shake, Transform>("shakeTarget");
+            internal static readonly AccessTools.FieldRef<VfxDistanceScaler, Transform> Scaled =
+                AccessTools.FieldRefAccess<VfxDistanceScaler, Transform>("scaleTarget");
+        }
+
+        internal static class IceFields
+        {
+            /// <summary>The part of an ice block that is drawn.</summary>
+            internal static readonly AccessTools.FieldRef<FreezeBombIceBlock, FrozenEntityVfx> Drawn =
+                AccessTools.FieldRefAccess<FreezeBombIceBlock, FrozenEntityVfx>("vfx");
+        }
+
         internal static class MenuFields
         {
             internal static readonly AccessTools.FieldRef<MainMenu, bool> IntroDone =
@@ -261,6 +328,7 @@ namespace ReplayViewer
         }
 
         private static readonly HashSet<string> _brokenFeatures = new HashSet<string>();
+        private static readonly Dictionary<string, Type> _types = new Dictionary<string, Type>();
         private static readonly Dictionary<(string, string), FieldInfo> _fields = new Dictionary<(string, string), FieldInfo>();
         private static readonly Dictionary<(string, string), MethodInfo> _methods = new Dictionary<(string, string), MethodInfo>();
 
@@ -282,6 +350,14 @@ namespace ReplayViewer
 
         /// <summary>The features this version of the game lacks something for.</summary>
         internal static IEnumerable<string> BrokenFeatures => _brokenFeatures;
+
+        /// <summary>The type, or null. Searching for one is slow, so each is searched for once.</summary>
+        internal static Type TypeOf(string name)
+        {
+            if (!_types.TryGetValue(name, out Type type))
+                _types[name] = type = AccessTools.TypeByName(name);
+            return type;
+        }
 
         /// <summary>The field of the type or one it derives from, or null.</summary>
         internal static FieldInfo Field(string type, string name)
@@ -320,7 +396,7 @@ namespace ReplayViewer
         {
             try
             {
-                for (Type t = AccessTools.TypeByName(type); t != null; t = t.BaseType)
+                for (Type t = TypeOf(type); t != null; t = t.BaseType)
                 {
                     T found = get(t);
                     if (found != null)

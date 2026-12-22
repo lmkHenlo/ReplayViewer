@@ -96,7 +96,7 @@ namespace ReplayViewer.Dev
                 Appear(cart, EntityKind.Spawned, "Golf cart");
             foreach (Thing thing in _level)
             {
-                Appear(thing, EntityKind.Level, "n:" + thing.Id * 7919L);
+                Appear(thing, EntityKind.Level, ThingKey.Level("Item box", (ulong)thing.Id * 7919));
                 Step(thing.Id, StepKind.Shown, 0, 1);
                 Step(thing.Id, StepKind.Material, Body, 0, "Item box " + thing.Id % 6);
             }

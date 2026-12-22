@@ -94,16 +94,65 @@ namespace ReplayViewer.Dev
         internal static void WriteMatch(string path, int players, int seconds)
         {
             var match = new SampleMatch(4, players, seconds);
+            Write(path, match.Hole, match.Parts(), players, seconds);
+        }
+
+        /// <summary>
+        /// The file of a hole where a lot goes on: a made-up match with <see cref="SampleThings"/> in it, or without players
+        /// only those.
+        /// </summary>
+        internal static void WriteBusyMatch(string path, int players, int seconds)
+        {
+            var match = new SampleMatch(4, Math.Max(players, 1), seconds);
+            if (players == 0)
+                match.Hole.Players.Clear();
+            Write(path, match.Hole, WithThings(players == 0 ? Nobody(seconds) : match.Parts()), players, seconds);
+        }
+
+        private static IEnumerable<SegmentData> WithThings(IEnumerable<SegmentData> parts)
+        {
+            var things = new SampleThings(6);
+            foreach (SegmentData part in parts)
+            {
+                if (part.End == 0)
+                    things.Begin(part);
+                else
+                    things.Continue(part);
+                yield return part;
+            }
+        }
+
+        /// <summary>A hole with nothing in it, in one reused object like <see cref="SampleMatch.Parts"/>.</summary>
+        private static IEnumerable<SegmentData> Nobody(int seconds)
+        {
+            var to = new SegmentData();
+            yield return to;
+            var state = new HoleState();
+            state.Begin(to);
+            for (int start = 0; start < Ticks.From(seconds); start += SegmentTicks)
+            {
+                to.Clear();
+                to.Start = start;
+                to.End = start + SegmentTicks;
+                to.Opening = new SegmentData();
+                state.WriteOpening(to.Opening);
+                yield return to;
+                state.Fold(to);
+            }
+        }
+
+        private static void Write(string path, HoleInfo hole, IEnumerable<SegmentData> parts, int players, int seconds)
+        {
             ReplayInfo info = Info("A made-up match", 1, players);
             info.Seconds = seconds;
             using var writer = new ReplayWriter(new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.Read), info);
             var bytes = new ByteWriter();
-            foreach (SegmentData part in match.Parts())
+            foreach (SegmentData part in parts)
             {
                 bool first = part.End == 0;
                 bytes.Clear();
                 if (first)
-                    match.Hole.Write(bytes);
+                    hole.Write(bytes);
                 SegmentCodec.Pack(part, bytes);
                 writer.Append(first ? ChunkType.HoleStart : ChunkType.Segment, 0, bytes.Buffer, bytes.Length);
             }

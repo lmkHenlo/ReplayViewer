@@ -25,7 +25,7 @@ namespace ReplayViewer
         }
 
         internal void Hole(string line, HoleStats stats) =>
-            _holes.Append(line).Append("\n  ").Append(stats.Details()).Append("\n  ").Append(stats.First()).Append("\n  ").Append(stats.Samples()).Append('\n');
+            _holes.Append(line).Append("\n  ").Append(stats.Details()).Append("\n  ").Append(stats.First()).Append("\n  ").Append(stats.Things()).Append("\n  ").Append(stats.Samples()).Append('\n');
 
         /// <summary>A line for between the holes, in the order things happened.</summary>
         internal void Say(string line) => _holes.Append(line).Append('\n');

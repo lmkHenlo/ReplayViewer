@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 
 namespace ReplayViewer
@@ -18,12 +20,16 @@ namespace ReplayViewer
         internal readonly int Number;
         /// <summary>In ticks.</summary>
         internal int Length;
-        internal int Players, Things;
+        internal int Players;
 
         private readonly int[] _samples = new int[Types.Length];
         private readonly long[] _firstParts = new long[4];
+        /// <summary>How many things there were of each kind.</summary>
+        private readonly SortedDictionary<EntityKind, int> _things = new SortedDictionary<EntityKind, int>();
         private int _frames, _slow, _worstAt, _corners, _jumps;
         private long _first, _total, _worst;
+        private int _thingFrames, _thingsWorstAt;
+        private long _thingsFirst, _thingsTotal, _thingsWorst;
 
         /// <param name="number">The course's number of the hole, from 1.</param>
         internal HoleStats(int number) => Number = number;
@@ -47,6 +53,24 @@ namespace ReplayViewer
 
         /// <summary>Tells what part of the first frame's cost went to one thing. Can be told in several goes.</summary>
         internal void AddFirst(FirstFrame part, long cost) => _firstParts[(int)part] += cost;
+
+        /// <summary>
+        /// Adds what a frame's work on carts, items, hazards and the like cost. It is part of the frame's whole cost. The
+        /// first one is the hole's first frame.
+        /// </summary>
+        internal void AddThings(long cost, int now)
+        {
+            _thingsTotal += cost;
+            if (_thingFrames++ == 0)
+                _thingsFirst = cost;
+            else if (cost > _thingsWorst)
+            {
+                _thingsWorst = cost;
+                _thingsWorstAt = now;
+            }
+        }
+
+        internal void CountThing(EntityKind kind) => _things[kind] = (_things.TryGetValue(kind, out int count) ? count : 0) + 1;
 
         internal void Count(SegmentData data)
         {
@@ -72,7 +96,7 @@ namespace ReplayViewer
 
         internal string Line(long bytes) =>
             Text($"Hole {Number} recorded: {Clock(Length)}, {Size(bytes)}, {Milliseconds(_total) / Math.Max(_frames, 1):F2} ms a frame on average, ")
-            + Text($"{Milliseconds(Math.Max(_first, _worst)):F2} ms at worst, {Many(Players, "player")}, {Many(Things, "thing")}.");
+            + Text($"{Milliseconds(Math.Max(_first, _worst)):F2} ms at worst, {Many(Players, "player")}, {Many(_things.Values.Sum(), "thing")}.");
 
         /// <summary>What the line leaves out: the hole's first frame does far more than the others, so it is told apart.</summary>
         internal string Details() =>
@@ -87,6 +111,14 @@ namespace ReplayViewer
                 rest -= part;
             return Text($"The first frame: reading the hole {Part(FirstFrame.Reading):F2} ms, preparing the file {Part(FirstFrame.File):F2} ms, ")
                    + Text($"starting its thread {Part(FirstFrame.Thread):F2} ms, the captures {Part(FirstFrame.Captures):F2} ms, the rest {Milliseconds(rest):F2} ms.");
+        }
+
+        /// <summary>Which things there were, and what all but the players and balls cost.</summary>
+        internal string Things()
+        {
+            string counts = string.Join(", ", _things.Select(one => Text($"{one.Key} {one.Value:N0}")));
+            return Text($"Things: {(counts == "" ? "none" : counts)}. All but balls cost {Milliseconds(_thingsTotal) / Math.Max(_thingFrames, 1):F3} ms a frame on average, ")
+                   + Text($"{Milliseconds(_thingsFirst):F2} ms in the first and {Milliseconds(_thingsWorst):F2} ms at worst after it, at {Clock(_thingsWorstAt)}.");
         }
 
         internal string Samples()

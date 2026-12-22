@@ -136,7 +136,9 @@ namespace ReplayViewer.Dev
 
         private static HoleStats Stats(int number = 3)
         {
-            var stats = new HoleStats(number) { Length = Ticks.From(161), Players = 16, Things = 18 };
+            var stats = new HoleStats(number) { Length = Ticks.From(161), Players = 16 };
+            for (int i = 0; i < 18; i++)
+                stats.CountThing(i < 16 ? EntityKind.Ball : EntityKind.Spawned);
             stats.Add(Clock(3.5), 0);
             for (int i = 1; i < 1000; i++)
                 stats.Add(Clock(i == 500 ? .61 : .08), Ticks.From(i * .161));
@@ -159,7 +161,14 @@ namespace ReplayViewer.Dev
             MatchFile practice = MatchFile.Practise();
             practice.Close(5000);
             Check(!practice.Failed, "the practice match is written without trouble");
-            var small = new HoleStats(1) { Players = 1, Things = 1 };
+            stats.AddThings(Clock(1.25), 0);
+            stats.AddThings(Clock(.05), 100);
+            stats.AddThings(Clock(.4), Ticks.From(33));
+            stats.AddThings(Clock(.1), Ticks.From(40));
+            Check(stats.Things() == "Things: Ball 16, Spawned 2. All but balls cost 0.450 ms a frame on average, 1.25 ms in the first and 0.40 ms at worst after it, at 0:33.", "which things there were and what they cost: " + stats.Things());
+            var small = new HoleStats(1) { Players = 1 };
+            Check(small.Things().StartsWith("Things: none."), "or that there were none: " + small.Things());
+            small.CountThing(EntityKind.Ball);
             Check(small.Line(35_400) == "Hole 1 recorded: 0:00, 35 KB, 0.00 ms a frame on average, 0.00 ms at worst, 1 player, 1 thing.", "a hole that hardly was: " + small.Line(35_400));
             Check(small.Details().Length > 0, "has details too");
 

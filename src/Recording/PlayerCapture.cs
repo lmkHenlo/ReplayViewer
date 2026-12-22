@@ -21,6 +21,10 @@ namespace ReplayViewer
         internal SampleGate Gate;
         internal int Carrier;
         internal int Look = Nothing, RightHand = Nothing, LeftHand = Nothing;
+        /// <summary>What was in each hand when it was looked at last.</summary>
+        internal Equipment InRightHand, InLeftHand;
+        /// <summary>The effects that are part of them have been looked for.</summary>
+        internal bool HasExtras;
         internal int TeamSaved = Nothing, Strokes = Nothing, Score = Nothing, Resolution = Nothing;
 
         // For the record.
@@ -77,6 +81,9 @@ namespace ReplayViewer
         /// <summary>A recorded player's id, or 0.</summary>
         internal int IdOf(PlayerInfo player) =>
             player != null && _byGuid.TryGetValue(player.PlayerId.Guid, out SeenPlayer seen) && ReferenceEquals(seen.Player, player) ? seen.Id : 0;
+
+        /// <summary>Whether one who was here still is.</summary>
+        internal bool IsHere(SeenPlayer seen) => IdOf(seen.Player) == seen.Id;
 
         /// <summary>Who came and left, where everyone is, and what shows on them.</summary>
         internal void Follow()

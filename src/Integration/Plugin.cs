@@ -28,6 +28,11 @@ namespace ReplayViewer
             Settings.Bind(Config);
             GameAccess.Init();
             Home.AddComponent<NoticeBoard>();
+            // Both only listen, from before the first scene on.
+            if (GameAccess.Works(GameAccess.Hazards))
+                new GuardedStep(GameAccess.Hazards, SpawnerLog.Listen).Run();
+            if (GameAccess.Works(GameAccess.Ice))
+                new GuardedStep(GameAccess.Ice, IceBlocks.Listen).Run();
             new GuardedStep(GameAccess.Matches, StartRecorder).Run();
             Home.AddComponent<NewestReplay>();
             Log.LogInfo($"{Name} {Version} ready");

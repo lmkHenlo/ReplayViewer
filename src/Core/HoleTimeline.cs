@@ -33,6 +33,8 @@ namespace ReplayViewer
         internal int Length;
         /// <summary>Blocks that were damaged or missing. What they held isn't here.</summary>
         internal int LostBlocks;
+        /// <summary>What it takes in memory.</summary>
+        internal long Bytes => _budget.Used;
         /// <summary>In the order they came.</summary>
         internal IReadOnlyList<EntityTrack> Entities => _entities;
         /// <summary>In order of time.</summary>
@@ -259,8 +261,10 @@ namespace ReplayViewer
                 }
                 entity.Pose.Add(s.Time, s, _budget);
             }
+            // Made once: it needs this hole, and a new one for every sample would be garbage.
+            Func<TrackKey, AnimTrack> anim = k => new AnimTrack { Node = k.Node, Layer = k.Part, InLines = Entity(k.Id).Kind != EntityKind.Player };
             foreach (AnimSample s in part.Anims)
-                Track(_tracks.Anims, new TrackKey(s.Id, s.Node, s.Layer), e => e.Anims, k => new AnimTrack { Node = k.Node, Layer = k.Part })?.Add(s.Time, s, _budget);
+                Track(_tracks.Anims, new TrackKey(s.Id, s.Node, s.Layer), e => e.Anims, anim)?.Add(s.Time, s, _budget);
             foreach (NumberSample s in part.Numbers)
                 Track(_tracks.Numbers, new TrackKey(s.Id, 0, s.Slot), e => e.Numbers, k => new NumberTrack { Slot = k.Part, HalfTurn = PlayerNumbers.HalfTurn(k.Part) })?.Add(s.Time, s.Value, _budget);
             foreach (StepSample s in part.Steps)
