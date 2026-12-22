@@ -40,6 +40,12 @@ namespace ReplayViewer
             internal int Shown, Drawn;
             internal bool IsPlaced;
             internal NodePose Place;
+            /// <summary>Whether it has the values below, and nothing else.</summary>
+            internal bool IsShaded;
+            /// <summary>Shader values by the rows of <see cref="RigTables"/>. Null until it is given any.</summary>
+            internal Vector4[] Values;
+            /// <summary>Which of them it has, a bit for each row.</summary>
+            internal uint Set;
             internal string Materials;
             /// <summary>Copies of its materials that are this model's own, or null while it has shared ones.</summary>
             internal Material[] Own;
@@ -60,11 +66,9 @@ namespace ReplayViewer
         private int _time;
         private Vector3 _p;
         private Quaternion _r;
-        /// <summary>Whether it is put somewhere, and not carried by what it hangs on.</summary>
+        /// <summary>Whether it was put somewhere for the thing it follows. What is carried by what it hangs on never is.</summary>
         private bool _isPlaced;
         private bool _on;
-        /// <summary>It hasn't shown the thing yet that it follows now.</summary>
-        private bool _isNew;
         /// <summary>All of it was brought to the time it was moved to last.</summary>
         private bool _isDone;
         /// <summary>That is the time asked for again: only what animations change has to be put right.</summary>
@@ -81,7 +85,6 @@ namespace ReplayViewer
             _given = new Given[shape.Parts.Length];
             for (int i = 0; i < _given.Length; i++)
             {
-                _given[i].Shown = _given[i].Drawn = Unknown;
                 _given[i].Materials = first?.Names[i];
                 if (!(shape.Parts[i].Animator is null))
                     _animators.Add(new RigAnimator(shape.Parts[i].Animator, i, gaps.NoState));
@@ -90,11 +93,11 @@ namespace ReplayViewer
 
         internal GameObject Body => _shape.Parts[0].Object;
 
-        /// <summary>Shows another thing from now on. All that is standard about it is brought about at once.</summary>
+        /// <summary>Shows another thing from now on, or the same one again after it was away.</summary>
         internal void Follow(RigTracks thing)
         {
             _thing = thing;
-            _isNew = true;
+            _isPlaced = false;
             _isDone = false;
             int next = 0;
             foreach (RigAnimator animator in _animators)
@@ -103,20 +106,15 @@ namespace ReplayViewer
                     next++;
                 animator.Follow(thing.Parts[next].Layers);
             }
-            next = 0;
-            for (int i = 0; i < _given.Length; i++)
-                if (next < thing.Parts.Length && thing.Parts[next].At == i)
-                    SetStandard(i, thing.Parts[next++]);
-                else
-                    SetStandard(i, default);
+            StartAnew();
         }
 
         /// <summary>To be called before the animations run.</summary>
         internal void Move(int time, Vector3 p, Quaternion r)
         {
-            _isPlaced = true;
-            if (_isNew || !p.Equals(_p) || !r.Equals(_r))
+            if (!_isPlaced || !p.Equals(_p) || !r.Equals(_r))
                 _shape.Root.SetPositionAndRotation(p, r);
+            _isPlaced = true;
             _p = p;
             _r = r;
             Move(time);
@@ -135,6 +133,9 @@ namespace ReplayViewer
                 Body.SetActive(_on);
                 foreach (RigAnimator animator in _animators)
                     animator.Forget();
+                _again = false;
+                if (_on)
+                    StartAnew();
             }
             if (!_on)
                 return;
@@ -176,11 +177,11 @@ namespace ReplayViewer
                     continue;
                 if (isAnimated || recorded.Drawn != null)
                     Draw(at, Standard.Step(StepKind.Drawn, recorded.Drawn, _time));
-                bool force = isAnimated || _isNew;
+                bool force = isAnimated;
                 if (!_again && recorded.Materials != null && _book != null)
                     force |= Dress(at, Standard.Materials(recorded.Materials, _time));
                 if (recorded.Shaders != null)
-                    Shade(at, ref recorded, force);
+                    Shade(at, recorded.Shaders, force);
                 if (isAnimated || recorded.Place != null)
                 {
                     Standard.Place(recorded.Place, _time, out NodePose place);
@@ -191,7 +192,6 @@ namespace ReplayViewer
             }
             if (_isPlaced && _animators.Count > 0 && _animators[0].At == 0)
                 _shape.Root.SetPositionAndRotation(_p, _r);
-            _isNew = false;
             _isDone = true;
         }
 
@@ -221,6 +221,26 @@ namespace ReplayViewer
                 LetGoOfOwn(ref _given[i]);
             if (Body != null)
                 Object.Destroy(Body);
+        }
+
+        /// <summary>
+        /// Brings about at once all that is standard about the thing. What the parts were given before counts for nothing:
+        /// another thing may have had the model since, and the game's scripts on an item change some parts whenever it comes
+        /// on or goes off.
+        /// </summary>
+        private void StartAnew()
+        {
+            RigTracks.Part[] parts = _thing.Parts;
+            int next = 0;
+            for (int i = 0; i < _given.Length; i++)
+            {
+                _given[i].Shown = _given[i].Drawn = Unknown;
+                _given[i].IsPlaced = _given[i].IsShaded = false;
+                if (next < parts.Length && parts[next].At == i)
+                    SetStandard(i, parts[next++]);
+                else
+                    SetStandard(i, default);
+            }
         }
 
         /// <summary>
@@ -320,12 +340,13 @@ namespace ReplayViewer
         /// Gives a part its shader values, all in one property block, also those that the game changes in a material: a block
         /// wins over the material, which stays the game's own.
         /// </summary>
-        private void Shade(int at, ref RigTracks.Part recorded, bool force)
+        private void Shade(int at, ShaderTrack[] recorded, bool force)
         {
+            ref Given given = ref _given[at];
+            given.Values ??= new Vector4[RigTables.Rows.Length];
             uint set = 0;
-            for (int i = 0; i < recorded.Shaders.Length; i++)
+            foreach (ShaderTrack track in recorded)
             {
-                ShaderTrack track = recorded.Shaders[i];
                 ref readonly RigTables.Row row = ref RigTables.Rows[track.Property - 1];
                 // The game gives something a block when it first needs one: a cart has none until it burns.
                 if (row.From == RigTables.Source.Block && track.Find(_time) < 0)
@@ -333,25 +354,26 @@ namespace ReplayViewer
                 set |= RigTables.Bit(row.Number);
                 // A switch is on or off, and never in between.
                 Vector4 now = row.Form == RigTables.Form.Whole ? track.SetAt(_time) : track.At(_time);
-                if (now.Equals(recorded.Given[i]))
+                if (now.Equals(given.Values[track.Property - 1]))
                     continue;
-                recorded.Given[i] = now;
+                given.Values[track.Property - 1] = now;
                 force = true;
             }
-            if (!force && set == recorded.Set)
+            if (!force && given.IsShaded && set == given.Set)
                 return;
-            recorded.Set = set;
+            given.IsShaded = true;
+            given.Set = set;
 
             Renderer renderer = _shape.Parts[at].Renderer;
             _block ??= new MaterialPropertyBlock();
             _block.Clear();
             bool faint = false;
-            for (int i = 0; i < recorded.Shaders.Length; i++)
+            foreach (ShaderTrack track in recorded)
             {
-                ref readonly RigTables.Row row = ref RigTables.Rows[recorded.Shaders[i].Property - 1];
+                ref readonly RigTables.Row row = ref RigTables.Rows[track.Property - 1];
                 if ((set & RigTables.Bit(row.Number)) == 0)
                     continue;
-                Vector4 value = recorded.Given[i];
+                Vector4 value = given.Values[track.Property - 1];
                 int property = RigTables.PropertyOf(row);
                 switch (row.Form)
                 {
@@ -372,7 +394,7 @@ namespace ReplayViewer
                 faint |= row.Number == DitherRow && value.x < 1;
             }
             renderer.SetPropertyBlock(_block);
-            _given[at].HasBlock = true;
+            given.HasBlock = true;
             Fade(at, faint);
         }
 

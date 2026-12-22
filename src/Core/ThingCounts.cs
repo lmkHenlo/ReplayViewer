@@ -40,7 +40,7 @@ namespace ReplayViewer
             yield return things == "" ? "Things: none." : Text($"Things: {things}. {HoleStats.Many(Models, "model")}, {Building:F0} ms.");
             if (Matched + MatchedNear + NotMatched.Count + Unmentioned > 0)
                 yield return Text($"Level objects: {Matched:N0} matched, {MatchedNear:N0} by where they are, {NotMatched.Count:N0} not matched{Names(NotMatched)}; {Unmentioned:N0} of this version aren't in the recording.");
-            if (things != "")
+            if (things != "" || _lostParts.Count > 0)
                 yield return Text($"{Unknown.Count:N0} unknown{Names(Unknown)}. Parts not found: {(_lostParts.Count == 0 ? "none" : Listed(_lostParts.Select(one => Text($"{one.Key} {one.Value:N0}")).ToList()))}. ")
                              + Text($"Materials not found: {MaterialsNotFound:N0}.");
         }

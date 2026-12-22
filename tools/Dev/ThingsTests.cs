@@ -210,7 +210,7 @@ namespace ReplayViewer.Dev
             Check(tracks.Parts.Select(part => part.At).SequenceEqual(new[] { 2, 3, 4, 5 }), "only parts with something to show, or that an animation can change, from the top down: " + string.Join(",", tracks.Parts.Select(part => part.At)));
             RigTracks.Part box = tracks.Parts[0], line4 = tracks.Parts[2], wheel = tracks.Parts[3];
             Check(wheel.Shown != null && wheel.Drawn == null && wheel.Place != null && wheel.Layers == null && line4.Line != null, "each part has its own tracks");
-            Check(wheel.Shaders.Select(track => (int)track.Property).SequenceEqual(new[] { 5, 6 }) && wheel.Given.Length == 2 && box.Shaders == null, "of the shader values those that a renderer has");
+            Check(wheel.Shaders.Select(track => (int)track.Property).SequenceEqual(new[] { 5, 6 }) && box.Shaders == null, "of the shader values those that a renderer has");
             Check(box.Layers.Length == 3 && box.Layers[0] != null && box.Layers[1] == null && box.Layers[2] != null, "an animator's layers are where they belong, as many as a real one could have");
             Check(tracks.NotFound == 2, "two parts were recorded that the model doesn't have: " + tracks.NotFound);
         }
@@ -220,6 +220,9 @@ namespace ReplayViewer.Dev
             var counts = new ThingCounts();
             string Text() => string.Join("\n", counts.Lines());
             Check(Text() == "Things: none.", "a hole from before there were any: " + Text());
+            counts.LostParts("R:Railgun", 1);
+            Check(Text() == "Things: none.\n0 unknown. Parts not found: R:Railgun 1. Materials not found: 0.", "one where only an item in hand lacks something: " + Text());
+            counts = new ThingCounts();
             for (int i = 0; i < 3; i++)
                 counts.Count(EntityKind.Spawned);
             counts.Count(EntityKind.Level);
