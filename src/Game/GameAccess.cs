@@ -44,7 +44,7 @@ namespace ReplayViewer
         internal const string Matches = "recording matches", Players = "recording players", Animation = "recording animations",
             Scores = "recording scores", Outfits = "recording outfits", Balls = "recording balls", View = "recording your camera",
             ScreenEffects = "recording screen effects", Objects = "recording carts and other objects", Hazards = "recording pendulums and lava spitters",
-            ThrownItems = "recording thrown items", Ice = "recording ice around frozen things", HeldItems = "recording items in hand",
+            ThrownItems = "recording thrown items", HitTees = "recording tees that fly off", Ice = "recording ice around frozen things", HeldItems = "recording items in hand",
             Extras = "recording effects on players", Looks = "recording every change in how objects look", MenuReport = "the check report of the main menu",
             ExitCause = "telling a lost connection from leaving",
             Playback = "playing replays", Colours = "showing the course's colours", Scenery = "showing mist and other scenery effects",
@@ -132,6 +132,12 @@ namespace ReplayViewer
             new Need("BPredictedRigidbody", "GetFirstVisualsContainer", Kind.Method, ThrownItems),
             new Need("BPredictedRigidbody", "IsApplyingVisualSmoothing", Kind.Property, ThrownItems),
             new Need("BPredictedRigidbody", "visualsContainers", Kind.Field, ThrownItems),
+
+            new Need("HitGolfTee", "Initialize", Kind.Method, HitTees),
+            new Need("GolfTeeManager", "ReturnHitTee", Kind.Method, HitTees),
+            new Need("BPredictedRigidbody", "GetFirstVisualsContainer", Kind.Method, HitTees),
+            new Need("BPredictedRigidbody", "IsApplyingVisualSmoothing", Kind.Property, HitTees),
+            new Need("BPredictedRigidbody", "visualsContainers", Kind.Field, HitTees),
 
             new Need("FreezeBombIceBlock", "Initialize", Kind.Method, Ice),
             new Need("FreezeBombIceBlock", "InformReturnedToPool", Kind.Method, Ice),

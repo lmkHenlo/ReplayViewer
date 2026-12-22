@@ -62,6 +62,8 @@ namespace ReplayViewer.Dev
             Check(ThingKey.Held(true, "Railgun") == "R:Railgun" && ThingKey.Held(false, "FireballLeft") == "L:FireballLeft", "a held item has its hand");
             Check(ThingKey.ReadHeld("L:FireballLeft", out bool right, out string type) && !right && type == "FireballLeft" && ThingKey.ReadHeld("R:Wall", out right, out type) && right && type == "Wall", "and can be read again");
 
+            Check(ThingKey.NameOf(ThingKey.HitTee) == "HitTee" && !Enum.GetNames(typeof(ThrownUsedItemType)).Contains(ThingKey.HitTee), "a tee that flies off has a name that no thrown item has");
+
             foreach (string odd in new[] { null, "", "#", "n:", "n:x y", "s:-1 a", "R:", "Ball", "x#12", "x#1234567g", "n:99999999999 far", "ice" })
                 Check(!ThingKey.ReadSpawned(odd, out _, out _) && !ThingKey.ReadLevel(odd, out _, out _) && !ThingKey.ReadMade(odd, out _, out _) && !ThingKey.ReadHeld(odd, out _, out _), $"\"{odd}\" is none of them");
             Check(!ThingKey.ReadLevel(pendulum, out _, out _) && !ThingKey.ReadMade(box, out _, out _), "one kind isn't taken for another");

@@ -33,6 +33,8 @@ namespace ReplayViewer
                 new GuardedStep(GameAccess.Hazards, SpawnerLog.Listen).Run();
             if (GameAccess.Works(GameAccess.Ice))
                 new GuardedStep(GameAccess.Ice, IceBlocks.Listen).Run();
+            if (GameAccess.Works(GameAccess.HitTees))
+                new GuardedStep(GameAccess.HitTees, HitTees.Listen).Run();
             new GuardedStep(GameAccess.Matches, StartRecorder).Run();
             Home.AddComponent<NewestReplay>();
             Log.LogInfo($"{Name} {Version} ready");
