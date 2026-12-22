@@ -72,6 +72,9 @@ namespace ReplayViewer
             // Its events call the game's scripts, and the place comes from the recording.
             _animator.fireEvents = false;
             _animator.applyRootMotion = false;
+            // When the animator comes on again, Unity takes how its parts are then for how they are without an animation. So
+            // no animation may leave anything behind when it goes off.
+            _animator.writeDefaultValuesOnDisable = true;
             // It would warn of each number that an update has removed, every frame.
             _animator.logWarnings = false;
         }
