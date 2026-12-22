@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 
 namespace ReplayViewer
 {
@@ -9,10 +8,7 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class Gaps
     {
-        /// <summary>More than any real replay has. A file can be made to have no end of them.</summary>
-        private const int Most = 50;
-
-        private readonly HashSet<string> _told = new HashSet<string>();
+        private readonly NoticeLog _told = new NoticeLog();
         /// <summary>Null when reports are off.</summary>
         private readonly WatchReport _report;
 
@@ -20,7 +16,7 @@ namespace ReplayViewer
 
         internal void Add(string line)
         {
-            if (_told.Count == Most || !_told.Add(line))
+            if (!_told.First(line))
                 return;
             Plugin.Log.LogWarning(line);
             _report?.Off(line);

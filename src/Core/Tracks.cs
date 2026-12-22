@@ -196,6 +196,9 @@ namespace ReplayViewer
             int i = Find(time, Stretch.Interval, out float fraction);
             return fraction == 0 ? Values[i] : Stretch.Blend(Values[i], Values[i + 1], fraction);
         }
+
+        /// <summary>For a value that is a switch: what it was last set to.</summary>
+        internal Vector4 SetAt(int time) => Count == 0 ? Vector4.zero : Values[Math.Max(Find(time), 0)];
     }
 
     internal sealed class PointTrack : Track<LineSample>
@@ -336,6 +339,9 @@ namespace ReplayViewer
             Kind = kind;
             FromStart = fromStart;
         }
+
+        /// <summary>Whether it was ever anywhere. Someone who joined to watch was in the match without a body.</summary>
+        internal bool HasPlace => Pose != null && Pose.Count > 0;
 
         internal bool Here(int time)
         {

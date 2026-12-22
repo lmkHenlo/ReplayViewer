@@ -9,6 +9,30 @@ namespace ReplayViewer.Dev
     {
         private static void NoticesTests()
         {
+            Lists();
+            MissingThingsAreSaidOnce();
+        }
+
+        private static void MissingThingsAreSaidOnce()
+        {
+            var log = new NoticeLog();
+            Check(Enumerable.Range(0, 50).Count(_ => log.First("model:Hover board")) == 1 && log.First("effect:Confetti"), "fifty missing hover boards make one line");
+            log = new NoticeLog();
+            Check(Enumerable.Range(0, 5000).Count(i => log.First("model:" + i)) == NoticeLog.Most && !log.First("model:0"), "a file full of things nobody has ever seen doesn't fill the screen");
+
+            List<string> lines = Logged(() =>
+            {
+                Notices.NewReplay();
+                Notices.SayOnce("model:Hover board", "No Hover board.");
+                Notices.SayOnce("model:Hover board", "No Hover board.");
+                Notices.NewReplay();
+                Notices.SayOnce("model:Hover board", "No Hover board.");
+            });
+            Check(lines.SequenceEqual(new[] { "Info: No Hover board.", "Info: No Hover board." }), "once for each replay: " + string.Join(" | ", lines));
+        }
+
+        private static void Lists()
+        {
             var list = new NoticeList();
             string Lines(double now) => string.Join("|", list.At(now));
             Check(Lines(0) == "", "nothing to show at first");
