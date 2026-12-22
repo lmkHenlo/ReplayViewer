@@ -1,0 +1,9 @@
+{
+  "name": "ReplayViewer",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Records every Super Battle Golf match you play and plays it back offline, forward or in reverse.",
+  "dependencies": [
+    "BepInEx-BepInExPack-5.4.2305"
+  ]
+}

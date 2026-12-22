@@ -1,0 +1,185 @@
+using System;
+using System.Collections.Generic;
+using BepInEx.Configuration;
+using UnityEngine.InputSystem.LowLevel;
+
+namespace ReplayViewer
+{
+    /// <summary>One key setting, read into keys. It is read again whenever the setting is edited.</summary>
+    internal sealed class KeySetting
+    {
+        internal readonly ConfigEntry<string> Entry;
+        /// <summary>Whether the key changes what something else does for as long as it is down.</summary>
+        internal readonly bool Held;
+        private readonly bool _list;
+
+        internal string Name => Entry.Definition.Key;
+        /// <summary>One key, or one per entry of a list setting, in order.</summary>
+        internal KeyChord[] Keys { get; private set; }
+        /// <summary>False when the text names a key that doesn't exist, so <see cref="Keys"/> are the default ones.</summary>
+        internal bool Parses { get; private set; }
+
+        internal KeySetting(ConfigEntry<string> entry, bool list, bool held)
+        {
+            Entry = entry;
+            _list = list;
+            Held = held;
+            Read();
+            entry.SettingChanged += (_, __) => Read();
+        }
+
+        private void Read()
+        {
+            Parses = TryRead(Entry.Value, out KeyChord[] keys, out string bad);
+            if (!Parses)
+            {
+                string fallback = (string)Entry.DefaultValue;
+                Plugin.Log?.LogWarning($"Setting {Name}: \"{bad}\" is not a key name. Using the default: {fallback}.");
+                TryRead(fallback, out keys, out _);
+            }
+            Keys = keys;
+        }
+
+        private bool TryRead(string text, out KeyChord[] keys, out string bad)
+        {
+            string[] parts = _list ? text.Split(',') : new[] { text };
+            keys = new KeyChord[parts.Length];
+            bad = null;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (KeyChord.TryParse(parts[i], out keys[i]))
+                    continue;
+                bad = parts[i].Trim();
+                return false;
+            }
+            return true;
+        }
+    }
+
+    /// <summary>Every setting of the mod, bound in one place. Saved in BepInEx/config/com.lmkhenlo.replayviewer.cfg.</summary>
+    internal static class Settings
+    {
+        internal static ConfigEntry<bool> RecordMatches;
+        internal static ConfigEntry<int> ReplaysToKeep;
+
+        internal static ConfigEntry<float> FreeCameraSpeed;
+        internal static ConfigEntry<float> LookSensitivity;
+        internal static ConfigEntry<float> GlideSeconds;
+        internal static ConfigEntry<bool> ShowNames;
+
+        internal static KeySetting ThirdPerson, Ball, Players, PreviousPlayer, NextPlayer;
+        internal static KeySetting FlyForward, FlyLeft, FlyBack, FlyRight, FlyDown, FlyUp, FlyFaster, FlySlower;
+        internal static KeySetting GoToHole, Spots, SaveSpot, Zoom;
+        internal static KeySetting PlayPause, Reverse, Faster, Slower, SkipBack, SkipForward, SkipFurther;
+        internal static KeySetting PreviousEvent, NextEvent, Panels, Back;
+
+        internal static ConfigEntry<float> EffectBudgetMs;
+        internal static ConfigEntry<bool> Reports;
+
+        private static readonly List<KeySetting> _allKeys = new List<KeySetting>();
+
+        /// <summary>Every keyboard setting. The mouse buttons are in <see cref="CutButtons"/>.</summary>
+        internal static IReadOnlyList<KeySetting> AllKeys => _allKeys;
+
+        /// <summary>The mouse buttons that, held, make the camera cut to the next view.</summary>
+        internal static MouseButton[] CutButtons { get; private set; }
+
+        internal static void Bind(ConfigFile cfg)
+        {
+            RecordMatches = cfg.Bind("General", "RecordMatches", true, "Save a replay of every match you play.");
+            ReplaysToKeep = cfg.Bind("General", "ReplaysToKeep", 99, new ConfigDescription("How many replays to keep; older ones are deleted. 0 keeps all. Pinned replays and replays recorded by someone else are never deleted.", new AcceptableValueRange<int>(0, 10000)));
+
+            FreeCameraSpeed = cfg.Bind("Viewer", "FreeCameraSpeed", 12f, new ConfigDescription("How fast the free camera flies, in metres per second.", new AcceptableValueRange<float>(1f, 100f)));
+            LookSensitivity = cfg.Bind("Viewer", "LookSensitivity", 1f, new ConfigDescription("How far the mouse turns the camera in a replay. Higher turns further.", new AcceptableValueRange<float>(0.1f, 5f)));
+            GlideSeconds = cfg.Bind("Viewer", "GlideSeconds", 0.35f, new ConfigDescription("How many seconds the camera takes to glide from one view to the next. 0 cuts straight there.", new AcceptableValueRange<float>(0f, 2f)));
+            ShowNames = cfg.Bind("Viewer", "ShowNames", true, "Show names above players in a replay.");
+
+            _allKeys.Clear();
+            ThirdPerson = Key(cfg, "ThirdPerson", "Space", "Switches between the player's view and third person.");
+            Ball = Key(cfg, "Ball", "B", "Switches between the player and their ball.");
+            Players = Keys(cfg, "Players", "F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12", "Watch a player, one key each in the order along the top, separated by commas.");
+            PreviousPlayer = Key(cfg, "PreviousPlayer", "Z", "Watch the previous player.");
+            NextPlayer = Key(cfg, "NextPlayer", "X", "Watch the next player.");
+            FlyForward = Key(cfg, "FlyForward", "W", "Fly the free camera forward.");
+            FlyLeft = Key(cfg, "FlyLeft", "A", "Fly the free camera left.");
+            FlyBack = Key(cfg, "FlyBack", "S", "Fly the free camera backward.");
+            FlyRight = Key(cfg, "FlyRight", "D", "Fly the free camera right.");
+            FlyDown = Key(cfg, "FlyDown", "Q", "Fly the free camera down.");
+            FlyUp = Key(cfg, "FlyUp", "E", "Fly the free camera up.");
+            FlyFaster = Key(cfg, "FlyFaster", "LeftShift", "Hold to fly faster.");
+            FlySlower = Key(cfg, "FlySlower", "LeftCtrl", "Hold to fly slower.");
+            GoToHole = Key(cfg, "GoToHole", "Digit0", "Move the camera to the hole.");
+            Spots = Keys(cfg, "Spots", "Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9", "Go back to a saved camera spot, one key per spot, separated by commas.");
+            SaveSpot = Key(cfg, "SaveSpot", "LeftCtrl", "Hold and press a spot key to save the camera there.", held: true);
+            Zoom = Key(cfg, "Zoom", "H", "Hold and scroll to zoom; tap twice to reset the zoom.", held: true);
+            PlayPause = Key(cfg, "PlayPause", "LeftCtrl+P", "Play or pause.");
+            Reverse = Key(cfg, "Reverse", "R", "Switch between forward and reverse.");
+            Faster = Key(cfg, "Faster", "UpArrow", "Play faster.");
+            Slower = Key(cfg, "Slower", "DownArrow", "Play slower.");
+            SkipBack = Key(cfg, "SkipBack", "LeftArrow", "Skip back 5 seconds.");
+            SkipForward = Key(cfg, "SkipForward", "RightArrow", "Skip forward 5 seconds.");
+            SkipFurther = Key(cfg, "SkipFurther", "LeftShift", "Hold to skip 20 seconds instead of 5.", held: true);
+            PreviousEvent = Key(cfg, "PreviousEvent", "Comma", "Go to the previous event.");
+            NextEvent = Key(cfg, "NextEvent", "Period", "Go to the next event.");
+            Panels = Key(cfg, "Panels", "N", "Hide or show the panels.");
+            Back = Key(cfg, "Back", "Escape", "Go back to the replay list.");
+
+            ConfigEntry<string> cut = cfg.Bind("Keys", "CutButtons", "BackButton, ForwardButton", "Mouse buttons to hold so the camera cuts straight to the next view: BackButton, ForwardButton, LeftButton, RightButton or MiddleButton, separated by commas.");
+            ReadCutButtons(cut);
+            cut.SettingChanged += (_, __) => ReadCutButtons(cut);
+
+            EffectBudgetMs = cfg.Bind("Advanced", "EffectBudgetMs", 4f, new ConfigDescription("Most milliseconds per frame a replay spends starting effects.", new AcceptableValueRange<float>(1f, 16f)));
+            Reports = cfg.Bind("Advanced", "Reports", false, "Write check reports to BepInEx/Replays/reports, for troubleshooting.");
+        }
+
+        /// <summary>Reads a comma list of mouse button names, any case.</summary>
+        internal static bool TryParseButtons(string text, out MouseButton[] buttons) => TryParseButtons(text, out buttons, out _);
+
+        private static bool TryParseButtons(string text, out MouseButton[] buttons, out string bad)
+        {
+            string[] parts = text.Split(',');
+            buttons = new MouseButton[parts.Length];
+            bad = null;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string name = parts[i].Trim();
+                switch (name.ToLowerInvariant())
+                {
+                    case "backbutton": buttons[i] = MouseButton.Back; break;
+                    case "forwardbutton": buttons[i] = MouseButton.Forward; break;
+                    case "leftbutton": buttons[i] = MouseButton.Left; break;
+                    case "rightbutton": buttons[i] = MouseButton.Right; break;
+                    case "middlebutton": buttons[i] = MouseButton.Middle; break;
+                    default:
+                        bad = name;
+                        return false;
+                }
+            }
+            return true;
+        }
+
+        private static void ReadCutButtons(ConfigEntry<string> entry)
+        {
+            if (!TryParseButtons(entry.Value, out MouseButton[] buttons, out string bad))
+            {
+                string fallback = (string)entry.DefaultValue;
+                Plugin.Log?.LogWarning($"Setting {entry.Definition.Key}: \"{bad}\" is not a mouse button name. Using the default: {fallback}.");
+                TryParseButtons(fallback, out buttons);
+            }
+            CutButtons = buttons;
+        }
+
+        private static KeySetting Key(ConfigFile cfg, string name, string value, string description, bool held = false) =>
+            Add(cfg, name, value, description, false, held);
+
+        private static KeySetting Keys(ConfigFile cfg, string name, string value, string description) =>
+            Add(cfg, name, value, description, true, false);
+
+        private static KeySetting Add(ConfigFile cfg, string name, string value, string description, bool list, bool held)
+        {
+            var setting = new KeySetting(cfg.Bind("Keys", name, value, description), list, held);
+            _allKeys.Add(setting);
+            return setting;
+        }
+    }
+}
