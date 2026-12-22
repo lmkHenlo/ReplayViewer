@@ -45,16 +45,15 @@ namespace ReplayViewer
             _watched = watched;
             if (watched != null)
                 watched.Parts = _loads;
-            _kit = new CastKit(hole, _loads, new Gaps(reporter?.Report));
+            _kit = new CastKit(hole, _loads, new Gaps(reporter?.Report), watched);
         }
 
         internal override IEnumerator Build()
         {
             long from = Stopwatch.GetTimestamp();
             foreach (string feature in new[] { GameAccess.ShowOutfits, GameAccess.ShowItems, GameAccess.ShowBalls, GameAccess.NearFade })
-                // The log has said why at the start.
                 if (!GameAccess.Works(feature))
-                    Notices.Show($"Not working in this hole: {feature}.");
+                    Notices.ShowMissing(feature);
             yield return MakePlayers();
             yield return MakeBalls();
             if (_watched != null)

@@ -54,17 +54,25 @@ namespace ReplayViewer
         }
 
         /// <summary>
-        /// A wall puts on the look of its course when it wakes up, which a copy never does: this does it instead
-        /// (Wall.Awake, WallManager.TryGetCurrentWallTypeVariant). Nothing happens to what isn't a wall.
+        /// Whether it is a wall that stands. The item that makes one has the same name, so that only counts when the script
+        /// can't be asked for any more.
         /// </summary>
-        internal static void DressWall(GameObject copy, HoleInfo hole)
+        internal static bool IsWall(GameObject prefab)
         {
-            if (!copy.TryGetComponent(out Wall _))
-                return;
+            Type wall = GameAccess.TypeOf("Wall");
+            return wall == null ? prefab.name == "Wall" : prefab.TryGetComponent(wall, out _);
+        }
+
+        /// <summary>
+        /// A wall puts on the look of its course when it wakes up, which a copy never does: this does it instead
+        /// (Wall.Awake, WallManager.TryGetCurrentWallTypeVariant).
+        /// </summary>
+        internal static void DressWall(GameObject wall, HoleInfo hole)
+        {
             HoleData data = GameHoles.Find(hole.Guid);
             CourseData course = data == null ? null : data.ParentCourse;
             WallType type = course == null ? WallType.Forest : course.WallPrefabVariantType;
-            Object.Instantiate(GameAccess.WallFields.Looks(SingletonBehaviour<WallManager>.Instance)[type].gameObject, copy.transform);
+            Object.Instantiate(GameAccess.WallFields.Looks(SingletonBehaviour<WallManager>.Instance)[type].gameObject, wall.transform);
         }
     }
 }

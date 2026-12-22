@@ -13,6 +13,8 @@ namespace ReplayViewer
         internal readonly ModelShop Models = new ModelShop();
         internal readonly PartLoads Loads;
         internal readonly Gaps Gaps;
+        /// <summary>Null when reports are off.</summary>
+        internal readonly WatchedHole Watched;
         /// <summary>Whether players have their team's colours.</summary>
         private readonly bool _teams;
         /// <summary>Null when this version of the game has no such thing.</summary>
@@ -22,12 +24,13 @@ namespace ReplayViewer
         /// <summary>What players held, by player and key. Null until it is asked for.</summary>
         private Dictionary<(int Player, string Key), List<EntityTrack>> _held;
 
-        internal CastKit(HoleTimeline hole, PartLoads loads, Gaps gaps)
+        internal CastKit(HoleTimeline hole, PartLoads loads, Gaps gaps, WatchedHole watched)
         {
             Hole = hole;
             _teams = hole.Info.Mode == HoleInfo.Teams;
             Loads = loads;
             Gaps = gaps;
+            Watched = watched;
             Fade = NearFade.Find(gaps);
         }
 

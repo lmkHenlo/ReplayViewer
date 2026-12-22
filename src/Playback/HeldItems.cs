@@ -15,7 +15,9 @@ namespace ReplayViewer
         private sealed class Item
         {
             internal GameObject Body;
-            /// <summary>Null for one that always looks the same.</summary>
+            /// <summary>What a recording calls it.</summary>
+            internal string Key;
+            /// <summary>Null for one that always looks the same, or whose looks have failed.</summary>
             internal RigPlayer Looks;
             /// <summary>What was recorded of it, each time it was in the hand.</summary>
             internal RigTracks[] Times;
@@ -79,19 +81,15 @@ namespace ReplayViewer
         /// <summary>To be called every frame once the animations have run.</summary>
         internal void Finish()
         {
-            if (_right.Item?.Now != null)
-                _right.Item.Looks.Finish();
-            if (_left.Item?.Now != null)
-                _left.Item.Looks.Finish();
+            Finish(_right.Item);
+            Finish(_left.Item);
         }
 
         /// <summary>For the check report.</summary>
         internal void Check(WatchReport report)
         {
-            if (_right.Item?.Now != null)
-                _right.Item.Looks.Check(report);
-            if (_left.Item?.Now != null)
-                _left.Item.Looks.Check(report);
+            Check(_right.Item, report);
+            Check(_left.Item, report);
         }
 
         /// <summary>To be called when the body was switched off: the items' animators have lost all they were told.</summary>
@@ -103,16 +101,59 @@ namespace ReplayViewer
                 _left.Item.Now = null;
         }
 
-        private static void Move(Item item, int time)
+        private void Move(Item item, int time)
         {
             if (item?.Looks == null)
                 return;
-            RigTracks now = item.At(time);
-            if (now != null && now != item.Now)
-                item.Looks.Follow(now);
-            item.Now = now;
-            if (now != null)
-                item.Looks.Move(time);
+            try
+            {
+                RigTracks now = item.At(time);
+                if (now != null && now != item.Now)
+                    item.Looks.Follow(now);
+                item.Now = now;
+                if (now != null)
+                    item.Looks.Move(time);
+            }
+            catch (Exception e)
+            {
+                Fail(item, e);
+            }
+        }
+
+        private void Finish(Item item)
+        {
+            if (item?.Now == null)
+                return;
+            try
+            {
+                item.Looks.Finish();
+            }
+            catch (Exception e)
+            {
+                Fail(item, e);
+            }
+        }
+
+        private void Check(Item item, WatchReport report)
+        {
+            if (item?.Now == null)
+                return;
+            try
+            {
+                item.Looks.Check(report);
+            }
+            catch (Exception e)
+            {
+                Fail(item, e);
+            }
+        }
+
+        /// <summary>Its looks aren't followed any more. It stays in the hand as it is, and its player goes on.</summary>
+        private void Fail(Item item, Exception e)
+        {
+            item.Looks = null;
+            item.Now = null;
+            _kit.Gaps.Failed(item.Key, e);
         }
 
         private bool Put(Hand hand, int type)
@@ -152,19 +193,28 @@ namespace ReplayViewer
                 _kit.Gaps.Add($"Item {type} can't be shown in a hand in this version of the game ({problem}).");
                 return null;
             }
-            var item = new Item { Body = made };
-            _kit.Gaps.Try("how items in hand look", () => FindLooks(item, ThingKey.Held(hand.Right, ((EquipmentType)type).ToString())));
+            var item = new Item { Body = made, Key = ThingKey.Held(hand.Right, ((EquipmentType)type).ToString()) };
+            try
+            {
+                FindLooks(item);
+            }
+            catch (Exception e)
+            {
+                Fail(item, e);
+            }
             return item;
         }
 
-        private void FindLooks(Item item, string key)
+        private void FindLooks(Item item)
         {
-            List<EntityTrack> times = _kit.Held(_player, key);
+            List<EntityTrack> times = _kit.Held(_player, item.Key);
             if (times == null)
                 return;
             RigShape shape = RigShape.Of(item.Body.transform);
             Dictionary<uint, int> places = RigTracks.PlacesOf(shape.Parts);
             item.Times = times.ConvertAll(thing => new RigTracks(thing, shape.Parts, places)).ToArray();
+            foreach (RigTracks one in item.Times)
+                _kit.Watched?.Things.LostParts(item.Key, one.NotFound);
             // Its materials are its team's.
             item.Looks = new RigPlayer(shape, null, null, Vector3.one, _kit.Gaps);
         }
