@@ -16,12 +16,23 @@ namespace ReplayViewer
 
         /// <summary>What a sample takes in both arrays.</summary>
         private readonly int _bytes;
+        /// <summary>What <see cref="Find(int)"/> found last.</summary>
+        private int _last = -1;
 
         protected Track(int bytes) => _bytes = bytes;
 
-        /// <summary>The last sample at or before a time, or -1 when the track starts later.</summary>
+        /// <summary>
+        /// The last sample at or before a time, or -1 when the track starts later. It remembers where it was, so times
+        /// that follow each other cost no search. So a track must be used from one thread only.
+        /// </summary>
         internal int Find(int time)
         {
+            if (Holds(_last, time))
+                return _last;
+            if (Holds(_last + 1, time))
+                return ++_last;
+            if (Holds(_last - 1, time))
+                return --_last;
             int low = 0, high = Count - 1;
             while (low <= high)
             {
@@ -31,7 +42,23 @@ namespace ReplayViewer
                 else
                     high = middle - 1;
             }
-            return high;
+            return _last = high;
+        }
+
+        /// <summary>Whether a time comes after a sample, or before all of them for -1, and before the next.</summary>
+        private bool Holds(int i, int time) =>
+            i >= -1 && i < Count && (i < 0 || Times[i] <= time) && (i + 1 == Count || time < Times[i + 1]);
+
+        /// <summary>
+        /// The sample to start from for a time, and how much of the way to the next is behind: 0 when the answer is that
+        /// sample itself. For a track that isn't empty.
+        /// </summary>
+        /// <param name="interval">The ticks between two of its samples while it changes.</param>
+        protected int Find(int time, int interval, out float fraction)
+        {
+            int i = Find(time);
+            fraction = i >= 0 && i + 1 < Count ? Stretch.Fraction(Times[i], Times[i + 1], time, interval) : 0;
+            return Math.Max(i, 0);
         }
 
         /// <summary>
@@ -67,27 +94,24 @@ namespace ReplayViewer
         internal HereTrack() : base(4 + 1) { }
     }
 
-    internal sealed class PoseTrack : Track<PoseSample>
-    {
-        internal const int Bytes = 4 + 48;
-
-        internal PoseTrack() : base(Bytes) { }
-    }
-
-    internal sealed class AnimTrack : Track<AnimSample>
-    {
-        internal const int Bytes = 4 + 40;
-        internal uint Node;
-        internal int Layer;
-
-        internal AnimTrack() : base(Bytes) { }
-    }
-
     internal sealed class NumberTrack : Track<float>
     {
         internal int Slot;
 
         internal NumberTrack() : base(4 + 4) { }
+
+        internal float At(int time) => At(time, Stretch.Interval);
+
+        internal float At(int time, int interval)
+        {
+            if (Count == 0)
+                return 0;
+            int i = Find(time, interval, out float fraction);
+            return fraction == 0 ? Values[i] : Mathf.Lerp(Values[i], Values[i + 1], fraction);
+        }
+
+        /// <summary>For a number that is a switch: what it was last set to.</summary>
+        internal float SetAt(int time) => Count == 0 ? 0 : Values[Math.Max(Find(time), 0)];
     }
 
     internal sealed class StepTrack : Track<StepSample>
@@ -97,6 +121,28 @@ namespace ReplayViewer
         internal uint Node;
 
         internal StepTrack() : base(Bytes) { }
+
+        /// <summary>0 before the first sample.</summary>
+        internal int At(int time)
+        {
+            int i = Find(time);
+            return i < 0 ? 0 : Values[i].Value;
+        }
+
+        /// <summary>Null before the first sample.</summary>
+        internal string TextAt(int time)
+        {
+            int i = Find(time);
+            return i < 0 ? null : Values[i].Text;
+        }
+    }
+
+    /// <summary>Where a part is inside its entity at a moment.</summary>
+    internal struct NodePose
+    {
+        internal Vector3 P;
+        internal Quaternion R;
+        internal Vector3 S;
     }
 
     internal sealed class NodeTrack : Track<NodeSample>
@@ -105,6 +151,24 @@ namespace ReplayViewer
         internal uint Node;
 
         internal NodeTrack() : base(Bytes) { }
+
+        internal void At(int time, out NodePose pose)
+        {
+            if (Count == 0)
+            {
+                pose = new NodePose { R = Quaternion.identity, S = Vector3.one };
+                return;
+            }
+            int i = Find(time, Stretch.Interval, out float fraction);
+            ref NodeSample from = ref Values[i];
+            pose = new NodePose { P = from.P, R = from.R, S = from.S };
+            if (fraction == 0)
+                return;
+            ref NodeSample to = ref Values[i + 1];
+            pose.P = Vector3.Lerp(from.P, to.P, fraction);
+            pose.R = Rotation.Slerp(from.R, to.R, fraction);
+            pose.S = Vector3.Lerp(from.S, to.S, fraction);
+        }
     }
 
     internal sealed class ShaderTrack : Track<Vector4>
@@ -113,6 +177,14 @@ namespace ReplayViewer
         internal byte Property;
 
         internal ShaderTrack() : base(4 + 16) { }
+
+        internal Vector4 At(int time)
+        {
+            if (Count == 0)
+                return Vector4.zero;
+            int i = Find(time, Stretch.Interval, out float fraction);
+            return fraction == 0 ? Values[i] : Vector4.Lerp(Values[i], Values[i + 1], fraction);
+        }
     }
 
     internal sealed class PointTrack : Track<LineSample>
@@ -121,6 +193,20 @@ namespace ReplayViewer
         internal byte Point;
 
         internal PointTrack() : base(Bytes) { }
+
+        internal Vector3 At(int time, out float width)
+        {
+            width = 0;
+            if (Count == 0)
+                return Vector3.zero;
+            int i = Find(time, Stretch.Interval, out float fraction);
+            ref LineSample from = ref Values[i];
+            width = from.Width;
+            if (fraction == 0)
+                return from.P;
+            width = Mathf.Lerp(width, Values[i + 1].Width, fraction);
+            return Vector3.Lerp(from.P, Values[i + 1].P, fraction);
+        }
     }
 
     /// <summary>A line, each of its points moving on its own.</summary>
@@ -129,6 +215,20 @@ namespace ReplayViewer
         internal uint Node;
         /// <summary>In the order of the line.</summary>
         internal readonly List<PointTrack> Points = new List<PointTrack>();
+
+        /// <summary>Fills the list with where the points are, in order, and gives the line's width: that of its first point.</summary>
+        internal float At(int time, List<Vector3> points)
+        {
+            points.Clear();
+            float width = 0;
+            for (int i = 0; i < Points.Count; i++)
+            {
+                points.Add(Points[i].At(time, out float own));
+                if (i == 0)
+                    width = own;
+            }
+            return width;
+        }
     }
 
     internal sealed class CallTrack : Track<CallSample>
@@ -137,13 +237,14 @@ namespace ReplayViewer
         internal byte Call;
 
         internal CallTrack() : base(Bytes) { }
-    }
 
-    internal sealed class CameraTrack : Track<CameraSample>
-    {
-        internal const int Bytes = 4 + 40;
-
-        internal CameraTrack() : base(Bytes) { }
+        /// <summary>The last call made by then; false when there was none yet.</summary>
+        internal bool At(int time, out CallSample call)
+        {
+            int i = Find(time);
+            call = i < 0 ? default : Values[i];
+            return i >= 0;
+        }
     }
 
     /// <summary>The effects that cover the recording player's screen, one track for each slot that was saved.</summary>
@@ -154,6 +255,27 @@ namespace ReplayViewer
 
         /// <summary>Null when nothing was saved.</summary>
         internal NumberTrack Slot(int slot) => slot >= 0 && slot < _bySlot.Length ? _bySlot[slot] : null;
+
+        /// <summary>A slot's value; 0 when nothing was saved. The screen is saved together with the camera.</summary>
+        internal float At(int time, byte slot)
+        {
+            NumberTrack track = _bySlot[slot];
+            if (track == null)
+                return 0;
+            switch (slot)
+            {
+                case ScreenSlots.FlashOn:
+                case ScreenSlots.StealthOn:
+                case ScreenSlots.ImpactOn:
+                case ScreenSlots.CrtOn:
+                // An explosion is where it is: a new one is somewhere else at once.
+                case ScreenSlots.ImpactX:
+                case ScreenSlots.ImpactY:
+                    return track.SetAt(time);
+                default:
+                    return track.At(time, Stretch.CameraInterval);
+            }
+        }
 
         internal void Add(ScreenSample s, MemoryBudget budget)
         {
