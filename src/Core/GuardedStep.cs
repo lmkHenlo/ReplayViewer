@@ -9,17 +9,35 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class GuardedStep
     {
-        private readonly string _name;
+        internal readonly string Name;
         private readonly Action _body;
         private readonly Action _onFail;
 
         internal bool Off { get; private set; }
 
+        /// <summary>What went wrong, once it is off.</summary>
+        internal string Problem { get; private set; }
+
         internal GuardedStep(string name, Action body, Action onFail = null)
         {
-            _name = name;
+            Name = name;
             _body = body;
             _onFail = onFail;
+        }
+
+        /// <summary>Runs the step when it may fail: nothing is logged or turned off.</summary>
+        internal void Try()
+        {
+            if (Off)
+                return;
+            try
+            {
+                _body();
+            }
+            catch (Exception)
+            {
+                // Run will say so if it goes on.
+            }
         }
 
         /// <summary>Runs the step; false when it is off or has just failed.</summary>
@@ -35,14 +53,15 @@ namespace ReplayViewer
             catch (Exception e)
             {
                 Off = true;
-                Plugin.Log?.LogError($"Turned off for this session: {_name} failed ({e.GetType().Name}: {e.Message}).\n{e.StackTrace}");
+                Problem = $"{e.GetType().Name}: {e.Message}";
+                Plugin.Log?.LogError($"Turned off for this session: {Name} failed ({Problem}).\n{e.StackTrace}");
                 try
                 {
                     _onFail?.Invoke();
                 }
                 catch (Exception cleanUp)
                 {
-                    Plugin.Log?.LogError($"Cleaning up after {_name} also failed ({cleanUp.GetType().Name}: {cleanUp.Message}).");
+                    Plugin.Log?.LogError($"Cleaning up after {Name} also failed ({cleanUp.GetType().Name}: {cleanUp.Message}).");
                 }
                 return false;
             }

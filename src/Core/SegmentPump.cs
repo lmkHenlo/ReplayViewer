@@ -44,6 +44,7 @@ namespace ReplayViewer
         private volatile string _failed;
         private Exception _cause;
         private volatile int _waiting, _blocks;
+        private volatile bool _done;
         private long _bytes;
 
         // The thread's own.
@@ -66,6 +67,12 @@ namespace ReplayViewer
 
         /// <summary>Null, or why recording stopped.</summary>
         internal string Failed => _failed;
+
+        /// <summary>The error behind <see cref="Failed"/>, or null when there was none.</summary>
+        internal Exception Cause => _failed == null ? null : _cause;
+
+        /// <summary>The file is closed: everything is in it, or recording stopped.</summary>
+        internal bool Done => _done;
 
         /// <summary>Segments not written yet.</summary>
         internal int Waiting => _waiting;
@@ -204,6 +211,7 @@ namespace ReplayViewer
             {
                 // There is nowhere left to say it; Failed still holds the message.
             }
+            _done = true;
         }
 
         private void Open(Func<Stream> open, ReplayInfo info)

@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Game.Rendering.FlashFrame;
+using Game.Rendering.StealthFrame;
 using HarmonyLib;
+using UnityEngine;
 
 namespace ReplayViewer
 {
@@ -37,10 +40,86 @@ namespace ReplayViewer
         private const BindingFlags Declared = BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Static |
                                               BindingFlags.Public | BindingFlags.NonPublic;
 
+        // The features, in words a player understands: the log says "Turned off: recording outfits".
+        internal const string Matches = "recording matches", Players = "recording players", Animation = "recording animations",
+            Scores = "recording scores", Outfits = "recording outfits", Balls = "recording balls", View = "recording your camera",
+            ScreenEffects = "recording screen effects", MenuReport = "the check report of the main menu";
+
         internal static readonly Need[] Needs =
         {
-            new Need("CourseManager", "MatchState", Kind.Property, "recording matches"),
+            new Need("CourseManager", "MatchState", Kind.Property, Matches),
+            new Need("CourseManager", "CurrentHoleCourseIndex", Kind.Property, Matches),
+            new Need("BNetworkManager", "IsChangingScene", Kind.Property, Matches),
+            new Need("GameManager", "CurrentCourse", Kind.Property, Matches),
+            new Need("GameManager", "LocalPlayerInfo", Kind.Property, Matches),
+            new Need("Mirror.NetworkClient", "isConnected", Kind.Property, Matches),
+
+            new Need("GameManager", "RemotePlayers", Kind.Property, Players),
+            new Need("PlayerInfo", "PlayerId", Kind.Property, Players),
+            new Need("PlayerId", "Guid", Kind.Property, Players),
+            new Need("PlayerId", "PlayerName", Kind.Property, Players),
+            new Need("PlayerInfo", "ActiveGolfCartSeat", Kind.Property, Players),
+            new Need("PlayerMovement", "IsVisible", Kind.Property, Players),
+            new Need("PlayerMovement", "IsKnockedOut", Kind.Property, Players),
+            new Need("EquipmentSwitcher", "NetworkequipmentType", Kind.Property, Players),
+
+            new Need("PlayerAnimatorIo", "animator", Kind.Field, Animation),
+            new Need("PlayerAnimatorIo", "SpineStraighteningWeight", Kind.Property, Animation),
+            new Need("PlayerInfo", "Spine1Bone", Kind.Property, Animation),
+            new Need("PlayerInfo", "BonesParent", Kind.Property, Animation),
+
+            new Need("CourseManager", "PlayerStates", Kind.Property, Scores),
+            new Need("CourseManager+PlayerState", "matchStrokes", Kind.Field, Scores),
+            new Need("CourseManager+PlayerState", "courseScore", Kind.Field, Scores),
+            new Need("CourseManager+PlayerState", "matchResolution", Kind.Field, Scores),
+            new Need("CourseManager+PlayerState", "isInSpectatorMode", Kind.Field, Scores),
+            new Need("CourseManager", "GetSortedPlayerStates", Kind.Method, Scores),
+            new Need("CourseManager", "TeamStates", Kind.Property, Scores),
+
+            new Need("PlayerCosmetics+Loadout", "Get", Kind.Method, Outfits),
+            new Need("PlayerCosmetics", "Switcher", Kind.Property, Outfits),
+            new Need("PlayerCosmetics", "victoryDance", Kind.Field, Outfits),
+
+            new Need("Mirror.NetworkClient", "spawned", Kind.StaticField, Balls),
+            new Need("GolfBall", "IsHidden", Kind.Property, Balls),
+            new Need("GolfBall", "Owner", Kind.Property, Balls),
+            new Need("BPredictedRigidbody", "GetFirstVisualsContainer", Kind.Method, Balls),
+
+            new Need("GameManager", "Camera", Kind.Property, View),
+            new Need("CameraModuleController", "CurrentModuleType", Kind.Property, View),
+
+            new Need("FlashFrameController", "flashFrame", Kind.Field, ScreenEffects),
+            new Need("StealthOverlayController", "stealthFrame", Kind.Field, ScreenEffects),
+            new Need("Game.Rendering.FlashFrame.FlashFrameFeature", "Enabled", Kind.Property, ScreenEffects),
+            new Need("Game.Rendering.StealthFrame.StealthFrameFeature", "Enabled", Kind.Property, ScreenEffects),
+            new Need("Game.Rendering.ImpactFrame.ImpactFrameFeature", "DistortionCenter", Kind.Property, ScreenEffects),
+            new Need("Game.Rendering.CRT.CRTFeature", "Enabled", Kind.Property, ScreenEffects),
+
+            new Need("MainMenu", "finishedIntro", Kind.Field, MenuReport),
         };
+
+        // Typed access to private fields. Each group is looked up when it is first used, so that a type an update removed
+        // stops only the step that asks for it.
+
+        internal static class PlayerFields
+        {
+            internal static readonly AccessTools.FieldRef<PlayerAnimatorIo, Animator> Animator =
+                AccessTools.FieldRefAccess<PlayerAnimatorIo, Animator>("animator");
+        }
+
+        internal static class ScreenFields
+        {
+            internal static readonly AccessTools.FieldRef<FlashFrameController, FlashFrameFeature> Flash =
+                AccessTools.FieldRefAccess<FlashFrameController, FlashFrameFeature>("flashFrame");
+            internal static readonly AccessTools.FieldRef<StealthOverlayController, StealthFrameFeature> Stealth =
+                AccessTools.FieldRefAccess<StealthOverlayController, StealthFrameFeature>("stealthFrame");
+        }
+
+        internal static class MenuFields
+        {
+            internal static readonly AccessTools.FieldRef<MainMenu, bool> IntroDone =
+                AccessTools.FieldRefAccess<MainMenu, bool>("finishedIntro");
+        }
 
         private static readonly HashSet<string> _brokenFeatures = new HashSet<string>();
         private static readonly Dictionary<(string, string), FieldInfo> _fields = new Dictionary<(string, string), FieldInfo>();
@@ -61,6 +140,9 @@ namespace ReplayViewer
         }
 
         internal static bool Works(string feature) => !_brokenFeatures.Contains(feature);
+
+        /// <summary>The features this version of the game lacks something for.</summary>
+        internal static IEnumerable<string> BrokenFeatures => _brokenFeatures;
 
         /// <summary>The field of the type or one it derives from, or null.</summary>
         internal static FieldInfo Field(string type, string name)

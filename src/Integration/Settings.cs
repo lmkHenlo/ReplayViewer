@@ -84,6 +84,14 @@ namespace ReplayViewer
         internal static ConfigEntry<float> EffectBudgetMs;
         internal static ConfigEntry<bool> Reports;
 
+        /// <summary>Whether check reports are written: when the setting says so, and always in a build made for checking.</summary>
+        internal static bool ReportsOn =>
+#if DEV_BUILD
+            true;
+#else
+            Reports.Value;
+#endif
+
         private static readonly List<KeySetting> _allKeys = new List<KeySetting>();
 
         /// <summary>Every keyboard setting. The mouse buttons are in <see cref="CutButtons"/>.</summary>

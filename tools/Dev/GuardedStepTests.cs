@@ -21,11 +21,15 @@ namespace ReplayViewer.Dev
             Plugin.Log.LogEvent += (_, e) => lines.Add(e.Data.ToString());
             try
             {
+                bad.Try();
+                Check(!bad.Off && runs == 1 && lines.Count == 0 && resets == 0, "a step that is only tried may throw");
                 Check(!bad.Run() && bad.Off, "a step that throws is turned off");
                 Check(lines.Count == 1 && lines[0].Contains("recording players") && lines[0].Contains("boom"), "and reported once with its name and the error");
+                Check(bad.Name == "recording players" && bad.Problem == "InvalidOperationException: boom" && good.Problem == null, "the step can say so later too");
                 Check(resets == 1, "and its clean-up runs");
                 fail = false;
                 int before = runs;
+                bad.Try();
                 Check(!bad.Run() && runs == before && lines.Count == 1 && resets == 1, "an off step never runs or reports again");
                 Check(good.Run() && good.Run() && !good.Off, "a step that works keeps running");
 
