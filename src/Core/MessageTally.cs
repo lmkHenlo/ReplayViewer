@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
@@ -41,5 +42,14 @@ namespace ReplayViewer
         }
 
         internal static string WithoutIds(string text) => Id.Replace(text, "#");
+
+        /// <summary>An error and what caused it, without ids. The cause is often all that says what happened.</summary>
+        internal static string Causes(Exception e)
+        {
+            string text = $"{e.GetType().Name}: {e.Message}";
+            for (Exception inner = e.InnerException; inner != null; inner = inner.InnerException)
+                text += $", caused by {inner.GetType().Name}: {inner.Message}";
+            return WithoutIds(text);
+        }
     }
 }

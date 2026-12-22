@@ -224,6 +224,10 @@ namespace ReplayViewer.Dev
                 tally.Add("Number " + (char)('A' + i % 26) + i, "");
             Check(tally.Lines().Count() == 51 && tally.Lines().Last().Contains("52 more"), "50 are kept, the rest counted: " + tally.Lines().Last());
             Check(!new MessageTally().Lines().Any(), "none, no lines");
+
+            var chain = new InvalidOperationException("not loaded", new TypeLoadException("no type", new Exception("player 0002a1b2c3d4e5f60718293a4b5c6d7e")));
+            Check(MessageTally.Causes(chain) == "InvalidOperationException: not loaded, caused by TypeLoadException: no type, caused by Exception: player #",
+                  $"an error is told with its causes, without ids: {MessageTally.Causes(chain)}");
         }
 
         // The pump's end

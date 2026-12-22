@@ -46,10 +46,10 @@ namespace ReplayViewer
         }
 
         /// <summary>What was being loaded is ready, or was dropped because it was stale.</summary>
-        internal void Loaded() => LoadingEnded(_closeAsked);
+        internal void Loaded() => LoadingEnded(State.Showing);
 
         /// <summary>What was being loaded can't be shown, and nothing was taken down for it yet.</summary>
-        internal void Missed() => LoadingEnded(_closeAsked || !_hasShown);
+        internal void Missed() => LoadingEnded(_hasShown ? State.Showing : State.Closing);
 
         /// <summary>While something loads, that has to end first.</summary>
         internal void Close()
@@ -74,16 +74,17 @@ namespace ReplayViewer
             Wanted = (hole, time);
         }
 
-        private void LoadingEnded(bool close)
+        /// <param name="rest">What follows when closing wasn't asked and no other hole is wanted.</param>
+        private void LoadingEnded(State rest)
         {
             if (State != State.Loading)
                 return;
-            if (close)
+            if (_closeAsked)
                 End(State.Closing);
             else if (Stale)
                 _loading = Wanted.Value.Hole;
             else
-                End(State.Showing);
+                End(rest);
         }
 
         private void End(State next)
