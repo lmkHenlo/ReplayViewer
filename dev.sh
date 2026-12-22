@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Developer tool: unit tests and a check of the game's members.
-#   ./dev.sh test [Area]    ./dev.sh check
+# Developer tool: unit tests, a check of the game's members and a look inside a replay.
+#   ./dev.sh test [Area]    ./dev.sh check    ./dev.sh inspect <file>    ./dev.sh sample <file>
 # MANAGED and BEPINEX_CORE point at the game's Managed folder and BepInEx's core folder.
 set -euo pipefail
 MANAGED="${MANAGED:-/mnt/user-data/uploads/Super Battle Golf/Super Battle Golf_Data/Managed}"
 BEPINEX_CORE="${BEPINEX_CORE:-/home/claude/refs/bepinex/BepInEx/core}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
+# A file is named from where you are.
+case "${1:-}" in inspect | sample) [ $# -lt 2 ] || set -- "$1" "$(realpath -m -- "$2")" ;; esac
 cd "$HERE"
 # The tool needs no packages, so restore reads an empty folder and works offline.
 mkdir -p "$HERE/obj/no-packages"

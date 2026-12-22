@@ -67,7 +67,8 @@ namespace ReplayViewer
                 throw new ArgumentOutOfRangeException(nameof(hole));
 
             _packed.SetLength(0);
-            using (var deflate = new DeflateStream(_packed, CompressionLevel.Fastest, true))
+            // The game's Mono packs at a level of its own whatever is asked for; this is the one closest to it.
+            using (var deflate = new DeflateStream(_packed, CompressionLevel.Optimal, true))
                 deflate.Write(data, 0, length);
             // What doesn't get smaller is stored as it is, so a block is never stored bigger than it is.
             bool smaller = _packed.Length < length;
