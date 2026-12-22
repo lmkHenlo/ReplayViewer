@@ -25,6 +25,11 @@ namespace ReplayViewer
         private const float Fastest = 4f / Stretch.Interval;
         internal uint Node;
         internal int Layer;
+        /// <summary>
+        /// It was saved in straight lines (<see cref="AnimGate"/>): between two samples that show the same it goes evenly
+        /// from one to the other, however far apart they are, and hasn't stood still.
+        /// </summary>
+        internal bool InLines;
 
         internal AnimTrack() : base(Bytes) { }
 
@@ -36,6 +41,8 @@ namespace ReplayViewer
                 return;
             }
             int i = Find(time, Stretch.Interval, out float fraction);
+            if (IsLine(i))
+                fraction = (time - Times[i]) / (float)Moving(i);
             ref AnimSample from = ref Values[i];
             pose = new AnimPose { State = from.State, Phase = from.Phase, Next = from.Next, NextPhase = from.NextPhase, Blend = from.Blend, Weight = from.Weight };
             if (fraction > 0)
@@ -118,6 +125,16 @@ namespace ReplayViewer
             return true;
         }
 
-        private int Moving(int i) => Stretch.Moving(Times[i], Times[i + 1], Stretch.Interval);
+        /// <summary>For how many ticks before the next sample it was moving.</summary>
+        private int Moving(int i) => IsLine(i) ? Times[i + 1] - Times[i] : Stretch.Moving(Times[i], Times[i + 1], Stretch.Interval);
+
+        /// <summary>Whether a straight line leads from a sample to the next.</summary>
+        private bool IsLine(int i)
+        {
+            if (!InLines || i + 1 >= Count)
+                return false;
+            ref AnimSample from = ref Values[i], to = ref Values[i + 1];
+            return to.State == from.State && to.Next == from.Next && to.Phase >= from.Phase && to.NextPhase >= from.NextPhase;
+        }
     }
 }

@@ -83,20 +83,9 @@ namespace ReplayViewer
 
         private void SaveLayer(int id, int layer, ref SeenAnimation.Layer last, Animator animator)
         {
-            AnimatorStateInfo state = animator.GetCurrentAnimatorStateInfo(layer);
-            var now = new AnimSample
-            {
-                Id = id, Time = _to.Now, Layer = (byte)layer,
-                State = state.fullPathHash, Phase = state.normalizedTime,
-                Weight = layer == 0 ? 1 : animator.GetLayerWeight(layer),
-            };
-            if (animator.IsInTransition(layer))
-            {
-                AnimatorStateInfo next = animator.GetNextAnimatorStateInfo(layer);
-                now.Next = next.fullPathHash;
-                now.NextPhase = next.normalizedTime;
-                now.Blend = animator.GetAnimatorTransitionInfo(layer).normalizedTime;
-            }
+            AnimSample now = Read(animator, layer);
+            now.Id = id;
+            now.Time = _to.Now;
             var steps = new SeenAnimation.Layer
             {
                 Saved = true, State = now.State, Phase = Phase(now.Phase), Next = now.Next,
@@ -107,6 +96,25 @@ namespace ReplayViewer
                 return;
             last = steps;
             _to.Out.Anims.Add(now);
+        }
+
+        /// <summary>What a layer of an animator plays now, and what it is changing to.</summary>
+        internal static AnimSample Read(Animator animator, int layer)
+        {
+            AnimatorStateInfo state = animator.GetCurrentAnimatorStateInfo(layer);
+            var now = new AnimSample
+            {
+                Layer = (byte)layer, State = state.fullPathHash, Phase = state.normalizedTime,
+                Weight = layer == 0 ? 1 : animator.GetLayerWeight(layer),
+            };
+            if (animator.IsInTransition(layer))
+            {
+                AnimatorStateInfo next = animator.GetNextAnimatorStateInfo(layer);
+                now.Next = next.fullPathHash;
+                now.NextPhase = next.normalizedTime;
+                now.Blend = animator.GetAnimatorTransitionInfo(layer).normalizedTime;
+            }
+            return now;
         }
 
         private void SaveNumbers(int id, int[] last, Animator animator)

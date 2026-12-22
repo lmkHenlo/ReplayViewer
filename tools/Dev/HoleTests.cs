@@ -871,6 +871,7 @@ namespace ReplayViewer.Dev
             string text = Inspected(match);
             Check(new[] { "A made-up match", "Forest", "Hole 1", "16 players", "no blocks lost", "Poses", " KB ", "Records", "Player 16", "Joined", "Finished" }.All(text.Contains), "inspect shows the description, sizes, players and events");
             Check(Regex.IsMatch(text, @"\n  Poses .*\([1-9][0-9,]* corner marks, [1-9][0-9,]* jump marks\)"), "and the marks on the places");
+            Check(Regex.IsMatch(text, @"\n  Spawned +[0-9]+ +[1-9]") && text.Contains("Spawned: ") && text.Contains(" Rocket") && text.Contains("Level: 60 Item box") && text.Contains(" MB in memory"), "and the things by kind");
             Check(Inspected(Broken(match, chunks[13])).Contains("1 block lost"), "a lost block");
             Check(Inspected(Broken(match, chunks[0])).Contains("This hole is damaged."), "a damaged hole");
             Check(Inspected(Cut(match, 100)).Contains("This file is damaged.") && Inspected("/nowhere").Contains("This file is no longer there."), "and a file it can't read");

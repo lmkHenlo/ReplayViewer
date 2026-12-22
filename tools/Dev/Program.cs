@@ -13,11 +13,13 @@ namespace ReplayViewer.Dev
     ///   test [Area]          run the unit tests (no game needed), or only the areas whose names start with Area
     ///   check &lt;Managed dir&gt;  confirm the game still has every member the plugin depends on
     ///   inspect &lt;file&gt;       say what is in a replay
-    ///   sample &lt;file&gt;        write a made-up match of 16 players and a minute, to try inspect on
+    ///   sample &lt;file&gt; [busy | things]
+    ///                        write a made-up match of 16 players and a minute, to try inspect on; busy is 10 minutes with
+    ///                        many things, things is those without the players
     /// </summary>
     internal static class Program
     {
-        private const string Usage = "Use: test [Area] | check <Managed dir> | inspect <file> | sample <file>";
+        private const string Usage = "Use: test [Area] | check <Managed dir> | inspect <file> | sample <file> [busy | things]";
 
         private static int Main(string[] args)
         {
@@ -42,7 +44,10 @@ namespace ReplayViewer.Dev
                     }
                     if (task == "inspect")
                         return Inspect(args[1], Console.Out) ? 0 : 1;
-                    Sample.WriteMatch(args[1], 16, 60);
+                    if (args.Length < 3)
+                        Sample.WriteMatch(args[1], 16, 60);
+                    else
+                        Sample.WriteBusyMatch(args[1], args[2] == "things" ? 0 : 16, 600);
                     return 0;
                 default:
                     Console.Error.WriteLine("Unknown task. " + Usage);
@@ -97,9 +102,12 @@ namespace ReplayViewer.Dev
             HoleInfo info = hole.Info;
             to.WriteLine($"\nHole {info.Number}: {info.Name} ({info.Course}), par {info.Par}, {Clock(hole.Length / Ticks.PerSecond)} long, {Many(info.Players.Count, "player")}, "
                          + (hole.LostBlocks == 0 ? "no blocks lost" : Many(hole.LostBlocks, "block") + " lost"));
-            to.WriteLine($"Wind {info.WindSpeed} of {info.MaxWindSpeed} at {info.WindAngle} degrees, {Many(info.Rules.Count, "rule")}, {Many(hole.Entities.Count, "thing")} in all");
+            to.WriteLine($"Wind {info.WindSpeed} of {info.MaxWindSpeed} at {info.WindAngle} degrees, {Many(info.Rules.Count, "rule")}, {Many(hole.Entities.Count, "thing")} in all, "
+                         + Text($"{hole.Bytes / 1e6:F0} MB in memory when it plays"));
 
             Shares(reader, index, to);
+            SharesByKind(reader, index, hole, to);
+            Things(hole, to);
 
             to.WriteLine($"\n  {"Id",5}  {"Player",-20} {"First place",-24} {"Last place",-24} {"Poses",7} {"Strokes",7} {"Score",5} {"Result",6}");
             foreach (PlayerRecord player in info.Players)
@@ -159,13 +167,8 @@ namespace ReplayViewer.Dev
                     int count = only.Count + only.Players.Count + (only.Opening == null ? 0 : only.Opening.Count + only.Opening.Players.Count);
                     if (count == 0)
                         continue;
-                    bytes.Clear();
-                    SegmentCodec.Pack(only, bytes);
-                    using var packed = new MemoryStream();
-                    using (var deflate = new DeflateStream(packed, CompressionLevel.Optimal, true))
-                        deflate.Write(bytes.Buffer, 0, bytes.Length);
                     counts[i] += count;
-                    sizes[i] += packed.Length;
+                    sizes[i] += Packed(only, bytes);
                 }
             }
             double all = Math.Max(sizes.Sum(), 1);
@@ -173,6 +176,83 @@ namespace ReplayViewer.Dev
             for (int i = 0; i < names.Length; i++)
                 to.WriteLine(Text($"  {names[i],-10} {counts[i],10:N0} {100 * sizes[i] / all,5:F1}% {sizes[i] / 1000.0,7:N1} KB")
                              + (i == 1 ? Text($"  ({corners:N0} corner marks, {jumps:N0} jump marks)") : ""));
+        }
+
+        /// <summary>The bytes a segment takes in a file when it is packed on its own.</summary>
+        private static long Packed(SegmentData data, ByteWriter bytes)
+        {
+            bytes.Clear();
+            SegmentCodec.Pack(data, bytes);
+            using var packed = new MemoryStream();
+            using (var deflate = new DeflateStream(packed, CompressionLevel.Optimal, true))
+                deflate.Write(bytes.Buffer, 0, bytes.Length);
+            return packed.Length;
+        }
+
+        /// <summary>The same for each kind of thing, without the openings, your view and the events.</summary>
+        private static void SharesByKind(ReplayReader reader, HoleIndex index, HoleTimeline hole, TextWriter to)
+        {
+            EntityKind[] kinds = hole.Entities.Select(e => e.Kind).Distinct().OrderBy(k => k).ToArray();
+            var counts = new int[kinds.Length];
+            var sizes = new long[kinds.Length];
+            var bytes = new ByteWriter();
+            var data = new SegmentData();
+            foreach (ChunkRef chunk in index.Chunks)
+            {
+                if (chunk.Type == ChunkType.HoleEnd)
+                    continue;
+                try
+                {
+                    var from = new ByteReader(reader.Read(chunk));
+                    if (chunk.Type == ChunkType.HoleStart)
+                        HoleInfo.Read(from);
+                    SegmentCodec.Unpack(from, data);
+                }
+                catch (ReplayFormatException)
+                {
+                    continue;
+                }
+                for (int i = 0; i < kinds.Length; i++)
+                {
+                    SegmentData only = Only(data, kinds[i], hole);
+                    if (only.Count == 0)
+                        continue;
+                    counts[i] += only.Count;
+                    sizes[i] += Packed(only, bytes);
+                }
+            }
+            double all = Math.Max(sizes.Sum(), 1);
+            to.WriteLine($"\n  {"Kind",-12} {"Things",7} {"Samples",10} {"Share",6} {"Packed",10}");
+            for (int i = 0; i < kinds.Length; i++)
+                to.WriteLine(Text($"  {kinds[i],-12} {hole.Entities.Count(e => e.Kind == kinds[i]),7:N0} {counts[i],10:N0} {100 * sizes[i] / all,5:F1}% {sizes[i] / 1000.0,7:N1} KB"));
+        }
+
+        /// <summary>A segment with only what is saved of one kind of thing.</summary>
+        private static SegmentData Only(SegmentData data, EntityKind kind, HoleTimeline hole)
+        {
+            bool Is(int id) => hole.Entity(id)?.Kind == kind;
+            var only = new SegmentData { Start = data.Start, End = data.End };
+            only.Entities.AddRange(data.Entities.Where(s => Is(s.Id)));
+            only.Poses.AddRange(data.Poses.Where(s => Is(s.Id)));
+            only.Anims.AddRange(data.Anims.Where(s => Is(s.Id)));
+            only.Numbers.AddRange(data.Numbers.Where(s => Is(s.Id)));
+            only.Steps.AddRange(data.Steps.Where(s => Is(s.Id)));
+            only.Nodes.AddRange(data.Nodes.Where(s => Is(s.Id)));
+            only.Shaders.AddRange(data.Shaders.Where(s => Is(s.Id)));
+            only.Lines.AddRange(data.Lines.Where(s => Is(s.Id)));
+            only.Calls.AddRange(data.Calls.Where(s => Is(s.Id)));
+            return only;
+        }
+
+        /// <summary>What was there beside players and balls. Every level object has a key of its own, so those go by name.</summary>
+        private static void Things(HoleTimeline hole, TextWriter to)
+        {
+            var kinds = hole.Entities.Where(e => e.Kind != EntityKind.Player && e.Kind != EntityKind.Ball).GroupBy(e => e.Kind).OrderBy(g => g.Key);
+            foreach (IGrouping<EntityKind, EntityTrack> kind in kinds)
+            {
+                var keys = kind.GroupBy(e => kind.Key == EntityKind.Level ? ThingKey.NameOf(e.Key) : e.Key).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal);
+                to.WriteLine($"\n  {kind.Key}: " + string.Join(", ", keys.Select(g => $"{g.Count()} {g.Key}")));
+            }
         }
 
         /// <summary>A segment with only one of its lists, or only its opening.</summary>
@@ -303,7 +383,7 @@ namespace ReplayViewer.Dev
                         continue;
                     TypeReference owner = r as TypeReference ?? r.DeclaringType;
                     string scope = owner?.Scope?.Name ?? "";
-                    if (!(scope.StartsWith("GameAssembly") || scope.StartsWith("Mirror") || scope.StartsWith("SharedAssembly")))
+                    if (!(scope.StartsWith("GameAssembly") || scope.StartsWith("Mirror") || scope.StartsWith("SharedAssembly") || scope.StartsWith("AraTrail")))
                         continue;
                     if (!seen.Add(r.FullName))
                         continue;

@@ -17,6 +17,9 @@ namespace ReplayViewer
         private long _left = Bytes;
         private long _garbage;
 
+        /// <summary>What was counted so far.</summary>
+        internal long Used => Bytes - _left;
+
         /// <summary>Counts memory that is about to be used, and refuses the hole when it is too much.</summary>
         internal void Take(long bytes)
         {

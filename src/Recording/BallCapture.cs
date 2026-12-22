@@ -19,21 +19,17 @@ namespace ReplayViewer
 
         private readonly Recorder _to;
         private readonly PlayerCapture _players;
+        private readonly Newcomers _newcomers;
         private readonly List<SeenBall> _all = new List<SeenBall>();
-        /// <summary>Networked objects that have been looked at. Mirror never gives a number twice in one session.</summary>
-        private readonly HashSet<uint> _known = new HashSet<uint>();
 
-        internal BallCapture(Recorder to, PlayerCapture players)
+        internal BallCapture(Recorder to, PlayerCapture players, Newcomers newcomers)
         {
             _to = to;
             _players = players;
+            _newcomers = newcomers;
         }
 
-        internal void NewHole()
-        {
-            _all.Clear();
-            _known.Clear();
-        }
+        internal void NewHole() => _all.Clear();
 
         internal void Save()
         {
@@ -71,16 +67,13 @@ namespace ReplayViewer
 
         private void Find()
         {
-            foreach (KeyValuePair<uint, NetworkIdentity> one in NetworkClient.spawned)
+            foreach (KeyValuePair<uint, NetworkIdentity> one in _newcomers.AtThisTick())
             {
-                if (_known.Contains(one.Key) || one.Value == null)
-                    continue;
-                _known.Add(one.Key);
                 if (!one.Value.TryGetComponent(out GolfBall ball))
                     continue;
                 Transform place = ball.AsEntity.PredictedRigidbody.GetFirstVisualsContainer();
                 int owner = OwnerOf(ball);
-                _all.Add(new SeenBall { Ball = ball, NetId = one.Key, Place = place, Owner = owner, Id = _to.IdOf(place, EntityKind.Ball, "Ball", owner) });
+                _all.Add(new SeenBall { Ball = ball, NetId = one.Key, Place = place, Owner = owner, Id = _to.IdOf(place, EntityKind.Ball, "Ball", owner, ball.transform) });
             }
         }
 
