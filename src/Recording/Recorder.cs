@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using Mirror;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
 namespace ReplayViewer
@@ -51,13 +53,16 @@ namespace ReplayViewer
         private readonly List<MatchFile> _closing = new List<MatchFile>();
         /// <summary>What was noted before any match, for every match's report.</summary>
         private readonly List<string> _early = new List<string>();
+        /// <summary>What the practice runs since the last match cost, for the next one's report.</summary>
+        private readonly List<string> _practices = new List<string>();
 
         private TickClock _playerClock, _cameraClock;
         private HoleStats _stats;
         /// <summary>How the last hole that ended left you.</summary>
         private string _result = "";
         private double _start;
-        private long _from;
+        /// <summary>When this frame's work began, and when the first frame's last part ended.</summary>
+        private long _from, _lap;
         private Notice _notice;
         private bool _listening, _practised, _inMatch, _wanted, _onHole, _disposed, _loginLost;
 
@@ -249,24 +254,44 @@ namespace ReplayViewer
         }
 
         /// <summary>
-        /// Goes through the captures once for nothing, as soon as a scene has you in it, usually behind its loading
-        /// screen. The first time takes far longer than any other, because all the code is compiled then, and at a
-        /// tee-off that would be seen. A failure means nothing here: if it is real, the hole will show it.
+        /// Goes through what a hole's first frame does once for nothing, as soon as a scene has you in it, usually behind
+        /// its loading screen. The first time takes far longer than any other, because all the code is compiled then, and
+        /// at a tee-off that would be seen. A failure means nothing here: if it is real, the hole will show it.
         /// </summary>
         private void Practise()
         {
+            long from = Stopwatch.GetTimestamp();
             _practised = true;
             StartOver();
             Out = new SegmentData();
             PlayerTick = CameraTick = true;
             foreach (GuardedStep step in _steps)
                 step.Try();
+            SegmentData seen = Out;
             Out = null;
             StartOver();
-            _reader.Practise();
-            ReplayNames.For(DateTime.UtcNow.ToLocalTime(), "");
-            new HoleStats(1).Line(0);
-            MessageTally.WithoutIds("");
+            HoleInfo hole = _reader.Practise();
+            new GuardedStep("practising to write", () => MatchFile.Practise(hole, seen)).Try();
+            new GuardedStep("practising to start", CompileMe).Try();
+
+            if (!Settings.ReportsOn)
+                return;
+            string line = HoleStats.Practice(Stopwatch.GetTimestamp() - from, SceneManager.GetActiveScene().name);
+            Plugin.Log.LogInfo(line);
+            if (_match == null)
+                _practices.Add(line);
+            else
+                _match.Report?.Say(line);
+        }
+
+        /// <summary>
+        /// For the methods here that can't be practised, as they would start a match: asking where the code is makes Mono
+        /// compile it.
+        /// </summary>
+        private static void CompileMe()
+        {
+            foreach (MethodInfo method in typeof(Recorder).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                method.MethodHandle.GetFunctionPointer();
         }
 
         /// <summary>Forgets the last hole.</summary>
@@ -294,7 +319,10 @@ namespace ReplayViewer
 
             _practised = true;
             _start = Time.timeAsDouble;
+            _stats = new HoleStats(_phase.HoleNumber);
+            _lap = _from;
             HoleInfo info = _reader.Read(_phase.HoleNumber);
+            Spent(FirstFrame.Reading);
             if (_match == null)
                 StartMatch(info);
             foreach (string note in _reader.Notes)
@@ -303,12 +331,13 @@ namespace ReplayViewer
                 Note($"You weren't in hole {info.Number} yet {ArrivalWait.Longest} seconds after it began, so its recording started without you.");
 
             StartOver();
-            _stats = new HoleStats(info.Number);
             _playerClock = new TickClock(PlayerRate);
             _cameraClock = new TickClock(CameraRate);
 
             Out = _match.Rent();
+            _lap = Stopwatch.GetTimestamp();
             Capture(_playerClock.Step(0), _cameraClock.Step(0));
+            Spent(FirstFrame.Captures);
             _stats.Count(Out);
             info.Players.AddRange(Out.Players);
             Out.Players.Clear();
@@ -321,19 +350,34 @@ namespace ReplayViewer
         {
             var description = new MatchDescription { ModVersion = Plugin.Version, StartedUtc = DateTime.UtcNow };
             _reader.Describe(description, info);
+            Spent(FirstFrame.Reading);
             _match = new MatchFile(_folder, description, Settings.ReportsOn ? _reports : null);
+            Spent(FirstFrame.File);
+            _stats.AddFirst(FirstFrame.File, -_match.ThreadCost);
+            _stats.AddFirst(FirstFrame.Thread, _match.ThreadCost);
             Plugin.Log.LogInfo($"Recording this match: {description.Course}, hole {info.Number} of {description.CourseHoles}.");
             if (_match.Report == null)
                 return;
             _match.Report.TurnedOff = TurnedOff;
+            foreach (string line in _practices)
+                _match.Report.Say(line);
+            _practices.Clear();
             foreach (string note in _early)
                 _match.Report.Note(note);
             Application.logMessageReceived += OnUnityMessage;
         }
 
+        /// <summary>The time since the last part ended went to this one.</summary>
+        private void Spent(FirstFrame part)
+        {
+            long now = Stopwatch.GetTimestamp();
+            _stats.AddFirst(part, now - _lap);
+            _lap = now;
+        }
+
         /// <summary>
-        /// When it was announced, everything is still there and is saved once more. After a lost connection the players are
-        /// gone already, and the last frame has to do.
+        /// When it was announced, everything is still there, and where things are and how they move is saved once more.
+        /// After a lost connection the players are gone already, and the last frame has to do.
         /// </summary>
         private void EndHole()
         {
@@ -489,10 +533,13 @@ namespace ReplayViewer
             Out.Poses.Add(new PoseSample { Id = id, Time = Now, P = p, R = r, Mark = own | mark, Carrier = carrier });
         }
 
-        /// <summary>Saves a value that changes at once, when it did.</summary>
+        /// <summary>
+        /// Saves a value that changes at once, when it did. Not at an announced end: a host who ends a course has cleared
+        /// the scores and hidden the players just before.
+        /// </summary>
         internal void SaveStep(int id, StepKind kind, ref int last, int value, uint node = 0)
         {
-            if (value == last)
+            if (value == last || _notice != Notice.None)
                 return;
             last = value;
             Out.Steps.Add(new StepSample { Id = id, Time = Now, Kind = kind, Node = node, Value = value });

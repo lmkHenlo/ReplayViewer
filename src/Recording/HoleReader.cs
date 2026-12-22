@@ -54,13 +54,15 @@ namespace ReplayViewer
             Try("who hosts", () => match.WasHost = NetworkServer.active);
         }
 
-        /// <summary>Reads it all once for nothing: the first time is slow.</summary>
-        internal void Practise()
+        /// <summary>Reads it all once for nothing, wherever you are: the first time is slow.</summary>
+        internal HoleInfo Practise()
         {
             _practising = true;
-            Describe(new MatchDescription(), Read(0));
+            HoleInfo info = Read(0);
+            Describe(new MatchDescription(), info);
             _practising = false;
             Notes.Clear();
+            return info;
         }
 
         private static HoleData Hole() => GameManager.AllCourses.allHoles[CourseManager.CurrentHoleGlobalIndex];
