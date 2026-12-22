@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
@@ -11,10 +12,12 @@ namespace ReplayViewer.Dev
     /// Developer checks for Replay Viewer.
     ///   test [Area]          run the unit tests (no game needed), or only the areas whose names start with Area
     ///   check &lt;Managed dir&gt;  confirm the game still has every member the plugin depends on
+    ///   inspect &lt;file&gt;       say what is in a replay
+    ///   sample &lt;file&gt;        write a made-up match of 16 players and a minute, to try inspect on
     /// </summary>
     internal static class Program
     {
-        private const string Usage = "Use: test [Area] | check <Managed dir>";
+        private const string Usage = "Use: test [Area] | check <Managed dir> | inspect <file> | sample <file>";
 
         private static int Main(string[] args)
         {
@@ -30,11 +33,168 @@ namespace ReplayViewer.Dev
                         return 2;
                     }
                     return Check(args[1], Path.Combine("bin", "ReplayViewer.dll"));
+                case "inspect":
+                case "sample":
+                    if (args.Length < 2)
+                    {
+                        Console.Error.WriteLine(task + " needs a file.");
+                        return 2;
+                    }
+                    if (task == "inspect")
+                        return Inspect(args[1], Console.Out) ? 0 : 1;
+                    Sample.WriteMatch(args[1], 16, 60);
+                    return 0;
                 default:
                     Console.Error.WriteLine("Unknown task. " + Usage);
                     return 2;
             }
         }
+
+        /// <summary>Says what is in a replay, damaged or not; false when it couldn't all be read.</summary>
+        internal static bool Inspect(string path, TextWriter to)
+        {
+            try
+            {
+                using var reader = ReplayReader.Open(path);
+                Describe(reader.Info, to);
+                bool whole = true;
+                List<HoleIndex> holes = reader.ReadIndex(out bool cutOff);
+                foreach (HoleIndex hole in holes)
+                    whole &= InspectHole(reader, hole, to);
+                if (cutOff)
+                    to.WriteLine("\nThe file is cut off: it ends in the middle of a block.");
+                return whole && !cutOff;
+            }
+            catch (ReplayFormatException e)
+            {
+                to.WriteLine(e.Message);
+                return false;
+            }
+        }
+
+        private static void Describe(ReplayInfo info, TextWriter to)
+        {
+            to.WriteLine($"{info.Course}, {info.Mode}, {Many(info.Holes.Count, "hole")} of {info.CourseHoles}, {Many(info.PlayerCount, "player")}{(info.WasHost ? ", hosted" : "")}");
+            to.WriteLine(Text($"Recorded {info.StartedUtc:yyyy-MM-dd HH:mm} UTC, {Clock(info.Seconds)} long, game {info.GameVersion}, mod {info.ModVersion}"));
+            foreach ((string name, string value) in new[]
+                     { ("Result", info.Result), ("Note", info.Note), ("Partial", info.Partial ? info.PartialReason : ""), ("Pinned", info.Pinned ? "yes" : "") })
+                if (value != "")
+                    to.WriteLine($"{name}: {value}");
+        }
+
+        private static bool InspectHole(ReplayReader reader, HoleIndex index, TextWriter to)
+        {
+            HoleTimeline hole;
+            try
+            {
+                hole = HoleTimeline.Load(reader, index);
+            }
+            catch (ReplayFormatException e)
+            {
+                to.WriteLine($"\nThe hole saved as number {index.Hole}: {e.Message}");
+                return false;
+            }
+            HoleInfo info = hole.Info;
+            to.WriteLine($"\nHole {info.Number}: {info.Name} ({info.Course}), par {info.Par}, {Clock(hole.Length / Ticks.PerSecond)} long, {Many(info.Players.Count, "player")}, "
+                         + (hole.LostBlocks == 0 ? "no blocks lost" : Many(hole.LostBlocks, "block") + " lost"));
+            to.WriteLine($"Wind {info.WindSpeed} of {info.MaxWindSpeed} at {info.WindAngle} degrees, {Many(info.Rules.Count, "rule")}, {Many(hole.Entities.Count, "thing")} in all");
+
+            Shares(reader, index, to);
+
+            to.WriteLine($"\n  {"Id",5}  {"Player",-20} {"First place",-24} {"Last place",-24} {"Poses",7} {"Strokes",7} {"Score",5} {"Result",6}");
+            foreach (PlayerRecord player in info.Players)
+            {
+                EntityTrack entity = hole.Entity(player.Id);
+                PoseTrack pose = entity?.Pose;
+                string Last(StepKind kind) => entity?.Step(kind, 0) is StepTrack steps ? Text($"{steps.Values[steps.Count - 1].Value}") : "-";
+                string Place(int at) => pose == null ? "-" : Text($"{pose.Values[at].P.x:F1}, {pose.Values[at].P.y:F1}, {pose.Values[at].P.z:F1}{(pose.Values[at].Carrier == 0 ? "" : " riding")}");
+                string name = player.Name + (player.Me ? " (you)" : "");
+                to.WriteLine($"  {player.Id,5}  {name,-20} {Place(0),-24} {Place(pose == null ? 0 : pose.Count - 1),-24} {pose?.Count ?? 0,7} "
+                             + $"{Last(StepKind.Strokes),7} {Last(StepKind.Score),5} {Last(StepKind.Result),6}");
+            }
+
+            to.WriteLine($"\n  {Many(hole.Events.Count, "event")}");
+            string Name(int id) => info.Players.Find(p => p.Id == id)?.Name ?? "#" + id;
+            foreach (MatchEvent e in hole.Events)
+                to.WriteLine(Text($"  {Clock(e.Time / Ticks.PerSecond),6}  {e.Kind,-15} {(e.Actor == 0 ? "" : Name(e.Actor))}{(e.Target == 0 ? "" : " > " + Name(e.Target))}")
+                             + (e.Icon == 0 ? "" : $", icon {e.Icon}") + (e.Number == 0 ? "" : $", number {e.Number}") + (string.IsNullOrEmpty(e.Text) ? "" : $", \"{e.Text}\""));
+            return hole.LostBlocks == 0;
+        }
+
+        /// <summary>How many samples of each type a hole has, and what part of its bytes they take when packed on their own.</summary>
+        private static void Shares(ReplayReader reader, HoleIndex index, TextWriter to)
+        {
+            string[] names = { "Entities", "Poses", "Anims", "Numbers", "Steps", "Nodes", "Shaders", "Lines", "Calls", "Camera", "Screen", "Events", "Openings" };
+            var counts = new int[names.Length];
+            var sizes = new long[names.Length];
+            long stored = 0;
+            var bytes = new ByteWriter();
+            var data = new SegmentData();
+            foreach (ChunkRef chunk in index.Chunks)
+            {
+                stored += chunk.Stored;
+                if (chunk.Type == ChunkType.HoleEnd)
+                    continue;
+                try
+                {
+                    var from = new ByteReader(reader.Read(chunk));
+                    if (chunk.Type == ChunkType.HoleStart)
+                        HoleInfo.Read(from);
+                    SegmentCodec.Unpack(from, data);
+                }
+                catch (ReplayFormatException)
+                {
+                    continue;
+                }
+                for (int i = 0; i < names.Length; i++)
+                {
+                    SegmentData only = Only(data, i);
+                    int count = only.Count + (only.Opening?.Count ?? 0);
+                    if (count == 0)
+                        continue;
+                    bytes.Clear();
+                    SegmentCodec.Pack(only, bytes);
+                    using var packed = new MemoryStream();
+                    using (var deflate = new DeflateStream(packed, CompressionLevel.Optimal, true))
+                        deflate.Write(bytes.Buffer, 0, bytes.Length);
+                    counts[i] += count;
+                    sizes[i] += packed.Length;
+                }
+            }
+            double all = Math.Max(sizes.Sum(), 1);
+            to.WriteLine(Text($"\n  {"Type",-10} {"Samples",10} {"Share",6}     ({stored / 1000.0:N0} KB in {index.Chunks.Count} blocks)"));
+            for (int i = 0; i < names.Length; i++)
+                to.WriteLine(Text($"  {names[i],-10} {counts[i],10:N0} {100 * sizes[i] / all,5:F1}%"));
+        }
+
+        /// <summary>A segment with only one of its lists, or only its opening.</summary>
+        private static SegmentData Only(SegmentData data, int type)
+        {
+            var only = new SegmentData { Start = data.Start, End = data.End };
+            switch (type)
+            {
+                case 0: only.Entities.AddRange(data.Entities); break;
+                case 1: only.Poses.AddRange(data.Poses); break;
+                case 2: only.Anims.AddRange(data.Anims); break;
+                case 3: only.Numbers.AddRange(data.Numbers); break;
+                case 4: only.Steps.AddRange(data.Steps); break;
+                case 5: only.Nodes.AddRange(data.Nodes); break;
+                case 6: only.Shaders.AddRange(data.Shaders); break;
+                case 7: only.Lines.AddRange(data.Lines); break;
+                case 8: only.Calls.AddRange(data.Calls); break;
+                case 9: only.Camera.AddRange(data.Camera); break;
+                case 10: only.Screen.AddRange(data.Screen); break;
+                case 11: only.Events.AddRange(data.Events); break;
+                default: only.Opening = data.Opening; break;
+            }
+            return only;
+        }
+
+        private static string Text(FormattableString text) => FormattableString.Invariant(text);
+
+        private static string Clock(int seconds) => $"{seconds / 60}:{seconds % 60:00}";
+
+        private static string Many(int count, string thing) => count == 1 ? "1 " + thing : $"{count} {thing}s";
 
         /// <summary>
         /// The checks GameAccess.Init makes at startup, done on the game's DLLs on disk; then every game member the

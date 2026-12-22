@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace ReplayViewer.Dev
 {
@@ -65,8 +67,54 @@ namespace ReplayViewer.Dev
             writer.Append(type, hole, data, data.Length);
         }
 
+        /// <summary>In every made-up match: who joins at 10 seconds, and who leaves at 14.</summary>
+        internal const int LateJoiner = 2, Leaver = 3;
+        internal const int SegmentTicks = 2 * Ticks.PerSecond;
+
+        private static readonly Dictionary<(int, int), string> Matches = new Dictionary<(int, int), string>();
+
+        /// <summary>Two seconds of a made-up match, from 8 to 10 seconds in, with its opening.</summary>
+        internal static SegmentData Segment(int seed, int players) => new SampleMatch(seed, players, 10).Parts().ElementAt(5);
+
+        /// <summary>
+        /// The file of a made-up match of one hole, saved the way the recorder does it. The same numbers give the same
+        /// file again, so tests change a copy.
+        /// </summary>
+        internal static string Match(int players, int seconds)
+        {
+            if (!Matches.TryGetValue((players, seconds), out string path))
+            {
+                path = TempPath("sbgreplay");
+                WriteMatch(path, players, seconds);
+                Matches.Add((players, seconds), path);
+            }
+            return path;
+        }
+
+        internal static void WriteMatch(string path, int players, int seconds)
+        {
+            var match = new SampleMatch(4, players, seconds);
+            ReplayInfo info = Info("A made-up match", 1, players);
+            info.Seconds = seconds;
+            using var writer = new ReplayWriter(new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.Read), info);
+            var bytes = new ByteWriter();
+            foreach (SegmentData part in match.Parts())
+            {
+                bool first = part.End == 0;
+                bytes.Clear();
+                if (first)
+                    match.Hole.Write(bytes);
+                SegmentCodec.Pack(part, bytes);
+                writer.Append(first ? ChunkType.HoleStart : ChunkType.Segment, 0, bytes.Buffer, bytes.Length);
+            }
+            bytes.Clear();
+            bytes.I32(Ticks.From(seconds));
+            writer.Append(ChunkType.HoleEnd, 0, bytes.Buffer, bytes.Length);
+        }
+
         internal static void DeleteTemp()
         {
+            Matches.Clear();
             if (Directory.Exists(Folder))
                 Directory.Delete(Folder, true);
         }

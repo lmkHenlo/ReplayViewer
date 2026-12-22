@@ -64,6 +64,24 @@ namespace ReplayViewer
             return (long)(value >> 1) ^ -(long)(value & 1);
         }
 
+        /// <summary>A signed variable number that fits in 32 bits.</summary>
+        internal int Int()
+        {
+            long value = VarS();
+            if (value < int.MinValue || value > int.MaxValue)
+                throw new ReplayFormatException();
+            return (int)value;
+        }
+
+        /// <summary>A float that is a number.</summary>
+        internal float Finite()
+        {
+            float value = F32();
+            if (!float.IsFinite(value))
+                throw new ReplayFormatException();
+            return value;
+        }
+
         /// <summary>A number of things, refused when over <paramref name="limit"/>.</summary>
         internal int Count(int limit)
         {
@@ -100,12 +118,15 @@ namespace ReplayViewer
             System.Buffer.BlockCopy(_data, Take(count), into, offset, count);
         }
 
+        /// <summary>The next <paramref name="count"/> bytes as a reader of their own.</summary>
+        internal ByteReader Slice(int count) => new ByteReader(_data, Take(count), count);
+
         private ReadOnlySpan<byte> Next(int count) => new ReadOnlySpan<byte>(_data, Take(count), count);
 
         /// <summary>Moves past <paramref name="count"/> bytes and says where they start.</summary>
         private int Take(int count)
         {
-            if (count > _end - _position)
+            if (count < 0 || count > _end - _position)
                 throw new ReplayFormatException();
             int start = _position;
             _position += count;
