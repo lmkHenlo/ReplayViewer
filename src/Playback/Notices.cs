@@ -29,6 +29,9 @@ namespace ReplayViewer
         /// <summary>What was said once may be said again.</summary>
         internal static void NewReplay() => _said = new NoticeLog();
 
+        /// <summary>Says that a feature is missing from a hole. The log has said why, at the start or when it failed.</summary>
+        internal static void ShowMissing(string feature) => Show($"Not working in this hole: {feature}.");
+
         /// <summary>Shows a line that is in the log already.</summary>
         internal static void Show(string line)
         {

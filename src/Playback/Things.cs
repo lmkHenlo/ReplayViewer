@@ -21,7 +21,6 @@ namespace ReplayViewer
         private const double BuildTime = 8;
 
         private const string TooMany = "Not everything in this hole can be shown.";
-        private const string NoThing = "One object can't be shown.";
 
         private sealed class Thing
         {
@@ -39,8 +38,7 @@ namespace ReplayViewer
         private readonly ThingCounts _counts = new ThingCounts();
         private readonly Gaps _gaps;
         private readonly List<Thing> _things = new List<Thing>();
-        /// <summary>Kinds of failures that were told about, and models that can't be made.</summary>
-        private readonly NoticeLog _failures = new NoticeLog();
+        /// <summary>Those whose model can't be made.</summary>
         private readonly HashSet<(EntityKind, string)> _broken = new HashSet<(EntityKind, string)>();
         private MaterialBook _book;
         private ThingModels _models;
@@ -154,8 +152,6 @@ namespace ReplayViewer
                 if (feature == null || !track.HasPlace)
                     continue;
                 _counts.Count(track.Kind);
-                if (track.Kind == EntityKind.Spawned && ThingKey.NameOf(track.Key) == "Wall" && !GameAccess.Works(GameAccess.ShowWalls))
-                    missing.Add(GameAccess.ShowWalls);
                 if (!GameAccess.Works(feature))
                     missing.Add(feature);
                 else if (wanted.Count < MostThings)
@@ -163,9 +159,8 @@ namespace ReplayViewer
                 else
                     tooMany = true;
             }
-            // The log has said why at the start.
             foreach (string feature in missing)
-                Notices.Show($"Not working in this hole: {feature}.");
+                Notices.ShowMissing(feature);
             if (tooMany)
                 Notices.SayOnce(TooMany, TooMany);
             return wanted;
@@ -206,7 +201,7 @@ namespace ReplayViewer
                     catch (Exception e)
                     {
                         _broken.Add((thing.Kind, thing.Key));
-                        Tell(thing, e);
+                        _gaps.Failed(thing.Key, e);
                     }
                 if (WatchReport.Milliseconds(Stopwatch.GetTimestamp() - from) < BuildTime)
                     continue;
@@ -291,22 +286,12 @@ namespace ReplayViewer
         private void Fail(Thing thing, Exception e)
         {
             thing.HasFailed = true;
-            Tell(thing.Track, e);
+            _gaps.Failed(thing.Track.Key, e);
             if (thing.Model == null)
                 return;
             new GuardedStep("letting go of a model", thing.Model.LetGo).Run();
             thing.Model = null;
             _inUse--;
-        }
-
-        private void Tell(EntityTrack thing, Exception e)
-        {
-            string what = $"showing {ThingKey.NameOf(thing.Key)} ({MessageTally.Causes(e)})";
-            if (!_failures.First(what))
-                return;
-            Plugin.Log.LogError($"Failed: {what}.\n{e.StackTrace}");
-            _reporter?.Report.Off(what);
-            Notices.Show(NoThing);
         }
 
         private void Note()

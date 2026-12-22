@@ -159,8 +159,8 @@ namespace ReplayViewer
             var template = new Template { IsOnly = kind == EntityKind.Level };
             if (template.IsOnly && source.transform.parent != null)
                 template.Scale = source.transform.parent.lossyScale;
-            if (kind == EntityKind.Spawned && GameAccess.Works(GameAccess.ShowWalls))
-                _gaps.Try(GameAccess.ShowWalls, () => ThingSources.DressWall(copy, _hole));
+            if (kind == EntityKind.Spawned && ThingSources.IsWall(source))
+                DressWall(copy);
 
             // Before anything is taken off: scripts say what is a part, and what of its place counts.
             template.Shape = RigShape.Of(copy.transform);
@@ -175,6 +175,13 @@ namespace ReplayViewer
             if (template.IsOnly && source.activeSelf)
                 source.SetActive(false);
             return template;
+        }
+
+        /// <summary>A wall has nothing to draw until it has the look of its course.</summary>
+        private void DressWall(GameObject wall)
+        {
+            if (!GameAccess.Works(GameAccess.ShowWalls) || !_gaps.Try(GameAccess.ShowWalls, () => ThingSources.DressWall(wall, _hole)))
+                Notices.ShowMissing(GameAccess.ShowWalls);
         }
 
         /// <summary>Particles and trails don't start by themselves.</summary>
