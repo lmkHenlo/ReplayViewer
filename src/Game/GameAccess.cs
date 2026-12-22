@@ -46,10 +46,12 @@ namespace ReplayViewer
         private static readonly Dictionary<(string, string), FieldInfo> _fields = new Dictionary<(string, string), FieldInfo>();
         private static readonly Dictionary<(string, string), MethodInfo> _methods = new Dictionary<(string, string), MethodInfo>();
 
-        internal static void Init()
+        internal static void Init() => Init(Needs);
+
+        internal static void Init(Need[] needs)
         {
             _brokenFeatures.Clear();
-            foreach (Need need in Needs)
+            foreach (Need need in needs)
             {
                 if (Exists(need))
                     continue;

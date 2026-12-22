@@ -37,11 +37,16 @@ namespace ReplayViewer.Dev
         }
 
         /// <summary>
-        /// The checks GameAccess.Init makes at startup, done on the game's DLLs on disk; then, when the built plugin
-        /// is there, every game member it refers to is resolved too, signature included.
+        /// The checks GameAccess.Init makes at startup, done on the game's DLLs on disk; then every game member the
+        /// built plugin refers to is resolved too, signature included. No built plugin is a failure.
         /// </summary>
         private static int Check(string managedDir, string pluginDll)
         {
+            if (!File.Exists(pluginDll))
+            {
+                Console.WriteLine($"No built plugin at {pluginDll}. Run build.sh first.");
+                return 1;
+            }
             using var resolver = new DefaultAssemblyResolver();
             resolver.AddSearchDirectory(managedDir);
             var problems = new List<string>();
@@ -76,11 +81,7 @@ namespace ReplayViewer.Dev
                     problems.Add($"{need} ({need.Kind}, for {need.Feature})");
             }
 
-            int used = 0;
-            if (File.Exists(pluginDll))
-                used = CheckPluginRefs(managedDir, pluginDll, problems);
-            else
-                Console.WriteLine($"No built plugin at {pluginDll}: only the declared members are checked.");
+            int used = CheckPluginRefs(managedDir, pluginDll, problems);
 
             foreach (ModuleDefinition module in read)
                 module.Dispose();
