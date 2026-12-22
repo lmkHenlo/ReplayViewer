@@ -41,7 +41,6 @@ namespace ReplayViewer
         /// <summary>Is told of each state that this version of the game doesn't have, every time.</summary>
         private readonly Action<int> _misses;
         private Layer[] _layers = Array.Empty<Layer>();
-        /// <summary>How many of them the animator has.</summary>
         private int _count;
 
         internal LayerDriver(Animator animator, Action<int> misses)
@@ -49,6 +48,9 @@ namespace ReplayViewer
             _animator = animator;
             _misses = misses;
         }
+
+        /// <summary>How many layers the animator has, of those that are followed. 0 until it was made ready.</summary>
+        internal int Count => _count;
 
         /// <summary>Shows other recordings from now on. It has to be made ready for them.</summary>
         /// <param name="tracks">By layer. One that is null leaves its layer alone.</param>

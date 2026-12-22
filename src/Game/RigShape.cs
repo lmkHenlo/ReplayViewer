@@ -283,9 +283,8 @@ namespace ReplayViewer
             part.Rows = 0;
             foreach (RigTables.Row row in RigTables.Rows)
             {
-                bool isDecals = row.From == RigTables.Source.DecalFade || row.From == RigTables.Source.DecalMaterial;
                 uint bit = RigTables.Bit(row.Number);
-                if (isDecals ? part.Decal is null : part.Renderer is null)
+                if (RigTables.IsRenderers(row) ? part.Renderer is null : part.Decal is null)
                     continue;
                 if ((rows & bit) != 0 || row.From == RigTables.Source.DecalFade)
                     part.Rows |= bit;

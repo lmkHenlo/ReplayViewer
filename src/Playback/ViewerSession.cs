@@ -33,7 +33,18 @@ namespace ReplayViewer
         private const string MatchBegan = "This replay was closed because a match began.";
         private const string Failed = "This replay was closed because of an error. Details are in the log.";
         private const string NoPlayers = "Players and balls can't be shown in this hole.";
+        private const string NoThings = "The other objects of this hole can't be shown.";
         private const string NoMenu = "The main menu didn't come back. Please restart the game.";
+
+        /// <summary>One of the kinds of things that are put on a hole. One that fails doesn't take another along.</summary>
+        private sealed class OnStage
+        {
+            /// <summary>What the log and the report call it, and what the player is told when it fails.</summary>
+            internal string Feature, Failure;
+            internal Func<HoleTimeline, StagePart> Make;
+            /// <summary>The one on the hole whose scene is up. Null when it can't be shown.</summary>
+            internal StagePart Now;
+        }
 
         /// <summary>Null when no replay is open.</summary>
         internal static ViewerSession Current { get; private set; }
@@ -43,10 +54,10 @@ namespace ReplayViewer
 
         private readonly SessionFlow _flow = new SessionFlow();
         private readonly HoleStage _stage = new HoleStage();
-        /// <summary>Who is on the hole whose scene is up. Null when they can't be shown.</summary>
-        private Cast _cast;
-        /// <summary>Another hole was asked for before everyone was there.</summary>
-        private bool _castCutShort;
+        /// <summary>In the order they are made and moved.</summary>
+        private OnStage[] _onStage;
+        /// <summary>Another hole was asked for before all of them were there.</summary>
+        private bool _cutShort;
         private OpenReplay _replay;
         private SteppedWork _work;
         private SimpleControls _controls;
@@ -132,7 +143,13 @@ namespace ReplayViewer
             _replay = new OpenReplay(path);
             _name = Path.GetFileName(path);
             _menuScene = NetworkManager.singleton.offlineScene;
+            Notices.NewReplay();
             Reporter = WatchReporter.Begin(_name);
+            _onStage = new[]
+            {
+                new OnStage { Feature = GameAccess.ShowPlayers, Failure = NoPlayers, Make = hole => new Cast(hole, () => _flow.Stale, Reporter, _watched) },
+                new OnStage { Feature = GameAccess.ShowObjects, Failure = NoThings, Make = hole => new Things(hole, () => _flow.Stale, Reporter, _watched) },
+            };
             _controls = gameObject.AddComponent<SimpleControls>();
             // Which hole is first is known once the file is open.
             _flow.Open(0, 0);
@@ -220,7 +237,7 @@ namespace ReplayViewer
             long from = Now();
             try
             {
-                FinishCast();
+                FinishAll();
                 MoveCamera();
                 _stage.MoveWind();
             }
@@ -280,7 +297,7 @@ namespace ReplayViewer
             }
             Edge edge = ClockHeld ? Edge.None : Clock.Advance(Math.Min(Time.unscaledDeltaTime, LongestFrame));
             _played = Clock.Playing && !ClockHeld;
-            MoveCast();
+            MoveAll();
             if (edge == Edge.None)
                 return;
             int? next = HoleOrder.Next(HoleNumber, Clock.Reverse, _playable);
@@ -290,55 +307,57 @@ namespace ReplayViewer
                 GoTo(next.Value, Clock.Reverse ? double.MaxValue : 0);
         }
 
-        private void MoveCast()
+        private void MoveAll()
         {
             _time = (int)Clock.Time;
-            _moving = 0;
-            if (_cast == null)
-                return;
             long from = Now();
-            try
-            {
-                _cast.Move(_time);
-            }
-            catch (Exception e)
-            {
-                DropCast(e);
-            }
+            foreach (OnStage one in _onStage)
+                try
+                {
+                    one.Now?.Move(_time);
+                }
+                catch (Exception e)
+                {
+                    Drop(one, e);
+                }
             _moving = Now() - from;
         }
 
-        private void FinishCast()
+        private void FinishAll()
         {
-            _finishing = 0;
-            if (_cast == null)
-                return;
             long from = Now();
-            try
-            {
-                _cast.Finish(_time);
-            }
-            catch (Exception e)
-            {
-                DropCast(e);
-            }
+            foreach (OnStage one in _onStage)
+                try
+                {
+                    one.Now?.Finish(_time);
+                }
+                catch (Exception e)
+                {
+                    Drop(one, e);
+                }
             _finishing = Now() - from;
         }
 
-        /// <summary>The hole plays on without anyone on it.</summary>
-        private void DropCast(Exception e)
+        /// <summary>The hole plays on without it.</summary>
+        private void Drop(OnStage one, Exception e)
         {
-            Plugin.Log.LogError($"Failed: {GameAccess.ShowPlayers} ({MessageTally.Causes(e)}).\n{e.StackTrace}");
-            Reporter?.Report.Off($"{GameAccess.ShowPlayers} ({MessageTally.Causes(e)})");
-            Notices.Show(NoPlayers);
-            LetGoOfCast();
+            Plugin.Log.LogError($"Failed: {one.Feature} ({MessageTally.Causes(e)}).\n{e.StackTrace}");
+            Reporter?.Report.Off($"{one.Feature} ({MessageTally.Causes(e)})");
+            Notices.Show(one.Failure);
+            LetGo(one);
         }
 
-        private void LetGoOfCast()
+        private static void LetGo(OnStage one)
         {
-            Cast cast = _cast;
-            _cast = null;
-            cast?.LetGo();
+            StagePart part = one.Now;
+            one.Now = null;
+            part?.LetGo();
+        }
+
+        private void LetGoOfStage()
+        {
+            foreach (OnStage one in _onStage)
+                LetGo(one);
         }
 
         /// <summary>Your view as it was recorded. With nothing recorded, the camera stays where it is.</summary>
@@ -415,7 +434,7 @@ namespace ReplayViewer
                     // Its scene is still there. All that is missing is who wasn't there yet when another hole was asked for.
                     missed &= goingBack;
                     goingBack = false;
-                    yield return MakeCast(up);
+                    yield return PutOn(up);
                     time = Arrive();
                     continue;
                 }
@@ -439,7 +458,7 @@ namespace ReplayViewer
                 {
                     missed = true;
                     Miss(wanted, e);
-                    if (_flow.State == State.Showing && _castCutShort)
+                    if (_flow.State == State.Showing && _cutShort)
                     {
                         goingBack = true;
                         _flow.GoTo(number, 0);
@@ -517,7 +536,7 @@ namespace ReplayViewer
                 _watched.Unpacking = unpacked;
                 _watched.Scene = WatchReport.Milliseconds(Now() - from);
             }
-            yield return MakeCast(hole);
+            yield return PutOn(hole);
         }
 
         /// <summary>
@@ -532,18 +551,26 @@ namespace ReplayViewer
         }
 
         /// <summary>
-        /// Puts everyone on a hole, or as many as there is time for until it isn't wanted any more. Without them it still
-        /// plays.
+        /// Puts everyone and everything on a hole, or as much as there is time for until it isn't wanted any more. Without
+        /// them it still plays.
         /// </summary>
-        private IEnumerator MakeCast(HoleTimeline hole)
+        private IEnumerator PutOn(HoleTimeline hole)
         {
-            LetGoOfCast();
-            _castCutShort = true;
-            if (_flow.Stale)
-                yield break;
-            _cast = new Cast(hole, () => _flow.Stale, Reporter, _watched);
-            yield return SteppedWork.Apart(_cast.Build(), DropCast);
-            _castCutShort = _cast != null && !_cast.IsBuilt;
+            LetGoOfStage();
+            _cutShort = true;
+            foreach (OnStage one in _onStage)
+            {
+                if (_flow.Stale)
+                    yield break;
+                yield return SteppedWork.Apart(PutOn(one, hole), e => Drop(one, e));
+            }
+            _cutShort = Array.Exists(_onStage, one => one.Now != null && !one.Now.IsBuilt);
+        }
+
+        private static IEnumerator PutOn(OnStage one, HoleTimeline hole)
+        {
+            one.Now = one.Make(hole);
+            yield return one.Now.Build();
         }
 
         private void Show(HoleTimeline hole, int number, double time)
@@ -552,7 +579,7 @@ namespace ReplayViewer
             HoleNumber = number;
             Clock.Length = hole.Length;
             Clock.Seek(time);
-            MoveCast();
+            MoveAll();
             HoleShown?.Invoke();
             if (hole.LostBlocks > 0)
                 Notices.Say(PartsLost);
@@ -568,8 +595,8 @@ namespace ReplayViewer
         private void LetGo()
         {
             Hole = null;
-            _castCutShort = false;
-            LetGoOfCast();
+            _cutShort = false;
+            LetGoOfStage();
             _stage.Unload();
         }
 

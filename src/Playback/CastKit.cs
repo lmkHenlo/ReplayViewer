@@ -1,10 +1,14 @@
 using System;
+using System.Collections.Generic;
 
 namespace ReplayViewer
 {
     /// <summary>What the doubles of a hole share.</summary>
     internal sealed class CastKit
     {
+        /// <summary>How often a player can take the same item in hand. A file can claim more.</summary>
+        private const int MostTimes = 1000;
+
         internal readonly HoleTimeline Hole;
         internal readonly ModelShop Models = new ModelShop();
         internal readonly PartLoads Loads;
@@ -15,6 +19,8 @@ namespace ReplayViewer
         internal readonly NearFade Fade;
         /// <summary>Known from the first body on.</summary>
         internal AnimationSets Sets;
+        /// <summary>What players held, by player and key. Null until it is asked for.</summary>
+        private Dictionary<(int Player, string Key), List<EntityTrack>> _held;
 
         internal CastKit(HoleTimeline hole, PartLoads loads, Gaps gaps)
         {
@@ -23,6 +29,28 @@ namespace ReplayViewer
             Loads = loads;
             Gaps = gaps;
             Fade = NearFade.Find(gaps);
+        }
+
+        /// <summary>
+        /// What was recorded of an item in a player's hand, each time they had it there. Null when nothing was: it is one that
+        /// always looks the same.
+        /// </summary>
+        internal List<EntityTrack> Held(int player, string key)
+        {
+            if (_held == null)
+            {
+                _held = new Dictionary<(int, string), List<EntityTrack>>();
+                foreach (EntityTrack thing in Hole.Entities)
+                {
+                    if (thing.Kind != EntityKind.Held)
+                        continue;
+                    if (!_held.TryGetValue((thing.Owner, thing.Key), out List<EntityTrack> times))
+                        _held.Add((thing.Owner, thing.Key), times = new List<EntityTrack>());
+                    if (times.Count < MostTimes)
+                        times.Add(thing);
+                }
+            }
+            return _held.TryGetValue((player, key), out List<EntityTrack> found) ? found : null;
         }
 
         /// <summary>The team whose colours a player has. A file can hold any number.</summary>

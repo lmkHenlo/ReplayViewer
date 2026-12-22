@@ -10,7 +10,7 @@ namespace ReplayViewer
     /// Everyone on a hole: a double for each player who had a body, and the balls. Who can't be shown is left out, and the
     /// others play on. It names no type of the game's, as one that an update removed would take all of them along.
     /// </summary>
-    internal sealed class Cast
+    internal sealed class Cast : StagePart
     {
         /// <summary>Several times what a match has. A file can claim far more.</summary>
         private const int MostPlayers = 200, MostBalls = 400;
@@ -48,11 +48,7 @@ namespace ReplayViewer
             _kit = new CastKit(hole, _loads, new Gaps(reporter?.Report));
         }
 
-        /// <summary>Whether everyone is there who can be.</summary>
-        internal bool IsBuilt { get; private set; }
-
-        /// <summary>For stepped work behind the loading screen. Gives up when it is told to stop.</summary>
-        internal IEnumerator Build()
+        internal override IEnumerator Build()
         {
             long from = Stopwatch.GetTimestamp();
             foreach (string feature in new[] { GameAccess.ShowOutfits, GameAccess.ShowItems, GameAccess.ShowBalls, GameAccess.NearFade })
@@ -78,8 +74,7 @@ namespace ReplayViewer
             IsBuilt = true;
         }
 
-        /// <summary>To be called before the animations run.</summary>
-        internal void Move(int time)
+        internal override void Move(int time)
         {
             _time = time;
             _hole.Camera.At(time, out CameraPose view);
@@ -89,16 +84,14 @@ namespace ReplayViewer
             _kit.Fade?.Send();
         }
 
-        /// <summary>To be called every frame once the animations have run.</summary>
-        internal void Finish(int time)
+        internal override void Finish(int time)
         {
             _time = time;
             foreach (GuardedStep finish in _finishes)
                 finish.Run();
         }
 
-        /// <summary>To be called while the hole's scene is still there. Whatever goes wrong, all of them are let go of.</summary>
-        internal void LetGo()
+        internal override void LetGo()
         {
             foreach (StandIn player in _players.Values)
                 LetGo("a player", player.LetGo);

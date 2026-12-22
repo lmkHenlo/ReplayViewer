@@ -17,6 +17,8 @@ namespace ReplayViewer.Dev
             Switches();
             ModelsAtOnce();
             NearObjects();
+            TracksByPart();
+            CountedThings();
         }
 
         private static void Rides(this SegmentData to, int id, double at, int carrier, Vector3 p, Quaternion? r = null) =>
@@ -165,6 +167,77 @@ namespace ReplayViewer.Dev
             Check(found[5] == -1, "nonsense is near nothing");
             Check(NearObject.Find(new[] { At("Box", 0), At("Box", .4f) }, new[] { At("Box", .3f) }).SequenceEqual(new[] { -1, 0 }), "the nearer one gets it, whoever is asked first");
             Check(NearObject.Find(new (string, Vector3)[0], new[] { At("Box", 0) }).Length == 0, "nothing is looked for");
+        }
+
+        /// <summary>A part as a shape has it. None of the engine runs here, so what is on it is never asked anything.</summary>
+        private static RigPart Has(string path, int end, bool isAnimated = false, Type renderer = null, bool animator = false)
+        {
+            T Bare<T>(Type type) where T : class => type == null ? null : (T)Activator.CreateInstance(type);
+            var drawn = Bare<Renderer>(renderer);
+            return new RigPart
+            {
+                Node = NodePath.Hash(path), End = end, IsAnimated = isAnimated, Renderer = drawn, Line = drawn as LineRenderer,
+                Animator = animator ? Bare<Animator>(typeof(Animator)) : null,
+            };
+        }
+
+        private static void TracksByPart()
+        {
+            RigPart[] shape =
+            {
+                Has("", 6), Has("Still", 2, renderer: typeof(MeshRenderer)), Has("Box", 5, animator: true), Has("Box/Lid", 4, isAnimated: true), Has("Box/Line", 5, isAnimated: true, renderer: typeof(LineRenderer)),
+                Has("Wheel", 6, renderer: typeof(MeshRenderer)),
+            };
+            uint N(string path) => NodePath.Hash(path);
+            EntityTrack thing = Someone(d =>
+            {
+                d.Steps.Add(new StepSample { Id = 1, Kind = StepKind.Shown, Node = N("Wheel"), Value = 0 });
+                d.Steps.Add(new StepSample { Id = 1, Kind = StepKind.Particles, Node = N("Still"), Value = 5 });
+                d.Steps.Add(new StepSample { Id = 1, Kind = StepKind.Drawn, Node = N("Horn"), Value = 0 });
+                d.Nodes.Add(new NodeSample { Id = 1, Node = N("Wheel"), R = Quaternion.identity, S = Vector3.one });
+                d.Nodes.Add(new NodeSample { Id = 1, Node = N("Horn"), R = Quaternion.identity, S = Vector3.one });
+                d.Nodes.Add(new NodeSample { Id = 1, Node = N("Antenna"), R = Quaternion.identity, S = Vector3.one });
+                foreach (byte property in new byte[] { 5, 6, 1, 15, 0, 200 })
+                    d.Shaders.Add(new ShaderSample { Id = 1, Node = N("Wheel"), Property = property });
+                d.Shaders.Add(new ShaderSample { Id = 1, Node = N("Box"), Property = 5 });
+                foreach (string line in new[] { "Box/Line", "Still" })
+                    d.Lines.Add(new LineSample { Id = 1, Node = N(line) });
+                foreach (byte layer in new byte[] { 2, 0, 200 })
+                    d.Anims.Add(new AnimSample { Id = 1, Node = N("Box"), Layer = layer, State = 1 });
+                d.Anims.Add(new AnimSample { Id = 1, Node = N("Wheel"), State = 1 });
+            }, EntityKind.Spawned);
+            var tracks = new RigTracks(thing, shape, RigTracks.PlacesOf(shape));
+            Check(tracks.Parts.Select(part => part.At).SequenceEqual(new[] { 2, 3, 4, 5 }), "only parts with something to show, or that an animation can change, from the top down: " + string.Join(",", tracks.Parts.Select(part => part.At)));
+            RigTracks.Part box = tracks.Parts[0], line4 = tracks.Parts[2], wheel = tracks.Parts[3];
+            Check(wheel.Shown != null && wheel.Drawn == null && wheel.Place != null && wheel.Layers == null && line4.Line != null, "each part has its own tracks");
+            Check(wheel.Shaders.Select(track => (int)track.Property).SequenceEqual(new[] { 5, 6 }) && wheel.Given.Length == 2 && box.Shaders == null, "of the shader values those that a renderer has");
+            Check(box.Layers.Length == 3 && box.Layers[0] != null && box.Layers[1] == null && box.Layers[2] != null, "an animator's layers are where they belong, as many as a real one could have");
+            Check(tracks.NotFound == 2, "two parts were recorded that the model doesn't have: " + tracks.NotFound);
+        }
+
+        private static void CountedThings()
+        {
+            var counts = new ThingCounts();
+            string Text() => string.Join("\n", counts.Lines());
+            Check(Text() == "Things: none.", "a hole from before there were any: " + Text());
+            for (int i = 0; i < 3; i++)
+                counts.Count(EntityKind.Spawned);
+            counts.Count(EntityKind.Level);
+            counts.Matched = 20;
+            counts.MatchedNear = 1;
+            counts.Unmentioned = 2;
+            counts.Models = 1;
+            counts.Building = 41.6;
+            Check(Text() == "Things: Spawned 3, Level 1. 1 model, 42 ms.\nLevel objects: 20 matched, 1 by where they are, 0 not matched; 2 of this version aren't in the recording.\n0 unknown. Parts not found: none. Materials not found: 0.",
+                "what a hole that was found whole says: " + Text());
+            counts.NotMatched.AddRange(Enumerable.Range(1, 22).Select(i => "n:" + i + " Pad"));
+            counts.Unknown.Add("Hover board#00000001");
+            counts.LostParts("Golf Cart#f7fa6e50", 2);
+            counts.LostParts("Golf Cart#f7fa6e50", 1);
+            counts.LostParts("Rocket#00000002", 0);
+            counts.MaterialsNotFound = 3;
+            Check(Text().Contains("22 not matched (n:1 Pad, ") && Text().Contains("n:20 Pad and 2 more); 2 of this") && Text().Contains("1 unknown (Hover board#00000001). Parts not found: Golf Cart#f7fa6e50 2. Materials not found: 3."),
+                "and one that was not, but not without end: " + Text());
         }
     }
 }

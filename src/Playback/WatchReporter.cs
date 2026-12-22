@@ -14,7 +14,7 @@ namespace ReplayViewer
         private const float Settled = 2;
         private const string Ending = ".watched.txt";
 
-        /// <summary>Every double and ball that was made.</summary>
+        /// <summary>Every double, ball and other model that was made.</summary>
         private readonly List<GameObject> _made = new List<GameObject>();
         private Reports _to;
         private string _name;
@@ -88,7 +88,7 @@ namespace ReplayViewer
                 left.Add("its camera controller");
             int alive = _made.FindAll(model => model != null).Count;
             if (alive > 0)
-                left.Add($"{alive} of {_made.Count} players and balls");
+                left.Add($"{alive} of {_made.Count} players, balls and objects");
             return "Back in the menu: " + (left.Count == 0 ? "clean." : "left over are " + string.Join(", ", left) + ".");
         }
 

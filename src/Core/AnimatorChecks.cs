@@ -5,7 +5,7 @@ using System.Linq;
 namespace ReplayViewer
 {
     /// <summary>
-    /// For the check report: compares what the players' animators show with what they were told to. Only the running game
+    /// For the check report: compares what the animators show with what they were told to. Only the running game
     /// can tell, as the engine may change to another state by itself.
     /// </summary>
     internal sealed class AnimatorChecks
@@ -61,7 +61,7 @@ namespace ReplayViewer
             Wrong(state, goingTo, Kind.Unasked, set);
         }
 
-        /// <summary>How much of the layer for the upper body shows, and the states it was asked for and plays.</summary>
+        /// <summary>How much of a layer above the first shows, and the states it was asked for and plays.</summary>
         internal void Weight(int askedState, int shownState, float asked, float shown, string set)
         {
             if (IsWrong(Math.Abs(shown - asked), ref _wrongWeights, ref _worstWeight))
@@ -77,7 +77,7 @@ namespace ReplayViewer
             }
             yield return Text($"{_checks:N0} compared: {Many(_wrongStates, "wrong state")}, {Many(_wrongPhases, "wrong phase")} (worst {_worstPhase:F3}, {_wrongRounds:N0} of them only by whole rounds). ")
                          + Text($"{Many(_changes, "change")}: {Many(_wrongNext, "wrong next state")}, {Many(_wrongBlends, "wrong blend")} (worst {_worstBlend:F3}), {Many(_wrongNextPhases, "wrong next phase")} (worst {_worstNextPhase:F3}). ")
-                         + Text($"{Many(_unasked, "change")} nobody asked for (furthest {_furthestUnasked:F3}). {Many(_wrongWeights, "wrong weight")} of the upper body (worst {_worstWeight:F3}).");
+                         + Text($"{Many(_unasked, "change")} nobody asked for (furthest {_furthestUnasked:F3}). {Many(_wrongWeights, "wrong weight")} of an upper layer (worst {_worstWeight:F3}).");
             foreach (var one in _wrong.OrderByDescending(one => one.Value).Take(MostPairs))
                 yield return Text($"{Pair(one.Key.Asked, one.Key.Shown, one.Key.Kind)}, {(string.IsNullOrEmpty(one.Key.Set) ? "no name" : one.Key.Set)}: {one.Value:N0}");
         }

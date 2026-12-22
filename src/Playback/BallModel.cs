@@ -52,7 +52,7 @@ namespace ReplayViewer
                 return;
             }
             _hole.PlaceOf(_track, time, out Vector3 place, out _);
-            report.Place(Vector3.Distance(_drawn.bounds.center, place), true);
+            report.Place(Vector3.Distance(_drawn.bounds.center, place), EntityKind.Ball);
         }
 
         /// <summary>It isn't shown any more, whatever was recorded.</summary>

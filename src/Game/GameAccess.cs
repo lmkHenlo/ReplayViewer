@@ -130,6 +130,7 @@ namespace ReplayViewer
 
             new Need("ThrownUsedItem", "ActiveInstances", Kind.StaticField, ThrownItems),
             new Need("ThrownUsedItem", "Type", Kind.Property, ThrownItems),
+            new Need("ThrownUsedItemType", null, Kind.Type, ThrownItems),
             new Need("BPredictedRigidbody", "GetFirstVisualsContainer", Kind.Method, ThrownItems),
             new Need("BPredictedRigidbody", "IsApplyingVisualSmoothing", Kind.Property, ThrownItems),
             new Need("BPredictedRigidbody", "visualsContainers", Kind.Field, ThrownItems),
@@ -143,6 +144,7 @@ namespace ReplayViewer
             new Need("FreezeBombIceBlock", "Initialize", Kind.Method, Ice),
             new Need("FreezeBombIceBlock", "InformReturnedToPool", Kind.Method, Ice),
             new Need("FreezeBombIceBlock", "vfx", Kind.Field, Ice),
+            new Need("FrozenEntityVfx", null, Kind.Type, Ice),
             new Need("BPredictedRigidbody", "GetFirstVisualsContainer", Kind.Method, Ice),
             new Need("BPredictedRigidbody", "IsApplyingVisualSmoothing", Kind.Property, Ice),
             new Need("BPredictedRigidbody", "visualsContainers", Kind.Field, Ice),
@@ -248,6 +250,7 @@ namespace ReplayViewer
             new Need("EquipmentSwitcher", "GetEquipment", Kind.Method, ShowItems),
             new Need("EquipmentSwitcher", "OnWillBeDestroyed", Kind.Method, ShowItems),
             new Need("EquipmentManager", "GetUnusedEquipment", Kind.Method, ShowItems),
+            new Need("Equipment", null, Kind.Type, ShowItems),
             new Need("GameManager", "LayerSettings", Kind.Property, ShowItems),
             new Need("LayerSettings", "ItemsLayer", Kind.Property, ShowItems),
             new Need("MineVfx", "SetTeam", Kind.Method, ShowItems),
@@ -279,14 +282,20 @@ namespace ReplayViewer
             new Need("IngameSceneBootstrap", "Awake", Kind.Method, ShowHazards),
 
             new Need("ThrownUsedItemManager", "prefabPerType", Kind.StaticField, ShowThrown),
+            new Need("ThrownUsedItem", null, Kind.Type, ShowThrown),
+            new Need("ThrownUsedItemType", null, Kind.Type, ShowThrown),
 
             new Need("GolfTeeManager", "hitTeePrefab", Kind.Field, ShowTees),
+            new Need("HitGolfTee", null, Kind.Type, ShowTees),
 
             new Need("FreezeBombManager", "iceBlockPrefab", Kind.Field, ShowIce),
             new Need("FreezeBombIceBlock", "vfx", Kind.Field, ShowIce),
+            new Need("FrozenEntityVfx", null, Kind.Type, ShowIce),
 
             new Need("Wall", null, Kind.Type, ShowWalls),
             new Need("WallManager", "wallTypeByPrefab", Kind.Field, ShowWalls),
+            new Need("WallVariantVisuals", null, Kind.Type, ShowWalls),
+            new Need("WallType", null, Kind.Type, ShowWalls),
             new Need("HoleData", "ParentCourse", Kind.Property, ShowWalls),
             new Need("CourseData", "WallPrefabVariantType", Kind.Property, ShowWalls),
         };

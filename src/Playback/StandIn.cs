@@ -85,7 +85,7 @@ namespace ReplayViewer
             bool added = !_marked;
             _marked = true;
             if (_hands != null)
-                added |= Hold(look);
+                added |= Hold(time, look);
             if (_clothes != null)
                 added |= Wear(look, added);
             if (_kit.Fade == null)
@@ -100,6 +100,8 @@ namespace ReplayViewer
         {
             if (!_on)
                 return;
+            if (_hands != null)
+                FinishHands();
             if (_bones != null)
             {
                 Vector3 size = Vector3.one;
@@ -122,8 +124,10 @@ namespace ReplayViewer
             if (!_on)
                 return;
             _animation.Check(report.Animations);
+            if (_hands != null)
+                CheckHands(report);
             _kit.Hole.PlaceOf(_track, time, out Vector3 place, out _);
-            report.Place(Vector3.Distance((_bones != null ? _bones : _root).position, place), false);
+            report.Place(Vector3.Distance((_bones != null ? _bones : _root).position, place), EntityKind.Player);
         }
 
         /// <summary>It isn't shown any more, whatever was recorded.</summary>
@@ -201,10 +205,14 @@ namespace ReplayViewer
         {
             _on = on;
             _body.SetActive(on);
-            if (on)
-                _animation.Forget();
-            else
+            if (!on)
+            {
                 _kit.Fade?.Clear(_fade);
+                return;
+            }
+            _animation.Forget();
+            if (_hands != null)
+                ForgetHands();
         }
 
         private void MakeClothes(PlayerRecord player) => _clothes = Clothes.For(_body, player, _kit);
@@ -225,6 +233,12 @@ namespace ReplayViewer
 
         private void MakeHands(PlayerRecord player) => _hands = HeldItems.For(_body, player, _kit);
 
-        private bool Hold(in PlayerLook look) => _hands.Show(look.Right, look.Left);
+        private bool Hold(int time, in PlayerLook look) => _hands.Show(time, look.Right, look.Left);
+
+        private void FinishHands() => _hands.Finish();
+
+        private void CheckHands(WatchReport report) => _hands.Check(report);
+
+        private void ForgetHands() => _hands.Forget();
     }
 }
