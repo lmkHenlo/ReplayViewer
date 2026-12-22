@@ -1,5 +1,4 @@
 using System;
-using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 
@@ -17,7 +16,6 @@ namespace ReplayViewer
         private readonly Team _team;
         private readonly PartLoads _loads;
         private readonly Gaps _gaps;
-        private readonly CancellationTokenSource _balls = new CancellationTokenSource();
         private readonly GameObject _shoes, _springBoots;
         private PlayerCosmetics.Loadout _loadout;
         private bool _faint, _knockedOut, _blinded, _inSpringBoots, _arrived, _gone;
@@ -98,11 +96,13 @@ namespace ReplayViewer
                 _switcher.ApplyActiveRenderFeaturesToChildren(_body);
         }
 
-        /// <summary>What still loads finds nobody to put it on, and lets go of itself.</summary>
+        /// <summary>
+        /// What still loads finds nobody to put it on, and lets go of itself. The skin of a ball is not cancelled: only
+        /// without that does the game release what it was making when the ball is gone.
+        /// </summary>
         internal void LetGo()
         {
             _gone = true;
-            _balls.Cancel();
             if (_switcher != null)
                 _switcher.CancelLoading();
         }
@@ -137,7 +137,7 @@ namespace ReplayViewer
             string problem = null;
             try
             {
-                if (!await ball.OverrideModel(Key(OutfitParts.GolfBall), _switcher, PlayerCosmeticsMetadata.Category.Golfball, _balls.Token))
+                if (!await ball.OverrideModel(Key(OutfitParts.GolfBall), _switcher, PlayerCosmeticsMetadata.Category.Golfball, default))
                     problem = "the game didn't put it on";
             }
             catch (Exception e)

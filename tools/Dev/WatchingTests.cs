@@ -67,10 +67,23 @@ namespace ReplayViewer.Dev
 
             checks = new AnimatorChecks();
             checks.State(1, 0, 1, 0, "");
-            checks.Change(2, .5f, 2, .505f, "");
-            checks.Change(2, .5f, 2, .75f, "");
-            checks.Change(2, .5f, 0, 0, "");
-            Check(Text().Contains("3 changes: 1 wrong next state, 1 wrong blend (worst 0.250)") && Text().Contains("asked next 00000002, shown 00000000, no name: 1"), "what it is changing to, and how far that is: " + Text());
+            checks.Change(2, 1.25f, .5f, 2, 1.259f, .505f, "");
+            checks.Change(2, 1.25f, .5f, 2, 1.25f, .75f, "");
+            checks.Change(2, 1.25f, .5f, 0, 0, 0, "");
+            Check(Text().Contains("3 changes: 1 wrong next state, 1 wrong blend (worst 0.250), 0 wrong next phases") && Text().Contains("asked next 00000002, shown 00000000, no name: 1"), "what it is changing to, and how far that is: " + Text());
+
+            checks.Change(2, 1.25f, .5f, 2, 1.5f, .5f, "");
+            checks.Change(2, 0, .5f, 2, float.NaN, .5f, "");
+            Check(Text().Contains("2 wrong next phases (worst 0.250)") && Text().Contains("asked phase of next 00000002, shown another, no name: 2"), "how far through what it is changing to is: " + Text());
+
+            checks.Unasked(3, 4, .2f, "Gun");
+            checks.Unasked(3, 4, .7f, "Gun");
+            checks.Unasked(3, 4, .1f, "Gun");
+            Check(Text().Contains("3 changes nobody asked for (furthest 0.700)") && Text().Contains("asked no change from 00000003, going to 00000004, Gun: 3"), "a change of the animator's own: " + Text());
+
+            checks.Weight(7, 7, .75f, .755f, "");
+            checks.Weight(7, 8, .75f, 1, "");
+            Check(Text().Contains("1 wrong weight of the upper body (worst 0.250)") && Text().Contains("asked weight at 00000007, shown 00000008, no name: 1"), "how much of the upper body shows: " + Text());
         }
 
         private static void Reported()

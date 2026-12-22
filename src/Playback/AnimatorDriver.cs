@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ReplayViewer
@@ -9,8 +10,13 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class AnimatorDriver
     {
+        /// <summary>
+        /// How long a change is, as a part of the state it leaves. The animator stands still, so how far through it is comes
+        /// from where it is put; a short one moves what comes on by almost nothing.
+        /// </summary>
+        private const float ShortChange = .01f;
         /// <summary>How far off, in rounds, what it is changing to may be.</summary>
-        private const float Close = .001f;
+        private const float Close = .005f;
 
         private struct Layer
         {
@@ -23,8 +29,8 @@ namespace ReplayViewer
             /// the change that is behind as played. That is only known from trying.
             /// </summary>
             internal float MovedOn;
-            /// <summary>The same for a whole change, from one state to the other, to get it right at once next time.</summary>
-            internal float MovesOn;
+            /// <summary>The offset that was asked for last.</summary>
+            internal float Asked;
             internal int From, To;
             internal bool Again;
         }
@@ -32,11 +38,13 @@ namespace ReplayViewer
         private readonly Animator _animator;
         private readonly AnimationSets _sets;
         private readonly Layer[] _layers = new Layer[AnimationCapture.Layers];
+        private readonly AnimatorHold _hold = new AnimatorHold();
         /// <summary>By slot. Null when nothing was recorded.</summary>
         private readonly NumberTrack[] _numbers = new NumberTrack[PlayerNumbers.Slots.Length];
         private RuntimeAnimatorController _set;
         private string _setName = "";
         private int _time;
+        /// <summary>Whether the animator still has what it was told last.</summary>
         private bool _current;
 
         internal AnimatorDriver(Animator animator, EntityTrack player, AnimationSets sets)
@@ -60,6 +68,8 @@ namespace ReplayViewer
             Use(set);
             if (_current && time == _time)
                 return;
+            if (!_current)
+                MakeReady();
             _time = time;
             _current = true;
 
@@ -69,7 +79,7 @@ namespace ReplayViewer
                     _animator.SetFloat(hashes[i], _numbers[i].At(time));
             for (int i = 0; i < _layers.Length; i++)
                 Read(i, time);
-            AnimatorHold.Set(_animator, _layers[0].Now, _layers[1].Now);
+            _hold.Set(_animator, _layers[0].Now.State, _layers[1].Now.State);
             // The first layer's is always 1.
             if (_layers[1].Track != null)
                 _animator.SetLayerWeight(1, _layers[1].Now.Weight);
@@ -92,12 +102,20 @@ namespace ReplayViewer
             for (int i = 0; i < _layers.Length; i++)
             {
                 AnimPose now = _layers[i].Now;
+                // The first layer's weight is always 1.
+                if (i > 0 && _layers[i].Track != null)
+                    checks.Weight(now.State, _animator.GetCurrentAnimatorStateInfo(i).fullPathHash, now.Weight, _animator.GetLayerWeight(i), _setName);
                 if (now.State == 0)
                     continue;
                 AnimatorStateInfo state = _animator.GetCurrentAnimatorStateInfo(i);
                 checks.State(now.State, now.Phase, state.fullPathHash, state.normalizedTime, _setName);
                 if (now.Next != 0)
-                    checks.Change(now.Next, now.Blend, _animator.GetNextAnimatorStateInfo(i).fullPathHash, _animator.GetAnimatorTransitionInfo(i).normalizedTime, _setName);
+                {
+                    AnimatorStateInfo next = _animator.GetNextAnimatorStateInfo(i);
+                    checks.Change(now.Next, now.NextPhase, now.Blend, next.fullPathHash, next.normalizedTime, _animator.GetAnimatorTransitionInfo(i).normalizedTime, _setName);
+                }
+                else if (_animator.IsInTransition(i))
+                    checks.Unasked(now.State, _animator.GetNextAnimatorStateInfo(i).fullPathHash, _animator.GetAnimatorTransitionInfo(i).normalizedTime, _setName);
             }
         }
 
@@ -114,6 +132,18 @@ namespace ReplayViewer
             _animator.runtimeAnimatorController = set;
             _current = false;
             StandStill();
+        }
+
+        /// <summary>
+        /// One just switched on, or given another set, may not be ready in the same frame, and says then that it has none of
+        /// its states. Its parameters are at their defaults again, too.
+        /// </summary>
+        private void MakeReady()
+        {
+            _animator.Update(0);
+            if (!_animator.isInitialized)
+                _animator.Rebind();
+            _hold.Forget();
         }
 
         /// <summary>Also after each new set: Unity doesn't say what of this one that starts anew keeps.</summary>
@@ -151,7 +181,7 @@ namespace ReplayViewer
                 return;
             layer.From = now.State;
             layer.To = now.Next;
-            layer.MovesOn = 0;
+            layer.MovedOn = 0;
         }
 
         private bool Has(int layer, int state)
@@ -168,10 +198,7 @@ namespace ReplayViewer
             _animator.Update(0);
             for (int i = 0; i < _layers.Length; i++)
                 if (_layers[i].Now.Next != 0)
-                {
-                    _layers[i].MovedOn = _layers[i].MovesOn * _layers[i].Now.Blend;
                     Fade(i);
-                }
             _animator.Update(0);
 
             bool again = false;
@@ -196,65 +223,160 @@ namespace ReplayViewer
         private void Fade(int i)
         {
             ref Layer layer = ref _layers[i];
-            _animator.CrossFade(layer.Now.Next, 1, i, layer.Now.NextPhase - layer.MovedOn, layer.Now.Blend);
+            layer.Asked = Offset(layer);
+            _animator.CrossFade(layer.Now.Next, ShortChange, i, layer.Asked, layer.Now.Blend);
         }
 
-        /// <summary>Whether what a layer is changing to isn't where it should be. By how much counts for the next try.</summary>
+        /// <summary>Where to tell the engine to start what a layer is changing to. It may not take one before the start.</summary>
+        private static float Offset(in Layer layer)
+        {
+            float offset = layer.Now.NextPhase - layer.MovedOn;
+            return offset < 0 && layer.Now.NextPhase >= 0 ? 0 : offset;
+        }
+
+        /// <summary>
+        /// Whether what a layer is changing to isn't where it should be, and asking for another offset would help. By how
+        /// much the engine moved it counts for that.
+        /// </summary>
         private bool IsOff(int i)
         {
             ref Layer layer = ref _layers[i];
             AnimatorStateInfo next = _animator.GetNextAnimatorStateInfo(i);
-            float off = next.normalizedTime - layer.Now.NextPhase;
-            if (next.fullPathHash != layer.Now.Next || !(Math.Abs(off) > Close))
+            if (next.fullPathHash != layer.Now.Next || !(Math.Abs(next.normalizedTime - layer.Now.NextPhase) > Close))
                 return false;
-            layer.MovedOn += off;
-            if (layer.Now.Blend > 0)
-                layer.MovesOn = layer.MovedOn / layer.Now.Blend;
-            return true;
+            layer.MovedOn = next.normalizedTime - layer.Asked;
+            return Offset(layer) != layer.Asked;
         }
     }
 
     /// <summary>
     /// Keeps the player's animator in the state it is put in. Its states have changes of their own, which the engine looks
-    /// at even while it stands still. One that takes time is only at its beginning then, and doesn't show. One that happens
-    /// at once would show another state, so the parameters are set to where none of those can happen.
-    /// <para>Every other parameter can stay at its default for that: no triggers, all else off or 0.</para>
+    /// at even while it stands still: one that happens at once would show another state, and on top of one that takes time
+    /// the recorded change can't be made. So its parameters are set to where no change begins: one value for all states,
+    /// and for some states what they need for themselves. All other parameters stay at their defaults for that.
     /// </summary>
-    internal static class AnimatorHold
+    internal sealed class AnimatorHold
     {
-        /// <summary>Off, it leaves every state of riding in a golf cart. On, it does nothing at once.</summary>
-        private static readonly int InGolfCart = Animator.StringToHash("Is in golf cart");
-        /// <summary>Off, the upper body leaves the states of charging a swing. On, it leaves the empty one.</summary>
-        private static readonly int ChargingSwing = Animator.StringToHash("Is charging swing");
-        /// <summary>
-        /// At 4 it stays in the states of holding a charged item, at 3 in those that lead there, and at both in all others.
-        /// At 0, 1 and 2 other states of using an item begin or end.
-        /// </summary>
-        private static readonly int ItemUse = Animator.StringToHash("Item use type");
-        private const int ChargedItem = 4, AnyOther = 3;
-
-        private static readonly int[] SwingCharges =
+        private sealed class Parameter
         {
-            Animator.StringToHash("Upper body.Swing.Charge swing.Charge regular swing"),
-            Animator.StringToHash("Upper body.Swing.Charge swing.Charge putt"),
-            Animator.StringToHash("Upper body.Swing.Fully charged swing cycle.Fully charged regular swing"),
-            Animator.StringToHash("Upper body.Swing.Fully charged swing cycle.Fully charged putt"),
-        };
+            internal readonly int Index, Hash, Value;
+            internal readonly bool IsBool;
 
-        private static readonly int[] ItemCharges =
-        {
-            Animator.StringToHash("Base Layer.Grounded.Use item.Item charge.Charge item cycle"),
-            Animator.StringToHash("Upper body.Items.Railgun.Railgun charge.Railgun charge cycle"),
-        };
+            private Parameter(string name, bool isBool, int value)
+            {
+                Index = Parameters.Count;
+                Hash = Animator.StringToHash(name);
+                IsBool = isBool;
+                Value = value;
+                Parameters.Add(this);
+            }
 
-        internal static void Set(Animator animator, in AnimPose body, in AnimPose upperBody)
-        {
-            animator.SetBool(InGolfCart, true);
-            animator.SetBool(ChargingSwing, IsIn(upperBody, SwingCharges));
-            animator.SetInteger(ItemUse, IsIn(body, ItemCharges) || IsIn(upperBody, ItemCharges) ? ChargedItem : AnyOther);
+            /// <param name="value">What it has in every state that needs nothing else.</param>
+            internal static Parameter Bool(string name, bool value) => new Parameter(name, true, value ? 1 : 0);
+
+            internal static Parameter Int(string name, int value) => new Parameter(name, false, value);
         }
 
-        private static bool IsIn(in AnimPose pose, int[] states) =>
-            Array.IndexOf(states, pose.State) >= 0 || pose.Next != 0 && Array.IndexOf(states, pose.Next) >= 0;
+        private static readonly List<Parameter> Parameters = new List<Parameter>();
+
+        // On: no state of standing or running begins to fall.
+        private static readonly Parameter Grounded = Parameter.Bool("Is grounded", true);
+        // Below 0: neither a dance or a sulk begins, nor does one end.
+        private static readonly Parameter VictoryDance = Parameter.Int("Victory dance", -1);
+        private static readonly Parameter LossAnimation = Parameter.Int("Loss animation", -1);
+        // Below 0: no use of an item begins, and none ends.
+        private static readonly Parameter ItemUse = Parameter.Int("Item use type", -1);
+        // Below 0: no dive or knockout begins, moves on or ends.
+        private static readonly Parameter Diving = Parameter.Int("Diving state", -1);
+        private static readonly Parameter Knockout = Parameter.Int("Knockout state", -1);
+        // On: nobody comes to from a knockout, thaws into drowning or stops drowning.
+        private static readonly Parameter KnockedOut = Parameter.Bool("Is knocked out", true);
+        private static readonly Parameter Frozen = Parameter.Bool("Is frozen", true);
+        private static readonly Parameter Drowning = Parameter.Bool("Is drowning", true);
+        // On: a swing, a charge of one, an item shown off, an aim and a ride in a golf cart aren't given up.
+        private static readonly Parameter Swinging = Parameter.Bool("Is swinging", true);
+        private static readonly Parameter ChargingSwing = Parameter.Bool("Is charging swing", true);
+        private static readonly Parameter FlourishingItem = Parameter.Bool("Is flourishing item", true);
+        private static readonly Parameter AimingItem = Parameter.Bool("Is aiming item", true);
+        private static readonly Parameter InGolfCart = Parameter.Bool("Is in golf cart", true);
+        // These rest at their defaults, and only some states need something else.
+        private static readonly Parameter AimingSwing = Parameter.Bool("Is aiming swing", false);
+        private static readonly Parameter PuttingMode = Parameter.Bool("Is in putting mode", false);
+        private static readonly Parameter Emote = Parameter.Int("Emote", 0);
+
+        /// <summary>By state, what it needs that differs from the above.</summary>
+        private static readonly Dictionary<int, (Parameter Parameter, int Value)> OwnNeeds = Gather();
+
+        private readonly int[] _set = new int[Parameters.Count], _wanted = new int[Parameters.Count];
+        /// <summary>Whether the animator has what is in <see cref="_set"/>.</summary>
+        private bool _known;
+
+        /// <summary>To be called when the animator has lost what it was told.</summary>
+        internal void Forget() => _known = false;
+
+        /// <summary>Sets what keeps the two layers in their states, and only what has another value than before.</summary>
+        /// <param name="body">The state the first layer plays, or 0.</param>
+        /// <param name="upperBody">The state the second layer plays, or 0.</param>
+        internal void Set(Animator animator, int body, int upperBody)
+        {
+            for (int i = 0; i < _wanted.Length; i++)
+                _wanted[i] = Parameters[i].Value;
+            Meet(upperBody);
+            // Last, so that the body wins where the two differ.
+            Meet(body);
+            for (int i = 0; i < _wanted.Length; i++)
+            {
+                if (_known && _wanted[i] == _set[i])
+                    continue;
+                _set[i] = _wanted[i];
+                Parameter parameter = Parameters[i];
+                if (parameter.IsBool)
+                    animator.SetBool(parameter.Hash, _set[i] != 0);
+                else
+                    animator.SetInteger(parameter.Hash, _set[i]);
+            }
+            _known = true;
+        }
+
+        private void Meet(int state)
+        {
+            if (OwnNeeds.TryGetValue(state, out (Parameter Parameter, int Value) need))
+                _wanted[need.Parameter.Index] = need.Value;
+        }
+
+        private static Dictionary<int, (Parameter, int)> Gather()
+        {
+            var needs = new Dictionary<int, (Parameter, int)>();
+            void Need(Parameter parameter, int value, string within, params string[] states)
+            {
+                foreach (string state in states)
+                    needs.Add(Animator.StringToHash(within + state), (parameter, value));
+            }
+
+            const string Standing = "Base Layer.Grounded.", InAir = "Base Layer.In air.", Upper = "Upper body.";
+            // Off, the aim is given up.
+            Need(AimingSwing, 1, Standing, "Aim swing");
+            // At another number the emote ends.
+            string[] emotes = { "Facepalm", "Golf clap", "Point and laugh", "Thumbs up", "V pose", "Wave", "Chicken", "Fist pump", "Hands up into" };
+            for (int i = 0; i < emotes.Length; i++)
+                Need(Emote, i + 2, Standing + "Emote.", emotes[i]);
+            Need(Emote, 10, Standing + "Emote.", "Hands up cycle");
+            // On, it lands.
+            Need(Grounded, 0, InAir, "Fall", "Jump.Left foot jump", "Jump.Stationary jump", "Jump.Right foot jump", "Jump.Back jump",
+                "Jump.Left jump", "Jump.Right jump", "Item use.Regular item use", "Item use.Alt item use");
+            // 3 leads into holding a charged item and 4 holds it. Below 0 neither goes on.
+            Need(ItemUse, 3, Standing + "Use item.Item charge.", "Charge item into");
+            Need(ItemUse, 4, Standing + "Use item.Item charge.", "Charge item cycle");
+            Need(ItemUse, 3, Upper + "Items.Railgun.Railgun charge.", "Railgun charge into");
+            Need(ItemUse, 4, Upper + "Items.Railgun.Railgun charge.", "Railgun charge cycle");
+            // On, the upper body starts to charge a swing.
+            Need(ChargingSwing, 0, Upper + "Swing.", "Empty");
+            // Off, a charged putt turns into a charged full swing.
+            Need(PuttingMode, 1, Upper + "Swing.", "Charge swing.Charge putt", "Fully charged swing cycle.Fully charged putt");
+            // On, it starts to aim.
+            Need(AimingItem, 0, Upper + "Items.", "Dueling pistol.Empty", "Elephant gun.Empty", "Rocket launcher.Empty", "Freeze bomb.Empty",
+                "Flash camera.Empty", "Railgun.Empty");
+            return needs;
+        }
     }
 }

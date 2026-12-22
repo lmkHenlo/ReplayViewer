@@ -51,6 +51,12 @@ namespace ReplayViewer
                 _places[index] = Vector4.zero;
         }
 
+        /// <summary>
+        /// Gives the shaders the list as it is now. The game does so too, but maybe before the places were written, and a
+        /// player who has just appeared would be solid for a frame.
+        /// </summary>
+        internal void Send() => Shader.SetGlobalVectorArray(PlacesId, _places);
+
         /// <summary>Tells all materials of a body, and of what hangs on it, whose they are.</summary>
         internal void Mark(int index, GameObject body)
         {
@@ -70,7 +76,7 @@ namespace ReplayViewer
         {
             Array.Clear(_places, 0, _used);
             _used = 0;
-            Shader.SetGlobalVectorArray(PlacesId, _places);
+            Send();
         }
 
         private static Vector4[] ReadPlaces() =>
