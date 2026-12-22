@@ -12,6 +12,8 @@ namespace ReplayViewer
         /// <summary>Kept, as each would be garbage. Made when first needed: not before the engine runs.</summary>
         private static MaterialPropertyBlock _block;
 
+        /// <summary>A bit for each row of the table that is watched.</summary>
+        internal readonly uint Rows;
         private readonly RigTables.Row[] _rows;
         private readonly ValueGate[] _gates;
         private readonly bool _readsBlock, _readsMaterial;
@@ -22,6 +24,7 @@ namespace ReplayViewer
         /// <param name="rows">A bit for each row of the table.</param>
         internal ShaderCapture(uint rows)
         {
+            Rows = rows;
             var mine = new List<RigTables.Row>();
             foreach (RigTables.Row row in RigTables.Rows)
                 if ((rows & RigTables.Bit(row.Number)) != 0)

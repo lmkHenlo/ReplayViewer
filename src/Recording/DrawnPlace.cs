@@ -11,7 +11,8 @@ namespace ReplayViewer
         internal readonly Transform Root;
         /// <summary>The part the game puts riders on. Null for a thing that isn't corrected like that.</summary>
         internal readonly Transform Container;
-        private readonly BPredictedRigidbody _body;
+        /// <summary>As an object only: if its type were gone from the game, nothing at all could be recorded.</summary>
+        private readonly Component _body;
 
         /// <summary>The container's own place in the thing, and the turn back from it, once it was seen at rest.</summary>
         private Vector3 _offset;
@@ -21,19 +22,17 @@ namespace ReplayViewer
         internal DrawnPlace(Transform root)
         {
             Root = root;
-            root.TryGetComponent(out _body);
-            Container = _body == null ? null : _body.GetFirstVisualsContainer();
+            root.TryGetComponent(out BPredictedRigidbody body);
+            _body = body;
+            Container = body == null ? null : body.GetFirstVisualsContainer();
             _offset = Vector3.zero;
             _back = Quaternion.identity;
             _known = Container == null;
         }
 
-        /// <summary>Whether it is a body that physics moves and the network corrects.</summary>
-        internal bool IsPredicted => !(Container is null);
-
         internal void Get(out Vector3 p, out Quaternion r)
         {
-            if (Container is null || !_body.IsApplyingVisualSmoothing)
+            if (Container is null || !((BPredictedRigidbody)_body).IsApplyingVisualSmoothing)
             {
                 Root.GetPositionAndRotation(out p, out r);
                 if (_known)

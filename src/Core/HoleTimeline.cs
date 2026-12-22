@@ -261,7 +261,7 @@ namespace ReplayViewer
                 }
                 entity.Pose.Add(s.Time, s, _budget);
             }
-            // Made once: it needs this hole, and a new one for every sample would be garbage.
+            // Outside of the loop, as it needs this hole.
             Func<TrackKey, AnimTrack> anim = k => new AnimTrack { Node = k.Node, Layer = k.Part, InLines = Entity(k.Id).Kind != EntityKind.Player };
             foreach (AnimSample s in part.Anims)
                 Track(_tracks.Anims, new TrackKey(s.Id, s.Node, s.Layer), e => e.Anims, anim)?.Add(s.Time, s, _budget);

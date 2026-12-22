@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Mirror;
 using UnityEngine;
 
@@ -21,8 +22,8 @@ namespace ReplayViewer
         internal SampleGate Gate;
         internal int Carrier;
         internal int Look = Nothing, RightHand = Nothing, LeftHand = Nothing;
-        /// <summary>What was in each hand when it was looked at last.</summary>
-        internal Equipment InRightHand, InLeftHand;
+        /// <summary>What was in each hand when it was looked at last. As objects only: their type may be gone from the game.</summary>
+        internal Object InRightHand, InLeftHand;
         /// <summary>The effects that are part of them have been looked for.</summary>
         internal bool HasExtras;
         internal int TeamSaved = Nothing, Strokes = Nothing, Score = Nothing, Resolution = Nothing;
@@ -58,6 +59,8 @@ namespace ReplayViewer
         private readonly Recorder _to;
         private readonly List<SeenPlayer> _all = new List<SeenPlayer>();
         private readonly Dictionary<ulong, SeenPlayer> _byGuid = new Dictionary<ulong, SeenPlayer>();
+        /// <summary>Whether carts can be recorded in this version of the game. If not, a rider is saved like anyone else.</summary>
+        private readonly bool _knowsCarts = GameAccess.Works(GameAccess.Objects);
         private int _round, _nextOutfit, _outfitDue, _resultDue;
 
         internal PlayerCapture(Recorder to) => _to = to;
@@ -143,21 +146,8 @@ namespace ReplayViewer
         private void SavePlace(SeenPlayer seen)
         {
             seen.Place.GetPositionAndRotation(out Vector3 p, out Quaternion r);
-            int carrier = 0;
             GolfCartSeat seat = seen.Player.ActiveGolfCartSeat;
-            if (seat.IsValid())
-            {
-                // What the game puts a rider on, so it is what a cart's own place has to be saved from.
-                Transform cart = seat.golfCart.AsEntity.PredictedRigidbody.GetFirstVisualsContainer();
-                carrier = _to.EntityOf(cart);
-                if (carrier != 0)
-                {
-                    cart.GetPositionAndRotation(out Vector3 cartP, out Quaternion cartR);
-                    Quaternion back = Rotation.Conjugate(cartR);
-                    p = back * (p - cartP);
-                    r = back * r;
-                }
-            }
+            int carrier = _knowsCarts && seat.IsValid() ? PutInCart(seat, ref p, ref r) : 0;
             Mark mark = Mark.None;
             if (carrier != seen.Carrier)
             {
@@ -167,6 +157,25 @@ namespace ReplayViewer
                 mark = Mark.Jump;
             }
             _to.SavePlace(ref seen.Gate, seen.Id, p, r, carrier, mark);
+        }
+
+        /// <summary>
+        /// Turns a rider's place into one in the cart. Gives the cart's id, or 0 when it isn't recorded. A method of its own:
+        /// one that names something the game no longer has can't run, and nobody would be recorded.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int PutInCart(GolfCartSeat seat, ref Vector3 p, ref Quaternion r)
+        {
+            // What the game puts a rider on, so it is what a cart's own place has to be saved from.
+            Transform cart = seat.golfCart.AsEntity.PredictedRigidbody.GetFirstVisualsContainer();
+            int carrier = _to.EntityOf(cart);
+            if (carrier == 0)
+                return 0;
+            cart.GetPositionAndRotation(out Vector3 cartP, out Quaternion cartR);
+            Quaternion back = Rotation.Conjugate(cartR);
+            p = back * (p - cartP);
+            r = back * r;
+            return carrier;
         }
 
         private void SaveLook(SeenPlayer seen)

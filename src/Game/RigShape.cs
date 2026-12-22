@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Ara;
-using Mirror;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 
@@ -32,15 +30,16 @@ namespace ReplayViewer
         internal Light Light;
         internal DecalProjector Decal;
         internal ParticleSystem Particles;
-        internal AraTrail Trail;
+        /// <summary>An AraTrail, but as a component only: if that type were gone, no part at all could be made.</summary>
+        internal Component Trail;
         internal TrailRenderer PlainTrail;
         internal LineRenderer Line;
         internal Animator Animator;
 
         /// <summary>Something of it shows whenever it is on, unlike particles and trails.</summary>
         internal bool IsSolid;
-        /// <summary>The game switches its renderer by how far away your camera is.</summary>
-        internal bool HidesByDistance;
+        /// <summary>The game switches its renderer: off while it is far from your camera or outside its view.</summary>
+        internal bool HidesByCamera;
         /// <summary>The rows of <see cref="RigTables"/> that can be on it, a bit for each.</summary>
         internal uint Rows;
     }
@@ -55,7 +54,7 @@ namespace ReplayViewer
         /// <summary>What is found on the way down and holds for all that is below.</summary>
         private struct Above
         {
-            internal bool Animator, HidesByDistance;
+            internal bool Animator, HidesByCamera;
             internal uint Rows;
         }
 
@@ -145,7 +144,7 @@ namespace ReplayViewer
         /// <summary>Adds a transform and what is below it, unless nothing there shows or it belongs to something else.</summary>
         private static void Walk(Transform place, int up, Above above)
         {
-            var part = new RigPart { Up = up, Transform = place, HidesByDistance = above.HidesByDistance };
+            var part = new RigPart { Up = up, Transform = place };
             bool animated = above.Animator, facing = false, pooled = false;
             // One question for everything that is on it: far cheaper than one for each type.
             place.GetComponents(_found);
@@ -176,17 +175,30 @@ namespace ReplayViewer
                         if (up >= 0)
                             return;
                         break;
+                    case DecalProjector decal:
+                        part.Decal = decal;
+                        part.IsSolid = true;
+                        break;
                     case MonoBehaviour script:
-                        if (up >= 0 && IsSomethingElse(script))
+                        RigScript known = RigScripts.Of(script.GetType());
+                        if (up >= 0 && (known.Means & Meaning.SomethingElse) != 0)
                             return;
-                        Note(script, ref part, ref above, ref facing, ref pooled);
+                        facing |= (known.Means & Meaning.Turns) != 0;
+                        pooled |= (known.Means & Meaning.Pooled) != 0;
+                        above.HidesByCamera |= (known.Means & Meaning.HidesByCamera) != 0;
+                        above.Rows |= known.Rows;
+                        _everywhere |= known.Everywhere;
+                        if ((known.Means & Meaning.Trail) != 0)
+                            part.Trail = script;
+                        if ((known.Means & (Meaning.Corrects | Meaning.Shakes | Meaning.Scales)) != 0)
+                            NoteMoved(known, script);
                         break;
                 }
             // The game hangs effects from its pool on things. Those that are built into a prefab aren't called copies.
             if (pooled && up >= 0 && place.name.EndsWith("(Clone)", StringComparison.Ordinal))
                 return;
 
-            part.HidesByDistance = above.HidesByDistance;
+            part.HidesByCamera = above.HidesByCamera;
             part.Rows = above.Rows;
             int at = _parts.Count;
             _parts.Add(part);
@@ -209,44 +221,14 @@ namespace ReplayViewer
             _parts[at] = part;
         }
 
-        /// <summary>What is recorded on its own, or as an effect: riders in a cart, ice, a storm's clouds.</summary>
-        private static bool IsSomethingElse(MonoBehaviour script) =>
-            script is NetworkIdentity || script is PlayerInfo || script is FreezeBombIceBlock || script is ThunderstormSpiritVfx || script is ThunderstormCloudVfx;
-
-        private static void Note(MonoBehaviour script, ref RigPart part, ref Above above, ref bool facing, ref bool pooled)
+        /// <summary>Notes the transforms that a script moves.</summary>
+        private static void NoteMoved(RigScript known, MonoBehaviour script)
         {
-            switch (script)
-            {
-                case AraTrail trail:
-                    part.Trail = trail;
-                    break;
-                case DecalProjector decal:
-                    part.Decal = decal;
-                    part.IsSolid = true;
-                    break;
-                case LookAtCamera _:
-                case ForceRotation _:
-                    facing = true;
-                    break;
-                case PoolableParticleSystem _:
-                    pooled = true;
-                    break;
-                case BLevelOfDetailParticles _:
-                    above.HidesByDistance = true;
-                    break;
-                case BPredictedRigidbody body:
-                    _containers.AddRange(GameAccess.RigFields.Containers(body));
-                    break;
-                case Shake shake:
-                    _shaken.Add(GameAccess.RigFields.Shaken(shake));
-                    break;
-                case VfxDistanceScaler scaler:
-                    _scaled.Add(GameAccess.RigFields.Scaled(scaler));
-                    break;
-            }
-            RigTables.RowsOf(script.GetType(), out uint rows, out uint everywhere);
-            above.Rows |= rows;
-            _everywhere |= everywhere;
+            object moved = known.Field.GetValue(script);
+            if ((known.Means & Meaning.Corrects) != 0)
+                _containers.AddRange((Transform[])moved);
+            else
+                ((known.Means & Meaning.Shakes) != 0 ? _shaken : _scaled).Add((Transform)moved);
         }
 
         /// <summary>What can only be told once all of the thing is known.</summary>

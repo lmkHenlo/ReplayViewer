@@ -1,12 +1,11 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace ReplayViewer
 {
     /// <summary>
-    /// The shader values that the game's scripts change on what is recorded as a rig. All else about a thing can be seen
-    /// without knowing its scripts. Left out on purpose: what depends on how far away your camera is, and random patterns.
+    /// The shader values that the game's scripts change on what is recorded as a rig. What else has to be known of scripts is
+    /// in <see cref="RigScripts"/>. Left out on purpose: what depends on how far away your camera is, and random patterns.
     /// </summary>
     internal static class RigTables
     {
@@ -73,31 +72,25 @@ namespace ReplayViewer
             ("TerrainExplosionDecal", false, new byte[] { 15, 16 }),
         };
 
-        private static readonly Dictionary<Type, (uint Rows, uint Everywhere)> _byType = new Dictionary<Type, (uint, uint)>();
         private static int[] _properties;
 
         /// <summary>
         /// The rows a script stands for, a bit for each: those for what is at or below it, and those for all meshes of the
-        /// thing. A script the game no longer has costs its rows only.
+        /// thing. A script the game no longer has costs its rows only. Asked once for each type, by <see cref="RigScripts"/>.
         /// </summary>
         internal static void RowsOf(Type type, out uint rows, out uint everywhere)
         {
-            if (!_byType.TryGetValue(type, out (uint Rows, uint Everywhere) known))
+            rows = everywhere = 0;
+            foreach ((string script, bool all, byte[] numbers) in Scripts)
             {
-                foreach ((string script, bool all, byte[] numbers) in Scripts)
-                {
-                    if (GameAccess.TypeOf(script)?.IsAssignableFrom(type) != true)
-                        continue;
-                    foreach (byte number in numbers)
-                        if (all)
-                            known.Everywhere |= Bit(number);
-                        else
-                            known.Rows |= Bit(number);
-                }
-                _byType.Add(type, known);
+                if (GameAccess.TypeOf(script)?.IsAssignableFrom(type) != true)
+                    continue;
+                foreach (byte number in numbers)
+                    if (all)
+                        everywhere |= Bit(number);
+                    else
+                        rows |= Bit(number);
             }
-            rows = known.Rows;
-            everywhere = known.Everywhere;
         }
 
         internal static uint Bit(int number) => 1u << number;

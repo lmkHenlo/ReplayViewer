@@ -18,6 +18,7 @@ namespace ReplayViewer.Dev
             Shares();
             UnevenShares();
             ParticleChecks();
+            HeldParticles();
             ValueChecks();
             IdleLoop();
             LinesThatFit();
@@ -104,7 +105,9 @@ namespace ReplayViewer.Dev
         {
             Shared s = Run(new FrameShare(30), rigs: 300, fps: 144, seconds: 10);
             Check(s.PerRig.All(n => n >= 297 && n <= 303) && s.MostInOneFrame <= 64, $"every object 30 times a second, evenly spread: {s.PerRig.Min()} to {s.PerRig.Max()}, {s.MostInOneFrame} in one frame");
-            Check(Run(new FrameShare(30), 300, fps: 25, seconds: 1).PerRig.All(n => n == 25), "at low frame rates, once a frame");
+            Shared slow = Run(new FrameShare(30), 300, fps: 25, seconds: 1);
+            Check(slow.PerRig.All(n => n == 25), "at low frame rates, once a frame");
+            Check(!s.TwiceInOneFrame && !slow.TwiceInOneFrame && !Run(new FrameShare(30), 3, fps: 7, seconds: 5).TwiceInOneFrame, "and never twice in one frame");
             s = Run(new FrameShare(30), 1, 144, 10);
             Check(s.PerRig[0] >= 299 && s.PerRig[0] <= 301 && s.MostInOneFrame == 1, "also when there is only one: " + s.PerRig[0]);
         }
@@ -159,13 +162,35 @@ namespace ReplayViewer.Dev
             Check(!state.Visit(true, true, false, false, .9f) && state.Visit(true, true, false, false, .1f) && state.Starts == 3 && state.Emitting, "one that doesn't loop and goes back has started again");
             Check(state.Visit(false, false, false, false, 0) && state.Value == (3 << 2 | 2) && state.Cleared, "stopped and gone at once was cleared");
             Check(state.Visit(true, true, false, true, 0) && state.Value == (4 << 2 | 1), "the next start isn't cleared any more");
-            Check(!state.Visit(false, false, true, true, 0) && state.Emitting && !state.Visit(true, true, false, true, .3f) && state.Starts == 4, "one that is only held for being far away hasn't stopped");
+            Check(!state.Visit(false, false, true, true, 0) && state.Emitting && !state.Visit(true, true, false, true, .3f) && state.Starts == 4, "one that is only held while you can't see it hasn't stopped");
             state.SwitchOff();
             Check(state.Value == (4 << 2 | 1) && state.Visit(true, true, false, true, .5f) && state.Value == (5 << 2 | 1) && !state.Visit(true, true, false, true, .6f), "switched off and on again, it starts anew, once");
             state.SwitchOff();
             Check(state.Visit(false, false, false, true, 0) && state.Value == (5 << 2 | 2), "or doesn't, and what flew is gone");
             ParticleState read = ParticleState.Of(4 << 2 | 1);
             Check(read.Starts == 4 && read.Emitting && !read.Cleared && ParticleState.Of(2).Cleared, "the value can be read again");
+        }
+
+        /// <summary>The game pauses some while they are far from your camera or outside its view, from a hole's first moment on.</summary>
+        private static void HeldParticles()
+        {
+            const int once = 1 << 2 | 1, twice = 2 << 2 | 1;
+            var state = new ParticleState();
+            Check(state.Visit(false, false, true, true, 0) && state.Value == once, "one that is paused when it is first seen counts as playing: " + state.Value);
+            Check(!state.Visit(false, false, true, true, 0) && !state.Visit(true, true, false, true, .3f) && !state.Visit(false, false, true, true, 0) && state.Value == once, "and has no second start once it goes on");
+            Check(state.Visit(false, true, false, true, 0) && state.Value == 1 << 2, "it stops like any other");
+            Check(!state.Visit(false, false, true, true, 0) && state.Value == 1 << 2, "and pausing it after that starts nothing");
+            state = new ParticleState();
+            Check(state.Visit(false, false, true, false, 0) && !state.Visit(true, true, false, false, .4f) && state.Value == once && state.Visit(true, true, false, false, .1f) && state.Value == twice, "one that doesn't loop goes on too, and starts again when it goes back");
+
+            state = new ParticleState();
+            state.Visit(true, true, false, true, .1f);
+            state.SwitchOff();
+            Check(state.Visit(false, false, true, true, 0) && state.Value == twice, "switched off and on again while it is paused, it starts anew: " + state.Value);
+            Check(!state.Visit(false, false, true, true, 0) && !state.Visit(true, true, false, true, .2f) && state.Value == twice, "once");
+            state.Visit(false, true, false, true, 0);
+            state.SwitchOff();
+            Check(state.Visit(false, false, true, true, 0) && state.Value == (3 << 2 | 1), "also when it had stopped before");
         }
 
         private static void ValueChecks()
