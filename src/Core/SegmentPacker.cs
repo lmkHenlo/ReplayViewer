@@ -59,6 +59,43 @@ namespace ReplayViewer
             to.Bytes(_lists.Buffer, 0, _lists.Length);
         }
 
+        internal void PackBursts(SegmentData data, ByteWriter to)
+        {
+            _texts.Clear();
+            _hashes.Clear();
+            _textTable.Clear();
+            _hashTable.Clear();
+            _lists.Clear();
+            _tracksOf[BurstList].Clear();
+            TextAt("");
+            HashAt(0);
+            _start = Math.Max(data.Start, 0);
+            _end = Math.Max(data.End, _start);
+            _list = BurstList;
+            Begin();
+            foreach (BurstSample s in data.Bursts)
+            {
+                if (!CanSave(s.P, s.R) || !IsSize(s.S))
+                    continue;
+                // Those with one key are a track. They have nothing to do with each other, so none is expected to go on from
+                // the last.
+                Sample(TextAt(s.Key), 0, 0, s.Time);
+                Whole(InSteps(s.P.x, PlaceSteps, MaxNumber));
+                Whole(InSteps(s.P.y, PlaceSteps, MaxNumber));
+                Whole(InSteps(s.P.z, PlaceSteps, MaxNumber));
+                Turn(s.R, moving: false);
+                Whole(InSteps(s.S.x, NumberSteps, MaxNumber));
+                Whole(InSteps(s.S.y, NumberSteps, MaxNumber));
+                Whole(InSteps(s.S.z, NumberSteps, MaxNumber));
+            }
+            End();
+            to.VarU((ulong)_start);
+            to.VarU((ulong)(_end - _start));
+            to.VarU((ulong)_texts.Count);
+            to.Bytes(_textTable.Buffer, 0, _textTable.Length);
+            to.Bytes(_lists.Buffer, 0, _lists.Length);
+        }
+
         private void Lists(SegmentData data, int start, int end)
         {
             _start = start;
@@ -279,14 +316,14 @@ namespace ReplayViewer
             Whole((int)Math.Round((double)p.z * PlaceSteps), moving: true);
         }
 
-        private void Turn(Quaternion r)
+        private void Turn(Quaternion r, bool moving = true)
         {
             const int Mask = (1 << Rotation.PartBits) - 1;
             ulong bits = Rotation.Pack(r);
             Whole((int)(bits >> 3 * Rotation.PartBits));
-            Whole((int)(bits >> 2 * Rotation.PartBits & Mask) - Rotation.PartMiddle, moving: true);
-            Whole((int)(bits >> Rotation.PartBits & Mask) - Rotation.PartMiddle, moving: true);
-            Whole((int)(bits & Mask) - Rotation.PartMiddle, moving: true);
+            Whole((int)(bits >> 2 * Rotation.PartBits & Mask) - Rotation.PartMiddle, moving);
+            Whole((int)(bits >> Rotation.PartBits & Mask) - Rotation.PartMiddle, moving);
+            Whole((int)(bits & Mask) - Rotation.PartMiddle, moving);
         }
 
         private int TextAt(string text)

@@ -212,7 +212,7 @@ namespace ReplayViewer
                 return;
             RigShape shape = RigShape.Of(item.Body.transform);
             Dictionary<uint, int> places = RigTracks.PlacesOf(shape.Parts);
-            item.Times = times.ConvertAll(thing => new RigTracks(thing, shape.Parts, places)).ToArray();
+            item.Times = times.ConvertAll(thing => new RigTracks(thing, shape.Parts, places, null)).ToArray();
             foreach (RigTracks one in item.Times)
                 _kit.Watched?.Things.LostParts(item.Key, one.NotFound);
             // Its materials are its team's.

@@ -10,6 +10,8 @@ namespace ReplayViewer
         HoleStart = 1,
         Segment = 2,
         HoleEnd = 3,
+        /// <summary>The bursts of the segment before it. Only there when there were any.</summary>
+        Bursts = 4,
         /// <summary>Kept for a later version.</summary>
         ExactViews = 40,
     }

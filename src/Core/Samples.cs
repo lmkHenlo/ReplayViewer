@@ -116,6 +116,19 @@ namespace ReplayViewer
         internal float X, Y, Z;
     }
 
+    /// <summary>
+    /// An effect that only plays once where it is, such as a footstep. It is nothing that is there or has an id: when, what
+    /// and where is all there is to say. Key names its model, S is its size in the world.
+    /// </summary>
+    internal struct BurstSample
+    {
+        internal int Time;
+        internal string Key;
+        internal Vector3 P;
+        internal Quaternion R;
+        internal Vector3 S;
+    }
+
     /// <summary>The recording player's own view.</summary>
     internal struct CameraSample
     {
@@ -194,10 +207,12 @@ namespace ReplayViewer
         internal readonly List<CameraSample> Camera = new List<CameraSample>();
         internal readonly List<ScreenSample> Screen = new List<ScreenSample>();
         internal readonly List<MatchEvent> Events = new List<MatchEvent>();
+        /// <summary>These are saved in a block of their own, and their times can go back a little.</summary>
+        internal readonly List<BurstSample> Bursts = new List<BurstSample>();
         /// <summary>Players who are new or whose record changed. A record isn't changed once it is in here.</summary>
         internal readonly List<PlayerRecord> Players = new List<PlayerRecord>();
 
-        /// <summary>All samples, the opening's not included.</summary>
+        /// <summary>All samples of the segment itself: without the opening's and the bursts.</summary>
         internal int Count => Entities.Count + Poses.Count + Anims.Count + Numbers.Count + Steps.Count + Nodes.Count + Shaders.Count
                               + Lines.Count + Calls.Count + Camera.Count + Screen.Count + Events.Count;
 
@@ -217,6 +232,7 @@ namespace ReplayViewer
             Camera.Clear();
             Screen.Clear();
             Events.Clear();
+            Bursts.Clear();
             Players.Clear();
         }
     }

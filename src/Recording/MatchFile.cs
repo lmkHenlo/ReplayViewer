@@ -89,6 +89,7 @@ namespace ReplayViewer
             data.Camera.Add(new CameraSample { R = Quaternion.identity });
             data.Screen.Add(new ScreenSample());
             data.Events.Add(new MatchEvent { Text = "" });
+            data.Bursts.Add(new BurstSample { Key = "", R = Quaternion.identity });
             return data;
         }
 

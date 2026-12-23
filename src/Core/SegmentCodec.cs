@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ReplayViewer
@@ -6,7 +7,8 @@ namespace ReplayViewer
     /// <summary>
     /// Packs a <see cref="SegmentData"/> into bytes and back. The bytes can be read without any other segment. Reading
     /// checks every number, place in a table, time, place on the hole and size, and refuses bytes that are cut off or left
-    /// over. A kind it doesn't know is kept as it is.
+    /// over. A kind it doesn't know is kept as it is. A segment's bursts have a block of their own, which a version that
+    /// doesn't know them skips.
     /// </summary>
     /// <remarks>
     /// The layout, little-endian. "number" is a VarU and "signed" a VarS of <see cref="ByteWriter"/>; a text is its
@@ -49,6 +51,9 @@ namespace ReplayViewer
     /// place        ~x, ~y, ~z in metres * 512
     /// turn         which part of the rotation is largest (0 to 3), ~the other three * 16383 * sqrt 2 (see Rotation)
     /// phases, blend and weight * 8192
+    ///
+    /// bursts     number start | number end - start | number of texts | each text | a list like those above
+    ///   Bursts     x, y, z in metres * 512, turn, size x, y, z * 1024, none of them ~            id = place of the key text
     /// </code>
     /// </remarks>
     internal static class SegmentCodec
@@ -57,6 +62,8 @@ namespace ReplayViewer
         internal const int MaxSamples = 4_000_000;
         /// <summary>Characters in a text.</summary>
         internal const int MaxText = 128;
+        /// <summary>How big a burst can be, times what its model is.</summary>
+        internal const float MaxSize = 20;
         /// <summary>Metres from the origin.</summary>
         internal const float MaxDistance = 20_000;
 
@@ -67,10 +74,11 @@ namespace ReplayViewer
         // The columns every list starts with.
         internal const int Track = 0, Id = 1, Node = 2, Part = 3, Time = 4, FirstValue = 5;
         internal const int MostValues = 10;
-        /// <summary>How many columns of its own each list has, in the order of the lists.</summary>
-        internal static readonly int[] ValuesOf = { 4, 10, 6, 1, 2, 10, 4, 4, 9, 10, 1, 5 };
+        /// <summary>How many columns of its own each list has, in the order of the lists. The last one is that of the bursts.</summary>
+        internal static readonly int[] ValuesOf = { 4, 10, 6, 1, 2, 10, 4, 4, 9, 10, 1, 5, 10 };
+        internal const int BurstList = 12;
         /// <summary>The lists whose own columns are all floats: Shaders and Calls.</summary>
-        internal static readonly bool[] AreFloats = { false, false, false, false, false, false, true, false, true, false, false, false };
+        internal static readonly bool[] AreFloats = { false, false, false, false, false, false, true, false, true, false, false, false, false };
 
         // The packer keeps its buffers from one segment to the next. There is one per thread that packs.
         [ThreadStatic] private static SegmentPacker _packer;
@@ -79,6 +87,8 @@ namespace ReplayViewer
         internal static bool CanSave(Vector3 p) => (double)p.x * p.x + (double)p.y * p.y + (double)p.z * p.z <= (double)MaxDistance * MaxDistance;
 
         internal static bool CanSave(Vector3 p, Quaternion r) => CanSave(p) && Rotation.IsFinite(r);
+
+        internal static bool IsSize(Vector3 s) => Math.Abs(s.x) <= MaxSize && Math.Abs(s.y) <= MaxSize && Math.Abs(s.z) <= MaxSize;
 
         /// <summary>A number as it is saved: in whole steps, so many to 1. Two that give the same are the same in the file.</summary>
         internal static int InSteps(float value, int steps, int max) =>
@@ -95,5 +105,11 @@ namespace ReplayViewer
         /// refused, what is in <paramref name="to"/> is of no use.
         /// </summary>
         internal static void Unpack(ByteReader from, SegmentData to) => new SegmentUnpacker(from).Unpack(to);
+
+        /// <summary>The same for a segment's bursts alone. One that is nowhere or far too big is left out.</summary>
+        internal static void PackBursts(SegmentData data, ByteWriter to) => (_packer ??= new SegmentPacker()).PackBursts(data, to);
+
+        /// <summary>Adds the bursts of a block to a list. When it is refused, some may be in it already.</summary>
+        internal static void UnpackBursts(ByteReader from, List<BurstSample> to) => new SegmentUnpacker(from).UnpackBursts(to);
     }
 }

@@ -17,7 +17,7 @@ namespace ReplayViewer
         {
             /// <summary>Where it is in the shape.</summary>
             internal int At;
-            internal StepTrack Shown, Drawn, Materials;
+            internal StepTrack Shown, Drawn, Materials, Trail;
             internal NodeTrack Place;
             internal LineTrack Line;
             /// <summary>Null when there is none.</summary>
@@ -27,21 +27,33 @@ namespace ReplayViewer
         }
 
         private static readonly AnimTrack[] NoLayers = Array.Empty<AnimTrack>();
+        private static readonly ParticleUnit[] NoParticles = Array.Empty<ParticleUnit>();
 
         internal readonly EntityTrack Thing;
         /// <summary>In the order of the shape, so from the top down.</summary>
         internal readonly Part[] Parts;
+        /// <summary>What of its particles plays together, and when.</summary>
+        internal readonly ParticleUnit[] Particles;
         /// <summary>How many parts were recorded that the model doesn't have.</summary>
         internal readonly int NotFound;
 
+        /// <summary>For a model that always looks the same but for its particles.</summary>
+        internal RigTracks(Part[] parts, ParticleUnit[] particles)
+        {
+            Parts = parts;
+            Particles = particles;
+        }
+
         /// <param name="shape">The parts of the model.</param>
         /// <param name="places">Where each of them is, by its number, see <see cref="PlacesOf"/>.</param>
-        internal RigTracks(EntityTrack thing, RigPart[] shape, Dictionary<uint, int> places)
+        /// <param name="systems">Its particle systems, without when they played. Null when it has none.</param>
+        internal RigTracks(EntityTrack thing, RigPart[] shape, Dictionary<uint, int> places, ParticleNode[] systems)
         {
             Thing = thing;
             var parts = new Part[shape.Length];
             var used = new bool[shape.Length];
             var lost = new HashSet<uint>();
+            var particles = new StepTrack[shape.Length];
             for (int i = 0; i < shape.Length; i++)
             {
                 parts[i].At = i;
@@ -71,8 +83,14 @@ namespace ReplayViewer
                     parts[at].Drawn = track;
                 else if (track.Kind == StepKind.Material)
                     parts[at].Materials = track;
+                else if (track.Kind == StepKind.Trail)
+                    parts[at].Trail = track;
                 else
+                {
+                    if (track.Kind == StepKind.Particles)
+                        particles[at] = track;
                     continue;
+                }
                 used[at] = true;
             }
             foreach (NodeTrack track in thing.Nodes)
@@ -94,7 +112,8 @@ namespace ReplayViewer
             foreach (ShaderTrack track in thing.Shaders)
             {
                 int at = Find(track.Node);
-                if (at < 0 || shape[at].Renderer is null || track.Property < 1 || track.Property > RigTables.Rows.Length || !RigTables.IsRenderers(RigTables.Rows[track.Property - 1]))
+                if (at < 0 || track.Property < 1 || track.Property > RigTables.Rows.Length
+                    || (RigTables.IsRenderers(RigTables.Rows[track.Property - 1]) ? shape[at].Renderer is null : shape[at].Decal is null))
                     continue;
                 ref Part part = ref parts[at];
                 int count = part.Shaders?.Length ?? 0;
@@ -112,12 +131,45 @@ namespace ReplayViewer
                 parts[at].Layers[track.Layer] = track;
             }
 
+            // Effects that hung on a thing were once recorded as parts of it. They have ended long since on any other.
+            foreach (StepTrack track in thing.Steps)
+                if (track.Kind == StepKind.Particles)
+                    lost.Remove(track.Node);
             NotFound = lost.Count;
+            Particles = systems == null || systems.Length == 0 ? NoParticles : ParticleUnit.Of(Played(systems, shape, parts, particles));
             var kept = new List<Part>();
             for (int i = 0; i < parts.Length; i++)
                 if (used[i])
                     kept.Add(parts[i]);
             Parts = kept.ToArray();
+        }
+
+        /// <summary>The systems with when each of them played.</summary>
+        private static ParticleNode[] Played(ParticleNode[] systems, RigPart[] shape, Part[] parts, StepTrack[] particles)
+        {
+            var played = (ParticleNode[])systems.Clone();
+            var shown = new List<StepTrack>();
+            for (int i = 0; i < played.Length; i++)
+            {
+                ref ParticleNode system = ref played[i];
+                shown.Clear();
+                for (int at = system.At; at >= 0; at = at == 0 ? -1 : shape[at].Up)
+                    if (parts[at].Shown != null)
+                    {
+                        shown.Add(parts[at].Shown);
+                        system.IsOff |= IsNeverOn(parts[at].Shown);
+                    }
+                system.Runs = ParticleRun.Of(particles[system.At], system.Facts, shown, system.Above < 0 ? null : played[system.Above].Runs);
+            }
+            return played;
+        }
+
+        private static bool IsNeverOn(StepTrack shown)
+        {
+            for (int i = 0; i < shown.Count; i++)
+                if (shown.Values[i].Value != 0)
+                    return false;
+            return shown.Count > 0;
         }
 
         /// <summary>Where each part is in a shape, by its number.</summary>
