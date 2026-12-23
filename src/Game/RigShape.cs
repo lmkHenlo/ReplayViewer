@@ -44,6 +44,8 @@ namespace ReplayViewer
         internal bool IsSolid;
         /// <summary>The game switches its renderer: off while it is far from your camera or outside its view.</summary>
         internal bool HidesByCamera;
+        /// <summary>Its particles are joined to a ribbon that hangs on it while it emits.</summary>
+        internal bool IsRibbon;
         /// <summary>The rows of <see cref="RigTables"/> that can be on it, a bit for each.</summary>
         internal uint Rows;
     }
@@ -67,6 +69,7 @@ namespace ReplayViewer
         private static readonly List<RigPart> _parts = new List<RigPart>();
         private static readonly List<bool> _facing = new List<bool>();
         private static readonly List<Transform> _containers = new List<Transform>(), _shaken = new List<Transform>(), _scaled = new List<Transform>(), _others = new List<Transform>();
+        private static readonly List<ParticleSystem> _ribbons = new List<ParticleSystem>();
         private static readonly List<string> _names = new List<string>();
         private static uint _everywhere;
 
@@ -144,6 +147,7 @@ namespace ReplayViewer
             _shaken.Clear();
             _scaled.Clear();
             _others.Clear();
+            _ribbons.Clear();
             _names.Clear();
             _everywhere = 0;
         }
@@ -234,12 +238,11 @@ namespace ReplayViewer
                         _everywhere |= known.Everywhere;
                         if ((known.Means & Meaning.Trail) != 0)
                             part.Trail = script;
-                        if ((known.Means & (Meaning.Corrects | Meaning.Shakes | Meaning.Scales)) != 0)
-                            NoteMoved(known, script);
+                        if ((known.Means & (Meaning.Corrects | Meaning.Shakes | Meaning.Scales | Meaning.Ribbons)) != 0)
+                            NoteOthers(known, script);
                         break;
                 }
-            // The game hangs effects from its pool on things. Those that are built into a prefab aren't called copies.
-            if (pooled && up >= 0 && place.name.EndsWith("(Clone)", StringComparison.Ordinal))
+            if (pooled && up >= 0 && NodePath.IsPooled(place.name))
                 return;
 
             part.HidesByCamera = above.HidesByCamera;
@@ -263,20 +266,25 @@ namespace ReplayViewer
             _parts[at] = part;
         }
 
-        /// <summary>Notes the transforms that a script moves.</summary>
-        private static void NoteMoved(RigScript known, MonoBehaviour script)
+        /// <summary>Notes the transforms that a script moves, or the particles that it does something to.</summary>
+        private static void NoteOthers(RigScript known, MonoBehaviour script)
         {
-            object moved = known.Field.GetValue(script);
+            object found = known.Field.GetValue(script);
             if ((known.Means & Meaning.Corrects) != 0)
-                _containers.AddRange((Transform[])moved);
+                _containers.AddRange((Transform[])found);
+            else if ((known.Means & Meaning.Ribbons) != 0)
+                _ribbons.AddRange((ParticleSystem[])found);
             else
-                ((known.Means & Meaning.Shakes) != 0 ? _shaken : _scaled).Add((Transform)moved);
+                ((known.Means & Meaning.Shakes) != 0 ? _shaken : _scaled).Add((Transform)found);
         }
 
         /// <summary>What can only be told once all of the thing is known.</summary>
         private static void Finish(ref RigPart part, int at)
         {
             part.Placing = PlacingOf(part.Transform, part.IsAnimated, _facing[at]);
+            if (!(part.Particles is null))
+                foreach (ParticleSystem ribbon in _ribbons)
+                    part.IsRibbon |= ReferenceEquals(ribbon, part.Particles);
             uint rows = part.Rows;
             if (part.Renderer is MeshRenderer)
                 rows |= _everywhere;

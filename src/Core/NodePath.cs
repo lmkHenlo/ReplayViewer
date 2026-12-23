@@ -6,7 +6,7 @@ namespace ReplayViewer
     /// </summary>
     internal static class NodePath
     {
-        private const string Copy = "(Clone)";
+        private const string Copy = "(Clone)", Pooled = "(pooled)";
         /// <summary>0 is the whole thing; 1 and 2 are the player's spine and bones.</summary>
         private const uint Reserved = 3;
 
@@ -24,6 +24,13 @@ namespace ReplayViewer
 
         /// <summary>Moves the few numbers that mean something else out of the way.</summary>
         internal static uint Unreserved(uint hash) => hash < Reserved ? hash + Reserved : hash;
+
+        /// <summary>
+        /// Whether an effect hangs there for a while and goes back to the game's pool. Those that are built into a thing have
+        /// plain names. The pool names its own, and what is copied from one of those is called a copy as well.
+        /// </summary>
+        internal static bool IsPooled(string name) =>
+            name != null && (name.EndsWith(Pooled, System.StringComparison.Ordinal) || name.EndsWith(Copy, System.StringComparison.Ordinal));
 
         /// <summary>A name without the "(Clone)" that Unity adds to a copy.</summary>
         internal static string Plain(string name)

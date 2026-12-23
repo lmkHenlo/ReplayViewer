@@ -35,6 +35,10 @@ namespace ReplayViewer
                 new GuardedStep(GameAccess.Ice, IceBlocks.Listen).Run();
             if (GameAccess.Works(GameAccess.HitTees))
                 new GuardedStep(GameAccess.HitTees, HitTees.Listen).Run();
+            if (GameAccess.Works(GameAccess.Effects))
+                new GuardedStep(GameAccess.Effects, EffectLog.Listen).Run();
+            if (GameAccess.Works(GameAccess.Storms))
+                new GuardedStep(GameAccess.Storms, EffectLog.ListenToStorms).Run();
             new GuardedStep(GameAccess.Matches, StartRecorder).Run();
             Home.AddComponent<NewestReplay>();
             Log.LogInfo($"{Name} {Version} ready");

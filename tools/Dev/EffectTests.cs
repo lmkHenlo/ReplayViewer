@@ -24,6 +24,8 @@ namespace ReplayViewer.Dev
             BurstBlocks();
             BurstsOfAHole();
             PartsOfEffects();
+            TakenFromAPool();
+            EffectsInTheReport();
         }
 
         private const float Never = float.MaxValue;
@@ -226,12 +228,14 @@ namespace ReplayViewer.Dev
 
         private static void BurstsAndOnce()
         {
-            EffectTraits Of(bool other, bool trail, params ParticleFacts[] systems) => new EffectTraits(systems, other, trail);
+            EffectTraits Of(bool other, bool trail, params ParticleFacts[] systems) => new EffectTraits(systems, other, trail, false);
             ParticleFacts once = Plays(1, .5f), loop = Plays(1, 1, loops: true), hidden = Plays(1, 1, loops: true, draws: false);
             Check(Of(false, false, once) is { IsOnce: true, IsBurst: true, Length: 1.5f }, "what plays once with nothing else on it is a burst");
             Check(Of(false, false, hidden, once) is { IsOnce: true, IsBurst: true, Length: 1.5f }, "a loop that never shows changes nothing");
             Check(Of(true, false, once) is { IsOnce: true, IsBurst: false }, "with a script that does something it is followed until it is over");
             Check(Of(false, true, once) is { IsOnce: false, IsBurst: false } && Of(false, false, once, loop) is { IsOnce: false, IsBurst: false }, "a trail or a loop is there until the game takes it back");
+            Check(new EffectTraits(new[] { Plays(1, 5, draws: false) }, true, false, true) is { IsOnce: true, IsBurst: false, Length: 6 }, "a scorch mark is there as long as the particles that nobody sees");
+            Check(new EffectTraits(new[] { hidden, once }, false, false, true) is { IsOnce: false }, "or until the game takes it back");
             ParticleFacts fed = Plays(.5f, .9f);
             fed.FedBy = 0;
             Check(Math.Abs(Of(false, false, Plays(1, .4f, delay: .5f), fed).Length - 3.3f) < 1e-4f, "what comes from particles starts as late as they end");
@@ -335,6 +339,57 @@ namespace ReplayViewer.Dev
             System.IO.File.WriteAllBytes(path, file);
             using ReplayReader reader = ReplayReader.Open(path);
             look(reader, reader.ReadIndex(out _)[0]);
+        }
+
+        private sealed class Pooled
+        {
+            internal bool IsGone;
+        }
+
+        private sealed class TakenPooled : TakenList<Pooled>
+        {
+            protected override bool IsGone(Pooled thing) => thing.IsGone;
+        }
+
+        private static void TakenFromAPool()
+        {
+            Pooled a = new Pooled(), b = new Pooled(), c = new Pooled();
+            var taken = new TakenPooled();
+            taken.Take(a, 5);
+            taken.Take(b, 6);
+            taken.Take(c, 7);
+            Check(taken.All.Count == 3 && taken.Last == 3 && taken.Has(a, 1) && taken.Has(c, 3) && !taken.Has(a, 2), "what was taken is known by its number");
+            taken.Return(a);
+            taken.Return(a);
+            Check(!taken.Has(a, 1) && taken.Has(b, 2) && taken.Has(c, 3) && taken.All.Count == 2 && taken.All.TrueForAll(one => one.Kind == (one.Thing == b ? 6 : 7)), "until it is put back");
+            taken.Take(a, 5);
+            taken.Take(c, 7);
+            Check(!taken.Has(a, 1) && taken.Has(a, 4) && !taken.Has(c, 3) && taken.Has(c, 5) && taken.All.Count == 3, "the same one taken again is another");
+            taken.Take(null);
+            taken.Return(null);
+            b.IsGone = true;
+            for (int i = 0; i < 3; i++)
+                taken.Take(a, 5);
+            Check(!taken.Has(b, 2) && taken.All.Count == 2, "one that was destroyed goes by itself");
+            for (int i = 0; i < 1000; i++)
+            {
+                var one = new Pooled();
+                taken.Take(one);
+                one.IsGone = true;
+            }
+            Check(taken.All.Count < 100, "however many there are: " + taken.All.Count);
+        }
+
+        private static void EffectsInTheReport()
+        {
+            var stats = new HoleStats(1);
+            stats.AddThings(0, 0);
+            stats.AddEffects(0, 0);
+            stats.CountEffects("SwingSlash", 0, 3);
+            stats.CountEffects("CharacterFootprint", 1200, 1);
+            stats.CountEffects("WallHit", 0, 0);
+            Check(stats.Effects() == "Effects: 2 kinds, 1,200 bursts, 4 others. They cost 0.000 ms a frame on average and 0.00 ms at worst after the first, at 0:00. CharacterFootprint 1,201, SwingSlash 3.", stats.Effects());
+            Check(NodePath.IsPooled("Dust (pooled)") && NodePath.IsPooled("Dust(Clone)") && !NodePath.IsPooled("Dust") && !NodePath.IsPooled(null), "effects from the pool are told by their name");
         }
 
         private static void PartsOfEffects()

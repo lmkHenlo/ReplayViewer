@@ -30,6 +30,8 @@ namespace ReplayViewer
         internal int Carrier;
         /// <summary>When its parts were looked at last.</summary>
         internal int SampledAt = -1;
+        /// <summary>For one that plays once: how long after it started last it is over, in ticks. 0 for others.</summary>
+        internal int Length;
 
         internal SeenThing(ThingGroup group, Object source, uint number, SeenPlayer player, int id, Placed placed, DrawnPlace place, RigCapture rig)
         {
@@ -180,18 +182,61 @@ namespace ReplayViewer
             To.SavePlace(ref thing.Gate, thing.Id, p, r, tick: turn);
         }
 
+        /// <summary>
+        /// The same for something that can hang on any thing: its place is saved from the first recorded one that it is on or
+        /// in, as it stays the same there.
+        /// </summary>
+        /// <param name="up">What it hangs on, or null.</param>
+        protected void SaveCarriedPlace(SeenThing thing, Transform up, bool turn)
+        {
+            thing.Place.Get(out Vector3 p, out Quaternion r);
+            int carrier = CarrierOf(ref up);
+            if (carrier != 0)
+            {
+                if (!ReferenceEquals(up, thing.On.Root))
+                    thing.On = new DrawnPlace(up);
+                thing.On.Get(out Vector3 from, out Quaternion turned);
+                Quaternion back = Rotation.Conjugate(turned);
+                p = back * (p - from);
+                r = back * r;
+            }
+            Mark mark = Mark.None;
+            if (carrier != thing.Carrier)
+            {
+                // Places before and after can't be compared.
+                thing.Carrier = carrier;
+                thing.Gate = default;
+                mark = Mark.Jump;
+            }
+            To.SavePlace(ref thing.Gate, thing.Id, p, r, carrier, mark, turn);
+        }
+
+        /// <summary>The first recorded thing from a transform upward, or 0. Leaves that thing's in <paramref name="up"/>.</summary>
+        protected int CarrierOf(ref Transform up)
+        {
+            for (; up != null; up = up.parent)
+            {
+                int carrier = To.EntityOf(up);
+                if (carrier != 0)
+                    return carrier;
+            }
+            return 0;
+        }
+
         /// <summary>Its parts are looked at later in the same frame.</summary>
-        protected void Add(Object source, EntityKind kind, string key, RigShape shape, Placed placed, uint number = 0, SeenPlayer player = null)
+        protected SeenThing Add(Object source, EntityKind kind, string key, RigShape shape, Placed placed, uint number = 0, SeenPlayer player = null)
         {
             bool isPlayers = placed == Placed.WithPlayer;
             var place = isPlayers ? default : new DrawnPlace(shape.Root);
-            bool isAlone = !isPlayers && kind != EntityKind.Ice && shape.Root.parent == null;
+            bool isEffect = kind == EntityKind.Effect || kind == EntityKind.Cloud;
+            bool isAlone = !isPlayers && !isEffect && kind != EntityKind.Ice && shape.Root.parent == null;
             // From here on nothing can fail: one that does isn't in the replay at all.
             int id = To.IdOf(shape.Root, kind, key, player?.Id ?? 0, place.Container);
             // Materials only where they are the game's own choice: outfit and team say what a player wears and holds.
-            var thing = new SeenThing(this, source, number, player, id, placed, place, new RigCapture(id, shape, !isPlayers, isAlone));
+            var thing = new SeenThing(this, source, number, player, id, placed, place, new RigCapture(id, shape, !isPlayers, isAlone, isEffect));
             All.Add(thing);
             _share.Add(thing);
+            return thing;
         }
 
         protected void Leave(int at)

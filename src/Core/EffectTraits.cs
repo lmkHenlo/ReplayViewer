@@ -23,12 +23,16 @@ namespace ReplayViewer
 
         /// <param name="hasMore">There is something on it besides particles that matters.</param>
         /// <param name="hasTrail">It draws a trail for as long as it is told to.</param>
-        internal EffectTraits(IReadOnlyList<ParticleFacts> systems, bool hasMore, bool hasTrail)
+        /// <param name="showsMore">
+        /// Something else can be seen, such as a scorch mark. The game goes by all of the particles then, those that nobody
+        /// sees too.
+        /// </param>
+        internal EffectTraits(IReadOnlyList<ParticleFacts> systems, bool hasMore, bool hasTrail, bool showsMore)
         {
             IsOnce = !hasTrail;
             foreach (ParticleFacts system in systems)
             {
-                if (!system.Draws)
+                if (!system.Draws && !showsMore)
                     continue;
                 // What comes from another's particles starts when those end, at the latest, and again and again if they do.
                 float length = system.Length;
@@ -43,7 +47,7 @@ namespace ReplayViewer
                 IsOnce &= !loops;
                 Length = Math.Max(Length, Math.Min(length, Longest));
             }
-            IsBurst = IsOnce && !hasMore;
+            IsBurst = IsOnce && !hasMore && !showsMore;
         }
     }
 }

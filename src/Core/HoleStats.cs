@@ -28,8 +28,9 @@ namespace ReplayViewer
         private readonly SortedDictionary<EntityKind, int> _things = new SortedDictionary<EntityKind, int>();
         private int _frames, _slow, _worstAt, _corners, _jumps;
         private long _first, _total, _worst;
-        private int _thingFrames, _thingsWorstAt;
-        private long _thingsFirst, _thingsTotal, _thingsWorst;
+        private int _thingFrames, _thingsWorstAt, _effectsWorstAt;
+        private long _thingsFirst, _thingsTotal, _thingsWorst, _effectsTotal, _effectsWorst;
+        private readonly List<(string Key, int Bursts, int Others)> _effects = new List<(string, int, int)>();
 
         /// <param name="number">The course's number of the hole, from 1.</param>
         internal HoleStats(int number) => Number = number;
@@ -68,6 +69,24 @@ namespace ReplayViewer
                 _thingsWorst = cost;
                 _thingsWorstAt = now;
             }
+        }
+
+        /// <summary>Adds what a frame's work on effects cost. It is part of what all things cost.</summary>
+        internal void AddEffects(long cost, int now)
+        {
+            _effectsTotal += cost;
+            // The first frame is told of as a whole.
+            if (_thingFrames < 2 || cost <= _effectsWorst)
+                return;
+            _effectsWorst = cost;
+            _effectsWorstAt = now;
+        }
+
+        /// <summary>Adds how many effects of one kind there were: those that only played once where they were, and others.</summary>
+        internal void CountEffects(string key, int bursts, int others)
+        {
+            if (bursts + others > 0)
+                _effects.Add((key, bursts, others));
         }
 
         internal void CountThing(EntityKind kind) => _things[kind] = (_things.TryGetValue(kind, out int count) ? count : 0) + 1;
@@ -120,6 +139,16 @@ namespace ReplayViewer
             string counts = string.Join(", ", _things.Select(one => Text($"{one.Key} {one.Value:N0}")));
             return Text($"Things: {(counts == "" ? "none" : counts)}. All but balls cost {Milliseconds(_thingsTotal) / Math.Max(_thingFrames, 1):F3} ms a frame on average, ")
                    + Text($"{Milliseconds(_thingsFirst):F2} ms in the first and {Milliseconds(_thingsWorst):F2} ms at worst after it, at {Clock(_thingsWorstAt)}.");
+        }
+
+        /// <summary>Which effects there were, the most frequent first, and what they cost.</summary>
+        internal string Effects()
+        {
+            string names = string.Join(", ", _effects.OrderByDescending(one => one.Bursts + one.Others).ThenBy(one => one.Key, StringComparer.Ordinal)
+                .Select(one => Text($"{one.Key} {one.Bursts + one.Others:N0}")));
+            return Text($"Effects: {Many(_effects.Count, "kind")}, {_effects.Sum(one => one.Bursts):N0} bursts, {_effects.Sum(one => one.Others):N0} others. ")
+                   + Text($"They cost {Milliseconds(_effectsTotal) / Math.Max(_thingFrames, 1):F3} ms a frame on average and {Milliseconds(_effectsWorst):F2} ms at worst after the first, at {Clock(_effectsWorstAt)}.")
+                   + (names == "" ? "" : " " + names + ".");
         }
 
         internal string Samples()

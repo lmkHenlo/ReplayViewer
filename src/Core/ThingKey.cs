@@ -7,11 +7,12 @@ namespace ReplayViewer
     /// The keys that say in a file what a thing is. A spawned thing's is its prefab's name and number, as some names exist
     /// twice: "Golf Cart#f7fa6e50". A level object's is "n:", its number in the level and its name. One that a spawner of
     /// the level made without a network number is "s:", how many were made before it and its name. A held item's is "R:" or
-    /// "L:" and its type. A thrown item's is its type alone, and the tee that flies off is one of them.
+    /// "L:" and its type. A thrown item's is its type alone, and the tee that flies off is one of them. An effect's is the
+    /// game's name for it.
     /// </summary>
     internal static class ThingKey
     {
-        internal const string Ice = "ice", Extras = "extras", HitTee = "HitTee";
+        internal const string Ice = "ice", Extras = "extras", HitTee = "HitTee", Cloud = "Cloud", Spirit = "Spirit";
         private const string LevelMark = "n:", MadeMark = "s:", Right = "R:", Left = "L:";
         private const int AssetDigits = 8;
 

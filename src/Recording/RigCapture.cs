@@ -50,7 +50,7 @@ namespace ReplayViewer
         private static Vector3[] _points = new Vector3[8];
 
         private readonly int _id;
-        private readonly bool _savesMaterials, _watchesTree;
+        private readonly bool _savesMaterials, _watchesTree, _isEffect;
         private RigShape _shape;
         private Saved[] _saved;
         /// <summary>Parts that are gone but were there.</summary>
@@ -64,11 +64,16 @@ namespace ReplayViewer
         /// Looks at every visit whether parts came or went. Only for a thing at the top of its tree, as all of the tree is
         /// counted.
         /// </param>
-        internal RigCapture(int id, RigShape shape, bool savesMaterials = true, bool watchesTree = false)
+        /// <param name="isEffect">
+        /// Its size is that in the world, as what it hangs on can be a giant, and the materials of its particles never change
+        /// but for the team, which isn't told by them.
+        /// </param>
+        internal RigCapture(int id, RigShape shape, bool savesMaterials = true, bool watchesTree = false, bool isEffect = false)
         {
             _id = id;
             _savesMaterials = savesMaterials;
             _watchesTree = watchesTree;
+            _isEffect = isEffect;
             _shape = shape;
             _saved = new Saved[shape.Parts.Length];
             for (int i = 0; i < _saved.Length; i++)
@@ -89,6 +94,9 @@ namespace ReplayViewer
                 saved.Shaders = part.Rows == 0 ? null : new ShaderCapture(part.Rows);
             return saved;
         }
+
+        /// <summary>When any of its particles started last, or -1.</summary>
+        internal int StartedAt { get; private set; } = -1;
 
         /// <summary>Looks at all of it and saves what changed. Does nothing once it is destroyed.</summary>
         internal void Sample(int time, SegmentData to)
@@ -157,7 +165,7 @@ namespace ReplayViewer
             {
                 if (!(part.HidesByCamera && part.Renderer is ParticleSystemRenderer))
                     Step(part.Node, StepKind.Drawn, ref saved.Drawn, part.Renderer.enabled ? 1 : 0);
-                if (_savesMaterials)
+                if (_savesMaterials && !(_isEffect && part.Renderer is ParticleSystemRenderer))
                     SampleMaterials(part, ref saved);
                 if (part.Line != null)
                     SampleLine(part, ref saved);
@@ -223,9 +231,12 @@ namespace ReplayViewer
             bool playing = system.isPlaying, emitting = system.isEmitting;
             // Most systems do nothing most of the time, and the rest needn't be asked then.
             bool paused = !playing && !emitting && (saved.Particles.Emitting || saved.Particles.AwaitsStart) && system.isPaused;
+            int starts = saved.Particles.Starts;
             if ((emitting || paused || saved.Particles.Emitting)
                 && saved.Particles.Visit(emitting, playing, paused, !emitting || system.main.loop, emitting ? system.time : 0))
                 _to.Steps.Add(new StepSample { Id = _id, Time = _time, Kind = StepKind.Particles, Node = part.Node, Value = saved.Particles.Value });
+            if (saved.Particles.Starts != starts)
+                StartedAt = _time;
             return playing || saved.Particles.Emitting;
         }
 
@@ -285,7 +296,7 @@ namespace ReplayViewer
                     r = Quaternion.identity;
             }
             if ((placing & Placing.Size) != 0)
-                s = part.Transform.localScale;
+                s = isRoot && _isEffect ? part.Transform.lossyScale : part.Transform.localScale;
             if ((p - saved.P).sqrMagnitude < Moved && !IsGrown(s, saved.S) && Rotation.Angle(r, saved.R) < Turned)
                 return;
             saved.P = p;
