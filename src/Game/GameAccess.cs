@@ -330,6 +330,7 @@ namespace ReplayViewer
             new Need("ThunderstormSpiritVfx", null, Kind.Type, ShowStorms),
 
             new Need("TerrainExplosionDecal", "texturePool", Kind.Field, ShowScorches),
+            new Need("TerrainExplosionDecal", "texture", Kind.Field, ShowScorches),
             new Need("TerrainExplosionDecal", "erosionOffset", Kind.Field, ShowScorches),
 
             new Need("Mirror.NetworkManager", "singleton", Kind.Property, ShowExtras),
@@ -397,6 +398,8 @@ namespace ReplayViewer
         {
             internal static readonly AccessTools.FieldRef<TerrainExplosionDecal, Texture2D[]> Shapes =
                 AccessTools.FieldRefAccess<TerrainExplosionDecal, Texture2D[]>("texturePool");
+            internal static readonly AccessTools.FieldRef<TerrainExplosionDecal, Texture2D> Own =
+                AccessTools.FieldRefAccess<TerrainExplosionDecal, Texture2D>("texture");
             internal static readonly AccessTools.FieldRef<TerrainExplosionDecal, float> Offset =
                 AccessTools.FieldRefAccess<TerrainExplosionDecal, float>("erosionOffset");
         }
