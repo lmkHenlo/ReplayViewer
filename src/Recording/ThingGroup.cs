@@ -74,6 +74,9 @@ namespace ReplayViewer
             _step = to.Part(feature, Work, LetGo);
         }
 
+        /// <summary>Its things are effects: they are saved as such, and what they cost is counted apart.</summary>
+        internal virtual bool AreEffects => false;
+
         internal virtual void NewHole()
         {
             All.Clear();
@@ -228,12 +231,11 @@ namespace ReplayViewer
         {
             bool isPlayers = placed == Placed.WithPlayer;
             var place = isPlayers ? default : new DrawnPlace(shape.Root);
-            bool isEffect = kind == EntityKind.Effect || kind == EntityKind.Cloud;
-            bool isAlone = !isPlayers && !isEffect && kind != EntityKind.Ice && shape.Root.parent == null;
+            bool isAlone = !isPlayers && !AreEffects && kind != EntityKind.Ice && shape.Root.parent == null;
             // From here on nothing can fail: one that does isn't in the replay at all.
             int id = To.IdOf(shape.Root, kind, key, player?.Id ?? 0, place.Container);
             // Materials only where they are the game's own choice: outfit and team say what a player wears and holds.
-            var thing = new SeenThing(this, source, number, player, id, placed, place, new RigCapture(id, shape, !isPlayers, isAlone, isEffect));
+            var thing = new SeenThing(this, source, number, player, id, placed, place, new RigCapture(id, shape, !isPlayers, isAlone, AreEffects));
             All.Add(thing);
             _share.Add(thing);
             return thing;

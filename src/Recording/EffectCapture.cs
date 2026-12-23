@@ -35,6 +35,8 @@ namespace ReplayViewer
         /// <summary>The game's number for the kind of the one that is dealt with, and whether it goes on waiting.</summary>
         private int _kind;
         private bool _waits;
+        /// <summary>How many seconds before the hole began it was taken, or 0 for one that was taken in it.</summary>
+        private double _age;
 
         internal EffectCapture(Recorder to, RigShare share) : base(to, share, GameAccess.Effects) { }
 
@@ -65,6 +67,7 @@ namespace ReplayViewer
                 if (isOver || thing.Source == null || !taken.Has((Component)thing.Source, thing.Number))
                     Leave(i);
             }
+            bool isFirst = _last == 0;
             if (taken.Last != _last)
             {
                 foreach (TakenThings.Taken one in taken.All)
@@ -81,6 +84,7 @@ namespace ReplayViewer
                     continue;
                 _kind = one.Kind;
                 _waits = false;
+                _age = isFirst ? taken.Now - one.At : 0;
                 TryEnter(one.Thing, one.Number);
                 if (_waits)
                     _waiting[kept++] = one;
@@ -91,9 +95,13 @@ namespace ReplayViewer
 
         protected override void Enter(Object source, uint number, SeenPlayer player)
         {
-            Transform effect = ((Component)source).transform;
             if (!_kinds.TryGetValue(_kind, out Kind kind))
-                _kinds.Add(_kind, kind = new Kind { Key = NameOf(_kind), Traits = ParticleReader.TraitsOf(effect) });
+                _kinds.Add(_kind, kind = new Kind { Key = NameOf(_kind), Traits = ParticleReader.TraitsOf(((Component)source).transform) });
+            // Many have a root that nobody sees and that loops, so the game never takes them back. They outlive every hole and
+            // every match, and would all play again when the next one begins.
+            if (kind.Traits.IsOnce && _age > kind.Traits.Length)
+                return;
+            Transform effect = ((Component)source).transform;
             if (kind.Traits.IsBurst && TryBurst(effect, kind))
                 return;
             SeenThing thing = Add(source, EntityKind.Effect, kind.Key, RigShape.Of(effect), Placed.AtItsTurn, number);
@@ -118,6 +126,8 @@ namespace ReplayViewer
             kind.Bursts++;
             return true;
         }
+
+        internal override bool AreEffects => true;
 
         protected override void SavePlace(SeenThing thing, bool turn) => SaveCarriedPlace(thing, ((Component)thing.Source).transform.parent, turn);
 

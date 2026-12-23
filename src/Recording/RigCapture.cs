@@ -163,7 +163,7 @@ namespace ReplayViewer
             bool live = part.IsSolid;
             if (part.Renderer != null)
             {
-                if (!(part.HidesByCamera && part.Renderer is ParticleSystemRenderer))
+                if (!part.IsUpToCamera)
                     Step(part.Node, StepKind.Drawn, ref saved.Drawn, part.Renderer.enabled ? 1 : 0);
                 if (_savesMaterials && !(_isEffect && part.Renderer is ParticleSystemRenderer))
                     SampleMaterials(part, ref saved);

@@ -355,6 +355,8 @@ namespace ReplayViewer.Dev
 
         private sealed class TakenPooled : TakenList<Pooled>
         {
+            internal double Clock;
+            internal override double Now => Clock;
             protected override bool IsGone(Pooled thing) => thing.IsGone;
         }
 
@@ -363,13 +365,16 @@ namespace ReplayViewer.Dev
             Pooled a = new Pooled(), b = new Pooled(), c = new Pooled();
             var taken = new TakenPooled();
             taken.Take(a, 5);
+            taken.Clock = 2;
             taken.Take(b, 6);
             taken.Take(c, 7);
             Check(taken.All.Count == 3 && taken.Last == 3 && taken.Has(a, 1) && taken.Has(c, 3) && !taken.Has(a, 2), "what was taken is known by its number");
             taken.Return(a);
             taken.Return(a);
             Check(!taken.Has(a, 1) && taken.Has(b, 2) && taken.Has(c, 3) && taken.All.Count == 2 && taken.All.TrueForAll(one => one.Kind == (one.Thing == b ? 6 : 7)), "until it is put back");
+            taken.Clock = 5;
             taken.Take(a, 5);
+            Check(taken.All.TrueForAll(one => one.At == (one.Thing == a ? 5 : 2)), "and so is when it was");
             taken.Take(c, 7);
             Check(!taken.Has(a, 1) && taken.Has(a, 4) && !taken.Has(c, 3) && taken.Has(c, 5) && taken.All.Count == 3, "the same one taken again is another");
             taken.Take(null);

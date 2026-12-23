@@ -58,7 +58,9 @@ namespace ReplayViewer
             ParticleNode[] all = SystemsOf(shape);
             for (int i = 0; i < all.Length; i++)
             {
-                all[i].Facts.Draws &= shape.Parts[all[i].At].Renderer.enabled;
+                ref RigPart its = ref shape.Parts[all[i].At];
+                // One that the game hides just now counts as drawn: the first look at an effect decides for all of its kind.
+                all[i].Facts.Draws &= its.IsUpToCamera || its.Renderer.enabled;
                 // When the thing itself is off, all of it is about to be switched on.
                 for (int part = all[i].At; part > 0; part = shape.Parts[part].Up)
                     all[i].IsOff |= !shape.Parts[part].Object.activeSelf;

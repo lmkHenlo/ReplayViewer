@@ -10,6 +10,8 @@ namespace ReplayViewer
         protected override void Enter(Object source, uint number, SeenPlayer player) =>
             Add(source, EntityKind.Cloud, KindOf(number) == EffectLog.Cloud ? ThingKey.Cloud : ThingKey.Spirit, RigShape.Of(((Component)source).transform), Placed.AtItsTurn, number);
 
+        internal override bool AreEffects => true;
+
         protected override void SavePlace(SeenThing thing, bool turn) => SaveCarriedPlace(thing, ((Component)thing.Source).transform.parent, turn);
     }
 }
