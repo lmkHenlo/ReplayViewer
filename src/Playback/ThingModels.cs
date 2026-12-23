@@ -19,6 +19,12 @@ namespace ReplayViewer
             /// <summary>Where each part is in it, by its number.</summary>
             internal Dictionary<uint, int> Places;
             internal FirstMaterials Materials;
+            internal RigSystems Systems;
+            /// <summary>Null when it has none.</summary>
+            internal ScorchMarks Marks;
+            /// <summary>How it looks when nothing else is said of it, and how long its particles then last, in ticks. Null until it is asked for.</summary>
+            internal RigTracks AsMade;
+            internal int Length;
             /// <summary>The size of what the original is in.</summary>
             internal Vector3 Scale = Vector3.one;
             /// <summary>The level has one of it, so what was copied is the model itself.</summary>
@@ -29,12 +35,13 @@ namespace ReplayViewer
         }
 
         /// <summary>
-        /// The scripts that stay on a model. Those of the game follow the camera, spin, or pass on to a material what an
-        /// animation changes; the last three belong to lights, decals and trails. By name, as an update can remove one.
+        /// The scripts that stay on a model. Those of the game follow the camera, spin, or pass on to a mesh or a material what
+        /// an animation changes; the last three belong to lights, decals and trails. By name, as an update can remove one.
         /// </summary>
         private static readonly HashSet<string> Kept = new HashSet<string>
         {
             "JumpPadVfx", "VfxDistanceScaler", "ForceRotation", "LookAtCamera", "Rotator", "SsprPlaneObject",
+            "BubbleVfxMaterialHandler", "SpringBootsSpringVfx", "ThunderstormCloudVfx", "ThunderstormSpiritVfx",
             "UniversalAdditionalLightData", "DecalProjector", "AraTrail",
         };
 
@@ -43,6 +50,7 @@ namespace ReplayViewer
         private readonly Dictionary<string, GameObject> _level;
         private readonly MaterialBook _book;
         private readonly Gaps _gaps;
+        private readonly EffectPlayer _effects;
         /// <summary>Null when reports are off.</summary>
         private readonly WatchReporter _reporter;
         private readonly ModelHolder _holder = new ModelHolder();
@@ -50,12 +58,13 @@ namespace ReplayViewer
         private readonly Dictionary<(EntityKind Kind, string Key), Template> _templates = new Dictionary<(EntityKind, string), Template>();
         private readonly List<RigPlayer> _made = new List<RigPlayer>();
 
-        internal ThingModels(HoleInfo hole, Dictionary<string, GameObject> level, MaterialBook book, Gaps gaps, WatchReporter reporter)
+        internal ThingModels(HoleInfo hole, Dictionary<string, GameObject> level, MaterialBook book, Gaps gaps, EffectPlayer effects, WatchReporter reporter)
         {
             _hole = hole;
             _level = level;
             _book = book;
             _gaps = gaps;
+            _effects = effects;
             _reporter = reporter;
         }
 
@@ -69,7 +78,17 @@ namespace ReplayViewer
         internal RigTracks Sort(EntityTrack thing)
         {
             Template template = Find(thing.Kind, thing.Key);
-            return new RigTracks(thing, template.Shape.Parts, template.Places, null);
+            return new RigTracks(thing, template.Shape.Parts, template.Places, template.Systems.Nodes);
+        }
+
+        /// <summary>How something looks of which only its key was recorded. Only for a key that has a model.</summary>
+        /// <param name="length">How long after its start nothing of its particles is left, in ticks.</param>
+        internal RigTracks AsMade(EntityKind kind, string key, out int length)
+        {
+            Template template = Find(kind, key);
+            template.AsMade ??= AsMade(template);
+            length = template.Length;
+            return template.AsMade;
         }
 
         /// <summary>A model that is off, one that was given back if there is one. Null when there is none to give.</summary>
@@ -116,7 +135,7 @@ namespace ReplayViewer
                 template.IsGiven = true;
                 shape.Root.SetParent(null, false);
             }
-            var model = new RigPlayer(shape, _book, template.Materials, template.Scale, _gaps);
+            var model = new RigPlayer(shape, _book, template.Materials, template.Scale, _gaps, _effects, template.Systems, template.Marks);
             _made.Add(model);
             _reporter?.Made(model.Body);
             return model;
@@ -130,7 +149,7 @@ namespace ReplayViewer
             _templates.Add((kind, key), null);
             GameObject source = Source(kind, key);
             if (source != null)
-                _templates[(kind, key)] = template = Copy(kind, source);
+                _templates[(kind, key)] = template = Copy(kind, key, source);
             return template;
         }
 
@@ -148,12 +167,18 @@ namespace ReplayViewer
                     return ThingSources.Thrown(key);
                 case EntityKind.Ice:
                     return ThingSources.Ice();
+                case EntityKind.PlayerExtras:
+                    return ThingSources.Extras();
+                case EntityKind.Effect:
+                    return ThingSources.Effect(key);
+                case EntityKind.Cloud:
+                    return ThingSources.Storm(key);
                 default:
                     return null;
             }
         }
 
-        private Template Copy(EntityKind kind, GameObject source)
+        private Template Copy(EntityKind kind, string key, GameObject source)
         {
             GameObject copy = _holder.Copy(source);
             var template = new Template { IsOnly = kind == EntityKind.Level };
@@ -161,11 +186,20 @@ namespace ReplayViewer
                 template.Scale = source.transform.parent.lossyScale;
             if (kind == EntityKind.Spawned && ThingSources.IsWall(source))
                 DressWall(copy);
+            if (kind == EntityKind.Effect)
+            {
+                // The game's own are kept from being saved with a scene and from being seen in it. This one goes with it.
+                copy.hideFlags = HideFlags.None;
+                _gaps.Try("putting effects where the game draws them", () => ThingSources.PutInLayer(copy));
+            }
 
             // Before anything is taken off: scripts say what is a part, and what of its place counts.
             template.Shape = RigShape.Of(copy.transform);
             template.Places = RigTracks.PlacesOf(template.Shape.Parts);
             template.Materials = new FirstMaterials(template.Shape, _book);
+            template.Systems = new RigSystems(key, template.Shape, ParticleReader.SystemsOf(template.Shape));
+            if (GameAccess.Works(GameAccess.ShowScorches))
+                template.Marks = ScorchMarks.Of(template.Shape);
             if (template.Shape.Others != null)
                 foreach (Transform other in template.Shape.Others)
                     other.gameObject.SetActive(false);
@@ -184,17 +218,49 @@ namespace ReplayViewer
                 Notices.ShowMissing(GameAccess.ShowWalls);
         }
 
-        /// <summary>Particles and trails don't start by themselves.</summary>
+        /// <summary>Notes what of a model isn't standard, as the recorder does with a thing, and that all its particles start at once.</summary>
+        private static RigTracks AsMade(Template template)
+        {
+            var budget = new MemoryBudget();
+            var parts = new List<RigTracks.Part>();
+            RigPart[] shape = template.Shape.Parts;
+            StepTrack Off(StepKind kind, uint node)
+            {
+                var track = new StepTrack { Kind = kind, Node = node };
+                track.Add(0, new StepSample { Kind = kind, Node = node }, budget);
+                return track;
+            }
+            for (int i = 0; i < shape.Length; i++)
+            {
+                var part = new RigTracks.Part { At = i };
+                // Where the whole of it is and whether it is on is told each time.
+                if (i > 0)
+                {
+                    shape[i].Transform.GetLocalPositionAndRotation(out Vector3 p, out Quaternion r);
+                    part.Place = new NodeTrack { Node = shape[i].Node };
+                    part.Place.Add(0, new NodeSample { Node = shape[i].Node, P = p, R = r, S = shape[i].Transform.localScale }, budget);
+                    if (!shape[i].Object.activeSelf)
+                        part.Shown = Off(StepKind.Shown, shape[i].Node);
+                }
+                if (shape[i].Renderer != null && !shape[i].Renderer.enabled)
+                    part.Drawn = Off(StepKind.Drawn, shape[i].Node);
+                parts.Add(part);
+            }
+            ParticleNode[] systems = ParticleReader.SystemsAsMade(template.Shape);
+            for (int i = 0; i < systems.Length; i++)
+                if (!systems[i].IsOff)
+                    systems[i].Runs = new[] { new ParticleRun(0, ParticleRun.Never, ParticleRun.OverAt(0, ParticleRun.Never, systems[i].Facts)) };
+            ParticleUnit[] units = ParticleUnit.Of(systems);
+            foreach (ParticleUnit unit in units)
+                template.Length = Math.Max(template.Length, Math.Min(unit.Runs[0].End, Ticks.From(EffectTraits.Longest)));
+            return new RigTracks(parts.ToArray(), units);
+        }
+
+        /// <summary>Trails don't start by themselves. Neither do particles: <see cref="RigSystems"/> has seen to that.</summary>
         private static void Quiet(RigShape shape)
         {
             foreach (RigPart part in shape.Parts)
             {
-                if (!(part.Particles is null))
-                {
-                    ParticleSystem.MainModule main = part.Particles.main;
-                    main.playOnAwake = false;
-                    part.Particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
-                }
                 if (!(part.PlainTrail is null))
                 {
                     part.PlainTrail.emitting = false;

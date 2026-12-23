@@ -49,6 +49,7 @@ namespace ReplayViewer.Dev
         {
             Check(Is(AgePlan.For(-1, 1.5f, Never, true, 2), true, 1.5f, 0) && Is(AgePlan.For(-1, 3.9f, Never, true, 2), true, 3.9f, 0), "a loop in its first two windows starts at its start");
             Check(Is(AgePlan.For(-1, 4, Never, true, 2), true, 2, 0), "one whole window is always played");
+            Check(Is(AgePlan.For(-1, 5.4f, Never, true, 1, delay: 1), true, 2.4f, 0), "one that waits first has to wait again when it starts over");
             // While it fades its start mustn't move on, or the pattern would change and in the end nothing would have been emitted.
             Check(Is(AgePlan.For(-1, 9, 7, true, 2), true, 3, 2) && Is(AgePlan.For(-1, 25, 7, true, 2), true, 3, 18), "one that stopped is counted back from when it did");
         }
@@ -131,6 +132,9 @@ namespace ReplayViewer.Dev
             Check(ParticleRun.At(ParticleRun.Of(Particles((2, 1, 'E'), (5, 1, 'S'), (7, 2, 'E')), loop, null, null), Ticks.From(5.2)) == 0
                   && ParticleRun.At(ParticleRun.Of(Particles((2, 1, 'E'), (5, 1, 'S'), (7, 2, 'E')), loop, null, null), Ticks.From(6)) == -1
                   && ParticleRun.At(ParticleRun.Of(Particles((2, 1, 'E'), (5, 1, 'S'), (7, 2, 'E')), loop, null, null), Ticks.From(7)) == 1, "at a time there is one run or none");
+            ParticleRun[] two = ParticleRun.Of(Particles((2, 1, 'E'), (5, 1, 'S'), (7, 2, 'E')), loop, null, null);
+            Check(new[] { 0, 2, 4, 5, 5.2, 6, 7, 8 }.Select(at => ParticleRun.NextChange(two, Ticks.From(at))).SequenceEqual(
+                new[] { 2, 5, 5, 5.5, 5.5, 7 }.Select(Ticks.From).Concat(new[] { ParticleRun.Never, ParticleRun.Never })), "and it is known when that changes next");
         }
 
         private static void RunsOfOthers()
@@ -195,6 +199,9 @@ namespace ReplayViewer.Dev
             Same(Of(Node(-1, once, Run(2, end: 3.5)), Node(0, feeds, Run(4, end: 5.5)), Node(1, fed, null)), "0: 2 - 3.5, 1+: 4 - 6.9", "also when that is on its own");
             Same(Of(Node(-1, once, Run(2, end: 3.5)), Node(0, feeds, Run(4, end: 5.5)), Node(1, fed, null), Node(1, once, Run(6, end: 7.5))), "0: 2 - 3.5, 1 feeds 2: 4 - 6.9, 3: 6 - 7.5",
                 "and is aged along with it when something else hangs there");
+            ParticleNode off = Node(1, fed, null);
+            off.Shown = new[] { Shown((4.5, false)) };
+            Same(Of(Node(-1, once, Run(2, end: 3.5)), Node(0, feeds, Run(2, end: 3.5)), off), "0+: 2 - 4.5", "until it is switched off");
         }
 
         private static void WhoIsThere()

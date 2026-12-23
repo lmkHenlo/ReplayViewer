@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using Object = UnityEngine.Object;
 
 namespace ReplayViewer
@@ -24,8 +25,8 @@ namespace ReplayViewer
 
     /// <summary>
     /// Makes a model look like a recorded thing at any moment: which parts are on, where they are inside it, their materials,
-    /// shader values, lines and animations. It is the counterpart of <see cref="RigCapture"/>. One model shows many things,
-    /// one after another. Particles and trails are left alone.
+    /// shader values, lines, animations, particles and trails. It is the counterpart of <see cref="RigCapture"/>. One model
+    /// shows many things, one after another.
     /// </summary>
     internal sealed class RigPlayer
     {
@@ -51,6 +52,8 @@ namespace ReplayViewer
             internal Material[] Own;
             internal bool IsFaint;
             internal bool HasBlock;
+            /// <summary>A decal's own material: it has no other way to have values of its own.</summary>
+            internal Material Decal;
         }
 
         /// <summary>Kept, as each would be garbage. Made when first needed: not before the engine runs.</summary>
@@ -62,7 +65,12 @@ namespace ReplayViewer
         private readonly Vector3 _scale;
         private readonly Given[] _given;
         private readonly List<RigAnimator> _animators = new List<RigAnimator>();
+        /// <summary>The three are null for a model without any.</summary>
+        private readonly RigParticles _particles;
+        private readonly RigTrails _trails;
+        private readonly ScorchMarks _marks;
         private RigTracks _thing;
+        private uint _seed;
         private int _time;
         private Vector3 _p;
         private Quaternion _r;
@@ -76,12 +84,17 @@ namespace ReplayViewer
 
         /// <param name="book">Null when the materials are left alone, as is <paramref name="first"/>.</param>
         /// <param name="scale">The size of what the thing was in when it was recorded, as its own size is inside that.</param>
-        internal RigPlayer(RigShape shape, MaterialBook book, FirstMaterials first, Vector3 scale, Gaps gaps)
+        /// <param name="systems">Its particle systems. All models with a key share this.</param>
+        /// <param name="marks">Null for a model without scorch marks.</param>
+        internal RigPlayer(RigShape shape, MaterialBook book, FirstMaterials first, Vector3 scale, Gaps gaps, EffectPlayer effects, RigSystems systems, ScorchMarks marks = null)
         {
             _shape = shape;
             _book = book;
             _first = first;
             _scale = scale;
+            _marks = marks;
+            _particles = systems.Nodes.Length == 0 ? null : new RigParticles(shape, systems, effects);
+            _trails = RigTrails.Of(shape, effects);
             _given = new Given[shape.Parts.Length];
             for (int i = 0; i < _given.Length; i++)
             {
@@ -94,9 +107,13 @@ namespace ReplayViewer
         internal GameObject Body => _shape.Parts[0].Object;
 
         /// <summary>Shows another thing from now on, or the same one again after it was away.</summary>
-        internal void Follow(RigTracks thing)
+        /// <param name="seed">Says how what is left to chance turns out, so that it is the same each time.</param>
+        /// <param name="mover">Whose way it goes: its own, or that of the player it is on.</param>
+        /// <param name="who">See <see cref="RigParticles.Follow"/>.</param>
+        internal void Follow(RigTracks thing, uint seed, EntityTrack mover, long who = 0)
         {
             _thing = thing;
+            _seed = seed;
             _isPlaced = false;
             _isDone = false;
             int next = 0;
@@ -107,7 +124,31 @@ namespace ReplayViewer
                 animator.Follow(thing.Parts[next].Layers);
             }
             StartAnew();
+            _particles?.Follow(thing.Particles, seed, mover, 0, who);
+            _trails?.Follow(thing);
         }
+
+        /// <summary>
+        /// Shows an effect that only plays once where it is. After this, <see cref="ShowParticles"/> is all there is to call.
+        /// </summary>
+        /// <param name="look">How its model looks: always the same.</param>
+        internal void Play(RigTracks look, in Burst burst, uint seed, long who)
+        {
+            if (!ReferenceEquals(_thing, look))
+            {
+                Follow(look, seed, null);
+                Move(0);
+                Finish();
+                _isDone = false;
+            }
+            _on = true;
+            _shape.Root.SetPositionAndRotation(burst.P, burst.R);
+            _shape.Root.localScale = burst.S;
+            Body.SetActive(true);
+            _particles?.Follow(look.Particles, seed, null, burst.Time, who);
+        }
+
+        internal void ShowParticles() => _particles?.Show();
 
         /// <summary>To be called before the animations run.</summary>
         internal void Move(int time, Vector3 p, Quaternion r)
@@ -128,6 +169,9 @@ namespace ReplayViewer
             _time = time;
             RigTracks.Part[] parts = _thing.Parts;
             _on = Standard.Step(StepKind.Shown, parts.Length > 0 && parts[0].At == 0 ? parts[0].Shown : null, time) != 0;
+            // While it is off there is nothing for them to show, and they have to hear that before it goes.
+            if (!_on)
+                _particles?.Show();
             if (Body.activeSelf != _on)
             {
                 Body.SetActive(_on);
@@ -151,6 +195,8 @@ namespace ReplayViewer
                 }
             foreach (RigAnimator animator in _animators)
                 animator.Show(time);
+            _particles?.Show();
+            _trails?.Show(time);
         }
 
         /// <summary>To be called every frame once the animations have run, which change some parts too.</summary>
@@ -210,6 +256,8 @@ namespace ReplayViewer
         internal void Leave()
         {
             _on = false;
+            _particles?.Leave();
+            _trails?.Leave();
             Body.SetActive(false);
         }
 
@@ -218,9 +266,15 @@ namespace ReplayViewer
         {
             _on = false;
             for (int i = 0; i < _given.Length; i++)
+            {
                 LetGoOfOwn(ref _given[i]);
-            if (Body != null)
-                Object.Destroy(Body);
+                if (_given[i].Decal != null)
+                    Object.Destroy(_given[i].Decal);
+            }
+            if (Body == null)
+                return;
+            _particles?.Leave();
+            Object.Destroy(Body);
         }
 
         /// <summary>
@@ -236,6 +290,8 @@ namespace ReplayViewer
             {
                 _given[i].Shown = _given[i].Drawn = Unknown;
                 _given[i].IsPlaced = _given[i].IsShaded = false;
+                if (_given[i].Decal != null)
+                    _marks?.Begin(i, _given[i].Decal, _seed);
                 if (next < parts.Length && parts[next].At == i)
                     SetStandard(i, parts[next++]);
                 else
@@ -342,6 +398,11 @@ namespace ReplayViewer
         /// </summary>
         private void Shade(int at, ShaderTrack[] recorded, bool force)
         {
+            if (!(_shape.Parts[at].Decal is null))
+            {
+                ShadeDecal(at, recorded);
+                return;
+            }
             ref Given given = ref _given[at];
             given.Values ??= new Vector4[RigTables.Rows.Length];
             uint set = 0;
@@ -396,6 +457,31 @@ namespace ReplayViewer
             renderer.SetPropertyBlock(_block);
             given.HasBlock = true;
             Fade(at, faint);
+        }
+
+        private void ShadeDecal(int at, ShaderTrack[] recorded)
+        {
+            ref Given given = ref _given[at];
+            DecalProjector decal = _shape.Parts[at].Decal;
+            foreach (ShaderTrack track in recorded)
+            {
+                ref readonly RigTables.Row row = ref RigTables.Rows[track.Property - 1];
+                Vector4 now = track.At(_time);
+                if (row.From == RigTables.Source.DecalFade)
+                {
+                    decal.fadeFactor = now.x;
+                    continue;
+                }
+                if (given.Decal == null)
+                {
+                    decal.material = given.Decal = new Material(decal.material);
+                    _marks?.Begin(at, given.Decal, _seed);
+                }
+                if (row.Form == RigTables.Form.Colour)
+                    given.Decal.SetColor(RigTables.PropertyOf(row), now);
+                else
+                    given.Decal.SetFloat(RigTables.PropertyOf(row), now.x);
+            }
         }
 
         /// <summary>What was read from a block is given back the same way. What was read from a material depends on that.</summary>

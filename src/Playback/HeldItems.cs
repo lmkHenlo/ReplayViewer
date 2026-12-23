@@ -109,7 +109,7 @@ namespace ReplayViewer
             {
                 RigTracks now = item.At(time);
                 if (now != null && now != item.Now)
-                    item.Looks.Follow(now);
+                    item.Looks.Follow(now, (uint)now.Thing.Id, _kit.Hole.Entity(_player));
                 item.Now = now;
                 if (now != null)
                     item.Looks.Move(time);
@@ -212,11 +212,13 @@ namespace ReplayViewer
                 return;
             RigShape shape = RigShape.Of(item.Body.transform);
             Dictionary<uint, int> places = RigTracks.PlacesOf(shape.Parts);
-            item.Times = times.ConvertAll(thing => new RigTracks(thing, shape.Parts, places, null)).ToArray();
+            // Its scripts play none of them unless its player tells them to, and the body has nothing that does.
+            var systems = new RigSystems(item.Key, shape, ParticleReader.SystemsOf(shape));
+            item.Times = times.ConvertAll(thing => new RigTracks(thing, shape.Parts, places, systems.Nodes)).ToArray();
             foreach (RigTracks one in item.Times)
                 _kit.Watched?.Things.LostParts(item.Key, one.NotFound);
             // Its materials are its team's.
-            item.Looks = new RigPlayer(shape, null, null, Vector3.one, _kit.Gaps);
+            item.Looks = new RigPlayer(shape, null, null, Vector3.one, _kit.Gaps, _kit.Effects, systems);
         }
 
         /// <summary>As the game's EquipmentSwitcher does it.</summary>

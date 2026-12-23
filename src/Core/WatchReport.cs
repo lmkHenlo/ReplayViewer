@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Text;
 
 namespace ReplayViewer
@@ -13,6 +14,7 @@ namespace ReplayViewer
         internal double Unpacking, Scene, Bodies, Outfits;
         internal PartLoads Parts = new PartLoads();
         internal ThingCounts Things = new ThingCounts();
+        internal readonly EffectReport Effects = new EffectReport();
     }
 
     /// <summary>
@@ -110,7 +112,7 @@ namespace ReplayViewer
                 text.Append(hole.Title).Append(": ").Append(HoleStats.Many(hole.Players, "player")).Append(", ").Append(HoleStats.Many(hole.Balls, "ball"))
                     .Append(Text($". Unpacking {hole.Unpacking:F0} ms, scene {hole.Scene:F0} ms, bodies {hole.Bodies:F0} ms, outfits {hole.Outfits:F0} ms. "))
                     .Append(Text($"Outfit parts and ball skins: {hole.Parts.Asked}, {hole.Parts.Failed} failed, {hole.Parts.Late} late.\n"));
-                foreach (string line in hole.Things.Lines())
+                foreach (string line in hole.Things.Lines().Concat(hole.Effects.Lines()))
                     text.Append("  ").Append(line).Append('\n');
             }
             text.Append("\nAnimations: ").Append(string.Join("\n  ", Animations.Lines()));

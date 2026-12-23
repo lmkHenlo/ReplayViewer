@@ -136,7 +136,7 @@ namespace ReplayViewer
                 if (track.Kind == StepKind.Particles)
                     lost.Remove(track.Node);
             NotFound = lost.Count;
-            Particles = systems == null || systems.Length == 0 ? NoParticles : ParticleUnit.Of(Played(systems, shape, parts, particles));
+            Particles = systems == null || systems.Length == 0 ? NoParticles : ParticleUnit.Of(Played(thing, systems, shape, parts, particles));
             var kept = new List<Part>();
             for (int i = 0; i < parts.Length; i++)
                 if (used[i])
@@ -145,8 +145,9 @@ namespace ReplayViewer
         }
 
         /// <summary>The systems with when each of them played.</summary>
-        private static ParticleNode[] Played(ParticleNode[] systems, RigPart[] shape, Part[] parts, StepTrack[] particles)
+        private static ParticleNode[] Played(EntityTrack thing, ParticleNode[] systems, RigPart[] shape, Part[] parts, StepTrack[] particles)
         {
+            int came = thing.Presence.Count == 0 ? 0 : thing.Presence.Times[0];
             var played = (ParticleNode[])systems.Clone();
             var shown = new List<StepTrack>();
             for (int i = 0; i < played.Length; i++)
@@ -157,19 +158,25 @@ namespace ReplayViewer
                     if (parts[at].Shown != null)
                     {
                         shown.Add(parts[at].Shown);
-                        system.IsOff |= IsNeverOn(parts[at].Shown);
+                        system.IsOff |= IsNever(parts[at].Shown, came);
                     }
+                // What the game hides by where the camera is, isn't recorded.
+                system.Facts.Draws &= shape[system.At].HidesByCamera ? shape[system.At].Renderer.enabled : !IsNever(parts[system.At].Drawn, came);
+                system.Shown = shown.ToArray();
                 system.Runs = ParticleRun.Of(particles[system.At], system.Facts, shown, system.Above < 0 ? null : played[system.Above].Runs);
             }
             return played;
         }
 
-        private static bool IsNeverOn(StepTrack shown)
+        /// <summary>Whether a part was off, or not drawn, from the moment its thing came. Until it is first said, it is on.</summary>
+        private static bool IsNever(StepTrack track, int came)
         {
-            for (int i = 0; i < shown.Count; i++)
-                if (shown.Values[i].Value != 0)
+            if (track == null || track.Count == 0 || track.Times[0] > came)
+                return false;
+            for (int i = 0; i < track.Count; i++)
+                if (track.Values[i].Value != 0)
                     return false;
-            return shown.Count > 0;
+            return true;
         }
 
         /// <summary>Where each part is in a shape, by its number.</summary>

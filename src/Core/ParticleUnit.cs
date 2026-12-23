@@ -15,6 +15,8 @@ namespace ReplayViewer
         /// <summary>Something without particles is in between, so what the one above is told doesn't get here.</summary>
         internal bool IsApart;
         internal ParticleFacts Facts;
+        /// <summary>Whether it and what it is in was on, see <see cref="ParticleRun.Of"/>.</summary>
+        internal StepTrack[] Shown;
         /// <summary>It, or what it is in, was never on, so it does nothing whatever it is told.</summary>
         internal bool IsOff;
         /// <summary>Null when it never played.</summary>
@@ -35,6 +37,12 @@ namespace ReplayViewer
         internal readonly bool Loops;
         /// <summary>For a loop, see <see cref="AgePlan.Window"/>.</summary>
         internal readonly float Window;
+        /// <summary>How long the last of them waits before it emits, in seconds.</summary>
+        internal readonly float Delay;
+        /// <summary>How long after its start something new can still come, in seconds. What moves it later doesn't matter.</summary>
+        internal readonly float Emits;
+        /// <summary>How long after something came nothing of it is left, in seconds. What was before that doesn't matter either.</summary>
+        internal readonly float Life;
         internal readonly bool StaysBehind;
         /// <summary>
         /// The systems that get their particles from this one but aren't told with it: they have to be aged side by side.
@@ -43,13 +51,16 @@ namespace ReplayViewer
         internal readonly int[] Fed;
         internal readonly ParticleRun[] Runs;
 
-        private ParticleUnit(int top, int end, bool withBelow, bool loops, float window, bool staysBehind, int[] fed, ParticleRun[] runs)
+        private ParticleUnit(int top, int end, bool withBelow, bool loops, float window, float delay, float emits, float life, bool staysBehind, int[] fed, ParticleRun[] runs)
         {
             Top = top;
             End = end;
             WithBelow = withBelow;
             Loops = loops;
             Window = window;
+            Delay = delay;
+            Emits = loops ? float.MaxValue : emits;
+            Life = life;
             StaysBehind = staysBehind;
             Fed = fed;
             Runs = runs;
@@ -141,8 +152,15 @@ namespace ReplayViewer
                 runs = (ParticleRun[])RunsOf(feeder, out cut, out life, depth + 1).Clone();
                 life += facts.Length;
                 for (int k = 0; k < runs.Length; k++)
-                    if (!cut[k])
-                        runs[k] = new ParticleRun(runs[k].Start, runs[k].Stop, ParticleRun.After(runs[k].End, facts.Length));
+                {
+                    if (cut[k])
+                        continue;
+                    int over = ParticleRun.After(runs[k].End, facts.Length), end = Math.Min(over, ParticleRun.OffAfter(_nodes[i].Shown, runs[k].Start));
+                    if (k + 1 < runs.Length)
+                        end = Math.Min(end, runs[k + 1].Start);
+                    cut[k] = end < over;
+                    runs[k] = new ParticleRun(runs[k].Start, runs[k].Stop, end);
+                }
                 return runs;
             }
 
@@ -154,7 +172,7 @@ namespace ReplayViewer
                 if (first.Length == 0)
                     return false;
                 bool any = false, loops = false, once = false, staysBehind = false;
-                float life = 0;
+                float life = 0, delay = 0, emits = 0;
                 _rounds.Clear();
                 for (int i = top; i < end; i++)
                 {
@@ -171,6 +189,8 @@ namespace ReplayViewer
                     life = Math.Max(life, _life[i]);
                     if (feeder >= 0)
                         continue;
+                    delay = Math.Max(delay, node.Facts.Delay);
+                    emits = Math.Max(emits, EmitsOf(i));
                     loops |= node.Facts.Loops;
                     once |= !node.Facts.Loops;
                     if (node.Facts.Loops)
@@ -186,8 +206,17 @@ namespace ReplayViewer
                 for (int k = 0; k < runs.Length; k++)
                     if (!Join(top, end, k, out runs[k]))
                         return false;
-                Units.Add(new ParticleUnit(top, end, end > top + 1, loops, window, staysBehind, null, Begun(runs, loops, window)));
+                Units.Add(new ParticleUnit(top, end, end > top + 1, loops, window, delay, emits, life, staysBehind, null, Begun(runs, loops, window)));
                 return true;
+            }
+
+            /// <summary>How long after its start a system emits. One that feeds others does until its last particle is gone.</summary>
+            private float EmitsOf(int i)
+            {
+                bool feeds = false;
+                for (int other = 0; other < _nodes.Length; other++)
+                    feeds |= FeederOf(other) == i;
+                return _nodes[i].Facts.Delay + _nodes[i].Facts.Duration + (feeds ? _nodes[i].Facts.Life : 0);
             }
 
             /// <summary>Whether all of them can be told the same for one of the times they played.</summary>
@@ -249,7 +278,7 @@ namespace ReplayViewer
                 }
                 bool loops = node.Facts.Loops;
                 float window = loops ? AgePlan.Window(node.Facts.Duration, life) : 0;
-                Units.Add(new ParticleUnit(i, i + 1, false, loops, window, staysBehind, fed?.ToArray(), Begun(runs, loops, window)));
+                Units.Add(new ParticleUnit(i, i + 1, false, loops, window, node.Facts.Delay, EmitsOf(i), life, staysBehind, fed?.ToArray(), Begun(runs, loops, window)));
             }
 
             /// <summary>A loop that was running when the recording began has been for one window, so that all of it is there.</summary>

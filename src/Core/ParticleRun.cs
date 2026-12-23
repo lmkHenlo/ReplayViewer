@@ -67,7 +67,7 @@ namespace ReplayViewer
                     next++;
                 if (!first.Emitting)
                     continue;
-                int start = steps.Times[i], end = Never, stop = Never;
+                int start = steps.Times[i], end, stop = Never;
                 bool cleared = false;
                 for (int step = i + 1; step < next && stop == Never; step++)
                 {
@@ -77,8 +77,7 @@ namespace ReplayViewer
                     stop = steps.Times[step];
                     cleared = state.Cleared;
                 }
-                for (int one = 0; one < shown?.Count; one++)
-                    end = Math.Min(end, OffAfter(shown[one], start));
+                end = OffAfter(shown, start);
                 if (end <= start)
                     continue;
                 start = StartOf(start, facts.Delay, above);
@@ -100,6 +99,20 @@ namespace ReplayViewer
         {
             int last = LastBy(runs, time);
             return last >= 0 && time < runs[last].End ? last : -1;
+        }
+
+        /// <summary>
+        /// When something is different for the first time after a time: another run begins, or the one that is on stops or
+        /// ends. <see cref="Never"/> when nothing is.
+        /// </summary>
+        internal static int NextChange(ParticleRun[] runs, int time)
+        {
+            int last = LastBy(runs, time), next = last + 1 < runs.Length ? runs[last + 1].Start : Never;
+            if (last < 0)
+                return next;
+            if (runs[last].Stop > time)
+                next = Math.Min(next, runs[last].Stop);
+            return runs[last].End > time ? Math.Min(next, runs[last].End) : next;
         }
 
         /// <summary>Which of them started last by a time, or -1.</summary>
@@ -134,7 +147,17 @@ namespace ReplayViewer
             return last >= 0 && start <= After(above[last].Start, delay) + (long)Late ? above[last].Start : start;
         }
 
-        /// <summary>When something is first off from a time on, or <see cref="Never"/>.</summary>
+        /// <summary>When any of several things is first off from a time on, or <see cref="Never"/>.</summary>
+        /// <param name="shown">Null for ones that always are on.</param>
+        internal static int OffAfter(IReadOnlyList<StepTrack> shown, int time)
+        {
+            int first = Never;
+            for (int i = 0; i < shown?.Count; i++)
+                first = Math.Min(first, OffAfter(shown[i], time));
+            return first;
+        }
+
+        /// <summary>The same for one.</summary>
         private static int OffAfter(StepTrack shown, int time)
         {
             if (shown == null)
