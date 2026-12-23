@@ -16,12 +16,15 @@ namespace ReplayViewer
             internal readonly uint Number;
             /// <summary>Which of its kinds it is, when a pool has several.</summary>
             internal readonly int Kind;
+            /// <summary>When it was taken, see <see cref="TakenList{T}.Now"/>.</summary>
+            internal readonly double At;
 
-            internal Taken(T thing, uint number, int kind)
+            internal Taken(T thing, uint number, int kind, double at)
             {
                 Thing = thing;
                 Number = number;
                 Kind = kind;
+                At = at;
             }
         }
 
@@ -48,6 +51,9 @@ namespace ReplayViewer
         /// <summary>Whether it hasn't been put back since it got that number.</summary>
         internal bool Has(T thing, uint number) => _places.TryGetValue(thing, out int at) && _all[at].Number == number;
 
+        /// <summary>What time it is, in seconds. It goes on from hole to hole and from match to match.</summary>
+        internal abstract double Now { get; }
+
         /// <summary>Whether it was destroyed.</summary>
         protected abstract bool IsGone(T thing);
 
@@ -57,7 +63,7 @@ namespace ReplayViewer
                 return;
             Return(thing);
             _places.Add(thing, _all.Count);
-            _all.Add(new Taken(thing, ++Last, kind));
+            _all.Add(new Taken(thing, ++Last, kind, Now));
             // One that was destroyed is never put back. Like this they can't pile up.
             for (int i = 0; i < Looks; i++)
             {

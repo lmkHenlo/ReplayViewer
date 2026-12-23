@@ -74,7 +74,7 @@ namespace ReplayViewer
             if (thing.SampledAt == _to.Now)
                 return;
             thing.SampledAt = _to.Now;
-            bool isEffect = thing.Group is EffectCapture || thing.Group is StormCapture;
+            bool isEffect = thing.Group.AreEffects;
             long from = isEffect ? Stopwatch.GetTimestamp() : 0;
             thing.Group.TakeTurn(thing, practising);
             if (isEffect)

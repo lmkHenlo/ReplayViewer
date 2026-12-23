@@ -44,6 +44,11 @@ namespace ReplayViewer
         internal bool IsSolid;
         /// <summary>The game switches its renderer: off while it is far from your camera or outside its view.</summary>
         internal bool HidesByCamera;
+        /// <summary>
+        /// Whether its renderer is on says nothing about the thing, only where your camera is: so with particles that the game
+        /// hides. A model has no such script, so on one it says how the thing was made.
+        /// </summary>
+        internal readonly bool IsUpToCamera => HidesByCamera && Renderer is ParticleSystemRenderer;
         /// <summary>Its particles are joined to a ribbon that hangs on it while it emits.</summary>
         internal bool IsRibbon;
         /// <summary>The rows of <see cref="RigTables"/> that can be on it, a bit for each.</summary>
