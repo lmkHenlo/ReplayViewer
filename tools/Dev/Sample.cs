@@ -155,6 +155,11 @@ namespace ReplayViewer.Dev
                     hole.Write(bytes);
                 SegmentCodec.Pack(part, bytes);
                 writer.Append(first ? ChunkType.HoleStart : ChunkType.Segment, 0, bytes.Buffer, bytes.Length);
+                if (part.Bursts.Count == 0)
+                    continue;
+                bytes.Clear();
+                SegmentCodec.PackBursts(part, bytes);
+                writer.Append(ChunkType.Bursts, 0, bytes.Buffer, bytes.Length);
             }
             bytes.Clear();
             bytes.I32(Ticks.From(seconds));
