@@ -252,6 +252,12 @@ namespace ReplayViewer
                 report.Place(Vector3.Distance(_shape.Root.position, _p), EntityKind.Spawned);
         }
 
+        /// <summary>
+        /// Its particles are gone and cost nothing more until it follows something again. For one that is let go of or goes
+        /// off with what it hangs on, and isn't used for another thing.
+        /// </summary>
+        internal void LeaveParticles() => _particles?.Leave();
+
         /// <summary>It shows nothing until it follows another thing.</summary>
         internal void Leave()
         {
@@ -351,7 +357,7 @@ namespace ReplayViewer
             if (!(part.Renderer is null))
             {
                 // Trails are left alone, and so are particles that the game hides by where the camera is.
-                if (part.PlainTrail is null && !(part.HidesByCamera && part.Renderer is ParticleSystemRenderer) && part.Renderer.enabled != drawn)
+                if (part.PlainTrail is null && !part.IsUpToCamera && part.Renderer.enabled != drawn)
                     part.Renderer.enabled = drawn;
             }
             else if (!(part.Light is null))
