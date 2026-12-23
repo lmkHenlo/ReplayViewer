@@ -6,8 +6,11 @@ namespace ReplayViewer
     /// <summary>What the doubles of a hole share.</summary>
     internal sealed class CastKit
     {
-        /// <summary>How often a player can take the same item in hand. A file can claim more.</summary>
-        private const int MostTimes = 1000;
+        /// <summary>
+        /// Several times how often the players of a hole take items in hand. A file can claim far more, and what each time takes
+        /// in memory isn't counted when it is read.
+        /// </summary>
+        private const int MostTimes = 10_000;
 
         internal readonly HoleTimeline Hole;
         internal readonly EffectPlayer Effects;
@@ -37,8 +40,8 @@ namespace ReplayViewer
         }
 
         /// <summary>
-        /// What was recorded of an item in a player's hand, each time they had it there. Null when nothing was: it is one that
-        /// always looks the same.
+        /// What was recorded of an item in a player's hand, each time they had it there. Null when there is nothing: it is one that
+        /// always looks the same, or they had it there too often.
         /// </summary>
         internal List<EntityTrack> Held(int player, string key)
         {
@@ -51,11 +54,25 @@ namespace ReplayViewer
                         continue;
                     if (!_held.TryGetValue((thing.Owner, thing.Key), out List<EntityTrack> times))
                         _held.Add((thing.Owner, thing.Key), times = new List<EntityTrack>());
-                    if (times.Count < MostTimes)
-                        times.Add(thing);
+                    times.Add(thing);
                 }
+                LimitHeld();
             }
-            return _held.TryGetValue((player, key), out List<EntityTrack> found) ? found : null;
+            return _held.TryGetValue((player, key), out List<EntityTrack> found) && found.Count > 0 ? found : null;
+        }
+
+        /// <summary>An item that was taken in hand too often is held as it always looks, and the others as they were.</summary>
+        private void LimitHeld()
+        {
+            int all = 0;
+            foreach (List<EntityTrack> times in _held.Values)
+                if (all + times.Count <= MostTimes)
+                    all += times.Count;
+                else
+                {
+                    times.Clear();
+                    Notices.SayTooMany();
+                }
         }
 
         /// <summary>The team whose colours a player has. A file can hold any number.</summary>
