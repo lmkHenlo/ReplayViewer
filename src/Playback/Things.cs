@@ -19,14 +19,14 @@ namespace ReplayViewer
         private const int MostThings = 2000, MostAtOnce = 400;
         /// <summary>The same for effects that aren't bursts.</summary>
         private const int MostEffects = 2000, MostEffectsAtOnce = 200;
+        /// <summary>How often things come in all. What that takes in memory isn't counted when a file is read.</summary>
+        private const int MostStays = 20_000;
         /// <summary>How many models are made ahead: of things, of effects and of bursts. More are made when they are needed.</summary>
         private const int MostReady = 300;
         /// <summary>How long the game's effects are waited for, in seconds. It loads them when it starts.</summary>
         private const float LongestWait = 5;
         /// <summary>How long a frame builds, in milliseconds, so that the loading screen keeps moving.</summary>
         private const double BuildTime = 8;
-
-        private const string TooMany = "Not everything in this hole can be shown.";
 
         private sealed class Thing
         {
@@ -196,7 +196,7 @@ namespace ReplayViewer
             foreach (string feature in missing)
                 Notices.ShowMissing(feature);
             if (tooMany)
-                Notices.SayOnce(TooMany, TooMany);
+                Notices.SayTooMany();
             return wanted;
         }
 
@@ -272,6 +272,8 @@ namespace ReplayViewer
             {
                 RigTracks parts = _models.Sort(track);
                 _counts.LostParts(track.Key, parts.NotFound);
+                if (parts.HasTooMany)
+                    Notices.SayTooMany();
                 _things.Add(new Thing { Track = track, Parts = parts, Place = PlaceOf(track), IsEffect = IsEffect(track.Kind) });
                 return;
             }
@@ -290,28 +292,43 @@ namespace ReplayViewer
             Notices.SayOnce("model:" + name, $"This version of the game has no {name}, so it isn't shown.");
         }
 
-        /// <summary>Works out when each thing is there. All of them come and go; players and balls don't.</summary>
+        /// <summary>
+        /// Works out when each thing is there. All of them come and go; players and balls don't. One that does so too often is
+        /// left out.
+        /// </summary>
         private void Arrange()
         {
             var stays = new List<(int From, int To, Thing Whose)>();
-            foreach (Thing thing in _things)
-            {
-                HereTrack here = thing.Track.Presence;
-                int from = -1;
-                for (int i = 0; i <= here.Count; i++)
-                {
-                    bool now = i < here.Count && here.Values[i];
-                    if (now == from >= 0)
-                        continue;
-                    if (!now)
-                        stays.Add((from, i < here.Count ? here.Times[i] : int.MaxValue, thing));
-                    from = now ? here.Times[i] : -1;
-                }
-            }
+            if (_things.RemoveAll(thing => !TryArrange(thing, stays)) > 0)
+                Notices.SayTooMany();
             // Those that came at the same moment stay in the order they are in the file.
             stays = stays.OrderBy(stay => stay.From).ToList();
             _whose.AddRange(stays.ConvertAll(stay => stay.Whose));
             _stays = new Stays(stays.ConvertAll(stay => stay.From).ToArray(), stays.ConvertAll(stay => stay.To).ToArray());
+        }
+
+        /// <summary>Adds each time that a thing is there. False, and none of them, when there would be too many.</summary>
+        private static bool TryArrange(Thing thing, List<(int From, int To, Thing Whose)> stays)
+        {
+            HereTrack here = thing.Track.Presence;
+            int before = stays.Count, from = -1;
+            for (int i = 0; i <= here.Count; i++)
+            {
+                bool now = i < here.Count && here.Values[i];
+                if (now == from >= 0)
+                    continue;
+                if (!now)
+                {
+                    if (stays.Count == MostStays)
+                    {
+                        stays.RemoveRange(before, stays.Count - before);
+                        return false;
+                    }
+                    stays.Add((from, i < here.Count ? here.Times[i] : int.MaxValue, thing));
+                }
+                from = now ? here.Times[i] : -1;
+            }
+            return true;
         }
 
         /// <summary>For stepped work: gets the effects ready that only play once, and models for them.</summary>
@@ -375,7 +392,7 @@ namespace ReplayViewer
             {
                 if (!thing.IsEffect && _inUse == MostAtOnce)
                 {
-                    Notices.SayOnce(TooMany, TooMany);
+                    Notices.SayTooMany();
                     return;
                 }
                 thing.Model = _models.Take(thing.Track.Kind, thing.Track.Key);

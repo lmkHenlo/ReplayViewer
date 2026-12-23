@@ -10,6 +10,7 @@ namespace ReplayViewer
         internal static NoticeBoard Board;
         /// <summary>How much of the screen's bottom something else takes, in pixels. The lines go above it.</summary>
         internal static float Below;
+        private const string TooMany = "Not everything in this hole can be shown.";
         private static NoticeLog _said = new NoticeLog();
 
         /// <summary>Shows a line and logs it.</summary>
@@ -31,6 +32,9 @@ namespace ReplayViewer
 
         /// <summary>Says that a feature is missing from a hole. The log has said why, at the start or when it failed.</summary>
         internal static void ShowMissing(string feature) => Show($"Not working in this hole: {feature}.");
+
+        /// <summary>Says that there is more in a hole than is ever shown. Only a file that was made up has that much.</summary>
+        internal static void SayTooMany() => SayOnce(TooMany, TooMany);
 
         /// <summary>Shows a line that is in the log already.</summary>
         internal static void Show(string line)

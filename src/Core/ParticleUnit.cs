@@ -151,11 +151,12 @@ namespace ReplayViewer
                 }
                 runs = (ParticleRun[])RunsOf(feeder, out cut, out life, depth + 1).Clone();
                 life += facts.Length;
+                var off = new OffTimes(_nodes[i].Shown);
                 for (int k = 0; k < runs.Length; k++)
                 {
                     if (cut[k])
                         continue;
-                    int over = ParticleRun.After(runs[k].End, facts.Length), end = Math.Min(over, ParticleRun.OffAfter(_nodes[i].Shown, runs[k].Start));
+                    int over = ParticleRun.After(runs[k].End, facts.Length), end = Math.Min(over, off.After(runs[k].Start));
                     if (k + 1 < runs.Length)
                         end = Math.Min(end, runs[k + 1].Start);
                     cut[k] = end < over;

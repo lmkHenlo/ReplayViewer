@@ -27,6 +27,8 @@ namespace ReplayViewer
     internal readonly struct ParticleRun
     {
         internal const int Never = int.MaxValue;
+        /// <summary>The most that are told apart of one system: ten a second for half an hour. A file can claim millions.</summary>
+        internal const int Most = 20_000;
         /// <summary>
         /// A start or stop is seen when its thing has its next turn, 30 times a second, so two things that happened together
         /// can be this far apart.
@@ -46,7 +48,7 @@ namespace ReplayViewer
             End = end;
         }
 
-        /// <summary>All the times that a system played, in order. None overlap.</summary>
+        /// <summary>All the times that a system played, in order, up to <see cref="Most"/>. None overlap.</summary>
         /// <param name="steps">Null when it never did.</param>
         /// <param name="shown">Whether it and each of what it is in was on. Null for one that always was.</param>
         /// <param name="above">
@@ -59,7 +61,8 @@ namespace ReplayViewer
             if (steps == null)
                 return Array.Empty<ParticleRun>();
             var runs = new List<ParticleRun>();
-            for (int i = 0, next; i < steps.Count; i = next)
+            var off = new OffTimes(shown);
+            for (int i = 0, next; i < steps.Count && runs.Count < Most; i = next)
             {
                 ParticleState first = ParticleState.Of(steps.Values[i].Value);
                 next = i + 1;
@@ -77,7 +80,7 @@ namespace ReplayViewer
                     stop = steps.Times[step];
                     cleared = state.Cleared;
                 }
-                end = OffAfter(shown, start);
+                end = off.After(start);
                 if (end <= start)
                     continue;
                 start = StartOf(start, facts.Delay, above);
@@ -146,29 +149,42 @@ namespace ReplayViewer
             int last = above == null ? -1 : LastBy(above, start);
             return last >= 0 && start <= After(above[last].Start, delay) + (long)Late ? above[last].Start : start;
         }
+    }
 
-        /// <summary>When any of several things is first off from a time on, or <see cref="Never"/>.</summary>
-        /// <param name="shown">Null for ones that always are on.</param>
-        internal static int OffAfter(IReadOnlyList<StepTrack> shown, int time)
+    /// <summary>
+    /// When any of several things is first off from a time on. It is asked for times in order, so each step is looked at once,
+    /// however many of them there are and however often it is asked.
+    /// </summary>
+    internal readonly struct OffTimes
+    {
+        private readonly IReadOnlyList<StepTrack> _shown;
+        /// <summary>For each, the first step that can still matter.</summary>
+        private readonly int[] _at;
+
+        /// <param name="shown">Whether each is on. Null, as one of them or for all, for what always is.</param>
+        internal OffTimes(IReadOnlyList<StepTrack> shown)
         {
-            int first = Never;
-            for (int i = 0; i < shown?.Count; i++)
-                first = Math.Min(first, OffAfter(shown[i], time));
-            return first;
+            _shown = shown;
+            _at = shown == null || shown.Count == 0 ? Array.Empty<int>() : new int[shown.Count];
         }
 
-        /// <summary>The same for one.</summary>
-        private static int OffAfter(StepTrack shown, int time)
+        /// <summary><see cref="ParticleRun.Never"/> when all stay on.</summary>
+        internal int After(int time)
         {
-            if (shown == null)
-                return Never;
-            int i = shown.Find(time);
-            if (i >= 0 && shown.Values[i].Value == 0)
-                return time;
-            for (i++; i < shown.Count; i++)
-                if (shown.Values[i].Value == 0)
-                    return shown.Times[i];
-            return Never;
+            int first = ParticleRun.Never;
+            for (int i = 0; i < _at.Length; i++)
+            {
+                StepTrack track = _shown[i];
+                if (track == null)
+                    continue;
+                ref int at = ref _at[i];
+                // Past all that say it is on, and those with which it was off for a while that is over.
+                while (at < track.Count && (track.Values[at].Value != 0 || at + 1 < track.Count && track.Times[at + 1] <= time))
+                    at++;
+                if (at < track.Count)
+                    first = Math.Min(first, Math.Max(track.Times[at], time));
+            }
+            return first;
         }
     }
 }

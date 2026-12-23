@@ -36,6 +36,8 @@ namespace ReplayViewer
         internal readonly ParticleUnit[] Particles;
         /// <summary>How many parts were recorded that the model doesn't have.</summary>
         internal readonly int NotFound;
+        /// <summary>One of its systems started more often than can be shown.</summary>
+        internal readonly bool HasTooMany;
 
         /// <summary>For a model that always looks the same but for its particles.</summary>
         internal RigTracks(Part[] parts, ParticleUnit[] particles)
@@ -136,7 +138,9 @@ namespace ReplayViewer
                 if (track.Kind == StepKind.Particles)
                     lost.Remove(track.Node);
             NotFound = lost.Count;
-            Particles = systems == null || systems.Length == 0 ? NoParticles : ParticleUnit.Of(Played(thing, systems, shape, parts, particles));
+            ParticleNode[] played = systems == null || systems.Length == 0 ? null : Played(thing, systems, shape, parts, particles);
+            Particles = played == null ? NoParticles : ParticleUnit.Of(played);
+            HasTooMany = played != null && Array.Exists(played, system => system.Runs.Length == ParticleRun.Most);
             var kept = new List<Part>();
             for (int i = 0; i < parts.Length; i++)
                 if (used[i])
@@ -161,7 +165,7 @@ namespace ReplayViewer
                         system.IsOff |= IsNever(parts[at].Shown, came);
                     }
                 // What the game hides by where the camera is, isn't recorded.
-                system.Facts.Draws &= shape[system.At].HidesByCamera ? shape[system.At].Renderer.enabled : !IsNever(parts[system.At].Drawn, came);
+                system.Facts.Draws &= shape[system.At].IsUpToCamera ? shape[system.At].Renderer.enabled : !IsNever(parts[system.At].Drawn, came);
                 system.Shown = shown.ToArray();
                 system.Runs = ParticleRun.Of(particles[system.At], system.Facts, shown, system.Above < 0 ? null : played[system.Above].Runs);
             }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using UnityEngine;
 
@@ -18,6 +19,7 @@ namespace ReplayViewer.Dev
             Runs();
             RunsOfOthers();
             RunsFromBadFiles();
+            ManyStarts();
             Units();
             WhoIsThere();
             BurstsAndOnce();
@@ -160,6 +162,52 @@ namespace ReplayViewer.Dev
                 many[i] = (i / 1000.0, i + 1, 'E');
             ParticleRun[] runs = Of(Particles(many), Plays(1, 1));
             Check(runs.Length == 4000 && ParticleRun.At(runs, Ticks.From(2)) == 2000, "thousands of starts are as many runs");
+        }
+
+        /// <summary>A small file can claim any number of starts, and that something was switched at each of them.</summary>
+        private static void ManyStarts()
+        {
+            StepTrack Steps(StepKind kind, int count, Func<int, int> time, Func<int, int> value)
+            {
+                var track = new StepTrack { Kind = kind };
+                var budget = new MemoryBudget();
+                for (int i = 0; i < count; i++)
+                    track.Add(time(i), new StepSample { Kind = kind, Value = value(i) }, budget);
+                return track;
+            }
+            StepTrack Starts(int count, Func<int, int> time) => Steps(StepKind.Particles, count, time, i => (i + 1) * 4 + 1);
+            ParticleFacts loop = Plays(1, 1, loops: true), brief = Plays(.001f, .001f), fed = Plays(.001f, .001f);
+            fed.FedBy = 0;
+
+            StepTrack starts = Starts(10_000, i => i * 40);
+            var on = new[] { Steps(StepKind.Shown, 400_000, i => i, _ => 1) };
+            Stopwatch watch = Stopwatch.StartNew();
+            ParticleRun[] runs = ParticleRun.Of(starts, loop, on, null);
+            double alone = watch.Elapsed.TotalMilliseconds;
+            Check(runs.Length == 10_000 && alone < 300, $"many starts and many steps are gone through side by side: {runs.Length} runs in {alone:0} ms");
+            ParticleNode below = Node(0, fed, null);
+            below.Shown = on;
+            runs = ParticleRun.Of(starts, brief, null, null);
+            watch.Restart();
+            ParticleUnit[] units = ParticleUnit.Of(new[] { Node(-1, brief, runs), below });
+            alone = watch.Elapsed.TotalMilliseconds;
+            Check(units.Length == 1 && alone < 300, $"also for what another's particles emit: {alone:0} ms");
+            Check(ParticleRun.Of(Starts(50_000, i => i), loop, null, null).Length == ParticleRun.Most, "and more than any match has aren't told apart");
+
+            // The same, worked out the slow way.
+            var random = new System.Random(6);
+            bool right = true;
+            for (int round = 0; round < 50; round++)
+            {
+                int[] Times() => Enumerable.Range(0, 60).Select(_ => random.Next(1000)).Distinct().OrderBy(t => t).ToArray();
+                int[] at = Times();
+                StepTrack[] shown = Enumerable.Range(0, 2).Select(_ => Times()).Select(times => Steps(StepKind.Shown, times.Length, i => times[i], _ => random.Next(2))).ToArray();
+                int Off(int time) => Enumerable.Range(time, 1100 - time).Where(t => shown.Any(track => track.Find(t) is var i && i >= 0 && track.Values[i].Value == 0)).DefaultIfEmpty(ParticleRun.Never).First();
+                int[] kept = at.Where(time => Off(time) > time).ToArray();
+                right &= ParticleRun.Of(Starts(at.Length, i => at[i]), loop, shown, null).Select(run => (run.Start, run.End)).SequenceEqual(
+                    kept.Select((time, i) => (time, Math.Min(Off(time), i + 1 < kept.Length ? kept[i + 1] : ParticleRun.Never))));
+            }
+            Check(right, "each ends when any of what it is in goes off");
         }
 
         /// <summary>Particle systems as they hang in a thing, each with what is above it and when it played.</summary>
