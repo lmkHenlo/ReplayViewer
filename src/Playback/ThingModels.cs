@@ -57,6 +57,8 @@ namespace ReplayViewer
         /// <summary>Null for one there is no model for.</summary>
         private readonly Dictionary<(EntityKind Kind, string Key), Template> _templates = new Dictionary<(EntityKind, string), Template>();
         private readonly List<RigPlayer> _made = new List<RigPlayer>();
+        /// <summary>It was said that scorch marks aren't as they were.</summary>
+        private bool _toldOfMarks;
 
         internal ThingModels(HoleInfo hole, Dictionary<string, GameObject> level, MaterialBook book, Gaps gaps, EffectPlayer effects, WatchReporter reporter)
         {
@@ -200,6 +202,11 @@ namespace ReplayViewer
             template.Systems = new RigSystems(key, template.Shape, ParticleReader.SystemsOf(template.Shape));
             if (GameAccess.Works(GameAccess.ShowScorches))
                 template.Marks = ScorchMarks.Of(template.Shape);
+            else if (!_toldOfMarks && Array.Exists(template.Shape.Parts, part => !(part.Decal is null)))
+            {
+                _toldOfMarks = true;
+                Notices.ShowMissing(GameAccess.ShowScorches);
+            }
             if (template.Shape.Others != null)
                 foreach (Transform other in template.Shape.Others)
                     other.gameObject.SetActive(false);
