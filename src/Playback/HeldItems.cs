@@ -92,13 +92,30 @@ namespace ReplayViewer
             Check(_left.Item, report);
         }
 
-        /// <summary>To be called when the body was switched off: the items' animators have lost all they were told.</summary>
+        /// <summary>To be called when the body is about to go off, and when it is let go of.</summary>
         internal void Forget()
         {
-            if (_right.Item != null)
-                _right.Item.Now = null;
-            if (_left.Item != null)
-                _left.Item.Now = null;
+            Forget(_right.Item);
+            Forget(_left.Item);
+        }
+
+        /// <summary>
+        /// An item goes off: its animators lose all they were told, and its particles are nobody's any more. All of it is told
+        /// anew when it is back.
+        /// </summary>
+        private void Forget(Item item)
+        {
+            if (item == null)
+                return;
+            item.Now = null;
+            try
+            {
+                item.Looks?.LeaveParticles();
+            }
+            catch (Exception e)
+            {
+                Fail(item, e);
+            }
         }
 
         private void Move(Item item, int time)
@@ -151,9 +168,13 @@ namespace ReplayViewer
         /// <summary>Its looks aren't followed any more. It stays in the hand as it is, and its player goes on.</summary>
         private void Fail(Item item, Exception e)
         {
+            RigPlayer looks = item.Looks;
             item.Looks = null;
             item.Now = null;
             _kit.Gaps.Failed(item.Key, e);
+            // They would play on without end. They may be what failed, and that was told of.
+            if (looks != null)
+                new GuardedStep("letting go of an item's particles", looks.LeaveParticles).Try();
         }
 
         private bool Put(Hand hand, int type)
@@ -163,8 +184,8 @@ namespace ReplayViewer
             hand.Shown = type;
             if (hand.Item != null)
             {
+                Forget(hand.Item);
                 hand.Item.Body.SetActive(false);
-                hand.Item.Now = null;
             }
             bool added = !hand.Items.TryGetValue(type, out hand.Item);
             if (added)
@@ -216,7 +237,11 @@ namespace ReplayViewer
             var systems = new RigSystems(item.Key, shape, ParticleReader.SystemsOf(shape));
             item.Times = times.ConvertAll(thing => new RigTracks(thing, shape.Parts, places, systems.Nodes)).ToArray();
             foreach (RigTracks one in item.Times)
+            {
                 _kit.Watched?.Things.LostParts(item.Key, one.NotFound);
+                if (one.HasTooMany)
+                    Notices.SayTooMany();
+            }
             // Its materials are its team's.
             item.Looks = new RigPlayer(shape, null, null, Vector3.one, _kit.Gaps, _kit.Effects, systems);
         }

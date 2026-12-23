@@ -143,6 +143,8 @@ namespace ReplayViewer
         {
             _out = true;
             _on = false;
+            if (_hands != null)
+                ForgetHands();
             try
             {
                 if (_clothes != null)
@@ -204,15 +206,13 @@ namespace ReplayViewer
         private void Switch(bool on)
         {
             _on = on;
-            _body.SetActive(on);
-            if (!on)
-            {
-                _kit.Fade?.Clear(_fade);
-                return;
-            }
-            _animation.Forget();
-            if (_hands != null)
+            if (!on && _hands != null)
                 ForgetHands();
+            _body.SetActive(on);
+            if (on)
+                _animation.Forget();
+            else
+                _kit.Fade?.Clear(_fade);
         }
 
         private void MakeClothes(PlayerRecord player) => _clothes = Clothes.For(_body, player, _kit);
