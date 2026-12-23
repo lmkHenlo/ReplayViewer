@@ -6,6 +6,9 @@ namespace ReplayViewer
     /// <summary>What the particle systems of all models with one key have in common.</summary>
     internal sealed class RigSystems
     {
+        /// <summary>What one system takes until that is known, in milliseconds, and how much of the newest goes into the average.</summary>
+        private const float Guess = .02f, Newer = .1f;
+
         internal readonly string Key;
         internal readonly ParticleNode[] Nodes;
         /// <summary>Which ones the game gives another pattern each time. The others look the same as when they were recorded.</summary>
@@ -15,15 +18,6 @@ namespace ReplayViewer
         /// <summary>What building one of them anew takes, in milliseconds. A guess until it was done.</summary>
         internal float Cost { get; private set; }
         private bool _isKnown;
-
-        private const float Guess = .02f, Newer = .1f;
-
-        /// <summary>One of them was built anew, and took so many milliseconds.</summary>
-        internal void Took(float cost)
-        {
-            Cost = _isKnown ? Cost + (cost - Cost) * Newer : cost;
-            _isKnown = true;
-        }
 
         /// <summary>Reads what a model has, and then takes from it that anything plays by itself or by chance.</summary>
         /// <param name="nodes">Its systems as they are to be played.</param>
@@ -44,6 +38,13 @@ namespace ReplayViewer
                 system.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
                 system.useAutoRandomSeed = false;
             }
+        }
+
+        /// <summary>One of them was built anew, and took so many milliseconds.</summary>
+        internal void Took(float cost)
+        {
+            Cost = _isKnown ? Cost + (cost - Cost) * Newer : cost;
+            _isKnown = true;
         }
     }
 
@@ -484,9 +485,10 @@ namespace ReplayViewer
                     _systems[i].Play(false);
                     continue;
                 }
-                // One that is over would start again.
+                // One that is over has nothing to go on with.
                 if (!facts.Loops && age >= facts.Length)
                     continue;
+                // One that has emitted all it does would start again.
                 bool fades = now.Stopped || !facts.Loops && age >= facts.Delay + facts.Duration;
                 if (fades)
                     Quieten(i);
