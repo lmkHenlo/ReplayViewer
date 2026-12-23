@@ -80,12 +80,12 @@ namespace ReplayViewer
                 ref Trail trail = ref _trails[i];
                 if (trail.Emits == null)
                     continue;
-                if (_player.Plays)
+                if (_player.RunsOn)
                     Draw(ref trail, trail.Emits.At(time) != 0);
                 else if (!stands)
                     End(ref trail);
                 if (trail.IsOn)
-                    KeepAge(trail, _player.Plays ? _player.Speed : 0);
+                    KeepAge(trail, _player.RunsOn ? _player.Speed : 0);
             }
         }
 

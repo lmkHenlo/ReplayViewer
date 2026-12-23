@@ -18,8 +18,8 @@ namespace ReplayViewer
         private const float Reluctance = 1.25f;
         /// <summary>How much of the newest frame goes into how long a frame takes on average.</summary>
         private const float Newer = .05f;
-        /// <summary>How far the engine's particles may be from the replay's clock, in seconds. Nobody sees that.</summary>
-        private const double MostApart = .1;
+        /// <summary>How many times as long as the clock's step a frame has to be to count as longer. The two may be rounded in different ways.</summary>
+        private const float Longer = 1.01f;
 
         internal readonly HoleTimeline Hole;
         private readonly Gaps _gaps;
@@ -34,8 +34,6 @@ namespace ReplayViewer
         private readonly FrameShare _share = new FrameShare(Rate);
         /// <summary>In seconds.</summary>
         private float _passed, _frame;
-        /// <summary>How much further than the clock the engine has gone since the two last were together, in seconds of the replay.</summary>
-        private double _ahead;
 
         internal EffectPlayer(HoleTimeline hole, Gaps gaps, EffectReport report)
         {
@@ -47,17 +45,14 @@ namespace ReplayViewer
         /// <summary>The time this frame shows, and that of the frame before.</summary>
         internal int Time { get; private set; } = int.MinValue;
         internal int Before { get; private set; } = int.MinValue;
-        /// <summary>The replay runs forward and has got here from the frame before by playing.</summary>
-        internal bool Plays { get; private set; }
-        /// <summary>The same, and the engine keeps up with it, so it can play the particles.</summary>
+        /// <summary>The replay runs forward and has got here from the frame before by playing, so the engine can play along.</summary>
         internal bool RunsOn { get; private set; }
-        /// <summary>What time the engine has taken the particles to that it played. That of the frame before, unless the two went apart.</summary>
-        internal int Reached { get; private set; }
-        /// <summary>The same as <see cref="Plays"/> in reverse: everything has its turn to be built anew, so many times a second.</summary>
+        /// <summary>The same in reverse: everything has its turn to be built anew, so many times a second.</summary>
         internal bool Turns { get; private set; }
+        /// <summary>How fast the engine has to play in this frame to get as far as the clock.</summary>
         internal float Speed { get; private set; } = 1;
 
-        /// <summary>To be called in every frame, before anything is moved.</summary>
+        /// <summary>To be called in every frame, before anything is moved and before the engine plays any particles.</summary>
         /// <param name="playing">The replay plays, and nobody holds its clock.</param>
         /// <param name="seconds">How far the clock has gone since the frame before, in seconds of real time.</param>
         internal void Begin(Transport clock, int time, bool playing, float seconds)
@@ -66,19 +61,16 @@ namespace ReplayViewer
             Time = time;
             // The clock's own time isn't in whole ticks.
             double step = seconds * (double)clock.Speed * Ticks.PerSecond + 2, moved = (double)Time - Before;
-            Plays = playing && !clock.Reverse && moved >= 0 && moved <= step;
-            // However long a frame takes, the clock goes on by a tenth of a second at most. The engine doesn't know of that.
-            double ahead = _ahead + UnityEngine.Time.deltaTime * (double)clock.Speed - moved / Ticks.PerSecond;
-            RunsOn = Plays && Math.Abs(ahead) <= MostApart;
-            Reached = Plays && !RunsOn ? Before + Ticks.From(_ahead) : Before;
-            _ahead = RunsOn ? ahead : 0;
+            RunsOn = playing && !clock.Reverse && moved >= 0 && moved <= step;
             Turns = playing && clock.Reverse && moved <= 0 && -moved <= step;
             _passed = seconds;
             _frame = _frame <= 0 ? seconds : _frame + (seconds - _frame) * Newer;
             _asked.Clear();
-            if (clock.Speed == Speed)
+            // However long a frame takes, the clock goes on by a tenth of a second at most. The engine doesn't know of that.
+            float took = UnityEngine.Time.deltaTime, speed = took > seconds * Longer ? clock.Speed * (seconds / took) : clock.Speed;
+            if (speed == Speed)
                 return;
-            Speed = clock.Speed;
+            Speed = speed;
             for (int i = _all.Count - 1; i >= 0; i--)
                 try
                 {
