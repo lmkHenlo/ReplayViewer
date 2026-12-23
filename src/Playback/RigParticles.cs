@@ -3,51 +3,6 @@ using UnityEngine;
 
 namespace ReplayViewer
 {
-    /// <summary>What the particle systems of all models with one key have in common.</summary>
-    internal sealed class RigSystems
-    {
-        /// <summary>What one system takes until that is known, in milliseconds, and how much of the newest goes into the average.</summary>
-        private const float Guess = .02f, Newer = .1f;
-
-        internal readonly string Key;
-        internal readonly ParticleNode[] Nodes;
-        /// <summary>Which ones the game gives another pattern each time. The others look the same as when they were recorded.</summary>
-        internal readonly bool[] AreRandom;
-        /// <summary>Which ones emit at all by themselves.</summary>
-        internal readonly bool[] Emit;
-        /// <summary>What building one of them anew takes, in milliseconds. A guess until it was done.</summary>
-        internal float Cost { get; private set; }
-        private bool _isKnown;
-
-        /// <summary>Reads what a model has, and then takes from it that anything plays by itself or by chance.</summary>
-        /// <param name="nodes">Its systems as they are to be played.</param>
-        internal RigSystems(string key, RigShape shape, ParticleNode[] nodes)
-        {
-            Key = key;
-            Nodes = nodes;
-            Cost = Guess * nodes.Length;
-            AreRandom = new bool[nodes.Length];
-            Emit = new bool[nodes.Length];
-            for (int i = 0; i < nodes.Length; i++)
-            {
-                ParticleSystem system = shape.Parts[nodes[i].At].Particles;
-                AreRandom[i] = system.useAutoRandomSeed;
-                Emit[i] = system.emission.enabled;
-                ParticleSystem.MainModule main = system.main;
-                main.playOnAwake = false;
-                system.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
-                system.useAutoRandomSeed = false;
-            }
-        }
-
-        /// <summary>One of them was built anew, and took so many milliseconds.</summary>
-        internal void Took(float cost)
-        {
-            Cost = _isKnown ? Cost + (cost - Cost) * Newer : cost;
-            _isKnown = true;
-        }
-    }
-
     /// <summary>
     /// Makes the particles of one model look as they did at any moment. While the replay runs forward, the engine plays them
     /// as it did in the match, and nothing is asked of it but to start and stop. For everything else they are built anew: they
@@ -155,10 +110,11 @@ namespace ReplayViewer
         /// <summary>Nothing of it shows any more.</summary>
         internal void Leave()
         {
-            for (int u = 0; u < _units.Length; u++)
-                Clear(u);
+            // First: when the rest fails, as its systems are gone, nothing asks for them any more.
             if (_units.Length > 0)
                 _player.Leave(this);
+            for (int u = 0; u < _units.Length; u++)
+                Clear(u);
             _units = Array.Empty<ParticleUnit>();
             _byEngine = false;
             _done = int.MinValue;
@@ -458,7 +414,7 @@ namespace ReplayViewer
             _now[u].Stopped = true;
         }
 
-        /// <summary>The engine doesn't move it any more. It is from the frame before now.</summary>
+        /// <summary>The engine doesn't move it any more. It is from where that had got to by now.</summary>
         private void Hold(int u)
         {
             ParticleUnit unit = _units[u];
@@ -467,7 +423,7 @@ namespace ReplayViewer
                 _systems[unit.Fed[i]].Pause(false);
             ref Playing now = ref _now[u];
             now.ByEngine = now.Loose = false;
-            now.At = _player.Before - _zero;
+            now.At = _player.Reached - _zero;
         }
 
         /// <summary>The engine plays it on from where it is.</summary>
