@@ -17,6 +17,8 @@ namespace ReplayViewer
         internal struct Mark
         {
             internal Texture[] Shapes;
+            /// <summary>The one it has when the one that is chosen is empty.</summary>
+            internal Texture Own;
             internal float Offset;
         }
 
@@ -40,7 +42,7 @@ namespace ReplayViewer
         private static Mark Read(Component script)
         {
             var mark = (TerrainExplosionDecal)script;
-            return new Mark { Shapes = GameAccess.ScorchFields.Shapes(mark), Offset = GameAccess.ScorchFields.Offset(mark) };
+            return new Mark { Shapes = GameAccess.ScorchFields.Shapes(mark), Own = GameAccess.ScorchFields.Own(mark), Offset = GameAccess.ScorchFields.Offset(mark) };
         }
 
         /// <summary>Gives a decal's own material what one that has just begun has.</summary>
@@ -50,6 +52,8 @@ namespace ReplayViewer
             if (!_marks.TryGetValue(part, out Mark mark))
                 return;
             Texture shape = mark.Shapes == null || mark.Shapes.Length == 0 ? null : mark.Shapes[seed % mark.Shapes.Length];
+            if (shape == null)
+                shape = mark.Own;
             material.SetTexture(Shape, shape == null ? Texture2D.whiteTexture : shape);
             material.SetFloat(Offset, mark.Offset);
         }
