@@ -131,7 +131,7 @@ namespace ReplayViewer
                 parts[at].Layers[track.Layer] = track;
             }
 
-            // Effects that hung on a thing were once recorded as parts of it. They have ended long since on any other.
+            // Older recordings have the effects that hung on a thing as parts of it. No model has those, so they aren't missed.
             foreach (StepTrack track in thing.Steps)
                 if (track.Kind == StepKind.Particles)
                     lost.Remove(track.Node);
