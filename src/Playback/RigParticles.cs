@@ -304,7 +304,7 @@ namespace ReplayViewer
             return count;
         }
 
-        /// <summary>The replay runs at another speed.</summary>
+        /// <summary>The engine has to play at another speed.</summary>
         internal void ChangeSpeed()
         {
             for (int u = 0; u < _units.Length; u++)
@@ -414,7 +414,7 @@ namespace ReplayViewer
             _now[u].Stopped = true;
         }
 
-        /// <summary>The engine doesn't move it any more. It is from where that had got to by now.</summary>
+        /// <summary>The engine doesn't move it any more. It is from the frame before now.</summary>
         private void Hold(int u)
         {
             ParticleUnit unit = _units[u];
@@ -423,7 +423,7 @@ namespace ReplayViewer
                 _systems[unit.Fed[i]].Pause(false);
             ref Playing now = ref _now[u];
             now.ByEngine = now.Loose = false;
-            now.At = _player.Reached - _zero;
+            now.At = _player.Before - _zero;
         }
 
         /// <summary>The engine plays it on from where it is.</summary>
