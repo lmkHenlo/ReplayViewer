@@ -8,14 +8,14 @@ namespace ReplayViewer.Dev
 {
     /// <summary>
     /// The things of a hole where a lot goes on, the same every time for one seed: carts that never stop, item boxes that
-    /// idle and are now and then taken, traffic, and thrown items that tumble, turn grey and shrink. They are saved by the
-    /// recorder's own rules from frames of uneven length.
+    /// idle and are now and then taken, traffic, thrown items that tumble, turn grey and shrink, and the prints and puffs of
+    /// players who never stop running. They are saved by the recorder's own rules from frames of uneven length.
     /// </summary>
     internal sealed class SampleThings
     {
-        internal const int Carts = 10, Boxes = 40, Vehicles = 20, ThrownAMinute = 30;
+        internal const int Carts = 10, Boxes = 40, Vehicles = 20, ThrownAMinute = 30, Runners = 16;
         private const int FirstId = 20001, Fill = 3, Grey = 13, Idle = 4711, Empty = 815;
-        private const double ThrownLife = 5, Refill = 10;
+        private const double ThrownLife = 5, Refill = 10, BetweenSteps = .29, RunSpeed = 6;
         private static readonly uint[] Wheels = { 31, 32, 33, 34 };
         private const uint SteeringWheel = 35, FlagPole = 36, Box = 41, Filling = 42, FillMesh = 43, FillLines = 44, Smoke = 51;
 
@@ -32,7 +32,15 @@ namespace ReplayViewer.Dev
             internal ValueGate Shade;
         }
 
+        private sealed class Runner
+        {
+            internal Vector3 P;
+            internal double Yaw, Next;
+            internal int Steps;
+        }
+
         private readonly Random _random;
+        private readonly List<Runner> _runners = new List<Runner>();
         private readonly List<Thing> _things = new List<Thing>();
         private TickClock _clock = new TickClock(30);
         private SegmentData _to;
@@ -62,6 +70,8 @@ namespace ReplayViewer.Dev
                 foreach (uint mesh in new[] { Box, FillMesh, FillLines })
                     Step(box, StepKind.Material, mesh, 0, "item_box_" + mesh);
             }
+            for (int i = 0; i < Runners; i++)
+                _runners.Add(new Runner { P = Somewhere(), Yaw = _random.NextDouble() * 6, Next = _random.NextDouble() });
             _clock.Step(0);
             foreach (Thing thing in _things)
                 Save(thing, true);
@@ -85,6 +95,9 @@ namespace ReplayViewer.Dev
                     Move(thing, dt);
                     Save(thing, tick);
                 }
+                foreach (Runner runner in _runners)
+                    if (_now >= runner.Next)
+                        Tread(runner);
                 foreach (Thing gone in _things.Where(t => t.Kind == EntityKind.Thrown && t.Age > ThrownLife))
                     _to.Entities.Add(new EntitySample { Id = gone.Id, Time = Now, Kind = gone.Kind, Key = "" });
                 _things.RemoveAll(t => t.Kind == EntityKind.Thrown && t.Age > ThrownLife);
@@ -119,6 +132,19 @@ namespace ReplayViewer.Dev
             thing.Spin = Rotation.Normalized(new Quaternion(spin.x * .03f, spin.y * .03f, spin.z * .03f, 1));
             Step(thing, StepKind.Material, 0, 0, "Rocket_Launcher");
             Step(thing, StepKind.Particles, Smoke, 5);
+        }
+
+        /// <summary>One step of someone who runs: a print to the left or to the right of their way, and a puff.</summary>
+        private void Tread(Runner runner)
+        {
+            runner.Next += BetweenSteps;
+            runner.Yaw += (_random.NextDouble() - .5) * .4;
+            Quaternion way = About(Vector3.up, runner.Yaw);
+            runner.P += way * new Vector3(0, 0, (float)(RunSpeed * BetweenSteps));
+            runner.P.y = Ground(runner.P);
+            float side = runner.Steps++ % 2 == 0 ? 1 : -1;
+            _to.Bursts.Add(new BurstSample { Time = Now, Key = "CharacterFootprint", P = runner.P + way * new Vector3(side * .15f, 0, 0), R = way, S = new Vector3(side, 1, 1) });
+            _to.Bursts.Add(new BurstSample { Time = Now, Key = "DirectionalPoofMesh", P = runner.P, R = way, S = Vector3.one });
         }
 
         private void Move(Thing thing, double dt)

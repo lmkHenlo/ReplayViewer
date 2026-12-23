@@ -423,6 +423,7 @@ namespace ReplayViewer.Dev
             HoleTimeline hole = Load(path);
             long bytes = new FileInfo(path).Length;
             Check(hole.LostBlocks == 0 && hole.Entities.Count(e => e.Kind == EntityKind.Thrown) >= 280 && hole.Entities.Count(e => e.Kind == EntityKind.Level) == SampleThings.Boxes, "a busy hole of 10 minutes, with things only");
+            Check(hole.Bursts.Count > 65_000, $"with {hole.Bursts.Count:N0} footsteps of {SampleThings.Runners} players who never stop");
             Check(bytes < 12_000_000, $"its things take {bytes / 1e6:F1} MB in the file");
             Check(hole.Bytes < 120_000_000, $"and {hole.Bytes / 1e6:F0} MB in memory");
             double worst = 0;
