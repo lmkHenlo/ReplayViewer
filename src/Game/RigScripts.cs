@@ -11,7 +11,7 @@ namespace ReplayViewer
         Nothing = 0,
         /// <summary>It is recorded on its own, or as an effect, wherever it hangs: riders in a cart, ice, a storm's clouds.</summary>
         SomethingElse = 1,
-        /// <summary>It is an effect from the game's pool, if it is called a copy.</summary>
+        /// <summary>It is an effect from the game's pool, if its name says so.</summary>
         Pooled = 2,
         /// <summary>It turns its transform by itself, in a replay too.</summary>
         Turns = 4,
@@ -25,6 +25,8 @@ namespace ReplayViewer
         Shakes = 64,
         /// <summary>It sizes the transform in its field by how far away your camera is.</summary>
         Scales = 128,
+        /// <summary>It joins the particles in its field to a ribbon that hangs on them while they play.</summary>
+        Ribbons = 256,
     }
 
     /// <summary>What is known of one of the game's scripts.</summary>
@@ -59,6 +61,7 @@ namespace ReplayViewer
             ("BPredictedRigidbody", "visualsContainers", Meaning.Corrects),
             ("Shake", "shakeTarget", Meaning.Shakes),
             ("VfxDistanceScaler", "scaleTarget", Meaning.Scales),
+            ("TrailVfx", "ribbonParticles", Meaning.Ribbons),
         };
 
         private static readonly Dictionary<Type, RigScript> _byType = new Dictionary<Type, RigScript>();

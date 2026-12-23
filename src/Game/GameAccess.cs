@@ -45,14 +45,15 @@ namespace ReplayViewer
             Scores = "recording scores", Outfits = "recording outfits", Balls = "recording balls", View = "recording your camera",
             ScreenEffects = "recording screen effects", Objects = "recording carts and other objects", Hazards = "recording pendulums and lava spitters",
             ThrownItems = "recording thrown items", HitTees = "recording tees that fly off", Ice = "recording ice around frozen things", HeldItems = "recording items in hand",
-            Extras = "recording effects on players", Looks = "recording every change in how objects look", MenuReport = "the check report of the main menu",
+            Extras = "recording effects on players", Effects = "recording effects", Storms = "recording storm clouds", Looks = "recording every change in how objects look", MenuReport = "the check report of the main menu",
             ExitCause = "telling a lost connection from leaving",
             Playback = "playing replays", Colours = "showing the course's colours", Scenery = "showing mist and other scenery effects",
             Shuffled = "showing shuffled objects", Wind = "showing the wind", Invites = "joining from an invite while a replay is open",
             Connection = "keeping a replay open when the connection drops",
             ShowPlayers = "showing players", ShowOutfits = "showing outfits", ShowItems = "showing items in hand", ShowBalls = "showing balls",
             NearFade = "fading players near the camera", ShowObjects = "showing carts and other objects", ShowHazards = "showing pendulums and lava spitters",
-            ShowThrown = "showing thrown items", ShowTees = "showing tees that fly off", ShowIce = "showing ice around frozen things", ShowWalls = "showing walls";
+            ShowThrown = "showing thrown items", ShowTees = "showing tees that fly off", ShowIce = "showing ice around frozen things", ShowWalls = "showing walls",
+            ShowEffects = "showing effects", ShowStorms = "showing storm clouds", ShowScorches = "showing scorch marks", ShowExtras = "showing effects on players";
 
         /// <summary>The one script here that is a library's and not the game's own.</summary>
         internal const string Trail = "Ara.AraTrail";
@@ -158,6 +159,23 @@ namespace ReplayViewer
 
             new Need("BPredictedRigidbody", "visualsContainers", Kind.Field, Extras),
 
+            new Need("VfxPersistentData", "TryGetPooledVfxInternal", Kind.Method, Effects),
+            new Need("PoolableParticleSystem", "ReturnToPool", Kind.Method, Effects),
+            new Need("VfxType", null, Kind.Type, Effects),
+            new Need("BPredictedRigidbody", "GetFirstVisualsContainer", Kind.Method, Effects),
+            new Need("BPredictedRigidbody", "IsApplyingVisualSmoothing", Kind.Property, Effects),
+            new Need("BPredictedRigidbody", "visualsContainers", Kind.Field, Effects),
+
+            new Need("VfxPersistentData", "GetUnusedThunderstormCloudInternal", Kind.Method, Storms),
+            new Need("VfxPersistentData", "GetUnusedThunderstormSpiritInternal", Kind.Method, Storms),
+            new Need("VfxPersistentData", "ReturnThunderstormCloudInternal", Kind.Method, Storms),
+            new Need("VfxPersistentData", "ReturnThunderstormSpiritInternal", Kind.Method, Storms),
+            new Need("ThunderstormCloudVfx", null, Kind.Type, Storms),
+            new Need("ThunderstormSpiritVfx", null, Kind.Type, Storms),
+            new Need("BPredictedRigidbody", "GetFirstVisualsContainer", Kind.Method, Storms),
+            new Need("BPredictedRigidbody", "IsApplyingVisualSmoothing", Kind.Property, Storms),
+            new Need("BPredictedRigidbody", "visualsContainers", Kind.Field, Storms),
+
             // The scripts of RigScripts and RigTables. One that is gone costs only what they say of it.
             new Need("FreezeBombIceBlock", null, Kind.Type, Looks),
             new Need("ThunderstormSpiritVfx", null, Kind.Type, Looks),
@@ -169,6 +187,7 @@ namespace ReplayViewer
             new Need(Trail, "emit", Kind.Field, Looks),
             new Need("Shake", "shakeTarget", Kind.Field, Looks),
             new Need("VfxDistanceScaler", "scaleTarget", Kind.Field, Looks),
+            new Need("TrailVfx", "ribbonParticles", Kind.Field, Looks),
             new Need("MineVfx", null, Kind.Type, Looks),
             new Need("ItemSpawnerFillingVisuals", null, Kind.Type, Looks),
             new Need("TrafficVehicle", null, Kind.Type, Looks),

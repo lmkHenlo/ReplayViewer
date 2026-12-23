@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Diagnostics;
 
 namespace ReplayViewer
 {
@@ -12,6 +13,9 @@ namespace ReplayViewer
         private readonly FrameShare _share = new FrameShare(Recorder.PlayerRate);
         private readonly List<SeenThing> _all = new List<SeenThing>(), _new = new List<SeenThing>();
         private int _last;
+
+        /// <summary>What this frame's work on effects has cost, by the <see cref="Stopwatch"/>.</summary>
+        internal long EffectsCost;
 
         internal RigShare(Recorder to) => _to = to;
 
@@ -70,7 +74,11 @@ namespace ReplayViewer
             if (thing.SampledAt == _to.Now)
                 return;
             thing.SampledAt = _to.Now;
+            bool isEffect = thing.Group is EffectCapture || thing.Group is StormCapture;
+            long from = isEffect ? Stopwatch.GetTimestamp() : 0;
             thing.Group.TakeTurn(thing, practising);
+            if (isEffect)
+                EffectsCost += Stopwatch.GetTimestamp() - from;
         }
     }
 }

@@ -12,11 +12,20 @@ namespace ReplayViewer
         protected override void Meet()
         {
             for (int i = All.Count - 1; i >= 0; i--)
-                if (All[i].Source == null || !_taken.Has(All[i].Number))
+                if (All[i].Source == null || !_taken.Has((Component)All[i].Source, All[i].Number))
                     Leave(i);
             foreach (TakenThings.Taken one in _taken.All)
                 if (one.Thing != null && !IsKnown(one.Number))
                     TryEnter(one.Thing, one.Number);
+        }
+
+        /// <summary>Which of its pool's kinds one is that is still taken.</summary>
+        protected int KindOf(uint number)
+        {
+            foreach (TakenThings.Taken one in _taken.All)
+                if (one.Number == number)
+                    return one.Kind;
+            return 0;
         }
 
         private bool IsKnown(uint number)

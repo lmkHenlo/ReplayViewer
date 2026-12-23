@@ -108,6 +108,7 @@ namespace ReplayViewer.Dev
             Shares(reader, index, to);
             SharesByKind(reader, index, hole, to);
             Things(hole, to);
+            Bursts(hole, index, to);
 
             to.WriteLine($"\n  {"Id",5}  {"Player",-20} {"First place",-24} {"Last place",-24} {"Poses",7} {"Strokes",7} {"Score",5} {"Result",6}");
             foreach (PlayerRecord player in info.Players)
@@ -145,7 +146,7 @@ namespace ReplayViewer.Dev
             foreach (ChunkRef chunk in index.Chunks)
             {
                 stored += chunk.Stored;
-                if (chunk.Type == ChunkType.HoleEnd)
+                if (chunk.Type != ChunkType.HoleStart && chunk.Type != ChunkType.Segment)
                     continue;
                 try
                 {
@@ -199,7 +200,7 @@ namespace ReplayViewer.Dev
             var data = new SegmentData();
             foreach (ChunkRef chunk in index.Chunks)
             {
-                if (chunk.Type == ChunkType.HoleEnd)
+                if (chunk.Type != ChunkType.HoleStart && chunk.Type != ChunkType.Segment)
                     continue;
                 try
                 {
@@ -253,6 +254,16 @@ namespace ReplayViewer.Dev
                 var keys = kind.GroupBy(e => kind.Key == EntityKind.Level ? ThingKey.NameOf(e.Key) : e.Key).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal);
                 to.WriteLine($"\n  {kind.Key}: " + string.Join(", ", keys.Select(g => $"{g.Count()} {g.Key}")));
             }
+        }
+
+        private static void Bursts(HoleTimeline hole, HoleIndex index, TextWriter to)
+        {
+            BurstTrack bursts = hole.Bursts;
+            if (bursts.Count == 0)
+                return;
+            var keys = bursts.All.Take(bursts.Count).GroupBy(b => bursts.Keys[b.Key]).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal);
+            long stored = index.Chunks.Where(c => c.Type == ChunkType.Bursts).Sum(c => (long)c.Stored);
+            to.WriteLine(Text($"\n  {bursts.Count:N0} bursts in {stored / 1000.0:N0} KB: ") + string.Join(", ", keys.Select(g => $"{g.Count()} {g.Key}")));
         }
 
         /// <summary>A segment with only one of its lists, or only its opening.</summary>
