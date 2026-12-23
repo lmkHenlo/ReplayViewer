@@ -164,7 +164,7 @@ namespace ReplayViewer
                     break;
                 }
                 at += ReplayLimits.ChunkHeaderSize + chunk.Stored;
-                if (chunk.Type != ChunkType.HoleStart && chunk.Type != ChunkType.Segment && chunk.Type != ChunkType.HoleEnd)
+                if (chunk.Type < ChunkType.HoleStart || chunk.Type > ChunkType.Bursts)
                     continue;
                 if (!byNumber.TryGetValue(chunk.Hole, out HoleIndex hole))
                 {

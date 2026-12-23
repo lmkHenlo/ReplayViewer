@@ -206,7 +206,7 @@ namespace ReplayViewer.Dev
                     d.Anims.Add(new AnimSample { Id = 1, Node = N("Box"), Layer = layer, State = 1 });
                 d.Anims.Add(new AnimSample { Id = 1, Node = N("Wheel"), State = 1 });
             }, EntityKind.Spawned);
-            var tracks = new RigTracks(thing, shape, RigTracks.PlacesOf(shape));
+            var tracks = new RigTracks(thing, shape, RigTracks.PlacesOf(shape), null);
             Check(tracks.Parts.Select(part => part.At).SequenceEqual(new[] { 2, 3, 4, 5 }), "only parts with something to show, or that an animation can change, from the top down: " + string.Join(",", tracks.Parts.Select(part => part.At)));
             RigTracks.Part box = tracks.Parts[0], line4 = tracks.Parts[2], wheel = tracks.Parts[3];
             Check(wheel.Shown != null && wheel.Drawn == null && wheel.Place != null && wheel.Layers == null && line4.Line != null, "each part has its own tracks");

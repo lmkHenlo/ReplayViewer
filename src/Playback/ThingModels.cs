@@ -69,7 +69,7 @@ namespace ReplayViewer
         internal RigTracks Sort(EntityTrack thing)
         {
             Template template = Find(thing.Kind, thing.Key);
-            return new RigTracks(thing, template.Shape.Parts, template.Places);
+            return new RigTracks(thing, template.Shape.Parts, template.Places, null);
         }
 
         /// <summary>A model that is off, one that was given back if there is one. Null when there is none to give.</summary>

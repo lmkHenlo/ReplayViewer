@@ -48,6 +48,8 @@ namespace ReplayViewer
         /// <summary>The recording player's own view. Empty, not null, when nothing was saved.</summary>
         internal readonly CameraTrack Camera = new CameraTrack();
         internal readonly ScreenTrack Screen = new ScreenTrack();
+        /// <summary>The effects that only play once where they are. In order of time.</summary>
+        internal readonly BurstTrack Bursts = new BurstTrack();
 
         private HoleTimeline(HoleInfo info)
         {
@@ -123,10 +125,13 @@ namespace ReplayViewer
 
             HoleTimeline hole = LoadStart(reader, index);
             var data = new SegmentData();
+            var bursts = new List<BurstSample>();
             int? length = null;
             int failed = 0;
             foreach (ChunkRef chunk in index.Chunks)
             {
+                if (chunk.Type == ChunkType.Bursts)
+                    hole.LoadBursts(reader, chunk, bursts);
                 if (chunk.Type != ChunkType.Segment && chunk.Type != ChunkType.HoleEnd)
                     continue;
                 try
@@ -166,6 +171,21 @@ namespace ReplayViewer
             hole.LostBlocks += Math.Max(failed, length > hole._end ? 1 : 0);
             hole.Finish(length ?? hole._end);
             return hole;
+        }
+
+        /// <summary>They need nothing of the segments, and a segment that is damaged needn't cost its bursts.</summary>
+        private void LoadBursts(ReplayReader reader, ChunkRef chunk, List<BurstSample> bursts)
+        {
+            bursts.Clear();
+            try
+            {
+                SegmentCodec.UnpackBursts(new ByteReader(reader.Read(chunk)), bursts);
+                Bursts.Add(bursts, _budget);
+            }
+            catch (ReplayFormatException e) when (e.Message == ReplayFormatException.Damaged)
+            {
+                LostBlocks++;
+            }
         }
 
         private static HoleTimeline LoadStart(ReplayReader reader, HoleIndex index)
@@ -212,6 +232,7 @@ namespace ReplayViewer
             }
             AddEntities(part, false);
             AddSamples(part);
+            Bursts.Add(part.Bursts, _budget);
             foreach (MatchEvent e in part.Events)
             {
                 MatchEvent kept = e;
@@ -225,6 +246,7 @@ namespace ReplayViewer
         private void Finish(int length)
         {
             Length = length;
+            Bursts.Sort();
             // They are in order unless a file was made not to be.
             for (int i = 1; i < _events.Count; i++)
                 if (_events[i].Time < _events[i - 1].Time)

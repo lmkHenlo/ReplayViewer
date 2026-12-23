@@ -15,7 +15,7 @@ namespace ReplayViewer
     {
         private const double Slow = .5;
         private static readonly string[] Types =
-            { "Entities", "Poses", "Anims", "Numbers", "Steps", "Nodes", "Shaders", "Lines", "Calls", "Camera", "Screen", "Events", "Records" };
+            { "Entities", "Poses", "Anims", "Numbers", "Steps", "Nodes", "Shaders", "Lines", "Calls", "Camera", "Screen", "Events", "Records", "Bursts" };
 
         internal readonly int Number;
         /// <summary>In ticks.</summary>
@@ -87,6 +87,7 @@ namespace ReplayViewer
             _samples[10] += data.Screen.Count;
             _samples[11] += data.Events.Count;
             _samples[12] += data.Players.Count;
+            _samples[13] += data.Bursts.Count;
             foreach (PoseSample pose in data.Poses)
                 if (pose.Mark == Mark.Corner)
                     _corners++;

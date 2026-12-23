@@ -55,6 +55,33 @@ namespace ReplayViewer
                 throw new ReplayFormatException();
         }
 
+        internal void UnpackBursts(List<BurstSample> to)
+        {
+            _start = _from.Count(int.MaxValue);
+            _end = _start + _from.Count(int.MaxValue - _start);
+            _texts = new string[_from.Count(Math.Min(MaxTexts, _from.Left))];
+            for (int i = 0; i < _texts.Length; i++)
+                _texts[i] = _from.Text(MaxText);
+            _hashes = new uint[1];
+            _list = BurstList;
+            for (int i = Begin(to); i > 0; i--)
+            {
+                Sample();
+                if (_key.Id < 0 || _key.Id >= _texts.Length)
+                    throw new ReplayFormatException();
+                var burst = new BurstSample
+                {
+                    Time = _time, Key = _texts[_key.Id], P = Place(moving: false), R = Turn(moving: false), S = new Vector3(Whole(), Whole(), Whole()) / NumberSteps,
+                };
+                if (!IsSize(burst.S))
+                    throw new ReplayFormatException();
+                to.Add(burst);
+            }
+            End();
+            if (_from.Left != 0)
+                throw new ReplayFormatException();
+        }
+
         private void Lists(SegmentData to)
         {
             _start = to.Start;
@@ -179,7 +206,7 @@ namespace ReplayViewer
                 if (everySample && _columns[i].Left < (isFloat ? 4L : 1L) * count)
                     throw new ReplayFormatException();
             }
-            list.Capacity = Math.Max(list.Capacity, count);
+            list.Capacity = Math.Max(list.Capacity, list.Count + count);
             return count;
         }
 
@@ -238,10 +265,10 @@ namespace ReplayViewer
 
         private uint Hash() => _hashes[Whole(0, _hashes.Length - 1)];
 
-        private Vector3 Place()
+        private Vector3 Place(bool moving = true)
         {
             const int Most = (int)MaxDistance * PlaceSteps;
-            float Next() => Whole(-Most, Most, moving: true) / (float)PlaceSteps;
+            float Next() => Whole(-Most, Most, moving) / (float)PlaceSteps;
             var p = new Vector3(Next(), Next(), Next());
             // Rounding to a step may have put a place at the limit just over it.
             if (p.magnitude > MaxDistance + 1)
@@ -249,11 +276,11 @@ namespace ReplayViewer
             return p;
         }
 
-        private Quaternion Turn()
+        private Quaternion Turn(bool moving = true)
         {
             ulong bits = (ulong)Whole(0, 3);
             for (int i = 0; i < 3; i++)
-                bits = bits << Rotation.PartBits | (uint)(Whole(-Rotation.PartMiddle, Rotation.PartMiddle, moving: true) + Rotation.PartMiddle);
+                bits = bits << Rotation.PartBits | (uint)(Whole(-Rotation.PartMiddle, Rotation.PartMiddle, moving) + Rotation.PartMiddle);
             return Rotation.Unpack(bits);
         }
     }

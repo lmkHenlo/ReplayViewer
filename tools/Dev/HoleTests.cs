@@ -395,7 +395,7 @@ namespace ReplayViewer.Dev
             var random = new Random(seed);
             var copy = (byte[])packed.Clone();
             for (int i = random.Next(3); i >= 0; i--)
-                copy[random.Next(seed % 2 == 0 ? 400 : copy.Length)] ^= (byte)(1 + random.Next(255));
+                copy[random.Next(seed % 2 == 0 ? Math.Min(400, copy.Length) : copy.Length)] ^= (byte)(1 + random.Next(255));
             return copy;
         }
 
