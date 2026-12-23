@@ -53,6 +53,44 @@ namespace ReplayViewer
             return drawn == null ? null : drawn.gameObject;
         }
 
+        /// <summary>The effects that are part of every player. The character that replays show in their place has none.</summary>
+        internal static GameObject Extras()
+        {
+            GameObject player = NetworkManager.singleton.playerPrefab;
+            Transform extras = player == null ? null : player.transform.Find(ExtrasCapture.Part);
+            return extras == null ? null : extras.gameObject;
+        }
+
+        internal static GameObject Effect(string key)
+        {
+            PoolableParticleSystem prefab = PoolOf(key)?.Prefab;
+            return prefab == null ? null : prefab.gameObject;
+        }
+
+        /// <summary>
+        /// Whether an effect is there to be copied, or never will be. The game loads all of them when it starts, which takes a
+        /// moment.
+        /// </summary>
+        internal static bool IsEffectReady(string key) => PoolOf(key)?.PrefabLoaded != false;
+
+        private static ObjectPool<PoolableParticleSystem> PoolOf(string key) =>
+            SingletonBehaviour<VfxPersistentData>.HasInstance && Enum.TryParse(key, out VfxType type)
+            && GameAccess.EffectFields.Pools(SingletonBehaviour<VfxPersistentData>.Instance).TryGetValue(type, out ObjectPool<PoolableParticleSystem> pool)
+                ? pool
+                : null;
+
+        /// <summary>As the game does with each effect that it takes from its pool.</summary>
+        internal static void PutInLayer(GameObject effect) => effect.SetLayerRecursively(GameManager.LayerSettings.VfxLayer);
+
+        internal static GameObject Storm(string key)
+        {
+            if (!SingletonBehaviour<VfxPersistentData>.HasInstance)
+                return null;
+            VfxPersistentData data = SingletonBehaviour<VfxPersistentData>.Instance;
+            Component prefab = key == ThingKey.Cloud ? GameAccess.StormFields.Cloud(data) : key == ThingKey.Spirit ? (Component)GameAccess.StormFields.Spirit(data) : null;
+            return prefab == null ? null : prefab.gameObject;
+        }
+
         /// <summary>
         /// Whether it is a wall that stands. The item that makes one has the same name, so that only counts when the script
         /// can't be asked for any more.

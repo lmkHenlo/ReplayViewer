@@ -8,7 +8,8 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class ExtrasCapture : ThingGroup
     {
-        private const string Part = "VFX";
+        /// <summary>What the game calls the part of a player that they are in.</summary>
+        internal const string Part = "VFX";
 
         private readonly PlayerCapture _players;
         private bool _told;

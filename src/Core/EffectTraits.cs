@@ -6,7 +6,8 @@ namespace ReplayViewer
     /// <summary>How one kind of effect is saved. That depends on what is on it alone, so it is worked out once for each kind.</summary>
     internal sealed class EffectTraits
     {
-        private const float Longest = 30;
+        /// <summary>In seconds.</summary>
+        internal const float Longest = 30;
 
         /// <summary>
         /// It plays once and is over. Some have a root that nobody sees and that loops, so the game never takes them back:

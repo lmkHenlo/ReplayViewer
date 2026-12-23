@@ -56,6 +56,8 @@ namespace ReplayViewer
         private readonly HoleStage _stage = new HoleStage();
         /// <summary>In the order they are made and moved.</summary>
         private OnStage[] _onStage;
+        /// <summary>What the particles of all of them share. Null while no hole is there.</summary>
+        private EffectPlayer _effects;
         /// <summary>Another hole was asked for before all of them were there.</summary>
         private bool _cutShort;
         private OpenReplay _replay;
@@ -147,8 +149,8 @@ namespace ReplayViewer
             Reporter = WatchReporter.Begin(_name);
             _onStage = new[]
             {
-                new OnStage { Feature = GameAccess.ShowPlayers, Failure = NoPlayers, Make = hole => new Cast(hole, () => _flow.Stale, Reporter, _watched) },
-                new OnStage { Feature = GameAccess.ShowObjects, Failure = NoThings, Make = hole => new Things(hole, () => _flow.Stale, Reporter, _watched) },
+                new OnStage { Feature = GameAccess.ShowPlayers, Failure = NoPlayers, Make = hole => new Cast(hole, _effects, () => _flow.Stale, Reporter, _watched) },
+                new OnStage { Feature = GameAccess.ShowObjects, Failure = NoThings, Make = hole => new Things(hole, _effects, () => _flow.Stale, Reporter, _watched) },
             };
             _controls = gameObject.AddComponent<SimpleControls>();
             // Which hole is first is known once the file is open.
@@ -295,9 +297,10 @@ namespace ReplayViewer
                 Close();
                 return;
             }
-            Edge edge = ClockHeld ? Edge.None : Clock.Advance(Math.Min(Time.unscaledDeltaTime, LongestFrame));
+            float passed = Math.Min(Time.unscaledDeltaTime, LongestFrame);
+            Edge edge = ClockHeld ? Edge.None : Clock.Advance(passed);
             _played = Clock.Playing && !ClockHeld;
-            MoveAll();
+            MoveAll(passed);
             if (edge == Edge.None)
                 return;
             int? next = HoleOrder.Next(HoleNumber, Clock.Reverse, _playable);
@@ -307,10 +310,12 @@ namespace ReplayViewer
                 GoTo(next.Value, Clock.Reverse ? double.MaxValue : 0);
         }
 
-        private void MoveAll()
+        /// <param name="passed">How long the clock has run since it was last called, in seconds of real time.</param>
+        private void MoveAll(float passed)
         {
             _time = (int)Clock.Time;
             long from = Now();
+            _effects.Begin(Clock, _time, _played, passed);
             foreach (OnStage one in _onStage)
                 try
                 {
@@ -320,6 +325,7 @@ namespace ReplayViewer
                 {
                     Drop(one, e);
                 }
+            _effects.Step();
             _moving = Now() - from;
         }
 
@@ -557,6 +563,7 @@ namespace ReplayViewer
         private IEnumerator PutOn(HoleTimeline hole)
         {
             LetGoOfStage();
+            _effects = new EffectPlayer(hole, new Gaps(Reporter?.Report), _watched?.Effects);
             _cutShort = true;
             foreach (OnStage one in _onStage)
             {
@@ -579,7 +586,7 @@ namespace ReplayViewer
             HoleNumber = number;
             Clock.Length = hole.Length;
             Clock.Seek(time);
-            MoveAll();
+            MoveAll(0);
             HoleShown?.Invoke();
             if (hole.LostBlocks > 0)
                 Notices.Say(PartsLost);
@@ -597,6 +604,7 @@ namespace ReplayViewer
             Hole = null;
             _cutShort = false;
             LetGoOfStage();
+            _effects = null;
             _stage.Unload();
         }
 

@@ -10,6 +10,7 @@ namespace ReplayViewer
         private const int MostTimes = 1000;
 
         internal readonly HoleTimeline Hole;
+        internal readonly EffectPlayer Effects;
         internal readonly ModelShop Models = new ModelShop();
         internal readonly PartLoads Loads;
         internal readonly Gaps Gaps;
@@ -24,9 +25,10 @@ namespace ReplayViewer
         /// <summary>What players held, by player and key. Null until it is asked for.</summary>
         private Dictionary<(int Player, string Key), List<EntityTrack>> _held;
 
-        internal CastKit(HoleTimeline hole, PartLoads loads, Gaps gaps, WatchedHole watched)
+        internal CastKit(HoleTimeline hole, EffectPlayer effects, PartLoads loads, Gaps gaps, WatchedHole watched)
         {
             Hole = hole;
+            Effects = effects;
             _teams = hole.Info.Mode == HoleInfo.Teams;
             Loads = loads;
             Gaps = gaps;

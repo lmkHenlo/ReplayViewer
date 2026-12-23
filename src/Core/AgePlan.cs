@@ -29,12 +29,13 @@ namespace ReplayViewer
         /// <param name="from">The age it is at. Below 0 when it shows nothing of this start.</param>
         /// <param name="stoppedAt">When it stopped emitting, or a time that is never reached.</param>
         /// <param name="window">For one that loops, see <see cref="Window"/>.</param>
-        internal static AgeStep For(float from, float to, float stoppedAt, bool loops, float window)
+        /// <param name="delay">How long one that loops waits before it emits. It does that again when it starts over.</param>
+        internal static AgeStep For(float from, float to, float stoppedAt, bool loops, float window, float delay = 0)
         {
             bool restart = !(from >= 0 && from <= to && to - from <= MostAhead);
             if (restart)
                 // Counted back from when it stopped: from then on nothing changes any more in what there was.
-                from = loops ? Math.Max((float)Math.Floor(Math.Min(to, stoppedAt) / window) - 1, 0) * window : 0;
+                from = loops ? Math.Max((float)Math.Floor((Math.Min(to, stoppedAt) - delay) / window) - 1, 0) * window : 0;
             return new AgeStep { Restart = restart, Emit = Math.Max(Math.Min(to, stoppedAt) - from, 0), Fade = Math.Max(to - Math.Max(from, stoppedAt), 0) };
         }
 

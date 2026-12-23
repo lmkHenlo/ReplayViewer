@@ -144,7 +144,7 @@ namespace ReplayViewer
             ReadCutButtons(cut);
             cut.SettingChanged += (_, __) => ReadCutButtons(cut);
 
-            EffectBudgetMs = cfg.Bind("Advanced", "EffectBudgetMs", 4f, new ConfigDescription("Most milliseconds per frame a replay spends starting effects.", new AcceptableValueRange<float>(1f, 16f)));
+            EffectBudgetMs = cfg.Bind("Advanced", "EffectBudgetMs", 4f, new ConfigDescription("The most milliseconds a frame spends on playing effects backwards. When it doesn't fit, the oldest effects are hidden.", new AcceptableValueRange<float>(1f, 16f)));
             Reports = cfg.Bind("Advanced", "Reports", false, "Write check reports to BepInEx/Replays/reports, for troubleshooting.");
         }
 

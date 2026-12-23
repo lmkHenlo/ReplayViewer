@@ -317,6 +317,23 @@ namespace ReplayViewer
             new Need("WallType", null, Kind.Type, ShowWalls),
             new Need("HoleData", "ParentCourse", Kind.Property, ShowWalls),
             new Need("CourseData", "WallPrefabVariantType", Kind.Property, ShowWalls),
+
+            new Need("VfxPersistentData", "vfxPools", Kind.Field, ShowEffects),
+            new Need("ObjectPool`1", "Prefab", Kind.Property, ShowEffects),
+            new Need("ObjectPool`1", "PrefabLoaded", Kind.Property, ShowEffects),
+            new Need("PoolableParticleSystem", null, Kind.Type, ShowEffects),
+            new Need("VfxType", null, Kind.Type, ShowEffects),
+
+            new Need("VfxPersistentData", "thunderstormCloudPrefab", Kind.Field, ShowStorms),
+            new Need("VfxPersistentData", "thunderstormSpiritPrefab", Kind.Field, ShowStorms),
+            new Need("ThunderstormCloudVfx", null, Kind.Type, ShowStorms),
+            new Need("ThunderstormSpiritVfx", null, Kind.Type, ShowStorms),
+
+            new Need("TerrainExplosionDecal", "texturePool", Kind.Field, ShowScorches),
+            new Need("TerrainExplosionDecal", "erosionOffset", Kind.Field, ShowScorches),
+
+            new Need("Mirror.NetworkManager", "singleton", Kind.Property, ShowExtras),
+            new Need("Mirror.NetworkManager", "playerPrefab", Kind.Field, ShowExtras),
         };
 
         // Typed access to private fields. Each group is looked up when it is first used, so that a type an update removed
@@ -360,6 +377,28 @@ namespace ReplayViewer
         {
             internal static readonly AccessTools.FieldRef<GolfTeeManager, HitGolfTee> Prefab =
                 AccessTools.FieldRefAccess<GolfTeeManager, HitGolfTee>("hitTeePrefab");
+        }
+
+        internal static class EffectFields
+        {
+            internal static readonly AccessTools.FieldRef<VfxPersistentData, Dictionary<VfxType, ObjectPool<PoolableParticleSystem>>> Pools =
+                AccessTools.FieldRefAccess<VfxPersistentData, Dictionary<VfxType, ObjectPool<PoolableParticleSystem>>>("vfxPools");
+        }
+
+        internal static class StormFields
+        {
+            internal static readonly AccessTools.FieldRef<VfxPersistentData, ThunderstormCloudVfx> Cloud =
+                AccessTools.FieldRefAccess<VfxPersistentData, ThunderstormCloudVfx>("thunderstormCloudPrefab");
+            internal static readonly AccessTools.FieldRef<VfxPersistentData, ThunderstormSpiritVfx> Spirit =
+                AccessTools.FieldRefAccess<VfxPersistentData, ThunderstormSpiritVfx>("thunderstormSpiritPrefab");
+        }
+
+        internal static class ScorchFields
+        {
+            internal static readonly AccessTools.FieldRef<TerrainExplosionDecal, Texture2D[]> Shapes =
+                AccessTools.FieldRefAccess<TerrainExplosionDecal, Texture2D[]>("texturePool");
+            internal static readonly AccessTools.FieldRef<TerrainExplosionDecal, float> Offset =
+                AccessTools.FieldRefAccess<TerrainExplosionDecal, float>("erosionOffset");
         }
 
         internal static class WallFields

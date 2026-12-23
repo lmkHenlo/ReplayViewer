@@ -37,7 +37,7 @@ namespace ReplayViewer
         private bool _firstPerson;
 
         /// <param name="stop">Says that the hole isn't wanted any more.</param>
-        internal Cast(HoleTimeline hole, Func<bool> stop, WatchReporter reporter, WatchedHole watched)
+        internal Cast(HoleTimeline hole, EffectPlayer effects, Func<bool> stop, WatchReporter reporter, WatchedHole watched)
         {
             _hole = hole;
             _stop = stop;
@@ -45,7 +45,7 @@ namespace ReplayViewer
             _watched = watched;
             if (watched != null)
                 watched.Parts = _loads;
-            _kit = new CastKit(hole, _loads, new Gaps(reporter?.Report), watched);
+            _kit = new CastKit(hole, effects, _loads, new Gaps(reporter?.Report), watched);
         }
 
         internal override IEnumerator Build()
