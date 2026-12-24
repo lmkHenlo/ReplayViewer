@@ -13,7 +13,7 @@ namespace ReplayViewer
         private const int MostNames = 20;
 
         private readonly SortedDictionary<EntityKind, int> _things = new SortedDictionary<EntityKind, int>();
-        private readonly SortedDictionary<string, int> _lostParts = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        private readonly SortedDictionary<string, (int All, int WithParticles)> _lostParts = new SortedDictionary<string, (int, int)>(StringComparer.Ordinal);
 
         /// <summary>The level's things that were found by their key, or by where they are.</summary>
         internal int Matched, MatchedNear;
@@ -27,11 +27,11 @@ namespace ReplayViewer
 
         internal void Count(EntityKind kind) => _things[kind] = (_things.TryGetValue(kind, out int count) ? count : 0) + 1;
 
-        /// <summary>Notes how many recorded parts of a thing its model doesn't have.</summary>
-        internal void LostParts(string key, int count)
+        /// <summary>Notes how many recorded parts of a thing its model doesn't have, and how many of those had particles.</summary>
+        internal void LostParts(string key, int count, int withParticles)
         {
-            if (count > 0 && (!_lostParts.TryGetValue(key, out int before) || before < count))
-                _lostParts[key] = count;
+            if (count > 0 && (!_lostParts.TryGetValue(key, out (int All, int) before) || before.All < count))
+                _lostParts[key] = (count, withParticles);
         }
 
         internal IEnumerable<string> Lines()
@@ -41,9 +41,12 @@ namespace ReplayViewer
             if (Matched + MatchedNear + NotMatched.Count + Unmentioned > 0)
                 yield return Text($"Level objects: {Matched:N0} matched, {MatchedNear:N0} by where they are, {NotMatched.Count:N0} not matched{Names(NotMatched)}; {Unmentioned:N0} of this version aren't in the recording.");
             if (things != "" || _lostParts.Count > 0)
-                yield return Text($"{Unknown.Count:N0} unknown{Names(Unknown)}. Parts not found: {(_lostParts.Count == 0 ? "none" : Listed(_lostParts.Select(one => Text($"{one.Key} {one.Value:N0}")).ToList()))}. ")
+                yield return Text($"{Unknown.Count:N0} unknown{Names(Unknown)}. Parts not found: {(_lostParts.Count == 0 ? "none" : Listed(_lostParts.Select(Lost).ToList()))}. ")
                              + Text($"Materials not found: {MaterialsNotFound:N0}.");
         }
+
+        private static string Lost(KeyValuePair<string, (int All, int WithParticles)> one) =>
+            Text($"{one.Key} {one.Value.All:N0}") + (one.Value.WithParticles == 0 ? "" : Text($" ({one.Value.WithParticles:N0} with particles)"));
 
         private static string Names(List<string> names) => names.Count == 0 ? "" : " (" + Listed(names) + ")";
 

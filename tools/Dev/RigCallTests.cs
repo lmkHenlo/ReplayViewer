@@ -17,6 +17,7 @@ namespace ReplayViewer.Dev
             CallsFromBadFiles();
             StarNumbers();
             CallsInTheReport();
+            WhatModelsAreTold();
         }
 
         private static void CallNumbers()
@@ -122,6 +123,30 @@ namespace ReplayViewer.Dev
                 data.Calls.Add(new CallSample { Call = i < 3 ? RigTables.Team : RigTables.BurningProgress });
             stats.Count(data);
             Check(stats.Samples().EndsWith("Jump marks 0, calls by number: 1 x 3, 14 x 1,197"), "calls are counted by number: " + stats.Samples());
+        }
+
+        private static void WhatModelsAreTold()
+        {
+            RigPart[] shape = { Has("", 3), Has("Beam", 2, renderer: typeof(ParticleSystemRenderer)), Has("Specks", 3, renderer: typeof(ParticleSystemRenderer)) };
+            var by = new[] { new ToldBy(RigTables.Team, 0), new ToldBy(0, 1), new ToldBy(0, 2), new ToldBy(RigTables.BurningProgress, 0) };
+            EntityTrack thing = Someone(d =>
+            {
+                d.Calls.Add(new CallSample { Id = 1, Time = 700, Call = RigTables.Team, X = 1 });
+                d.Calls.Add(new CallSample { Id = 1, Time = 1400, Call = RigTables.Team, X = 2 });
+                d.Nodes.Add(new NodeSample { Id = 1, Node = NodePath.Hash("Beam"), R = Quaternion.identity, S = new Vector3(1, 1, 748.5f) });
+            }, EntityKind.Effect);
+            ToldTrack[] told = new RigTracks(thing, shape, RigTracks.PlacesOf(shape), null, by).Told;
+            Check(told[0].At(0).x == 1 && told[0].At(1399).x == 1 && told[0].At(1400).x == 2, "a team is what was last said by then, or first");
+            Check(told[1].At(0).z == 748.5f && !told[1].IsUnknown, "how far a shot went is the size of its beam, in older recordings as well");
+            Check(told[2].At(0) == Vector3.one && !told[2].IsUnknown, "a size that wasn't saved is the standard one");
+            Check(told[3].IsUnknown && !told[0].IsUnknown, "what was never told is unknown");
+            Check(new RigTracks(thing, shape, RigTracks.PlacesOf(shape), null).Told == null, "and nothing is told to a model without such scripts");
+
+            var report = new EffectReport { Kinds = 1 };
+            report.Told(RigTables.Team);
+            report.Told(0);
+            report.Told(0);
+            Check(report.Lines().Contains("Told to models, by number: 0 x 2, 1 x 1."), "the check report counts what models are told: " + string.Join("|", report.Lines()));
         }
 
         private static void StarNumbers()

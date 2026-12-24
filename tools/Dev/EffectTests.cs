@@ -467,7 +467,8 @@ namespace ReplayViewer.Dev
                 }),
             });
             var shape = new[] { new RigPart { Node = 0, End = 1 } };
-            Check(new RigTracks(hole.Entity(1), shape, RigTracks.PlacesOf(shape), null).NotFound == 1, "a part with particles that the model doesn't have isn't missed, whatever else was saved of it");
+            var tracks = new RigTracks(hole.Entity(1), shape, RigTracks.PlacesOf(shape), null);
+            Check(tracks.NotFound == 2 && tracks.NotFoundWithParticles == 1, "parts with particles that the model doesn't have are told apart from others");
         }
     }
 }

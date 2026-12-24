@@ -126,7 +126,7 @@ namespace ReplayViewer
             {
                 RigTracks now = item.At(time);
                 if (now != null && now != item.Now)
-                    item.Looks.Follow(now, (uint)now.Thing.Id, _kit.Hole.Entity(_player));
+                    item.Looks.Follow(now, time, (uint)now.Thing.Id, _kit.Hole.Entity(_player));
                 item.Now = now;
                 if (now != null)
                     item.Looks.Move(time);
@@ -238,7 +238,7 @@ namespace ReplayViewer
             item.Times = times.ConvertAll(thing => new RigTracks(thing, shape.Parts, places, systems.Nodes)).ToArray();
             foreach (RigTracks one in item.Times)
             {
-                _kit.Watched?.Things.LostParts(item.Key, one.NotFound);
+                _kit.Watched?.Things.LostParts(item.Key, one.NotFound, one.NotFoundWithParticles);
                 if (one.HasTooMany)
                     Notices.SayTooMany();
             }
@@ -293,6 +293,15 @@ namespace ReplayViewer
                 case EquipmentType.Railgun:
                     if (item.TryGetComponent(out RailgunEquipmentVfx railgun))
                         railgun.SetTeam(_team);
+                    break;
+                case EquipmentType.Electromagnet:
+                    if (item.TryGetComponent(out ElectromagnetEquipment magnet))
+                        magnet.SetTeam(_team);
+                    break;
+                case EquipmentType.FireballLeft:
+                case EquipmentType.FireballRight:
+                    if (item.TryGetComponent(out FireballEquipment fire))
+                        fire.SetTeam(_team);
                     break;
             }
         }

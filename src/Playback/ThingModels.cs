@@ -22,6 +22,8 @@ namespace ReplayViewer
             internal RigSystems Systems;
             /// <summary>Null when it has none.</summary>
             internal ScorchMarks Marks;
+            /// <summary>The same for scripts that are told something.</summary>
+            internal RigCalls.Places Calls;
             /// <summary>How it looks when nothing else is said of it, and how long its particles then last, in ticks. Null until it is asked for.</summary>
             internal RigTracks AsMade;
             internal int Length;
@@ -31,7 +33,7 @@ namespace ReplayViewer
             internal bool IsOnly;
             internal bool IsGiven;
             /// <summary>Models that nothing needs now. They are off.</summary>
-            internal readonly Stack<RigPlayer> Spare = new Stack<RigPlayer>();
+            internal readonly List<RigPlayer> Spare = new List<RigPlayer>();
         }
 
         /// <summary>
@@ -80,7 +82,7 @@ namespace ReplayViewer
         internal RigTracks Sort(EntityTrack thing)
         {
             Template template = Find(thing.Kind, thing.Key);
-            return new RigTracks(thing, template.Shape.Parts, template.Places, template.Systems.Nodes);
+            return new RigTracks(thing, template.Shape.Parts, template.Places, template.Systems.Nodes, template.Calls?.Sources);
         }
 
         /// <summary>How something looks of which only its key was recorded. Only for a key that has a model.</summary>
@@ -94,16 +96,27 @@ namespace ReplayViewer
         }
 
         /// <summary>A model that is off, one that was given back if there is one. Null when there is none to give.</summary>
-        internal RigPlayer Take(EntityKind kind, string key)
+        /// <param name="look">What it will show.</param>
+        internal RigPlayer Take(EntityKind kind, string key, RigTracks look)
         {
             Template template = Find(kind, key);
-            return template == null ? null : template.Spare.Count > 0 ? template.Spare.Pop() : Make(template);
+            if (template == null)
+                return null;
+            for (int i = template.Spare.Count - 1; i >= 0; i--)
+            {
+                RigPlayer model = template.Spare[i];
+                if (!model.Fits(look))
+                    continue;
+                template.Spare.RemoveAt(i);
+                return model;
+            }
+            return Make(template);
         }
 
         internal void Return(EntityKind kind, string key, RigPlayer model)
         {
             model.Leave();
-            Find(kind, key).Spare.Push(model);
+            Find(kind, key).Spare.Add(model);
         }
 
         /// <summary>Makes one more to have ready, if there can be another. Only for a key that has a model.</summary>
@@ -112,7 +125,7 @@ namespace ReplayViewer
             Template template = Find(kind, key);
             RigPlayer model = Make(template);
             if (model != null)
-                template.Spare.Push(model);
+                template.Spare.Add(model);
         }
 
         /// <summary>To be called while the hole's scene is still there.</summary>
@@ -137,7 +150,8 @@ namespace ReplayViewer
                 template.IsGiven = true;
                 shape.Root.SetParent(null, false);
             }
-            var model = new RigPlayer(shape, _book, template.Materials, template.Scale, _gaps, _effects, template.Systems, template.Marks);
+            var model = new RigPlayer(shape, _book, template.Materials, template.Scale, _gaps, _effects, template.Systems, template.Marks,
+                RigCalls.Of(shape, template.Calls, _gaps, _effects.Report));
             _made.Add(model);
             _reporter?.Made(model.Body);
             return model;
@@ -195,6 +209,9 @@ namespace ReplayViewer
                 _gaps.Try("putting effects where the game draws them", () => ThingSources.PutInLayer(copy));
             }
 
+            if (StarModels.AreOn(copy) && !(GameAccess.Works(GameAccess.ShowStars) && _gaps.Try(GameAccess.ShowStars, () => StarModels.Add(copy))))
+                Notices.ShowMissing(GameAccess.ShowStars);
+
             // Before anything is taken off: scripts say what is a part, and what of its place counts.
             template.Shape = RigShape.Of(copy.transform);
             template.Places = RigTracks.PlacesOf(template.Shape.Parts);
@@ -207,10 +224,14 @@ namespace ReplayViewer
                 _toldOfMarks = true;
                 Notices.ShowMissing(GameAccess.ShowScorches);
             }
+            template.Calls = RigCalls.Find(template.Shape, _gaps);
             if (template.Shape.Others != null)
                 foreach (Transform other in template.Shape.Others)
                     other.gameObject.SetActive(false);
-            Strip.Scripts(copy, type => Kept.Contains(type.Name));
+            Strip.Scripts(copy, type => Kept.Contains(type.Name) || RigCalls.Keeps(type));
+            foreach (MonoBehaviour script in copy.GetComponentsInChildren<MonoBehaviour>(true))
+                if (script != null && !Kept.Contains(script.GetType().Name))
+                    script.enabled = false;
             Quiet(template.Shape);
             // The level's own with a network number are off, as no match switches them on. The others move by themselves.
             if (template.IsOnly && source.activeSelf)

@@ -108,7 +108,7 @@ namespace ReplayViewer
                 RigPlayer model = _shown[burst];
                 if (model == null)
                 {
-                    model = _models.Take(EntityKind.Effect, _track.Keys[one.Key]);
+                    model = _models.Take(EntityKind.Effect, _track.Keys[one.Key], _kinds[one.Key]);
                     if (model == null)
                         return;
                     _shown[burst] = model;

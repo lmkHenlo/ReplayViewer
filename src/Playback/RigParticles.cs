@@ -122,6 +122,15 @@ namespace ReplayViewer
             IsHidden = false;
         }
 
+        /// <summary>Nothing of it shows any more, and what should show is built anew.</summary>
+        internal void StartOver()
+        {
+            for (int u = 0; u < _units.Length; u++)
+                Clear(u);
+            _byEngine = false;
+            _done = int.MinValue;
+        }
+
         /// <summary>Something has failed. It isn't asked anything any more until it follows another thing.</summary>
         internal void GiveUp() => _units = Array.Empty<ParticleUnit>();
 

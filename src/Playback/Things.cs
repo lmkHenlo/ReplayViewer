@@ -271,7 +271,7 @@ namespace ReplayViewer
             if (_models.Has(track.Kind, track.Key))
             {
                 RigTracks parts = _models.Sort(track);
-                _counts.LostParts(track.Key, parts.NotFound);
+                _counts.LostParts(track.Key, parts.NotFound, parts.NotFoundWithParticles);
                 if (parts.HasTooMany)
                     Notices.SayTooMany();
                 _things.Add(new Thing { Track = track, Parts = parts, Place = PlaceOf(track), IsEffect = IsEffect(track.Kind) });
@@ -395,11 +395,11 @@ namespace ReplayViewer
                     Notices.SayTooMany();
                     return;
                 }
-                thing.Model = _models.Take(thing.Track.Kind, thing.Track.Key);
+                thing.Model = _models.Take(thing.Track.Kind, thing.Track.Key, thing.Parts);
                 if (thing.Model == null)
                     return;
                 CountIn(thing, 1);
-                thing.Model.Follow(thing.Parts, (uint)thing.Track.Id, thing.Place, thing.IsEffect ? thing.Track.Id : 0);
+                thing.Model.Follow(thing.Parts, time, (uint)thing.Track.Id, thing.Place, thing.IsEffect ? thing.Track.Id : 0);
             }
             thing.Model.Move(time, p, r);
         }
