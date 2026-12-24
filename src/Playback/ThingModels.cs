@@ -86,6 +86,7 @@ namespace ReplayViewer
         internal RigTracks Sort(EntityTrack thing)
         {
             Template template = Find(thing.Kind, thing.Key);
+            RigCalls.Check(thing);
             return new RigTracks(thing, template.Shape.Parts, template.Places, template.Systems.Nodes, template.Calls?.Sources);
         }
 
