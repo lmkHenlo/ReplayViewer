@@ -106,7 +106,7 @@ namespace ReplayViewer
         internal const byte Team = 1, Slash = 2, KnockoutColour = 5, FireballProgress = 13, BurningProgress = 14, LightningLength = 15;
 
         /// <summary>
-        /// 3, 4, 6 to 12 and 16 to 25 are kept free. They were meant for calls that a recording does without: sizes, parts that
+        /// 3, 4, 6 to 12 and 16 to 25 are kept free: they stand for calls that a recording does without, as sizes, parts that
         /// are on or off and shader values say the same.
         /// </summary>
         internal static readonly Call[] Calls =
