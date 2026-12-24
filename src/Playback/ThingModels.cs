@@ -53,6 +53,8 @@ namespace ReplayViewer
         private readonly MaterialBook _book;
         private readonly Gaps _gaps;
         private readonly EffectPlayer _effects;
+        /// <summary>Null when the hole has none.</summary>
+        private readonly CelebrationModels _celebrations;
         /// <summary>Null when reports are off.</summary>
         private readonly WatchReporter _reporter;
         private readonly ModelHolder _holder = new ModelHolder();
@@ -62,13 +64,15 @@ namespace ReplayViewer
         /// <summary>It was said that scorch marks aren't as they were.</summary>
         private bool _toldOfMarks;
 
-        internal ThingModels(HoleInfo hole, Dictionary<string, GameObject> level, MaterialBook book, Gaps gaps, EffectPlayer effects, WatchReporter reporter)
+        internal ThingModels(HoleInfo hole, Dictionary<string, GameObject> level, MaterialBook book, Gaps gaps, EffectPlayer effects, CelebrationModels celebrations,
+            WatchReporter reporter)
         {
             _hole = hole;
             _level = level;
             _book = book;
             _gaps = gaps;
             _effects = effects;
+            _celebrations = celebrations;
             _reporter = reporter;
         }
 
@@ -185,6 +189,8 @@ namespace ReplayViewer
                     return ThingSources.Ice();
                 case EntityKind.PlayerExtras:
                     return ThingSources.Extras();
+                case EntityKind.Effect when ThingKey.ReadCelebration(key, out string cosmetic):
+                    return _celebrations?.Find(cosmetic);
                 case EntityKind.Effect:
                     return ThingSources.Effect(key);
                 case EntityKind.Cloud:
@@ -202,7 +208,7 @@ namespace ReplayViewer
                 template.Scale = source.transform.parent.lossyScale;
             if (kind == EntityKind.Spawned && ThingSources.IsWall(source))
                 DressWall(copy);
-            if (kind == EntityKind.Effect)
+            if (kind == EntityKind.Effect && !ThingKey.ReadCelebration(key, out _))
             {
                 // The game's own are kept from being saved with a scene and from being seen in it. This one goes with it.
                 copy.hideFlags = HideFlags.None;

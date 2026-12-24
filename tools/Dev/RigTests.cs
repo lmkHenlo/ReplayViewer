@@ -64,6 +64,10 @@ namespace ReplayViewer.Dev
 
             Check(ThingKey.NameOf(ThingKey.HitTee) == "HitTee" && !Enum.GetNames(typeof(ThrownUsedItemType)).Contains(ThingKey.HitTee), "a tee that flies off has a name that no thrown item has");
 
+            string cheer = ThingKey.Celebration("0123abcd");
+            Check(cheer == "celebration:0123abcd" && ThingKey.ReadCelebration(cheer, out string cosmetic) && cosmetic == "0123abcd" && ThingKey.NameOf(cheer) == "celebration", "an effect for holing out has the cosmetic in its key");
+            Check(!ThingKey.ReadCelebration("celebration:", out _) && !ThingKey.ReadCelebration("BasicHoleWinEnd", out _) && !ThingKey.ReadCelebration(null, out _), "and no other effect is one");
+
             foreach (string odd in new[] { null, "", "#", "n:", "n:x y", "s:-1 a", "R:", "Ball", "x#12", "x#1234567g", "n:99999999999 far", "ice" })
                 Check(!ThingKey.ReadSpawned(odd, out _, out _) && !ThingKey.ReadLevel(odd, out _, out _) && !ThingKey.ReadMade(odd, out _, out _) && !ThingKey.ReadHeld(odd, out _, out _), $"\"{odd}\" is none of them");
             Check(!ThingKey.ReadLevel(pendulum, out _, out _) && !ThingKey.ReadMade(box, out _, out _), "one kind isn't taken for another");

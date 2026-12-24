@@ -53,6 +53,8 @@ namespace ReplayViewer
         private Stays _stays;
         /// <summary>Null when there are none, or this version of the game can't show them.</summary>
         private Bursts _bursts;
+        /// <summary>Null when nobody set one off.</summary>
+        private CelebrationModels _celebrations;
         /// <summary>Those whose model can't be made.</summary>
         private readonly HashSet<(EntityKind, string)> _broken = new HashSet<(EntityKind, string)>();
         private MaterialBook _book;
@@ -90,8 +92,9 @@ namespace ReplayViewer
                 yield return null;
                 if (_stop())
                     yield break;
-                _models = new ThingModels(_hole.Info, LevelMatch.Find(wanted.FindAll(thing => thing.Kind == EntityKind.Level), _counts), _book, _gaps, _effects, _reporter);
-                yield return ViewerSession.Until(() => _stop() || AreEffectsReady(wanted), LongestWait);
+                _models = new ThingModels(_hole.Info, LevelMatch.Find(wanted.FindAll(thing => thing.Kind == EntityKind.Level), _counts), _book, _gaps, _effects,
+                    LoadCelebrations(wanted), _reporter);
+                yield return ViewerSession.Until(() => _stop() || AreEffectsReady(wanted) && _celebrations?.Step() != false, LongestWait);
                 yield return InSteps(wanted, thing => (thing.Kind, thing.Key), Enter);
                 Arrange();
                 yield return InSteps(ModelsToMake(), thing => (thing.Kind, thing.Key), GetReady);
@@ -169,6 +172,8 @@ namespace ReplayViewer
             _stays = null;
             _bursts = null;
             _models?.Clear();
+            _celebrations?.LetGo();
+            _celebrations = null;
         }
 
         /// <summary>The things that can be shown as far as the game goes, up to a number. Says which kinds can't.</summary>
@@ -216,7 +221,7 @@ namespace ReplayViewer
                 case EntityKind.PlayerExtras:
                     return GameAccess.ShowExtras;
                 case EntityKind.Effect:
-                    return GameAccess.ShowEffects;
+                    return ThingKey.ReadCelebration(thing.Key, out _) ? GameAccess.ShowCelebrations : GameAccess.ShowEffects;
                 case EntityKind.Cloud:
                     return GameAccess.ShowStorms;
                 default:
@@ -228,6 +233,19 @@ namespace ReplayViewer
 
         /// <summary>What is part of a player is where they are.</summary>
         private EntityTrack PlaceOf(EntityTrack thing) => thing.Kind == EntityKind.PlayerExtras ? _hole.Entity(thing.Owner) : thing;
+
+        /// <summary>Starts loading the effects that players wore for holing out. Null when there are none.</summary>
+        private CelebrationModels LoadCelebrations(List<EntityTrack> wanted)
+        {
+            foreach (EntityTrack thing in wanted)
+                if (thing.Kind == EntityKind.Effect && ThingKey.ReadCelebration(thing.Key, out string cosmetic))
+                {
+                    _celebrations ??= new CelebrationModels(_gaps);
+                    if (!_gaps.Try(GameAccess.ShowCelebrations, () => _celebrations.Begin(cosmetic)))
+                        break;
+                }
+            return _celebrations;
+        }
 
         private bool AreEffectsReady(List<EntityTrack> wanted)
         {

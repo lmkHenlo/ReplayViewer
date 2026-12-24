@@ -8,12 +8,12 @@ namespace ReplayViewer
     /// twice: "Golf Cart#f7fa6e50". A level object's is "n:", its number in the level and its name. One that a spawner of
     /// the level made without a network number is "s:", how many were made before it and its name. A held item's is "R:" or
     /// "L:" and its type. A thrown item's is its type alone, and the tee that flies off is one of them. An effect's is the
-    /// game's name for it.
+    /// game's name for it, and one that a player wears for holing out is "celebration:" and the key of the cosmetic.
     /// </summary>
     internal static class ThingKey
     {
         internal const string Ice = "ice", Extras = "extras", HitTee = "HitTee", Cloud = "Cloud", Spirit = "Spirit";
-        private const string LevelMark = "n:", MadeMark = "s:", Right = "R:", Left = "L:";
+        private const string LevelMark = "n:", MadeMark = "s:", Right = "R:", Left = "L:", CelebrationMark = "celebration:";
         private const int AssetDigits = 8;
 
         internal static string Spawned(string name, uint asset) => NodePath.Plain(name) + "#" + asset.ToString("x8", CultureInfo.InvariantCulture);
@@ -27,6 +27,14 @@ namespace ReplayViewer
         internal static string Made(string name, int number) => Numbered(MadeMark, (uint)number, name);
 
         internal static string Held(bool right, string type) => (right ? Right : Left) + type;
+
+        internal static string Celebration(string cosmetic) => CelebrationMark + cosmetic;
+
+        internal static bool ReadCelebration(string key, out string cosmetic)
+        {
+            cosmetic = Starts(key, CelebrationMark) ? key.Substring(CelebrationMark.Length) : "";
+            return cosmetic != "";
+        }
 
         internal static bool ReadSpawned(string key, out string name, out uint asset)
         {
@@ -55,7 +63,7 @@ namespace ReplayViewer
         {
             if (ReadLevel(key, out _, out string name) || ReadMade(key, out _, out name) || ReadHeld(key, out _, out name) || ReadSpawned(key, out name, out _))
                 return name;
-            return key ?? "";
+            return Starts(key, CelebrationMark) ? CelebrationMark.TrimEnd(':') : key ?? "";
         }
 
         private static string Numbered(string mark, uint number, string name) =>
