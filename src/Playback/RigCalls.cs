@@ -185,6 +185,15 @@ namespace ReplayViewer
             return sources.Count == 0 ? null : places;
         }
 
+        /// <summary>Says what a thing was told that this version of the game has nothing for. Its models can't tell: they lack the script.</summary>
+        internal static void Check(EntityTrack thing)
+        {
+            foreach (CallTrack track in thing.Calls)
+                foreach (Kind kind in Kinds)
+                    if (kind.Call == track.Call && !GameAccess.Works(kind.Feature))
+                        Notices.ShowMissing(kind.Feature);
+        }
+
         /// <summary>The same scripts on a model.</summary>
         internal static RigCalls Of(RigShape shape, Places places, Gaps gaps, EffectReport report) => places == null ? null : new RigCalls(shape, places, gaps, report);
 
