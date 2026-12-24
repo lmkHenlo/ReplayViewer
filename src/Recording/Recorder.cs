@@ -29,7 +29,8 @@ namespace ReplayViewer
             typeof(Recorder), typeof(RigShape), typeof(RigScripts), typeof(RigCapture), typeof(ShaderCapture), typeof(RigShare), typeof(Newcomers), typeof(DrawnPlace), typeof(ThingGroup),
             typeof(LevelGroup), typeof(LevelShapes), typeof(ObjectCapture), typeof(ThrownCapture), typeof(PooledGroup), typeof(TakenThings), typeof(TeeCapture), typeof(IceCapture),
             typeof(HeldCapture), typeof(ExtrasCapture), typeof(EffectCapture), typeof(StormCapture), typeof(ParticleReader),
-            typeof(CallLog), typeof(CelebrationCapture),
+            typeof(CallLog), typeof(CelebrationCapture), typeof(SeenThing), typeof(EffectTraits), typeof(ParticleState), typeof(NodePath), typeof(HoleReader), typeof(HoleStats), typeof(MatchPhase),
+            typeof(MatchFile), typeof(ReplayNames),
         };
 
         /// <summary>What the game has just announced, while that is dealt with.</summary>
@@ -91,7 +92,9 @@ namespace ReplayViewer
         private Notice _notice;
         /// <summary>What this frame's work on things cost so far.</summary>
         private long _thingsCost;
-        private bool _listening, _ready, _practised, _inMatch, _wanted, _onHole, _disposed, _loginLost;
+        /// <summary>The practice run that needs you was done in this scene, and in any since the game started.</summary>
+        private bool _practised, _everPractised;
+        private bool _listening, _ready, _inMatch, _wanted, _onHole, _disposed, _loginLost;
 
         internal Recorder()
         {
@@ -300,10 +303,16 @@ namespace ReplayViewer
                 }
             }
             // Until the wait is over, a hole that isn't recorded yet looks like one that hasn't begun.
-            if (!_onHole && !_wait.Step(now, _phase.Exiting, scene, arrived, Time.realtimeSinceStartup) && now.State >= MatchPhase.TeeOff)
+            if (!_onHole && (!_wait.Step(now, _phase.Exiting, scene, arrived, Time.realtimeSinceStartup) || MustPractise()) && now.State >= MatchPhase.TeeOff)
                 now.State = MatchPhase.Initializing;
             return now;
         }
+
+        /// <summary>
+        /// The first scene of a session can be a hole that is going on already. That starts a frame later then, as the practice
+        /// run comes first: all of it at once would take longer than any other frame.
+        /// </summary>
+        private bool MustPractise() => !_everPractised && Settings.RecordMatches.Value && AmHere();
 
         private static bool AmHere()
         {
@@ -340,7 +349,7 @@ namespace ReplayViewer
         private void Practise()
         {
             long from = Stopwatch.GetTimestamp();
-            _practised = true;
+            _practised = _everPractised = true;
             // Recording was turned on after the game's start.
             if (!_ready)
                 PractiseWithoutScene();
