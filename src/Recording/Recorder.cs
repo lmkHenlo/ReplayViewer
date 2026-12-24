@@ -29,7 +29,7 @@ namespace ReplayViewer
             typeof(Recorder), typeof(RigShape), typeof(RigScripts), typeof(RigCapture), typeof(ShaderCapture), typeof(RigShare), typeof(Newcomers), typeof(DrawnPlace), typeof(ThingGroup),
             typeof(LevelGroup), typeof(LevelShapes), typeof(ObjectCapture), typeof(ThrownCapture), typeof(PooledGroup), typeof(TakenThings), typeof(TeeCapture), typeof(IceCapture),
             typeof(HeldCapture), typeof(ExtrasCapture), typeof(EffectCapture), typeof(StormCapture), typeof(ParticleReader),
-            typeof(CallLog),
+            typeof(CallLog), typeof(CelebrationCapture),
         };
 
         /// <summary>What the game has just announced, while that is dealt with.</summary>
@@ -61,6 +61,7 @@ namespace ReplayViewer
         private readonly RigShare _share;
         private readonly LevelGroup _objects, _hazards;
         private readonly ThingGroup _thrown, _tees, _ice, _held, _extras, _storms;
+        private readonly CelebrationCapture _celebrations;
         private readonly EffectCapture _effects;
         private readonly ThingGroup[] _groups;
 
@@ -125,8 +126,9 @@ namespace ReplayViewer
             _held = new HeldCapture(this, _share, _players);
             _extras = new ExtrasCapture(this, _share, _players);
             _storms = new StormCapture(this, _share);
+            _celebrations = new CelebrationCapture(this, _share, _players);
             _effects = new EffectCapture(this, _share);
-            _groups = new[] { _objects, _hazards, _thrown, _tees, _ice, _held, _extras, _storms, _effects };
+            _groups = new[] { _objects, _hazards, _thrown, _tees, _ice, _held, _extras, _storms, _celebrations, _effects };
 
             Application.quitting += Dispose;
         }
@@ -504,6 +506,7 @@ namespace ReplayViewer
             _stats.Length = Now;
             _things.Count(_stats);
             _effects.Count(_stats);
+            _celebrations.Count(_stats);
             _result = _players.Result;
             _stats.Add(Stopwatch.GetTimestamp() - _from, Now);
             _match.EndHole(_stats);
@@ -586,6 +589,7 @@ namespace ReplayViewer
             // Last: they hang on all of the others.
             long effects = Stopwatch.GetTimestamp();
             _storms.Follow();
+            _celebrations.Follow();
             _effects.Follow();
             _share.EffectsCost = Stopwatch.GetTimestamp() - effects;
             if (Ending)

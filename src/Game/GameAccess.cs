@@ -48,7 +48,7 @@ namespace ReplayViewer
             Extras = "recording effects on players", Effects = "recording effects", Storms = "recording storm clouds",
             Teams = "recording the team colours of effects", Slashes = "recording how strong swings look", KnockoutColours = "recording the colours of knockouts",
             Fireballs = "recording how fireballs grow", Flames = "recording how flames grow", Lightning = "recording the size of lightning",
-            Looks = "recording every change in how objects look", MenuReport = "the check report of the main menu",
+            Celebrations = "recording effects for holing out", Looks = "recording every change in how objects look", MenuReport = "the check report of the main menu",
             ExitCause = "telling a lost connection from leaving",
             Playback = "playing replays", Colours = "showing the course's colours", Scenery = "showing mist and other scenery effects",
             Shuffled = "showing shuffled objects", Wind = "showing the wind", Invites = "joining from an invite while a replay is open",
@@ -61,7 +61,7 @@ namespace ReplayViewer
             ShowFireballs = "showing how fireballs grow", ShowFlames = "showing how flames grow", ShowLightning = "showing the size of lightning",
             ShowShots = "showing railgun shots in full length", ShowShieldBreaks = "showing how shields burst", ShowGiantSteps = "showing the steps of giants",
             ShowIceFloors = "showing how ice floors break", ShowTethers = "showing sparks on tethers", ShowGiantExtras = "showing effects on giants",
-            ShowStars = "showing stars over players who are knocked out";
+            ShowStars = "showing stars over players who are knocked out", ShowCelebrations = "showing effects for holing out";
 
         /// <summary>The one script here that is a library's and not the game's own.</summary>
         internal const string Trail = "Ara.AraTrail";
@@ -190,6 +190,15 @@ namespace ReplayViewer
             new Need("FireballVfx", "SetProgress", Kind.Method, Fireballs),
             new Need("BurningIdleVfx", "SetProgress", Kind.Method, Flames),
             new Need("ThunderstormLightningSizeAdjustment", "SetDistanceFromCloud", Kind.Method, Lightning),
+
+            new Need("PlayerInfo", "Cosmetics", Kind.Property, Celebrations),
+            new Need("PlayerCosmetics", "Switcher", Kind.Property, Celebrations),
+            new Need("PlayerCosmeticsSwitcher", "scoreVfx", Kind.Field, Celebrations),
+            new Need("PlayerCosmeticsSwitcher", "CurrentScoreVfxRuntimeKey", Kind.Property, Celebrations),
+            new Need("PlayerScoreVfxSwitcher", "ParticleSystem", Kind.Property, Celebrations),
+            new Need("BPredictedRigidbody", "GetFirstVisualsContainer", Kind.Method, Celebrations),
+            new Need("BPredictedRigidbody", "IsApplyingVisualSmoothing", Kind.Property, Celebrations),
+            new Need("BPredictedRigidbody", "visualsContainers", Kind.Field, Celebrations),
 
             // The scripts of RigScripts and RigTables. One that is gone costs only what they say of it.
             new Need("FreezeBombIceBlock", null, Kind.Type, Looks),
@@ -380,6 +389,8 @@ namespace ReplayViewer
             new Need("KnockedOutVfx", "starTemplate", Kind.Field, ShowStars),
             new Need("KnockedOutVfx", "starContainer", Kind.Field, ShowStars),
             new Need("KnockedOutStar", null, Kind.Type, ShowStars),
+
+            new Need("PlayerCosmeticsMetadata", "model", Kind.Field, ShowCelebrations),
 
             new Need("Mirror.NetworkManager", "singleton", Kind.Property, ShowExtras),
             new Need("Mirror.NetworkManager", "playerPrefab", Kind.Field, ShowExtras),
