@@ -45,7 +45,10 @@ namespace ReplayViewer
             Scores = "recording scores", Outfits = "recording outfits", Balls = "recording balls", View = "recording your camera",
             ScreenEffects = "recording screen effects", Objects = "recording carts and other objects", Hazards = "recording pendulums and lava spitters",
             ThrownItems = "recording thrown items", HitTees = "recording tees that fly off", Ice = "recording ice around frozen things", HeldItems = "recording items in hand",
-            Extras = "recording effects on players", Effects = "recording effects", Storms = "recording storm clouds", Looks = "recording every change in how objects look", MenuReport = "the check report of the main menu",
+            Extras = "recording effects on players", Effects = "recording effects", Storms = "recording storm clouds",
+            Teams = "recording the team colours of effects", Slashes = "recording how strong swings look", KnockoutColours = "recording the colours of knockouts",
+            Fireballs = "recording how fireballs grow", Flames = "recording how flames grow", Lightning = "recording the size of lightning",
+            Looks = "recording every change in how objects look", MenuReport = "the check report of the main menu",
             ExitCause = "telling a lost connection from leaving",
             Playback = "playing replays", Colours = "showing the course's colours", Scenery = "showing mist and other scenery effects",
             Shuffled = "showing shuffled objects", Wind = "showing the wind", Invites = "joining from an invite while a replay is open",
@@ -176,6 +179,13 @@ namespace ReplayViewer
             new Need("BPredictedRigidbody", "IsApplyingVisualSmoothing", Kind.Property, Storms),
             new Need("BPredictedRigidbody", "visualsContainers", Kind.Field, Storms),
 
+            new Need("TeamColorVfxHandler", "SetTeam", Kind.Method, Teams),
+            new Need("SwingSlashVfx", "SetDataInternal", Kind.Method, Slashes),
+            new Need("KnockOutVfxVisuals", "SetColor", Kind.Method, KnockoutColours),
+            new Need("FireballVfx", "SetProgress", Kind.Method, Fireballs),
+            new Need("BurningIdleVfx", "SetProgress", Kind.Method, Flames),
+            new Need("ThunderstormLightningSizeAdjustment", "SetDistanceFromCloud", Kind.Method, Lightning),
+
             // The scripts of RigScripts and RigTables. One that is gone costs only what they say of it.
             new Need("FreezeBombIceBlock", null, Kind.Type, Looks),
             new Need("ThunderstormSpiritVfx", null, Kind.Type, Looks),
@@ -199,6 +209,7 @@ namespace ReplayViewer
             new Need("ThrownUsedItemMaterialHandler", null, Kind.Type, Looks),
             new Need("RespawnVfx", null, Kind.Type, Looks),
             new Need("TerrainExplosionDecal", null, Kind.Type, Looks),
+            new Need("KnockedOutStar", null, Kind.Type, Looks),
 
             new Need("MainMenu", "finishedIntro", Kind.Field, MenuReport),
 

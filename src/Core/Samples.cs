@@ -107,7 +107,9 @@ namespace ReplayViewer
         internal float Width;
     }
 
-    /// <summary>The game told an effect something. What the numbers mean depends on the call.</summary>
+    /// <summary>
+    /// The game told an effect something. What the numbers mean depends on the call, see RigTables.Calls. A and B are free.
+    /// </summary>
     internal struct CallSample
     {
         internal int Id, Time;
