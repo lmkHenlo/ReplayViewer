@@ -19,6 +19,8 @@ namespace ReplayViewer
         private Reports _to;
         private string _name;
         private bool _closed;
+        /// <summary>The menu was there without a loading screen. One that comes up after that isn't the replay's.</summary>
+        private bool _wasClear;
         private double _since = -1;
 
         internal WatchReport Report { get; private set; }
@@ -61,12 +63,14 @@ namespace ReplayViewer
             _to.Look();
             if (!_closed)
                 return;
-            if (NetworkClient.active || NetworkServer.active || ViewerSession.Current is object)
+            bool isLoading = LoadingScreen.IsVisible;
+            if (NetworkClient.active || NetworkServer.active || ViewerSession.Current is object || isLoading && _wasClear)
             {
                 End("Closed. Something else began before the menu could be looked at.");
                 return;
             }
             double now = Time.realtimeSinceStartupAsDouble;
+            _wasClear |= !isLoading && SingletonBehaviour<MainMenu>.HasInstance;
             if (!SingletonBehaviour<MainMenu>.HasInstance)
                 _since = -1;
             else if (_since < 0)
