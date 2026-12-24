@@ -220,7 +220,7 @@ namespace ReplayViewer.Dev
             var counts = new ThingCounts();
             string Text() => string.Join("\n", counts.Lines());
             Check(Text() == "Things: none.", "a hole from before there were any: " + Text());
-            counts.LostParts("R:Railgun", 1);
+            counts.LostParts("R:Railgun", 1, 0);
             Check(Text() == "Things: none.\n0 unknown. Parts not found: R:Railgun 1. Materials not found: 0.", "one where only an item in hand lacks something: " + Text());
             counts = new ThingCounts();
             for (int i = 0; i < 3; i++)
@@ -235,11 +235,11 @@ namespace ReplayViewer.Dev
                 "what a hole that was found whole says: " + Text());
             counts.NotMatched.AddRange(Enumerable.Range(1, 22).Select(i => "n:" + i + " Pad"));
             counts.Unknown.Add("Hover board#00000001");
-            counts.LostParts("Golf Cart#f7fa6e50", 2);
-            counts.LostParts("Golf Cart#f7fa6e50", 1);
-            counts.LostParts("Rocket#00000002", 0);
+            counts.LostParts("Golf Cart#f7fa6e50", 2, 1);
+            counts.LostParts("Golf Cart#f7fa6e50", 1, 1);
+            counts.LostParts("Rocket#00000002", 0, 0);
             counts.MaterialsNotFound = 3;
-            Check(Text().Contains("22 not matched (n:1 Pad, ") && Text().Contains("n:20 Pad and 2 more); 2 of this") && Text().Contains("1 unknown (Hover board#00000001). Parts not found: Golf Cart#f7fa6e50 2. Materials not found: 3."),
+            Check(Text().Contains("22 not matched (n:1 Pad, ") && Text().Contains("n:20 Pad and 2 more); 2 of this") && Text().Contains("1 unknown (Hover board#00000001). Parts not found: Golf Cart#f7fa6e50 2 (1 with particles). Materials not found: 3."),
                 "and one that was not, but not without end: " + Text());
         }
     }

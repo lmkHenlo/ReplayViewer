@@ -35,6 +35,8 @@ namespace ReplayViewer
 
         /// <summary>How many kinds there were, how many that only played once where they were, and how many others.</summary>
         internal int Kinds, Bursts, Others;
+        /// <summary>How often a script was told something, by the number of the call. 0 is for what the size of a part says.</summary>
+        private readonly int[] _told = new int[byte.MaxValue + 1];
         private readonly SortedDictionary<string, string> _notShown = new SortedDictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, Cost> _costs = new Dictionary<string, Cost>();
         private readonly Cost _all = new Cost();
@@ -45,6 +47,8 @@ namespace ReplayViewer
 
         /// <summary>One kind can't be shown. The first reason counts.</summary>
         internal void NotShown(string key, string why) => _notShown.TryAdd(key, why);
+
+        internal void Told(byte call) => _told[call]++;
 
         /// <summary>One was built anew, in milliseconds.</summary>
         internal void Built(string key, double cost)
@@ -91,6 +95,9 @@ namespace ReplayViewer
                 yield break;
             yield return Text($"Effects: {HoleStats.Many(Kinds, "kind")}, {Bursts:N0} bursts, {Others:N0} others. Recorded but not shown: ")
                          + (_notShown.Count == 0 ? "none." : ThingCounts.Listed(_notShown.Select(one => $"{one.Key} ({one.Value})").ToList()) + ".");
+            string told = HoleStats.NumberedCounts(_told);
+            if (told != "")
+                yield return $"Told to models, by number: {told}.";
             if (_all.Count > 0)
                 yield return Text($"Built anew {_all.Count:N0} times, {_all.Average:F3} ms on average, {_all.Worst:F2} ms at worst. The dearest: ")
                              + string.Join(", ", _costs.OrderByDescending(one => one.Value.Average).ThenBy(one => one.Key, StringComparer.Ordinal).Take(MostDear).Select(one => Text($"{one.Key} {one.Value.Average:F3}")))

@@ -56,7 +56,12 @@ namespace ReplayViewer
             ShowPlayers = "showing players", ShowOutfits = "showing outfits", ShowItems = "showing items in hand", ShowBalls = "showing balls",
             NearFade = "fading players near the camera", ShowObjects = "showing carts and other objects", ShowHazards = "showing pendulums and lava spitters",
             ShowThrown = "showing thrown items", ShowTees = "showing tees that fly off", ShowIce = "showing ice around frozen things", ShowWalls = "showing walls",
-            ShowEffects = "showing effects", ShowStorms = "showing storm clouds", ShowScorches = "showing scorch marks", ShowExtras = "showing effects on players";
+            ShowEffects = "showing effects", ShowStorms = "showing storm clouds", ShowScorches = "showing scorch marks", ShowExtras = "showing effects on players",
+            ShowTeams = "showing the team colours of effects", ShowSlashes = "showing how strong swings were", ShowKnockoutColours = "showing the colours of knockouts",
+            ShowFireballs = "showing how fireballs grow", ShowFlames = "showing how flames grow", ShowLightning = "showing the size of lightning",
+            ShowShots = "showing railgun shots in full length", ShowShieldBreaks = "showing how shields burst", ShowGiantSteps = "showing the steps of giants",
+            ShowIceFloors = "showing how ice floors break", ShowTethers = "showing sparks on tethers", ShowGiantExtras = "showing effects on giants",
+            ShowStars = "showing stars over players who are knocked out";
 
         /// <summary>The one script here that is a library's and not the game's own.</summary>
         internal const string Trail = "Ara.AraTrail";
@@ -286,6 +291,8 @@ namespace ReplayViewer
             new Need("MineVfx", "SetTeam", Kind.Method, ShowItems),
             new Need("GolfCartEquipment", "SetTeam", Kind.Method, ShowItems),
             new Need("RailgunEquipmentVfx", "SetTeam", Kind.Method, ShowItems),
+            new Need("ElectromagnetEquipment", "SetTeam", Kind.Method, ShowItems),
+            new Need("FireballEquipment", "SetTeam", Kind.Method, ShowItems),
             new Need("GameManager", "AllItems", Kind.Property, ShowItems),
             new Need("ItemCollection", "Count", Kind.Property, ShowItems),
             new Need("ItemCollection", "GetItemAtIndex", Kind.Method, ShowItems),
@@ -343,6 +350,36 @@ namespace ReplayViewer
             new Need("TerrainExplosionDecal", "texturePool", Kind.Field, ShowScorches),
             new Need("TerrainExplosionDecal", "texture", Kind.Field, ShowScorches),
             new Need("TerrainExplosionDecal", "erosionOffset", Kind.Field, ShowScorches),
+
+            new Need("TeamColorVfxHandler", "SetTeam", Kind.Method, ShowTeams),
+            new Need("TeamColorVfxAdjustment", null, Kind.Type, ShowTeams),
+            new Need("SwingSlashVfx", "SetData", Kind.Method, ShowSlashes),
+            new Need("KnockOutVfxVisuals", "SetColor", Kind.Method, ShowKnockoutColours),
+            new Need("KnockOutVfxColor", null, Kind.Type, ShowKnockoutColours),
+            new Need("FireballVfx", "SetProgress", Kind.Method, ShowFireballs),
+            new Need("BurningIdleVfx", "SetProgress", Kind.Method, ShowFlames),
+            new Need("ThunderstormLightningSizeAdjustment", "SetDistanceFromCloud", Kind.Method, ShowLightning),
+            new Need("RailgunShootVfx", "SetPoints", Kind.Method, ShowShots),
+            new Need("RailgunShootVfx", "beams", Kind.Field, ShowShots),
+            new Need("ElectromagnetShieldBreakVfx", "SetRadius", Kind.Method, ShowShieldBreaks),
+            new Need("JumboBurgerFootstepVfx", "UpdateFromScale", Kind.Method, ShowGiantSteps),
+            new Need("IceBreakableFloorVfx", "particleData", Kind.Field, ShowIceFloors),
+            new Need("IceBreakableVfxParticleData", "particles", Kind.Field, ShowIceFloors),
+            new Need("IceBreakableVfxParticleData", "areaEmissionRatio", Kind.Field, ShowIceFloors),
+            new Need("SwitcherooTetherVfx", "lineParticles", Kind.Field, ShowTethers),
+            new Need("SwitcherooTetherBreakVfx", "lineParticles", Kind.Field, ShowTethers),
+            new Need("SwitcherooTetherSuccessVfx", "lineParticles", Kind.Field, ShowTethers),
+            new Need("PlayerStateVfx", "speedUpDropletsVfx", Kind.Field, ShowGiantExtras),
+            new Need("PlayerStateVfx", "speedUpDropletsSizeRange", Kind.Field, ShowGiantExtras),
+            new Need("PlayerStateVfx", "chilledScalingParticles", Kind.Field, ShowGiantExtras),
+            new Need("ChilledVfxParticleData", "UpdateFromNormalizedScale", Kind.Method, ShowGiantExtras),
+            new Need("PlayerMovementVfx", "InformCharacterScaleChanged", Kind.Method, ShowGiantExtras),
+            new Need("GameManager", "ItemSettings", Kind.Property, ShowGiantExtras),
+            new Need("ItemSettings", "JumboBurgerGiantFormScale", Kind.Property, ShowGiantExtras),
+
+            new Need("KnockedOutVfx", "starTemplate", Kind.Field, ShowStars),
+            new Need("KnockedOutVfx", "starContainer", Kind.Field, ShowStars),
+            new Need("KnockedOutStar", null, Kind.Type, ShowStars),
 
             new Need("Mirror.NetworkManager", "singleton", Kind.Property, ShowExtras),
             new Need("Mirror.NetworkManager", "playerPrefab", Kind.Field, ShowExtras),
@@ -413,6 +450,48 @@ namespace ReplayViewer
                 AccessTools.FieldRefAccess<TerrainExplosionDecal, Texture2D>("texture");
             internal static readonly AccessTools.FieldRef<TerrainExplosionDecal, float> Offset =
                 AccessTools.FieldRefAccess<TerrainExplosionDecal, float>("erosionOffset");
+        }
+
+        internal static class ShotFields
+        {
+            internal static readonly AccessTools.FieldRef<RailgunShootVfx, ParticleSystem[]> Beams =
+                AccessTools.FieldRefAccess<RailgunShootVfx, ParticleSystem[]>("beams");
+        }
+
+        internal static class IceFloorFields
+        {
+            internal static readonly AccessTools.FieldRef<IceBreakableFloorVfx, IceBreakableVfxParticleData[]> Parts =
+                AccessTools.FieldRefAccess<IceBreakableFloorVfx, IceBreakableVfxParticleData[]>("particleData");
+        }
+
+        /// <summary>The specks along a tether: while it holds, when it breaks and when it did what it is for.</summary>
+        internal static class TetherFields
+        {
+            internal static readonly AccessTools.FieldRef<SwitcherooTetherVfx, ParticleSystem> Specks =
+                AccessTools.FieldRefAccess<SwitcherooTetherVfx, ParticleSystem>("lineParticles");
+            internal static readonly AccessTools.FieldRef<SwitcherooTetherBreakVfx, ParticleSystem> Broken =
+                AccessTools.FieldRefAccess<SwitcherooTetherBreakVfx, ParticleSystem>("lineParticles");
+            internal static readonly AccessTools.FieldRef<SwitcherooTetherSuccessVfx, ParticleSystem[]> Done =
+                AccessTools.FieldRefAccess<SwitcherooTetherSuccessVfx, ParticleSystem[]>("lineParticles");
+        }
+
+        internal static class GiantFields
+        {
+            internal static readonly AccessTools.FieldRef<PlayerStateVfx, ParticleSystem> Droplets =
+                AccessTools.FieldRefAccess<PlayerStateVfx, ParticleSystem>("speedUpDropletsVfx");
+            internal static readonly AccessTools.FieldRef<PlayerStateVfx, Vector2> DropletSizes =
+                AccessTools.FieldRefAccess<PlayerStateVfx, Vector2>("speedUpDropletsSizeRange");
+            internal static readonly AccessTools.FieldRef<PlayerStateVfx, ChilledVfxParticleData[]> Chilled =
+                AccessTools.FieldRefAccess<PlayerStateVfx, ChilledVfxParticleData[]>("chilledScalingParticles");
+        }
+
+        internal static class StarFields
+        {
+            /// <summary>What the stars are copied from, and what they are in.</summary>
+            internal static readonly AccessTools.FieldRef<KnockedOutVfx, KnockedOutStar> Template =
+                AccessTools.FieldRefAccess<KnockedOutVfx, KnockedOutStar>("starTemplate");
+            internal static readonly AccessTools.FieldRef<KnockedOutVfx, Transform> Container =
+                AccessTools.FieldRefAccess<KnockedOutVfx, Transform>("starContainer");
         }
 
         internal static class WallFields

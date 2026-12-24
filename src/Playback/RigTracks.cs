@@ -34,8 +34,13 @@ namespace ReplayViewer
         internal readonly Part[] Parts;
         /// <summary>What of its particles plays together, and when.</summary>
         internal readonly ParticleUnit[] Particles;
-        /// <summary>How many parts were recorded that the model doesn't have.</summary>
-        internal readonly int NotFound;
+        /// <summary>What each of the model's scripts was told. Null when there are none, or nothing is known.</summary>
+        internal readonly ToldTrack[] Told;
+        /// <summary>
+        /// How many parts were recorded that the model doesn't have, and how many of those had particles. In older recordings
+        /// those can be effects that hung on the thing: they were saved as parts of it, and no model has them.
+        /// </summary>
+        internal readonly int NotFound, NotFoundWithParticles;
         /// <summary>One of its systems started more often than can be shown.</summary>
         internal readonly bool HasTooMany;
 
@@ -49,7 +54,8 @@ namespace ReplayViewer
         /// <param name="shape">The parts of the model.</param>
         /// <param name="places">Where each of them is, by its number, see <see cref="PlacesOf"/>.</param>
         /// <param name="systems">Its particle systems, without when they played. Null when it has none.</param>
-        internal RigTracks(EntityTrack thing, RigPart[] shape, Dictionary<uint, int> places, ParticleNode[] systems)
+        /// <param name="told">Where the recording has what its scripts are told. Null when it has none that are.</param>
+        internal RigTracks(EntityTrack thing, RigPart[] shape, Dictionary<uint, int> places, ParticleNode[] systems, ToldBy[] told = null)
         {
             Thing = thing;
             var parts = new Part[shape.Length];
@@ -133,11 +139,12 @@ namespace ReplayViewer
                 parts[at].Layers[track.Layer] = track;
             }
 
-            // Older recordings have the effects that hung on a thing as parts of it. No model has those, so they aren't missed.
-            foreach (StepTrack track in thing.Steps)
-                if (track.Kind == StepKind.Particles)
-                    lost.Remove(track.Node);
             NotFound = lost.Count;
+            foreach (StepTrack track in thing.Steps)
+                if (track.Kind == StepKind.Particles && lost.Contains(track.Node))
+                    NotFoundWithParticles++;
+            if (told != null)
+                Told = Array.ConvertAll(told, by => by.Call != 0 ? new ToldTrack(thing.Call(by.Call)) : new ToldTrack(parts[by.Part].Place));
             ParticleNode[] played = systems == null || systems.Length == 0 ? null : Played(thing, systems, shape, parts, particles);
             Particles = played == null ? NoParticles : ParticleUnit.Of(played);
             HasTooMany = played != null && Array.Exists(played, system => system.Runs.Length == ParticleRun.Most);

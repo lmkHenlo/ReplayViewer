@@ -65,10 +65,11 @@ namespace ReplayViewer
         private readonly Vector3 _scale;
         private readonly Given[] _given;
         private readonly List<RigAnimator> _animators = new List<RigAnimator>();
-        /// <summary>The three are null for a model without any.</summary>
+        /// <summary>The four are null for a model without any.</summary>
         private readonly RigParticles _particles;
         private readonly RigTrails _trails;
         private readonly ScorchMarks _marks;
+        private readonly RigCalls _calls;
         private RigTracks _thing;
         private uint _seed;
         private int _time;
@@ -86,13 +87,16 @@ namespace ReplayViewer
         /// <param name="scale">The size of what the thing was in when it was recorded, as its own size is inside that.</param>
         /// <param name="systems">Its particle systems. All models with a key share this.</param>
         /// <param name="marks">Null for a model without scorch marks.</param>
-        internal RigPlayer(RigShape shape, MaterialBook book, FirstMaterials first, Vector3 scale, Gaps gaps, EffectPlayer effects, RigSystems systems, ScorchMarks marks = null)
+        /// <param name="calls">Null for a model whose scripts are told nothing.</param>
+        internal RigPlayer(RigShape shape, MaterialBook book, FirstMaterials first, Vector3 scale, Gaps gaps, EffectPlayer effects, RigSystems systems,
+            ScorchMarks marks = null, RigCalls calls = null)
         {
             _shape = shape;
             _book = book;
             _first = first;
             _scale = scale;
             _marks = marks;
+            _calls = calls;
             _particles = systems.Nodes.Length == 0 ? null : new RigParticles(shape, systems, effects);
             _trails = RigTrails.Of(shape, effects);
             _given = new Given[shape.Parts.Length];
@@ -106,11 +110,15 @@ namespace ReplayViewer
 
         internal GameObject Body => _shape.Parts[0].Object;
 
+        /// <summary>Whether nothing would be left of what it showed before, see <see cref="RigCalls.Fits"/>.</summary>
+        internal bool Fits(RigTracks thing) => _calls == null || _calls.Fits(thing);
+
         /// <summary>Shows another thing from now on, or the same one again after it was away.</summary>
+        /// <param name="time">The moment that is shown first.</param>
         /// <param name="seed">Says how what is left to chance turns out, so that it is the same each time.</param>
         /// <param name="mover">Whose way it goes: its own, or that of the player it is on.</param>
         /// <param name="who">See <see cref="RigParticles.Follow"/>.</param>
-        internal void Follow(RigTracks thing, uint seed, EntityTrack mover, long who = 0)
+        internal void Follow(RigTracks thing, int time, uint seed, EntityTrack mover, long who = 0)
         {
             _thing = thing;
             _seed = seed;
@@ -123,6 +131,9 @@ namespace ReplayViewer
                     next++;
                 animator.Follow(thing.Parts[next].Layers);
             }
+            // Before anything of it plays: that is when the game does it, too.
+            _particles?.Leave();
+            _calls?.Tell(thing.Told, time, null);
             StartAnew();
             _particles?.Follow(thing.Particles, seed, mover, 0, who);
             _trails?.Follow(thing);
@@ -136,7 +147,7 @@ namespace ReplayViewer
         {
             if (!ReferenceEquals(_thing, look))
             {
-                Follow(look, seed, null);
+                Follow(look, 0, seed, null);
                 Move(0);
                 Finish();
                 _isDone = false;
@@ -183,6 +194,8 @@ namespace ReplayViewer
             }
             if (!_on)
                 return;
+            if (_calls != null && _calls.Tell(_thing.Told, time, _particles))
+                StartAnew();
             if (!_again)
                 for (int i = 0; i < parts.Length; i++)
                 {
