@@ -105,7 +105,7 @@ namespace ReplayViewer
         }
 
         /// <summary>The most it can be. A curve goes up to 1 times its multiplier.</summary>
-        private static float Highest(ParticleSystem.MinMaxCurve value) =>
+        internal static float Highest(ParticleSystem.MinMaxCurve value) =>
             value.mode == ParticleSystemCurveMode.Constant || value.mode == ParticleSystemCurveMode.TwoConstants ? value.constantMax : value.curveMultiplier;
     }
 }
