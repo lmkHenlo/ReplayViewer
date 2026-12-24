@@ -12,8 +12,8 @@ namespace ReplayViewer
         internal readonly ParticleNode[] Nodes;
         /// <summary>Which ones the game gives another pattern each time. The others look the same as when they were recorded.</summary>
         internal readonly bool[] AreRandom;
-        /// <summary>Which ones emit at all by themselves.</summary>
-        internal readonly bool[] Emit;
+        /// <summary>Which ones emit at all by themselves, and which of those by how far they go.</summary>
+        internal readonly bool[] Emit, ByDistance;
         /// <summary>What building one of them anew takes, in milliseconds. A guess until it was done.</summary>
         internal float Cost { get; private set; }
         private bool _isKnown;
@@ -27,11 +27,13 @@ namespace ReplayViewer
             Cost = Guess * nodes.Length;
             AreRandom = new bool[nodes.Length];
             Emit = new bool[nodes.Length];
+            ByDistance = new bool[nodes.Length];
             for (int i = 0; i < nodes.Length; i++)
             {
                 ParticleSystem system = shape.Parts[nodes[i].At].Particles;
                 AreRandom[i] = system.useAutoRandomSeed;
                 Emit[i] = system.emission.enabled;
+                ByDistance[i] = Emit[i] && nodes[i].Facts.Delay == 0 && ParticleReader.Highest(system.emission.rateOverDistance) > 0;
                 ParticleSystem.MainModule main = system.main;
                 main.playOnAwake = false;
                 system.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
