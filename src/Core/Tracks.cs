@@ -259,6 +259,18 @@ namespace ReplayViewer
             call = i < 0 ? default : Values[i];
             return i >= 0;
         }
+
+        /// <summary>
+        /// What a thing's script has been told by then. Before the first call that one counts: it was made just before the
+        /// thing was first seen, or just after.
+        /// </summary>
+        internal Vector3 Told(int time)
+        {
+            if (Count == 0)
+                return Vector3.zero;
+            ref CallSample call = ref Values[Math.Max(Find(time), 0)];
+            return new Vector3(call.X, call.Y, call.Z);
+        }
     }
 
     /// <summary>The effects that cover the recording player's screen, one track for each slot that was saved.</summary>

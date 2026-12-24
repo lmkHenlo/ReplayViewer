@@ -55,6 +55,19 @@ namespace ReplayViewer
         internal uint Rows;
     }
 
+    /// <summary>A script on a thing that the game tells something, see <see cref="RigTables.Calls"/>.</summary>
+    internal readonly struct ToldScript
+    {
+        internal readonly byte Call;
+        internal readonly Component Script;
+
+        internal ToldScript(byte call, Component script)
+        {
+            Call = call;
+            Script = script;
+        }
+    }
+
     /// <summary>
     /// The parts of a thing that a replay needs: which transforms show, what they are called and what is on them. Worked out
     /// the same way when a hole is recorded and when it is played back, on the same prefabs, so that both give every part
@@ -76,6 +89,7 @@ namespace ReplayViewer
         private static readonly List<Transform> _containers = new List<Transform>(), _shaken = new List<Transform>(), _scaled = new List<Transform>(), _others = new List<Transform>();
         private static readonly List<ParticleSystem> _ribbons = new List<ParticleSystem>();
         private static readonly List<string> _names = new List<string>();
+        private static readonly List<ToldScript> _told = new List<ToldScript>();
         private static uint _everywhere;
 
         /// <summary>From the top down; the first is the thing itself, and a part's own parts follow it.</summary>
@@ -87,6 +101,11 @@ namespace ReplayViewer
         /// What hangs on the thing but is no part of it, as it is recorded on its own or not at all. Null when there is none.
         /// </summary>
         internal readonly Transform[] Others;
+        /// <summary>
+        /// The scripts that the game tells something, one for each call: several of a kind are told the same. Null when there is
+        /// none, and for a copy.
+        /// </summary>
+        internal readonly ToldScript[] Told;
 
         private RigShape(Transform root)
         {
@@ -96,6 +115,7 @@ namespace ReplayViewer
             for (int i = 0; i < Parts.Length; i++)
                 Finish(ref Parts[i], i);
             Others = _others.Count == 0 ? null : _others.ToArray();
+            Told = _told.Count == 0 ? null : _told.ToArray();
             Name();
         }
 
@@ -154,6 +174,7 @@ namespace ReplayViewer
             _others.Clear();
             _ribbons.Clear();
             _names.Clear();
+            _told.Clear();
             _everywhere = 0;
         }
 
@@ -193,6 +214,8 @@ namespace ReplayViewer
         {
             var part = new RigPart { Up = up, Child = child, Transform = place, IsAnimated = above.Animator };
             bool facing = false, pooled = false;
+            // What is told to the scripts of something else isn't told to the thing.
+            int told = _told.Count;
             // One question for everything that is on it: far cheaper than one for each type.
             place.GetComponents(_found);
             foreach (Component one in _found)
@@ -234,6 +257,7 @@ namespace ReplayViewer
                         if (up >= 0 && (known.Means & Meaning.SomethingElse) != 0)
                         {
                             _others.Add(place);
+                            _told.RemoveRange(told, _told.Count - told);
                             return;
                         }
                         facing |= (known.Means & Meaning.Turns) != 0;
@@ -243,12 +267,17 @@ namespace ReplayViewer
                         _everywhere |= known.Everywhere;
                         if ((known.Means & Meaning.Trail) != 0)
                             part.Trail = script;
+                        if (known.Call != 0 && !IsTold(known.Call))
+                            _told.Add(new ToldScript(known.Call, script));
                         if ((known.Means & (Meaning.Corrects | Meaning.Shakes | Meaning.Scales | Meaning.Ribbons)) != 0)
                             NoteOthers(known, script);
                         break;
                 }
             if (pooled && up >= 0 && NodePath.IsPooled(place.name))
+            {
+                _told.RemoveRange(told, _told.Count - told);
                 return;
+            }
 
             part.HidesByCamera = above.HidesByCamera;
             part.Rows = above.Rows;
@@ -269,6 +298,14 @@ namespace ReplayViewer
             part.End = _parts.Count;
             part.Object = place.gameObject;
             _parts[at] = part;
+        }
+
+        private static bool IsTold(byte call)
+        {
+            foreach (ToldScript one in _told)
+                if (one.Call == call)
+                    return true;
+            return false;
         }
 
         /// <summary>Notes the transforms that a script moves, or the particles that it does something to.</summary>

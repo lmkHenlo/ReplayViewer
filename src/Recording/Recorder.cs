@@ -29,6 +29,7 @@ namespace ReplayViewer
             typeof(Recorder), typeof(RigShape), typeof(RigScripts), typeof(RigCapture), typeof(ShaderCapture), typeof(RigShare), typeof(Newcomers), typeof(DrawnPlace), typeof(ThingGroup),
             typeof(LevelGroup), typeof(LevelShapes), typeof(ObjectCapture), typeof(ThrownCapture), typeof(PooledGroup), typeof(TakenThings), typeof(TeeCapture), typeof(IceCapture),
             typeof(HeldCapture), typeof(ExtrasCapture), typeof(EffectCapture), typeof(StormCapture), typeof(ParticleReader),
+            typeof(CallLog),
         };
 
         /// <summary>What the game has just announced, while that is dealt with.</summary>

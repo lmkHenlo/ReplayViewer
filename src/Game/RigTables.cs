@@ -4,8 +4,9 @@ using UnityEngine;
 namespace ReplayViewer
 {
     /// <summary>
-    /// The shader values that the game's scripts change on what is recorded as a rig. What else has to be known of scripts is
-    /// in <see cref="RigScripts"/>. Left out on purpose: what depends on how far away your camera is, and random patterns.
+    /// The shader values that the game's scripts change on what is recorded as a rig, and what the game tells those scripts.
+    /// What else has to be known of them is in <see cref="RigScripts"/>. Left out on purpose: what depends on how far away
+    /// your camera is, and random patterns.
     /// </summary>
     internal static class RigTables
     {
@@ -51,6 +52,8 @@ namespace ReplayViewer
             new Row(14, "_Height_Erosion", Form.Vector, Source.Material),
             new Row(15, "_Tint", Form.Colour, Source.DecalMaterial),
             new Row(16, "_Erosion_XFactor", Form.Number, Source.DecalMaterial),
+            new Row(17, "_Energy", Form.Number, Source.Block),
+            new Row(18, "_Grayscale", Form.Number, Source.Block),
         };
 
         /// <summary>
@@ -70,7 +73,56 @@ namespace ReplayViewer
             ("ThrownUsedItemMaterialHandler", false, new byte[] { 12, 13 }),
             ("RespawnVfx", false, new byte[] { 14 }),
             ("TerrainExplosionDecal", false, new byte[] { 15, 16 }),
+            ("KnockedOutStar", false, new byte[] { 17, 18 }),
         };
+
+        /// <summary>
+        /// Something the game tells a script on an effect that nothing else in a recording says, as it only changes how
+        /// particles are emitted or coloured. The numbers are in the files: never change or reuse one.
+        /// </summary>
+        internal readonly struct Call
+        {
+            internal readonly byte Number;
+            /// <summary>The method changes only this script, so what it was told last is all there is to know of it.</summary>
+            internal readonly string Script, Method;
+            /// <summary>What recording it is called.</summary>
+            internal readonly string Recording;
+            /// <summary>The highest value there can be. The lowest is 0.</summary>
+            internal readonly float Most;
+            /// <summary>It is one of the game's numbers for something. The others are measures.</summary>
+            internal readonly bool IsChoice;
+
+            internal Call(byte number, string script, string method, string recording, float most, bool isChoice = false)
+            {
+                Number = number;
+                Script = script;
+                Method = method;
+                Recording = recording;
+                Most = most;
+                IsChoice = isChoice;
+            }
+        }
+
+        internal const byte Team = 1, Slash = 2, KnockoutColour = 5, FireballProgress = 13, BurningProgress = 14, LightningLength = 15;
+
+        /// <summary>
+        /// 3, 4, 6 to 12 and 16 to 25 are kept free. They were meant for calls that a recording does without: sizes, parts that
+        /// are on or off and shader values say the same.
+        /// </summary>
+        internal static readonly Call[] Calls =
+        {
+            new Call(Team, "TeamColorVfxHandler", "SetTeam", GameAccess.Teams, 2, true),
+            // How strong the swing was, and whether it was a good shot and an overcharged one.
+            new Call(Slash, "SwingSlashVfx", "SetDataInternal", GameAccess.Slashes, 10),
+            new Call(KnockoutColour, "KnockOutVfxVisuals", "SetColor", GameAccess.KnockoutColours, 3, true),
+            new Call(FireballProgress, "FireballVfx", "SetProgress", GameAccess.Fireballs, 1),
+            new Call(BurningProgress, "BurningIdleVfx", "SetProgress", GameAccess.Flames, 1),
+            // How far below its cloud it strikes, in metres.
+            new Call(LightningLength, "ThunderstormLightningSizeAdjustment", "SetDistanceFromCloud", GameAccess.Lightning, 1000),
+        };
+
+        /// <summary>How much of what a script is told has to change to be seen.</summary>
+        internal const float Enough = 1f / 256;
 
         private static int[] _properties;
 
@@ -91,6 +143,38 @@ namespace ReplayViewer
                     else
                         rows |= Bit(number);
             }
+        }
+
+        /// <summary>The number of the call that is made to a script of this type, or 0.</summary>
+        internal static byte CallOf(Type type)
+        {
+            foreach (Call call in Calls)
+                if (GameAccess.TypeOf(call.Script)?.IsAssignableFrom(type) == true)
+                    return call.Number;
+            return 0;
+        }
+
+        /// <summary>Where the call with a number is in the list, or -1.</summary>
+        internal static int PlaceOf(byte number)
+        {
+            for (int i = 0; i < Calls.Length; i++)
+                if (Calls[i].Number == number)
+                    return i;
+            return -1;
+        }
+
+        /// <summary>What a call can really have said. A file can say anything.</summary>
+        internal static Vector3 Clean(byte number, Vector3 told)
+        {
+            int at = PlaceOf(number);
+            if (at < 0)
+                return Vector3.zero;
+            ref readonly Call call = ref Calls[at];
+            if (call.IsChoice)
+                return told.x >= 0 && told.x <= call.Most && told.x == (int)told.x ? new Vector3(told.x, 0, 0) : Vector3.zero;
+            // Written so that a number that isn't one gives 0.
+            float x = told.x > 0 ? Math.Min(told.x, call.Most) : 0;
+            return number == Slash ? new Vector3(x, told.y != 0 ? 1 : 0, told.z != 0 ? 1 : 0) : new Vector3(x, 0, 0);
         }
 
         internal static uint Bit(int number) => 1u << number;

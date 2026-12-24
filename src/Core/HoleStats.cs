@@ -23,6 +23,8 @@ namespace ReplayViewer
         internal int Players;
 
         private readonly int[] _samples = new int[Types.Length];
+        /// <summary>How many calls there were with each number.</summary>
+        private readonly int[] _calls = new int[byte.MaxValue + 1];
         private readonly long[] _firstParts = new long[4];
         /// <summary>How many things there were of each kind.</summary>
         private readonly SortedDictionary<EntityKind, int> _things = new SortedDictionary<EntityKind, int>();
@@ -107,6 +109,8 @@ namespace ReplayViewer
             _samples[11] += data.Events.Count;
             _samples[12] += data.Players.Count;
             _samples[13] += data.Bursts.Count;
+            foreach (CallSample call in data.Calls)
+                _calls[call.Call]++;
             foreach (PoseSample pose in data.Poses)
                 if (pose.Mark == Mark.Corner)
                     _corners++;
@@ -157,6 +161,17 @@ namespace ReplayViewer
             for (int i = 0; i < Types.Length; i++)
                 text.Append(i == 0 ? "" : ", ").Append(Types[i]).Append(' ').Append(_samples[i].ToString("N0", CultureInfo.InvariantCulture));
             text.Append(Text($", Corner marks {_corners:N0}, Jump marks {_jumps:N0}"));
+            string calls = NumberedCounts(_calls);
+            return calls == "" ? text.ToString() : text.Append(", calls by number: ").Append(calls).ToString();
+        }
+
+        /// <summary>For counts by number: "1 x 20, 14 x 300". Empty when all are 0.</summary>
+        internal static string NumberedCounts(int[] counts)
+        {
+            var text = new StringBuilder();
+            for (int i = 0; i < counts.Length; i++)
+                if (counts[i] > 0)
+                    text.Append(text.Length == 0 ? "" : ", ").Append(Text($"{i} x {counts[i]:N0}"));
             return text.ToString();
         }
 

@@ -37,6 +37,8 @@ namespace ReplayViewer
         internal FieldInfo Field;
         /// <summary>The rows of <see cref="RigTables"/> for what is at or below it, a bit for each, and those for all meshes of the thing.</summary>
         internal uint Rows, Everywhere;
+        /// <summary>The number of what the game tells it, see <see cref="RigTables.Calls"/>. 0 for most.</summary>
+        internal byte Call;
     }
 
     /// <summary>
@@ -82,6 +84,7 @@ namespace ReplayViewer
                 script.Field ??= found;
             }
             RigTables.RowsOf(type, out script.Rows, out script.Everywhere);
+            script.Call = RigTables.CallOf(type);
             _byType.Add(type, script);
             return script;
         }

@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 
 namespace ReplayViewer
 {
@@ -28,18 +27,11 @@ namespace ReplayViewer
             }
         }
 
-        /// <summary>For Unity's things their own way to compare asks the engine, and takes all that are destroyed for the same.</summary>
-        private sealed class ByReference : IEqualityComparer<T>
-        {
-            public bool Equals(T a, T b) => ReferenceEquals(a, b);
-            public int GetHashCode(T thing) => RuntimeHelpers.GetHashCode(thing);
-        }
-
         /// <summary>How many are looked at for each one that is taken.</summary>
         private const int Looks = 2;
 
         private readonly List<Taken> _all = new List<Taken>();
-        private readonly Dictionary<T, int> _places = new Dictionary<T, int>(new ByReference());
+        private readonly Dictionary<T, int> _places = new Dictionary<T, int>(new ByReference<T>());
         private int _look;
 
         /// <summary>In no order. One can have been destroyed with what it was on.</summary>

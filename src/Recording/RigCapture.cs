@@ -8,7 +8,7 @@ namespace ReplayViewer
 {
     /// <summary>
     /// Records what shows of one thing: which parts are on, how they moved inside it, their materials, animations,
-    /// particles, trails and lines. Nothing about the thing itself has to be known. The first visit saves all that isn't
+    /// particles, trails and lines, and what the game tells its scripts. Nothing about the thing itself has to be known. The first visit saves all that isn't
     /// standard, later ones what changed. Where the thing is, is the caller's to save.
     /// </summary>
     /// <remarks>
@@ -50,16 +50,20 @@ namespace ReplayViewer
         private static Vector3[] _points = new Vector3[8];
 
         private readonly int _id;
-        private readonly bool _savesMaterials, _watchesTree, _isEffect;
+        private readonly bool _savesLook, _watchesTree, _isEffect;
         private RigShape _shape;
         private Saved[] _saved;
         /// <summary>Parts that are gone but were there.</summary>
         private List<Saved> _gone;
+        /// <summary>For each of the calls in <see cref="RigTables"/>. Null when nothing of the thing is told anything.</summary>
+        private ValueGate[] _told;
         private bool _stale;
         private int _visit, _time;
         private SegmentData _to;
 
-        /// <param name="savesMaterials">Not for what a player wears or holds: their outfit and team say that.</param>
+        /// <param name="savesLook">
+        /// Saves materials and what scripts are told. Not for what a player wears or holds: their outfit and team say that.
+        /// </param>
         /// <param name="watchesTree">
         /// Looks at every visit whether parts came or went. Only for a thing at the top of its tree, as all of the tree is
         /// counted.
@@ -68,10 +72,10 @@ namespace ReplayViewer
         /// Its size is that in the world, as what it hangs on can be a giant, and the materials of its particles never change
         /// but for the team, which isn't told by them.
         /// </param>
-        internal RigCapture(int id, RigShape shape, bool savesMaterials = true, bool watchesTree = false, bool isEffect = false)
+        internal RigCapture(int id, RigShape shape, bool savesLook = true, bool watchesTree = false, bool isEffect = false)
         {
             _id = id;
-            _savesMaterials = savesMaterials;
+            _savesLook = savesLook;
             _watchesTree = watchesTree;
             _isEffect = isEffect;
             _shape = shape;
@@ -120,6 +124,8 @@ namespace ReplayViewer
                     _saved[parts[i].Up].Live = _visit;
                 SamplePlace(parts[i], ref _saved[i], i == 0);
             }
+            if (_shape.Told != null && _savesLook)
+                SampleTold();
             _to = null;
         }
 
@@ -165,7 +171,7 @@ namespace ReplayViewer
             {
                 if (!part.IsUpToCamera)
                     Step(part.Node, StepKind.Drawn, ref saved.Drawn, part.Renderer.enabled ? 1 : 0);
-                if (_savesMaterials && !(_isEffect && part.Renderer is ParticleSystemRenderer))
+                if (_savesLook && !(_isEffect && part.Renderer is ParticleSystemRenderer))
                     SampleMaterials(part, ref saved);
                 if (part.Line != null)
                     SampleLine(part, ref saved);
@@ -189,6 +195,14 @@ namespace ReplayViewer
             if (live)
                 saved.Live = _visit;
             return true;
+        }
+
+        private void SampleTold()
+        {
+            _told ??= new ValueGate[RigTables.Calls.Length];
+            foreach (ToldScript one in _shape.Told)
+                if (CallLog.TryGet(one.Script, out Vector3 told) && _told[RigTables.PlaceOf(one.Call)].Visit(told, RigTables.Enough))
+                    _to.Calls.Add(new CallSample { Id = _id, Time = _time, Call = one.Call, X = told.x, Y = told.y, Z = told.z });
         }
 
         /// <summary>A method of its own: one that names a type that is gone can't run, and no part would be looked at.</summary>
