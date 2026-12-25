@@ -131,6 +131,9 @@ namespace ReplayViewer.Dev
                     Check(new[] { true, false }.All(back => new[] { "0:00", "0:06", "4:50", "5:00" }.All(from => Walk(list, from, back, reverse, speed: speed).Split(' ') is var landed && landed.Length < 9 && landed.Distinct().Count() == landed.Length)), "it never goes to the same place forever");
             var late = new EventList(new[] { Event("0:20", EventKind.Knockout), Event("0:50", EventKind.Knockout) }, At("0:30"));
             Check(late.All.Count == 1 && late.Next(ClockAt("0:20")) == null, "what a file has after the end of the hole is left out");
+            // A clock that runs backward would leave for the hole before as soon as it landed there.
+            var early = new EventList(new[] { new MatchEvent { Time = -At("0:06"), Kind = EventKind.Joined, Actor = 1 }, new MatchEvent { Time = 0, Kind = EventKind.Joined, Actor = 1 } }, At("1:00"));
+            Check(early.All.Count == 1 && early.All[0].Time == 0, "and what it has from before the beginning");
         }
 
         private static void Groups()

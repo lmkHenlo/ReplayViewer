@@ -13,6 +13,8 @@ namespace ReplayViewer
 
         private readonly Recorder _to;
         private readonly PlayerCapture _players;
+        /// <summary>If players can't be recorded in this version of the game, everyone is unknown, and nobody is looked for.</summary>
+        private readonly bool _knowsPlayers = GameAccess.Works(GameAccess.Players);
         private int _saved;
 
         internal EventCapture(Recorder to, PlayerCapture players)
@@ -53,7 +55,7 @@ namespace ReplayViewer
         /// <summary>Players are looked for 30 times a second, and somebody can have come since.</summary>
         private void MeetNewcomers(IReadOnlyList<ToldEvent> told)
         {
-            for (int i = 0; i < told.Count; i++)
+            for (int i = 0; _knowsPlayers && i < told.Count; i++)
                 if (IsUnknown(told[i].Actor) || IsUnknown(told[i].Target))
                 {
                     _players.MeetNewcomers();
