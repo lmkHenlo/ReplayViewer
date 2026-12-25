@@ -33,10 +33,14 @@ namespace ReplayViewer
                 to.Set(ScreenSlots.Selected, selected.Times[i], Mathf.Clamp(selected.Values[i].Value, -1, ScreenSlots.MostHotkeys - 1));
         }
 
-        /// <summary>A file can say anything. What can't be in a player's slot is nothing.</summary>
+        /// <summary>
+        /// A file can say anything. What can't be in a player's slot is nothing. The game greys all that isn't yours to use, but
+        /// here it is only there to be read, so nothing is grey.
+        /// </summary>
         private static ItemSlot Cleaned(int saved)
         {
             ItemSlot slot = ItemSlot.Of(saved);
+            slot.IsGrey = false;
             return slot.Kind == SlotKind.None || slot.Kind == SlotKind.Item && slot.Item > 0 ? slot : new ItemSlot { Kind = SlotKind.Empty };
         }
     }

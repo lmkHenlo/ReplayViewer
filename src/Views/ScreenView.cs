@@ -59,9 +59,8 @@ namespace ReplayViewer
             foreach (One one in _all)
                 if (one.IsWanted && one.IsAskedFor == null)
                     Make(one);
-            // Behind the loading screen, so that no change of view has to wait for it. What fails here fails again when it is
-            // needed, and is told then.
-            new GuardedStep("working out the others' displays", _kit.Others.MakeAll).Try();
+            // Behind the loading screen, so that no change of view has to wait for it.
+            _kit.Others.MakeAll();
         }
 
         private static bool Flashes(NumberTrack flash)

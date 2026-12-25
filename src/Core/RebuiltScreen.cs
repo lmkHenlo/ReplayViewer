@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace ReplayViewer
@@ -9,18 +10,30 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class RebuiltScreens
     {
+        private const string SomeFailed = "Some of what other players had on their screen can't be shown in this hole.";
+
         private readonly HoleTimeline _hole;
         private readonly ChargeRules? _rules;
+        private readonly Func<EntityTrack, ScreenTrack> _build;
+        /// <summary>What charges on whom, by player.</summary>
+        private readonly Dictionary<int, List<EntityTrack>> _charges;
+        /// <summary>One for everyone, as a file can be made to say a lot about a lot of players.</summary>
+        private readonly MemoryBudget _budget = new MemoryBudget();
         private readonly Dictionary<int, ScreenTrack> _done = new Dictionary<int, ScreenTrack>();
+
+        private bool _told;
 
         /// <summary>The replay has what everyone had in their item slots. Older ones don't.</summary>
         internal readonly bool HasItems;
 
         /// <param name="rules">Null when this version of the game doesn't say. Then there are no meters, and nothing is charged.</param>
-        internal RebuiltScreens(HoleTimeline hole, ChargeRules? rules)
+        /// <param name="build">Only for tests.</param>
+        internal RebuiltScreens(HoleTimeline hole, ChargeRules? rules, Func<EntityTrack, ScreenTrack> build = null)
         {
+            _build = build ?? Build;
             _hole = hole;
             _rules = rules;
+            _charges = RebuiltCrosshair.Charges(hole);
             foreach (EntityTrack thing in hole.Entities)
                 HasItems |= RebuiltSlots.Any(thing);
         }
@@ -33,19 +46,43 @@ namespace ReplayViewer
                     Of(thing);
         }
 
+        /// <summary>Empty for somebody whose display can't be worked out. That costs nobody else theirs.</summary>
         internal ScreenTrack Of(EntityTrack player)
         {
             if (_done.TryGetValue(player.Id, out ScreenTrack done))
                 return done;
-            var made = new RebuiltScreen();
+            try
+            {
+                done = _build(player);
+            }
+            catch (Exception e)
+            {
+                done = new ScreenTrack();
+                TellOf(e);
+            }
+            _done.Add(player.Id, done);
+            return done;
+        }
+
+        private void TellOf(Exception e)
+        {
+            if (!_told)
+                Plugin.Log?.LogError($"Failed: working out another player's display ({MessageTally.Causes(e)}).\n{e.StackTrace}");
+            _told = true;
+            Notices.SayOnce(SomeFailed, SomeFailed);
+        }
+
+        private ScreenTrack Build(EntityTrack player)
+        {
+            var made = new RebuiltScreen(_budget);
             RebuiltSlots.Add(made, player);
             RebuiltCrosshair.Add(made, player);
             if (_rules is ChargeRules rules)
             {
                 RebuiltMeter.Add(made, player, rules);
-                RebuiltCrosshair.AddCharges(made, _hole, player, rules);
+                if (_charges.TryGetValue(player.Id, out List<EntityTrack> charges))
+                    RebuiltCrosshair.AddCharges(made, charges, rules);
             }
-            _done.Add(player.Id, made.Track);
             return made.Track;
         }
     }
@@ -54,10 +91,11 @@ namespace ReplayViewer
     internal sealed class RebuiltScreen
     {
         internal readonly ScreenTrack Track = new ScreenTrack();
-        /// <summary>A file can be made to say a lot about a player.</summary>
-        private readonly MemoryBudget _budget = new MemoryBudget();
+        private readonly MemoryBudget _budget;
         /// <summary>For each slot, when it was last said to be as it was.</summary>
         private readonly int[] _still = new int[ScreenSlots.Count];
+
+        internal RebuiltScreen(MemoryBudget budget) => _budget = budget;
 
         /// <summary>To be called in order of time for each slot. What is as it was takes no room.</summary>
         internal void Set(int slot, int time, float value)
