@@ -1,17 +1,11 @@
-using System;
-using Game.Rendering.CRT;
-using Game.Rendering.FlashFrame;
-using Game.Rendering.ImpactFrame;
-using Game.Rendering.StealthFrame;
 using UnityEngine;
 
 namespace ReplayViewer
 {
-    /// <summary>Records what you see: your camera, or the one you watch through, and the effects over your screen.</summary>
+    /// <summary>Records what you see: your camera, or the one you watch through.</summary>
     internal sealed class CameraCapture
     {
         private readonly Recorder _to;
-        private readonly int[] _slots = new int[ScreenSlots.Count];
         private SampleGate _gate;
         private CameraSample _last;
         private int _fov;
@@ -23,7 +17,6 @@ namespace ReplayViewer
         {
             _gate = default;
             _fov = SeenPlayer.Nothing;
-            Array.Fill(_slots, SeenPlayer.Nothing);
         }
 
         internal void SaveView()
@@ -53,40 +46,6 @@ namespace ReplayViewer
             _fov = fov;
             _firstPerson = now.FirstPerson;
             _to.Out.Camera.Add(now);
-        }
-
-        internal void SaveScreen()
-        {
-            Set(ScreenSlots.FlashOn, FlashFrameFeature.Enabled ? 1 : 0);
-            FlashFrameFeature flash = SingletonBehaviour<FlashFrameController>.HasInstance
-                ? GameAccess.ScreenFields.Flash(SingletonBehaviour<FlashFrameController>.Instance)
-                : null;
-            if (flash != null)
-            {
-                Set(ScreenSlots.FlashBright, flash.passSettings.brightOverlayBlend);
-                Set(ScreenSlots.FlashDuplicate, flash.passSettings.duplicateFrameBlend);
-                Set(ScreenSlots.FlashOffset, flash.passSettings.duplicateFrameOffsetMultiplier);
-            }
-            Set(ScreenSlots.StealthOn, StealthFrameFeature.Enabled ? 1 : 0);
-            StealthFrameFeature stealth = SingletonBehaviour<StealthOverlayController>.HasInstance
-                ? GameAccess.ScreenFields.Stealth(SingletonBehaviour<StealthOverlayController>.Instance)
-                : null;
-            if (stealth != null)
-                Set(ScreenSlots.StealthBlend, stealth.passSettings.blend);
-            Set(ScreenSlots.ImpactOn, ImpactFrameFeature.Enabled ? 1 : 0);
-            Vector2 center = ImpactFrameFeature.DistortionCenter;
-            Set(ScreenSlots.ImpactX, center.x);
-            Set(ScreenSlots.ImpactY, center.y);
-            Set(ScreenSlots.CrtOn, CRTFeature.Enabled ? 1 : 0);
-        }
-
-        private void Set(byte slot, float value)
-        {
-            int steps = SegmentCodec.InSteps(value, SegmentCodec.NumberSteps, SegmentCodec.MaxNumber);
-            if (steps == _slots[slot])
-                return;
-            _slots[slot] = steps;
-            _to.Out.Screen.Add(new ScreenSample { Time = _to.Now, Slot = slot, Value = value });
         }
     }
 }

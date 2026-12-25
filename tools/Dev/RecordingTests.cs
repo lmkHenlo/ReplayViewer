@@ -263,7 +263,7 @@ namespace ReplayViewer.Dev
             Check(PlayerNumbers.Slots[0].Name == "Item aim pitch" && PlayerNumbers.Slots[16].Name == "Swing charge", "in the order the files use");
             Check(PlayerNumbers.Slots.Where(s => s.HalfTurn != 0).SequenceEqual(new[] { ("Movement local yaw", 180f), ("Knockout roll normalized yaw", 1f) }), "two are angles, in degrees and as a share of 180");
             Check(PlayerNodes.Spine != PlayerNodes.Bones && PlayerNodes.Spine != 0 && PlayerNodes.Bones != 0, "two parts of a player");
-            Check(ScreenSlots.FlashOn == 0 && ScreenSlots.FlashOffset == 3 && ScreenSlots.StealthOn == 4 && ScreenSlots.ImpactOn == 6 && ScreenSlots.CrtOn == 9 && ScreenSlots.Count == 10, "the screen's slots");
+            Check(ScreenSlots.FlashOn == 0 && ScreenSlots.FlashOffset == 3 && ScreenSlots.StealthOn == 4 && ScreenSlots.ImpactOn == 6 && ScreenSlots.CrtOn == 9, "the screen's slots");
             Check(SegmentCodec.InSteps(1.0004f, 1024, 100) == 1024 && SegmentCodec.InSteps(1.0006f, 1024, 100) == 1025, "numbers are compared as they are saved");
             Check(SegmentCodec.InSteps(float.NaN, 1024, 100) == 0 && SegmentCodec.InSteps(500, 1024, 100) == 102400, "bad ones too");
         }
