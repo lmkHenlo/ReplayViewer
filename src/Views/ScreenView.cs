@@ -48,6 +48,8 @@ namespace ReplayViewer
             {
                 // Before all that asks where something is on the screen.
                 new One { Feature = GameAccess.ShowScreenEffects, IsWanted = Has(ScreenSlots.FlashOn) || Has(ScreenSlots.StealthOn), Make = kit => new ScreenEffects(kit) },
+                new One { Feature = GameAccess.ShowWindSign, IsWanted = hole.Info.WindSpeed > 0, Make = kit => new WindDisplay(kit) },
+                new One { Feature = GameAccess.ShowMeter, IsWanted = Has(ScreenSlots.MeterOpen), Make = kit => new SwingMeter(kit) },
                 new One { Feature = GameAccess.ShowLockOns, IsWanted = LockOns.Any(hole), Make = kit => new LockOnMarks(kit) },
                 new One { Feature = GameAccess.ShowCrosshairs, IsWanted = Has(ScreenSlots.Crosshair) || AimsThroughScope(hole), Make = kit => new Crosshairs(kit) },
             };
