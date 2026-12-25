@@ -37,10 +37,13 @@ namespace ReplayViewer
         internal static void SayTooMany() => SayOnce(TooMany, TooMany);
 
         /// <summary>Shows a line that is in the log already.</summary>
-        internal static void Show(string line)
+        internal static void Show(string line) => ShowInstead(null, line);
+
+        /// <summary>Shows a line in place of one that it makes useless, if that is still there. It isn't logged.</summary>
+        internal static void ShowInstead(string old, string line)
         {
             if (Board is object)
-                Board.Show(line);
+                Board.Show(line, old);
         }
     }
 
@@ -54,10 +57,14 @@ namespace ReplayViewer
         /// <summary>When each line goes.</summary>
         private readonly List<double> _ends = new List<double>();
 
-        internal void Add(string line, double now)
+        /// <param name="instead">A line that goes for it, if it is still there.</param>
+        internal void Add(string line, double now, string instead = null)
         {
             if (string.IsNullOrEmpty(line))
                 return;
+            int old = instead == line ? -1 : _lines.IndexOf(instead);
+            if (old >= 0)
+                RemoveAt(old);
             int at = _lines.IndexOf(line);
             if (at < 0)
             {
@@ -97,9 +104,9 @@ namespace ReplayViewer
         private readonly GUIContent _text = new GUIContent();
         private GUIStyle _style;
 
-        internal void Show(string line)
+        internal void Show(string line, string instead)
         {
-            _list.Add(line, Time.realtimeSinceStartupAsDouble);
+            _list.Add(line, Time.realtimeSinceStartupAsDouble, instead);
             enabled = true;
         }
 

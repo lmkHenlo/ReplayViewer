@@ -34,6 +34,7 @@ namespace ReplayViewer
         private const string Failed = "This replay was closed because of an error. Details are in the log.";
         private const string NoPlayers = "Players and balls can't be shown in this hole.";
         private const string NoThings = "The other objects of this hole can't be shown.";
+        private const string NoMoreEvents = "No more events in this hole.", NoEvents = "This hole has no saved events.";
         private const string NoMenu = "The main menu didn't come back. Please restart the game.";
 
         /// <summary>One of the kinds of things that are put on a hole. One that fails doesn't take another along.</summary>
@@ -60,6 +61,10 @@ namespace ReplayViewer
         private EffectPlayer _effects;
         /// <summary>What was on the player's screen. Null while no hole is shown.</summary>
         private ScreenView _screen;
+        /// <summary>What happened in the hole that is shown.</summary>
+        private EventList _events;
+        /// <summary>What was said last about going to an event.</summary>
+        private string _eventLine;
         /// <summary>Another hole was asked for before all of them were there.</summary>
         private bool _cutShort;
         private OpenReplay _replay;
@@ -177,6 +182,29 @@ namespace ReplayViewer
             if (next != null)
                 GoTo(next.Value, 0);
         }
+
+        /// <summary>
+        /// Goes to a little before the next event of this hole, or of the one before, and says what it is. It goes on playing
+        /// or waiting as it did. For while a hole is showing.
+        /// </summary>
+        internal void GoToEvent(bool before)
+        {
+            var now = (int)Clock.Time;
+            MatchEvent? found = before ? _events.Previous(now, Clock.Reverse) : _events.Next(now, Clock.Reverse);
+            string line = _events.All.Count == 0 ? NoEvents : NoMoreEvents;
+            if (found is MatchEvent e)
+            {
+                Clock.Seek(EventList.JumpTime(e));
+                // In reverse it would leave for the hole before at once.
+                if (Clock.Reverse && Clock.Time <= 0)
+                    Clock.Playing = false;
+                line = EventWords.Line(e, _events.Others(e), NameOf);
+            }
+            Notices.ShowInstead(_eventLine, line);
+            _eventLine = line;
+        }
+
+        private string NameOf(int player) => Hole.Info.Players.Find(record => record.Id == player)?.Name;
 
         /// <summary>Goes back to the menu, as soon as what is loading has ended.</summary>
         /// <param name="message">Shown there. The first one wins.</param>
@@ -611,6 +639,7 @@ namespace ReplayViewer
         {
             Hole = hole;
             HoleNumber = number;
+            _events = new EventList(hole.Events);
             Clock.Length = hole.Length;
             Clock.Seek(time);
             MoveAll(0);
@@ -634,6 +663,7 @@ namespace ReplayViewer
         private void LetGo()
         {
             Hole = null;
+            _events = null;
             _cutShort = false;
             // First: it hangs on the others, and the game has to have its own settings back whatever happens.
             LetGoOfScreen();
