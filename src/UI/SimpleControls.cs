@@ -1,12 +1,16 @@
 using System;
+using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 namespace ReplayViewer
 {
     /// <summary>
     /// Plain buttons and a time line at the bottom of the screen, for as long as the viewer has no panels. They are only
-    /// drawn with OnGUI: the mouse is read from the input system, as the game may not pass it on to OnGUI.
+    /// drawn with OnGUI: the mouse is read from the input system, as the game may not pass it on to OnGUI. The keys for going
+    /// from event to event are read here, too.
     /// </summary>
     internal sealed class SimpleControls : MonoBehaviour
     {
@@ -37,7 +41,7 @@ namespace ReplayViewer
         private void Awake()
         {
             useGUILayout = false;
-            _step = new GuardedStep("the controls", ReadMouse, LetGo);
+            _step = new GuardedStep("the controls", Read, LetGo);
             _draw = new GuardedStep("drawing the controls", Draw, LetGo);
         }
 
@@ -64,6 +68,34 @@ namespace ReplayViewer
             Notices.Below = 0;
             if (Session is object)
                 Session.ClockHeld = false;
+        }
+
+        private void Read()
+        {
+            bool before = WasPressed(Settings.PreviousEvent);
+            if ((before || WasPressed(Settings.NextEvent)) && !IsTyping())
+                Session.GoToEvent(before);
+            ReadMouse();
+        }
+
+        private static bool WasPressed(KeySetting setting)
+        {
+            Keyboard keys = Keyboard.current;
+            if (keys == null)
+                return false;
+            foreach (KeyChord key in setting.Keys)
+                if (key.Main != Key.None && keys[key.Main].wasPressedThisFrame && (key.Modifier == Key.None || keys[key.Modifier].isPressed))
+                    return true;
+            return false;
+        }
+
+        /// <summary>The keys go to a text field, of the game's or of another mod's.</summary>
+        private static bool IsTyping()
+        {
+            if (GUIUtility.keyboardControl != 0)
+                return true;
+            GameObject chosen = EventSystem.current == null ? null : EventSystem.current.currentSelectedGameObject;
+            return chosen != null && (chosen.TryGetComponent(out TMP_InputField field) && field.isFocused || chosen.TryGetComponent(out InputField old) && old.isFocused);
         }
 
         private void ReadMouse()

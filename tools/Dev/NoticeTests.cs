@@ -54,6 +54,14 @@ namespace ReplayViewer.Dev
             list.Add(null, 41);
             Check(Lines(41) == "b|c|d|e", "nothing isn't a line");
 
+            list.Add("first event", 60);
+            list.Add("other", 60);
+            list.Add("second event", 61, "first event");
+            Check(Lines(61) == "other|second event", "a line can take the place of one that it makes useless: " + Lines(61));
+            list.Add("second event", 63, "second event");
+            list.Add("third event", 64, "long gone");
+            Check(Lines(66.5) == "second event|third event", "the same again stays, and one that has gone already isn't missed: " + Lines(66.5));
+
             List<string> lines = Logged(() =>
             {
                 Notices.Say("This replay ends early.");
