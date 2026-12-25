@@ -44,11 +44,16 @@ namespace ReplayViewer
         {
             internal readonly EntityTrack Thing;
             private readonly CallTrack _times;
+            /// <summary>For each of them, when it was locked on. Another place on it isn't another target.</summary>
+            private readonly int[] _since;
 
             internal Target(EntityTrack thing, CallTrack times)
             {
                 Thing = thing;
                 _times = times;
+                _since = new int[times.Count];
+                for (int i = 0; i < _since.Length; i++)
+                    _since[i] = i > 0 && times.Values[i - 1].X > 0 ? _since[i - 1] : times.Times[i];
             }
 
             /// <summary>Whether it is locked on, and where.</summary>
@@ -61,11 +66,7 @@ namespace ReplayViewer
                 since = 0;
                 if (!Thing.Here(time) || !_times.At(time, out CallSample now) || now.X <= 0 || !hole.PlaceOf(Thing, time, out Vector3 place, out Quaternion turn))
                     return false;
-                // Another place on it isn't another target.
-                int from = _times.Find(time);
-                while (from > 0 && _times.Values[from - 1].X > 0 && time - _times.Times[from] < Ticks.PerSecond)
-                    from--;
-                since = Eased.Seconds(time - _times.Times[from]);
+                since = Eased.Seconds(time - _since[_times.Find(time)]);
                 chest = now.Y > 0;
                 at = chest ? place : place + turn * Vector3.ClampMagnitude(new Vector3(Near(now.A.x), Near(now.A.y), Near(now.A.z)), Furthest);
                 return true;
