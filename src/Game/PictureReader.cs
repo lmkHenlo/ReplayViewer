@@ -21,11 +21,14 @@ namespace ReplayViewer
         internal void Ask(Texture picture)
         {
             RenderTexture active = RenderTexture.active;
+            bool converts = GL.sRGBWrite;
             // As bytes the way they are on the screen, so that they come out the same.
             RenderTexture copy = RenderTexture.GetTemporary(SmallPicture.Side, SmallPicture.Side, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             _isThere = _failed = false;
             try
             {
+                // Whatever was drawn last may have left it either way, and then the same picture would be read differently.
+                GL.sRGBWrite = QualitySettings.activeColorSpace == ColorSpace.Linear;
                 Graphics.Blit(picture, copy);
                 AsyncGPUReadback.Request(copy, 0, TextureFormat.RGBA32, answer => Arrive(answer, copy));
                 Busy = true;
@@ -33,6 +36,7 @@ namespace ReplayViewer
             finally
             {
                 RenderTexture.active = active;
+                GL.sRGBWrite = converts;
                 if (!Busy)
                     RenderTexture.ReleaseTemporary(copy);
             }

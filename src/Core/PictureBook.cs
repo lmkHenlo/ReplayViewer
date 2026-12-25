@@ -87,7 +87,7 @@ namespace ReplayViewer
             foreach (HoleIndex hole in holes)
                 foreach (ChunkRef chunk in hole.Chunks)
                 {
-                    if (chunk.Type != ChunkType.Pictures || chunk.Raw > SmallPicture.Bytes + MostNumbers)
+                    if (chunk.Type != ChunkType.Pictures || chunk.Raw > SmallPicture.Bytes + MostNumbers || chunk.Stored > chunk.Raw)
                         continue;
                     if (++blocks > MostBlocks)
                         return book;

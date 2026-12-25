@@ -11,6 +11,7 @@ namespace ReplayViewer.Dev
         {
             PicturesPack();
             PicturesHaveNumbers();
+            PicturesTakeTurns();
             PicturesOfAMatch();
             PicturesFromBadFiles();
         }
@@ -53,6 +54,38 @@ namespace ReplayViewer.Dev
             for (int i = 0; i < PictureBook.Most; i++)
                 all &= full.Learn((ulong)i, BitConverter.GetBytes(i).Concat(new byte[SmallPicture.Bytes - 4]).ToArray(), out _);
             Check(all && !full.Learn(5000, OneColour(0, 0, 255), out _) && !full.Knows(5000, out _), "no more are saved than are read");
+        }
+
+        private static void PicturesTakeTurns()
+        {
+            PictureTurn known = new PictureTurn { Known = true }, fresh = new PictureTurn();
+            Check(fresh.IsDue(0) && fresh.IsBefore(null) && fresh.IsBefore(known) && !known.IsBefore(fresh) && !fresh.IsBefore(new PictureTurn()), "whoever has no picture yet comes first, or the first of two");
+            fresh.Looked(0);
+            Check(fresh.IsBefore(known) && !fresh.IsBefore(new PictureTurn()), "also after a look, but behind those without one");
+            for (int i = 1; i < PictureTurn.SoonLooks; i++)
+                fresh.Looked(1000 * i);
+            int last = 1000 * (PictureTurn.SoonLooks - 1);
+            Check(!fresh.IsDue(last + PictureTurn.Rarely - 1) && fresh.IsDue(last + PictureTurn.Rarely), "one whose picture doesn't come is looked at less often, but never given up");
+            fresh.Read = true;
+            Check(!fresh.IsDue(int.MaxValue), "one that was read isn't looked at again in this hole");
+
+            // One a second, holes of 30 seconds, a hundred players.
+            var numbers = new HashSet<int>();
+            for (int hole = 0; hole < 4; hole++)
+            {
+                PictureTurn[] all = Enumerable.Range(0, 100).Select(i => new PictureTurn { Known = numbers.Contains(i) }).ToArray();
+                for (int second = 1; second <= 30; second++)
+                {
+                    int next = -1;
+                    for (int i = 0; i < all.Length; i++)
+                        if (all[i].IsDue(Ticks.From(second)) && all[i].IsBefore(next < 0 ? null : all[next]))
+                            next = i;
+                    all[next].Looked(Ticks.From(second));
+                    all[next].Read = true;
+                    numbers.Add(next);
+                }
+            }
+            Check(numbers.Count == 100, "everyone in a crowd gets a turn, however short the holes are: " + numbers.Count);
         }
 
         /// <summary>A file with these on its holes.</summary>
@@ -141,8 +174,10 @@ namespace ReplayViewer.Dev
                 Check(HoleTimeline.Load(reader, holes[0]).LostBlocks == 0, "and the hole has lost nothing by it");
                 ChunkRef huge = lost;
                 huge.Raw = ReplayLimits.MaxChunk;
+                ChunkRef padded = lost;
+                padded.Stored = ReplayLimits.MaxChunk;
                 int before = ReplayReader.LargestArrayAsked = 0;
-                PictureBook.Load(reader, new List<HoleIndex> { new HoleIndex { Chunks = Enumerable.Repeat(huge, 50).ToList() } });
+                PictureBook.Load(reader, new List<HoleIndex> { new HoleIndex { Chunks = Enumerable.Repeat(huge, 50).Append(padded).ToList() } });
                 Check(ReplayReader.LargestArrayAsked == before, "one that says it is far bigger isn't even read");
             });
         }

@@ -10,8 +10,8 @@ namespace ReplayViewer
     internal sealed class PictureCapture
     {
         private const int Pause = Ticks.PerSecond;
-        /// <summary>How often somebody who still has the game's own one is looked at in a hole.</summary>
-        internal const int MostLooks = 10;
+        /// <summary>How often reading the game's own one is tried.</summary>
+        private const int MostTries = 10;
 
         private readonly Recorder _to;
         private readonly PlayerCapture _players;
@@ -19,7 +19,7 @@ namespace ReplayViewer
         private PictureNumbers _numbers = new PictureNumbers();
         /// <summary>The game's own one, once it has been read. It stays the same.</summary>
         private byte[] _standard;
-        private int _standardLooks;
+        private int _standardTries;
         private bool _asksStandard;
         /// <summary>Whose picture is being read, or null: also when they were in an earlier hole.</summary>
         private SeenPlayer _asked;
@@ -48,8 +48,11 @@ namespace ReplayViewer
                 return;
             _due = _to.Now + Pause;
             foreach (SeenPlayer seen in _players.All)
-                if (!seen.PictureSaved && _numbers.Knows(seen.Guid, out int number))
+                if (!seen.Picture.Saved && _numbers.Knows(seen.Guid, out int number))
+                {
+                    seen.Picture.Known = true;
                     Save(seen, new PictureSample { Number = number });
+                }
             if (!_reader.Busy && PictureReader.Works)
                 Ask();
         }
@@ -58,7 +61,7 @@ namespace ReplayViewer
         {
             if (_standard == null)
             {
-                if (_standardLooks < MostLooks && SingletonBehaviour<PlayerIconManager>.HasInstance)
+                if (_standardTries < MostTries && SingletonBehaviour<PlayerIconManager>.HasInstance)
                     AskStandard();
                 return;
             }
@@ -66,7 +69,7 @@ namespace ReplayViewer
             Sprite icon = null;
             foreach (SeenPlayer seen in _players.All)
             {
-                if (seen.PictureRead || seen.PictureLooks >= MostLooks || next != null && seen.PictureLooks >= next.PictureLooks || seen.Player == null)
+                if (!seen.Picture.IsDue(_to.Now) || !seen.Picture.IsBefore(next?.Picture) || seen.Player == null)
                     continue;
                 Sprite theirs = seen.Player.PlayerId.MediumIcon;
                 if (theirs == null || theirs.texture == null)
@@ -76,7 +79,7 @@ namespace ReplayViewer
             }
             if (next == null)
                 return;
-            next.PictureLooks++;
+            next.Picture.Looked(_to.Now);
             _asked = next;
             _reader.Ask(icon.texture);
         }
@@ -84,7 +87,7 @@ namespace ReplayViewer
         /// <summary>The game makes every new picture as a copy of its own one, which looks a little different from the original.</summary>
         private void AskStandard()
         {
-            _standardLooks++;
+            _standardTries++;
             PlayerIconManager icons = SingletonBehaviour<PlayerIconManager>.Instance;
             Sprite copy = icons.AllocateIcon(PlayerIconManager.IconSize.Medium);
             try
@@ -110,7 +113,7 @@ namespace ReplayViewer
             _asked = null;
             if (seen == null || picture == null || SmallPicture.Same(picture, _standard))
                 return;
-            seen.PictureRead = true;
+            seen.Picture.Read = true;
             if (_numbers.Learn(seen.Guid, picture, out PictureSample sample))
                 Save(seen, sample);
         }
@@ -118,7 +121,7 @@ namespace ReplayViewer
         private void Save(SeenPlayer seen, PictureSample sample)
         {
             sample.Id = seen.Id;
-            seen.PictureSaved = true;
+            seen.Picture.Saved = true;
             _to.Save(sample);
         }
     }

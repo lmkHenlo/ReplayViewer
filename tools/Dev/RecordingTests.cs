@@ -324,6 +324,8 @@ namespace ReplayViewer.Dev
                 stats.Count(part);
                 file.Send(part);
             }
+            // It counts as a block, or what is said once the last one is written would never come.
+            file.Send(new PictureSample { Id = 1, Number = 0, Picture = number == 1 ? new byte[SmallPicture.Bytes] : null });
             stats.Length = 2 * Sample.SegmentTicks;
             file.EndHole(stats);
         }
