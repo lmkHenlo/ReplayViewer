@@ -120,6 +120,17 @@ namespace ReplayViewer
             Report?.Turned(_costs.Count - fit);
             (int first, int count) = _share.Next(fit, _passed);
             long from = Stopwatch.GetTimestamp();
+            // What has just come into view doesn't wait: as others come and go, its turn could pass it by a few times.
+            for (int i = 0; i < fit && i < _all.Count && WatchReport.Milliseconds(Stopwatch.GetTimestamp() - from) <= limit; i++)
+            {
+                RigParticles one = _all[i];
+                if (!one.IsBlank || one.IsHidden)
+                    continue;
+                Build(one, true);
+                // One that has failed is gone, and the others moved up.
+                if (i < _all.Count && _all[i] != one)
+                    i--;
+            }
             for (int i = 0; i < count; i++)
             {
                 // What it took before may be far from what it takes now.
