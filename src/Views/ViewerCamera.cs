@@ -101,8 +101,12 @@ namespace ReplayViewer
             Kind = Choice.Kind, Name = People.All[Choice.Watched].Name, IsMe = Choice.Watched == Watchables.Me, Yaw = _yaw, Pitch = _pitch,
         };
 
-        /// <summary>What the player who recorded the replay had on their screen shows. While the camera is on its way there, it doesn't yet.</summary>
+        /// <summary>It shows what the player who recorded the replay saw. While the camera is on its way there, it doesn't yet.</summary>
         internal bool IsOwn => Choice.IsOwn && !_glide.IsOn;
+
+        /// <summary>Whose display goes with this view.</summary>
+        internal WhoseScreen Screen(Viewer viewer, RebuiltScreens others, int time) =>
+            new WhoseScreen(viewer, others, People.All[Choice.Watched], Choice.Watched == Watchables.Me, Choice.Kind, _glide.IsOn, time);
 
         /// <summary>The player whom the view is of, or 0.</summary>
         internal int Of => Choice.Kind == ViewKind.Free ? 0 : People.All[Choice.Watched].Id;

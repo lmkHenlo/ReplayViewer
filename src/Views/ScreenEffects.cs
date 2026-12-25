@@ -55,9 +55,9 @@ namespace ReplayViewer
         /// <summary>For the check report: whether any of it is on. Nothing is in the main menu.</summary>
         internal static bool IsAnyOn => FlashFrameFeature.Enabled || StealthFrameFeature.Enabled || ImpactFrameFeature.Enabled || CRTFeature.Enabled;
 
-        internal override void Show(int time, bool own)
+        internal override void Show(int time, in WhoseScreen whose)
         {
-            if (!own)
+            if (!whose.IsExact)
             {
                 PutBack();
                 return;

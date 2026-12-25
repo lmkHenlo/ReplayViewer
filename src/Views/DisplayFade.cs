@@ -18,7 +18,7 @@ namespace ReplayViewer
         }
 
         // In other views as well: what still shows there isn't to stay faded.
-        internal override void Show(int time, bool own) => _display.alpha = own ? ScreenTints.At(_hole.Screen, time).Display : 1;
+        internal override void Show(int time, in WhoseScreen whose) => _display.alpha = whose.IsExact ? ScreenTints.At(_hole.Screen, time).Display : 1;
 
         internal override void LetGo()
         {

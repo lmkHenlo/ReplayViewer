@@ -6,8 +6,8 @@ using UnityEngine.UI;
 namespace ReplayViewer
 {
     /// <summary>
-    /// The markers over the flag and over your ball, with how far they are from you. They are only shown when the setting says
-    /// so.
+    /// The markers over the flag and over the ball of the player who is followed, with how far away they are. They are only
+    /// shown when the setting says so.
     /// </summary>
     internal sealed class DistanceMarkers : ScreenPart
     {
@@ -78,17 +78,15 @@ namespace ReplayViewer
             return made;
         }
 
-        internal override void Show(int time, bool own)
+        internal override void Show(int time, in WhoseScreen whose)
         {
-            bool isOn = own && Settings.ShowDistanceMarkers.Value;
-            EntityTrack player = isOn ? _kit.Viewer.PlayerAt(time) : null;
+            bool isOn = whose.IsOn && Settings.ShowDistanceMarkers.Value;
             Vector3 from = default;
-            // Someone who only joined to watch has no place.
-            bool measures = player != null && _kit.Hole.PlaceOf(player, time, out from, out _);
+            bool measures = isOn && whose.MeasuresFrom(time, _kit.Camera.transform.position, out from);
             Show(_flag, isOn, _kit.Cup, Quaternion.identity, measures, from);
             Vector3 place = default;
             Quaternion turn = default;
-            EntityTrack ball = player == null ? null : BallOf(player, time);
+            EntityTrack ball = isOn && whose.HasBall ? BallOf(whose.Player, time) : null;
             Show(_ball, ball != null && _kit.Hole.PlaceOf(ball, time, out place, out turn), place, turn, measures, from);
         }
 

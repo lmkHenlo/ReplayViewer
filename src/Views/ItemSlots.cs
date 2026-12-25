@@ -15,11 +15,10 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class ItemSlots : CopiedPart
     {
+        private const string NoItems = "This replay doesn't have the items of other players.";
         /// <summary>What can't be used is at half strength.</summary>
         private const float Grey = .5f;
 
-        private readonly HoleTimeline _hole;
-        private readonly Viewer _viewer;
         private readonly Key[] _large, _small;
         private readonly CanvasGroup _items, _swing, _angleBeside;
         private readonly TMP_Text _angle, _smallAngle;
@@ -129,8 +128,6 @@ namespace ReplayViewer
 
         internal ItemSlots(ScreenKit kit)
         {
-            _hole = kit.Hole;
-            _viewer = kit.Viewer;
             Hotkeys original = ScreenCanvas.Find<Hotkeys>(), copy = kit.Canvas.Copy(original);
             Shown = copy.gameObject;
             _large = Keys(original, copy, "hotkeyUis");
@@ -145,6 +142,10 @@ namespace ReplayViewer
             _fadeIn = ScreenCanvas.Part<float>(copy, "inventoryPitchFadeInTime");
             _fadeOut = ScreenCanvas.Part<float>(copy, "inventoryPitchFadeOutTime");
             _clubs = new ClubIcons(kit.Hole, ScreenCanvas.Part<Sprite>(copy, "defaultGolfClubIcon"));
+            // Asked for behind the loading screen, so that none changes while somebody looks at it.
+            if (kit.Others.HasItems)
+                foreach (PlayerRecord player in kit.Hole.Info.Players)
+                    _clubs.Of(player.Id);
             ScreenCanvas.Part<Image>(copy, "cycleLeftButtonPrompt").gameObject.SetActive(false);
             ScreenCanvas.Part<Image>(copy, "cycleRightButtonPrompt").gameObject.SetActive(false);
             ScreenCanvas.Part<CanvasGroup>(copy, "swingButtonPromptsGroup").alpha = 0;
@@ -160,9 +161,12 @@ namespace ReplayViewer
             return keys;
         }
 
-        internal override void Show(int time, bool own)
+        internal override void Show(int time, in WhoseScreen whose)
         {
-            HotbarState now = own ? HotbarState.At(_hole.Screen, time, _fadeIn, _fadeOut) : default;
+            if (whose.LacksItems)
+                Notices.SayOnce(NoItems, NoItems);
+            ScreenTrack screen = whose.Slots;
+            HotbarState now = screen == null ? default : HotbarState.At(screen, time, _fadeIn, _fadeOut);
             if (!Switch(now.IsThere))
                 return;
             _swing.alpha = now.SwingAlpha;
@@ -174,18 +178,24 @@ namespace ReplayViewer
                 _shownAngle = now.Angle;
                 _angle.text = _smallAngle.text = now.Angle.ToString(CultureInfo.InvariantCulture) + "°";
             }
-            int player = _viewer.PlayerAt(time)?.Id ?? 0;
+            int player = whose.Player?.Id ?? 0;
             for (int i = 0; i < _large.Length; i++)
             {
-                ItemSlot slot = HotbarState.Slot(_hole.Screen, time, i);
-                _large[i].Show(slot, IconOf(slot, i, player), HotbarState.Grown(_hole.Screen, time, i), now.HasNames && i == now.Selected);
+                ItemSlot slot = HotbarState.Slot(screen, time, i);
+                // Your own are as they were.
+                if (whose.Saved == null && !IsKnown(slot))
+                    slot = new ItemSlot { Kind = SlotKind.Empty };
+                _large[i].Show(slot, IconOf(slot, i, player), HotbarState.Grown(screen, time, i), now.HasNames && i == now.Selected);
             }
             for (int i = 0; i < _small.Length; i++)
             {
-                ItemSlot slot = HotbarState.SmallSlot(_hole.Screen, time, i);
+                ItemSlot slot = HotbarState.SmallSlot(screen, time, i);
                 _small[i].Show(slot, IconOf(slot, i, player), 0, false);
             }
         }
+
+        /// <summary>False for an item that this version of the game doesn't have.</summary>
+        private static bool IsKnown(in ItemSlot slot) => slot.Kind != SlotKind.Item || GameManager.AllItems.TryGetItemData((ItemType)slot.Item, out _);
 
         /// <summary>Null for an empty slot, and for an item that this version of the game doesn't have.</summary>
         private Sprite IconOf(in ItemSlot slot, int at, int player)

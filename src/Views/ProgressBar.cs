@@ -6,8 +6,8 @@ using UnityEngine.UI;
 namespace ReplayViewer
 {
     /// <summary>
-    /// The bar toward the hole at the top left, with each player's picture, or a dot for one without, and your strokes. It is
-    /// only shown when the setting says so.
+    /// The bar toward the hole at the top left, with each player's picture, or a dot for one without, and the strokes of the
+    /// player who is followed. It is only shown when the setting says so.
     /// </summary>
     internal sealed class ProgressBar : CopiedPart
     {
@@ -24,7 +24,6 @@ namespace ReplayViewer
         }
 
         private readonly HoleTimeline _hole;
-        private readonly Viewer _viewer;
         private readonly Vector3 _cup;
         private readonly float _longest, _fadeIn;
         private readonly TextMeshProUGUI _strokes;
@@ -36,7 +35,6 @@ namespace ReplayViewer
         internal ProgressBar(ScreenKit kit)
         {
             _hole = kit.Hole;
-            _viewer = kit.Viewer;
             _cup = kit.Cup;
             _hasTeams = _hole.Info.Mode == HoleInfo.Teams;
             _longest = LongestWay(_hole, _cup);
@@ -103,9 +101,9 @@ namespace ReplayViewer
             return HoleProgress.LongestWay(tees, hole, cup);
         }
 
-        internal override void Show(int time, bool own)
+        internal override void Show(int time, in WhoseScreen whose)
         {
-            if (!Switch(own && Settings.ShowProgressBar.Value))
+            if (!Switch(whose.IsOn && Settings.ShowProgressBar.Value))
                 return;
             foreach (Dot dot in _dots)
             {
@@ -123,7 +121,7 @@ namespace ReplayViewer
             _dots.Sort(_order);
             for (int i = 0; i < _dots.Count; i++)
                 _dots[i].Place.SetSiblingIndex(i);
-            ShowStrokes(time);
+            ShowStrokes(whose.Player, time);
         }
 
         private static int Compare(Dot a, Dot b) => a.IsMe != b.IsMe ? (a.IsMe ? 1 : -1) : a.Progress != b.Progress ? a.Progress.CompareTo(b.Progress) : a.Player.Id.CompareTo(b.Player.Id);
@@ -136,9 +134,9 @@ namespace ReplayViewer
         }
 
         /// <summary>They come up with the first stroke and stay.</summary>
-        private void ShowStrokes(int time)
+        private void ShowStrokes(EntityTrack player, int time)
         {
-            StepTrack strokes = _viewer.PlayerAt(time)?.Step(StepKind.Strokes, 0);
+            StepTrack strokes = player?.Step(StepKind.Strokes, 0);
             int now = Mathf.Clamp(strokes?.At(time) ?? 0, 0, 999);
             _strokes.alpha = 0;
             if (now == 0)

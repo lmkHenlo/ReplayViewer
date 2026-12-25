@@ -17,6 +17,8 @@ namespace ReplayViewer
         /// <summary>Gives the chest of a player's double, or null when they have none now.</summary>
         internal readonly System.Func<int, Transform> ChestOf;
         internal readonly PlayerPictures Pictures;
+        /// <summary>The displays of everyone else.</summary>
+        internal readonly RebuiltScreens Others;
         private ScreenCanvas _canvas;
         /// <summary>What was made since the last <see cref="Begin"/>. It isn't known yet to the part that it is for.</summary>
         private readonly List<GameObject> _made = new List<GameObject>();
@@ -26,9 +28,20 @@ namespace ReplayViewer
             Hole = hole;
             Pictures = new PlayerPictures(hole);
             Viewer = new Viewer(hole);
+            Others = new RebuiltScreens(hole, ReadRules());
             Camera = camera;
             Cup = cup;
             ChestOf = chestOf;
+        }
+
+        private static ChargeRules? ReadRules()
+        {
+            ChargeRules? rules = null;
+            if (GameAccess.Works(GameAccess.ShowCharges))
+                new GuardedStep(GameAccess.ShowCharges, () => rules = GameRules.Charges()).Run();
+            if (rules == null)
+                Notices.ShowMissing(GameAccess.ShowCharges);
+            return rules;
         }
 
         /// <summary>Made for the first part that needs it.</summary>
@@ -66,12 +79,12 @@ namespace ReplayViewer
         }
     }
 
-    /// <summary>One thing on the player's screen. It is given the time and shows what there was then, and keeps nothing.</summary>
+    /// <summary>One thing on a player's screen. It is given the time and shows what there was then, and keeps nothing.</summary>
     internal abstract class ScreenPart
     {
         /// <summary>To be called every frame, once the camera and everyone on the hole are where they belong.</summary>
-        /// <param name="own">The view is that of the player whose screen this was.</param>
-        internal abstract void Show(int time, bool own);
+        /// <param name="whose">Whose display it is now, which says what there is of it.</param>
+        internal abstract void Show(int time, in WhoseScreen whose);
 
         /// <summary>Takes it off the screen and gives back what it took. It can come after a failure.</summary>
         internal abstract void LetGo();

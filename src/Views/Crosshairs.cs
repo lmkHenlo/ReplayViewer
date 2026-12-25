@@ -5,7 +5,7 @@ using Object = UnityEngine.Object;
 
 namespace ReplayViewer
 {
-    /// <summary>The crosshair of the item you aimed, and the railgun's scope, without their sounds.</summary>
+    /// <summary>The crosshair of the item that is aimed, and your own railgun's scope, without their sounds.</summary>
     internal sealed class Crosshairs : CopiedPart
     {
         /// <summary>How long the game's animations for a full charge and for a fireball that charges are, in seconds.</summary>
@@ -41,7 +41,6 @@ namespace ReplayViewer
         }
 
         private readonly HoleTimeline _hole;
-        private readonly Viewer _viewer;
         /// <summary>By the game's numbers.</summary>
         private readonly Crosshair[] _all = new Crosshair[CrosshairState.Last + 1];
         private Crosshair _now;
@@ -50,7 +49,6 @@ namespace ReplayViewer
         internal Crosshairs(ScreenKit kit)
         {
             _hole = kit.Hole;
-            _viewer = kit.Viewer;
             ReticleManager original = ScreenCanvas.Find<ReticleManager>(), copy = kit.Canvas.Copy(original);
             Shown = copy.gameObject;
             Add(copy, ReticleType.Disallowed, "disallowedReticle");
@@ -103,16 +101,11 @@ namespace ReplayViewer
             _all[(int)type] = made;
         }
 
-        internal override void Show(int time, bool own)
+        internal override void Show(int time, in WhoseScreen whose)
         {
-            bool firstPerson = false;
-            if (_hole.Camera.Count > 0)
-            {
-                _hole.Camera.At(time, out CameraPose view);
-                firstPerson = view.FirstPerson;
-            }
-            CrosshairState now = CrosshairState.At(_hole.Screen, firstPerson, time);
-            Crosshair wanted = own ? _all[now.Type] : null;
+            ScreenTrack screen = whose.Crosshair;
+            CrosshairState now = screen == null ? default : CrosshairState.At(screen, whose.IsExact && IsThroughScope(time), time);
+            Crosshair wanted = _all[now.Type];
             if (wanted != _now)
             {
                 _now?.Object.SetActive(false);
@@ -121,38 +114,46 @@ namespace ReplayViewer
             }
             if (wanted == null)
                 return;
-            Colour(_viewer.TeamAt(time));
+            Colour(whose.Team);
             wanted.Motion ??= new PlayedMotion(wanted.Object);
             wanted.Motion.Show(now.Since);
             if (wanted.OuterAnimator != null && now.SinceFull < ReactionLength)
                 PlayedMotion.Show(wanted.OuterAnimator, "Pulse", now.SinceFull, ReactionLength);
-            if (wanted.Curves.Length > 0 && _hole.Screen.At(time, ScreenSlots.FireballCharging) > 0)
+            if (wanted.Curves.Length > 0 && screen.At(time, ScreenSlots.FireballCharging) > 0)
                 foreach (Animator curve in wanted.Curves)
-                    PlayedMotion.Show(curve, "Charging", Eased.Since(_hole.Screen.Slot(ScreenSlots.FireballCharging), time), ReactionLength);
+                    PlayedMotion.Show(curve, "Charging", Eased.Since(screen.Slot(ScreenSlots.FireballCharging), time), ReactionLength);
             wanted.Motion.Apply();
-            Turn(wanted, now, time);
+            Turn(wanted, now, screen, whose.Player, time);
+        }
+
+        private bool IsThroughScope(int time)
+        {
+            if (_hole.Camera.Count == 0)
+                return false;
+            _hole.Camera.At(time, out CameraPose view);
+            return view.FirstPerson;
         }
 
         /// <summary>After the animations, which move some of the same parts.</summary>
-        private void Turn(Crosshair shown, in CrosshairState now, int time)
+        private void Turn(Crosshair shown, in CrosshairState now, ScreenTrack screen, EntityTrack player, int time)
         {
             foreach (RailgunReticleFillBar bar in shown.Bars)
                 bar.SetProgress(now.Charge);
             float seconds = Eased.Seconds(time - now.From);
             float turned = shown.Bars.Length == 0 ? seconds
-                : shown.RingSpeeds.x * seconds + (shown.RingSpeeds.y - shown.RingSpeeds.x) * Eased.AreaOfSquares(_hole.Screen.Slot(ScreenSlots.RailgunCharge), now.From, time);
+                : shown.RingSpeeds.x * seconds + (shown.RingSpeeds.y - shown.RingSpeeds.x) * Eased.AreaOfSquares(screen.Slot(ScreenSlots.RailgunCharge), now.From, time);
             foreach (Ring ring in shown.Rings)
                 ring.Part.localRotation = Quaternion.Euler(ring.From + ring.Speed * turned);
             if (shown.Outer != null)
                 shown.Outer.localScale = Vector3.one * Mathf.Lerp(shown.OuterSizes.x, shown.OuterSizes.y, now.Charge * now.Charge);
-            if (shown.Dial != null && _viewer.PlayerAt(time) is EntityTrack player && _hole.PlaceOf(player, time, out _, out Quaternion turn))
+            if (shown.Dial != null && player != null && _hole.PlaceOf(player, time, out _, out Quaternion turn))
             {
                 Vector3 ahead = turn * Vector3.forward;
                 shown.Dial.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg);
             }
             if (shown.Pivot != null)
                 shown.Pivot.localRotation = Quaternion.Euler(0, 0, shown.PivotSpeeds.x * seconds
-                    + (shown.PivotSpeeds.y - shown.PivotSpeeds.x) * Eased.AreaOfRamp(_hole.Screen.Slot(ScreenSlots.FireballCharging), now.From, time, shown.RampSeconds));
+                    + (shown.PivotSpeeds.y - shown.PivotSpeeds.x) * Eased.AreaOfRamp(screen.Slot(ScreenSlots.FireballCharging), now.From, time, shown.RampSeconds));
         }
 
         private void Colour(int team)

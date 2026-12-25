@@ -12,7 +12,6 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class SwingMeter : CopiedPart
     {
-        private readonly HoleTimeline _hole;
         private readonly Camera _camera;
         private readonly MeterStyle _style;
         private readonly CanvasGroup _whole, _fill, _levelGroup;
@@ -26,7 +25,6 @@ namespace ReplayViewer
 
         internal SwingMeter(ScreenKit kit)
         {
-            _hole = kit.Hole;
             _camera = kit.Camera;
             SwingPowerBarUi original = ScreenCanvas.Find<SwingPowerBarUi>(), copy = kit.Canvas.Copy(original);
             Shown = copy.gameObject;
@@ -61,9 +59,10 @@ namespace ReplayViewer
             kit.Canvas.Show(Shown, original.transform.parent, original.transform.GetSiblingIndex());
         }
 
-        internal override void Show(int time, bool own)
+        internal override void Show(int time, in WhoseScreen whose)
         {
-            MeterState now = own ? MeterState.At(_hole.Screen, time, _style) : default;
+            ScreenTrack screen = whose.Meter;
+            MeterState now = screen == null ? default : MeterState.At(screen, time, _style);
             if (!Switch(now.IsThere && now.Alpha > 0))
                 return;
             _whole.alpha = now.Alpha;
@@ -92,7 +91,7 @@ namespace ReplayViewer
             place.x = now.FlagX;
             _flag.rectTransform.localPosition = place;
 
-            _ground.Show(_hole.Screen, time);
+            _ground.Show(screen, time);
             _wind?.Show(time, _camera);
         }
 
