@@ -54,7 +54,8 @@ namespace ReplayViewer
         private int _frames;
         private double _seconds;
         private Cost _before, _after, _rest, _camera;
-        private int _filmed;
+        private int _filmed, _aims;
+        private double _aiming;
 
         /// <summary>By the <see cref="Stopwatch"/>.</summary>
         private struct Cost
@@ -126,6 +127,13 @@ namespace ReplayViewer
             _camera.Add(cost);
         }
 
+        /// <summary>Working out where so many other players looked took that long, on a thread of its own.</summary>
+        internal void Aims(int players, double milliseconds)
+        {
+            _aims += players;
+            _aiming += milliseconds;
+        }
+
         internal string Text()
         {
             var text = new StringBuilder();
@@ -150,6 +158,8 @@ namespace ReplayViewer
             text.Append("Views: ").Append(Views.Line());
             if (_filmed > 0)
                 text.Append(Text($". The camera took {_camera.Average(_filmed):F3} ms a frame on average, {_camera.Worst:F2} ms at worst"));
+            if (_aims > 0)
+                text.Append(Text($". Rebuilding {HoleStats.Many(_aims, "camera")} took {_aiming:F0} ms beside the game"));
             text.Append(".\n");
             MatchReport.List(text, "Turned off", _off);
             MatchReport.List(text, "Unity errors", Errors.Lines());

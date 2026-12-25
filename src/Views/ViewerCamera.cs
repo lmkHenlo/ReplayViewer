@@ -15,6 +15,7 @@ namespace ReplayViewer
         private const float FromHole = 8, AboveHole = 3.5f;
         /// <summary>What the free camera sees, in degrees from top to bottom, when the game's own setting can't be read.</summary>
         private const float UsualFov = 60;
+        private const string NoAim = "It can't be told where a player looked. Their view goes by where they face.";
         private const string Simpler = "Other views use a simpler camera, as the game's own can't be used.";
 
         internal readonly Watchables People;
@@ -31,9 +32,12 @@ namespace ReplayViewer
         private readonly CameraGlide _glide = new CameraGlide();
         private readonly Zoom _zoom = new Zoom();
         private readonly FreeFly _fly;
-        private readonly float _usualFov;
-        /// <summary>Of each player, worked out when they are first watched.</summary>
-        private readonly AimTrack[] _aims;
+        private readonly float _usualFov, _restingPitch = Orbit.UsualPitch;
+        /// <summary>Where all the others looked.</summary>
+        private readonly RebuiltAims _aims;
+        /// <summary>That isn't known yet for the one who is to be watched. Until it is, the camera stays where it is.</summary>
+        private bool _waits;
+        private bool _toldProblem;
         /// <summary>Null until something is followed.</summary>
         private Orbit _orbit;
         /// <summary>How the cameras of third person and the ball are turned, in degrees.</summary>
@@ -45,7 +49,7 @@ namespace ReplayViewer
         private int _time;
 
         /// <param name="before">The one of the hole before, whose view goes on here. Null for the first.</param>
-        internal ViewerCamera(HoleTimeline hole, Camera camera, Vector3 cup, int time, ViewerCamera before, WatchReport report)
+        internal ViewerCamera(HoleTimeline hole, Camera camera, Vector3 cup, int time, LastView before, WatchReport report)
         {
             _hole = hole;
             _camera = camera;
@@ -54,11 +58,16 @@ namespace ReplayViewer
             _time = time;
             _report = report;
             People = new Watchables(hole);
-            _aims = new AimTrack[People.All.Count];
-            Choice = new ViewChoice(People.All.Count, Watchables.Me, i => IsHere(People.All[i]), i => HasLeft(People.All[i]));
+            Choice = new ViewChoice(People.All.Count, Watchables.Me, i => IsHere(People.All[i]), i => HasLeft(People.All[i]), i => People.All[i].HasBall);
             float fov = UsualFov;
             if (GameAccess.Works(GameAccess.MouseFeel))
                 new GuardedStep("reading the game's field of view", () => fov = FovSetting()).Run();
+            float pitch = _restingPitch;
+            // When it fails, making the game's camera says so.
+            if (GameAccess.Works(GameAccess.Orbiting))
+                new GuardedStep("reading how far down the camera looks", () => pitch = GameOrbit.ReadRestingPitch()).Try();
+            if (float.IsFinite(pitch))
+                _restingPitch = pitch;
             _usualFov = Mathf.Clamp(fov, Zoom.Least, Zoom.Most);
             if (!Recorded(out _shown))
                 _shown = new CameraPose { P = _at.position, R = _at.rotation, Fov = fov };
@@ -66,23 +75,31 @@ namespace ReplayViewer
             _fly.Start(_shown);
             if (before != null)
                 GoOnFrom(before);
+            _aims = new RebuiltAims(hole, People, _restingPitch);
+            _aims.Begin();
         }
 
         private static float FovSetting() => GameSettings.All.Graphics.FieldOfView;
 
-        private void GoOnFrom(ViewerCamera before)
+        private void GoOnFrom(LastView before)
         {
-            _yaw = before._yaw;
-            _pitch = before._pitch;
-            int watched = before.Choice.Watched, now = watched == Watchables.Me ? watched : People.Find(before.People.All[watched].Name);
-            ViewKind kind = before.Choice.Kind;
+            _yaw = before.Yaw;
+            _pitch = before.Pitch;
+            int now = before.IsMe ? Watchables.Me : People.Find(before.Name);
+            ViewKind kind = before.Kind;
             // Nobody asked for you in third person.
-            if (now == Watchables.Me && watched != now && kind != ViewKind.Free)
+            if (now == Watchables.Me && !before.IsMe && kind != ViewKind.Free)
                 kind = ViewKind.Player;
             Choice.Begin(kind, now);
             if (kind == ViewKind.Free)
                 _zoom.Keep(_shown.Fov);
         }
+
+        /// <summary>What the next hole has to know of this one.</summary>
+        internal LastView Last => new LastView
+        {
+            Kind = Choice.Kind, Name = People.All[Choice.Watched].Name, IsMe = Choice.Watched == Watchables.Me, Yaw = _yaw, Pitch = _pitch,
+        };
 
         /// <summary>What the player who recorded the replay had on their screen shows. While the camera is on its way there, it doesn't yet.</summary>
         internal bool IsOwn => Choice.IsOwn && !_glide.IsOn;
@@ -92,6 +109,15 @@ namespace ReplayViewer
 
         /// <summary>The mouse can turn this view.</summary>
         internal bool IsTurned => Choice.Kind != ViewKind.Player;
+
+        /// <summary>Somebody other than the one who is watched shows on the hole now.</summary>
+        internal bool AreOthersHere()
+        {
+            for (int i = 0; i < People.All.Count; i++)
+                if (i != Choice.Watched && IsHere(People.All[i]))
+                    return true;
+            return false;
+        }
 
         private bool IsHere(Watchable one) => one.Track != null && LastSeen.Shows(one.Track, _time);
 
@@ -204,7 +230,11 @@ namespace ReplayViewer
         }
 
         /// <summary>To be called at the start of every frame, before anybody can choose another view.</summary>
-        internal void Pass(float realSeconds) => _glide.Pass(realSeconds);
+        internal void Pass(float realSeconds)
+        {
+            if (!_waits)
+                _glide.Pass(realSeconds);
+        }
 
         /// <summary>To be called once it is known which time a frame shows, before anyone is put where they were then.</summary>
         internal void Follow(int time)
@@ -224,6 +254,7 @@ namespace ReplayViewer
         /// <param name="speed">How fast the replay plays.</param>
         internal void Move(Vector3 flying, float speed, float realSeconds)
         {
+            _waits = false;
             if (Choice.Kind == ViewKind.Free)
                 _fly.Move(flying, realSeconds);
             // Without anything to follow it stays where it is.
@@ -231,6 +262,8 @@ namespace ReplayViewer
                 _shown = _glide.Toward(view);
             _at.SetPositionAndRotation(_shown.P, _shown.R);
             _camera.fieldOfView = _shown.Fov;
+            if (!_toldProblem && _aims.Problem is Exception problem)
+                TellOf(problem);
             _report?.Views.Pass(Choice.Kind, Choice.IsOwn, realSeconds);
         }
 
@@ -246,13 +279,17 @@ namespace ReplayViewer
             view = default;
             if (!Followed.Find(_hole, People.All[Choice.Watched], Choice.Kind == ViewKind.Ball, _time, out Followed now))
                 return false;
-            bool cut = _afresh || Followed.IsCut(_followed, now), aims = Choice.Kind == ViewKind.Player;
+            bool aims = Choice.Kind == ViewKind.Player;
+            float yaw = _yaw, pitch = _pitch;
+            if (aims && !Aim(now, out yaw, out pitch))
+            {
+                _waits = true;
+                return false;
+            }
+            bool cut = _afresh || Followed.IsCut(_followed, now);
             _followed = now;
             _afresh = false;
-            float yaw = _yaw, pitch = _pitch;
             _orbit ??= MakeOrbit();
-            if (aims)
-                AimOf(Choice.Watched).At(now.Seen, out yaw, out pitch);
             int rounds = Math.Max((int)Math.Ceiling(speed), 1);
             try
             {
@@ -276,7 +313,29 @@ namespace ReplayViewer
             return _hole.Camera.Count > 0;
         }
 
-        private AimTrack AimOf(int player) => _aims[player] ??= RebuiltAim.Build(_hole, People.All[player].Track, _orbit.RestingPitch);
+        /// <summary>Where the player who is watched looked. False while that isn't known yet.</summary>
+        private bool Aim(in Followed now, out float yaw, out float pitch)
+        {
+            yaw = pitch = 0;
+            if (!_aims.TryGet(Choice.Watched, out AimTrack aim))
+                return false;
+            if (aim != null)
+            {
+                aim.At(now.Seen, out yaw, out pitch);
+                return true;
+            }
+            Notices.SayOnce(NoAim, NoAim);
+            Rotation.Angles(now.R, out yaw, out _);
+            pitch = _restingPitch;
+            return true;
+        }
+
+        private void TellOf(Exception problem)
+        {
+            _toldProblem = true;
+            Plugin.Log.LogError($"Failed: rebuilding a player's camera ({MessageTally.Causes(problem)}).\n{problem.StackTrace}");
+            _report?.Off($"rebuilding a player's camera ({MessageTally.Causes(problem)})");
+        }
 
         private Orbit MakeOrbit()
         {
@@ -308,6 +367,22 @@ namespace ReplayViewer
         }
 
         /// <summary>To be called while the hole's scene is still there.</summary>
-        internal void End() => _orbit?.LetGo();
+        internal void End()
+        {
+            _aims.Stop();
+            if (_aims.Count > 0)
+                _report?.Aims(_aims.Count, _aims.Milliseconds);
+            _orbit?.LetGo();
+        }
+    }
+
+    /// <summary>Whose view a hole ended with, and how it was turned. The hole itself can go.</summary>
+    internal sealed class LastView
+    {
+        internal ViewKind Kind;
+        internal string Name;
+        internal bool IsMe;
+        /// <summary>In degrees, of third person and the ball.</summary>
+        internal float Yaw, Pitch;
     }
 }

@@ -46,7 +46,14 @@ namespace ReplayViewer
         /// <returns>False for what is never seen in the hole.</returns>
         internal static bool Find(HoleTimeline hole, Watchable who, bool ball, int time, out Followed found)
         {
-            found = new Followed { Size = 1, Thing = ball ? who.BallAt(time) : who.Track, Kind = ball ? FollowedKind.Ball : FollowedKind.Player };
+            found = new Followed { Size = 1, Thing = ball ? who.BallAt(time) : null, Kind = FollowedKind.Ball };
+            // Without a place where the ball shows next or showed last, it is the player.
+            ball = found.Thing != null;
+            if (!ball)
+            {
+                found.Thing = who.Track;
+                found.Kind = FollowedKind.Player;
+            }
             if (found.Thing == null || !LastSeen.Of(found.Thing, time, out found.Seen))
                 return false;
             if (!ball)

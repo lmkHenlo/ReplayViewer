@@ -100,8 +100,8 @@ namespace ReplayViewer
         /// <summary>The camera of that hole, and whose view it shows.</summary>
         internal ViewerCamera View { get; private set; }
 
-        /// <summary>That of the hole before, whose view goes on in the next.</summary>
-        private ViewerCamera _before;
+        /// <summary>That of the hole before, which goes on in the next. Null in the first.</summary>
+        private LastView _before;
 
         internal ViewerKeys Keys { get; private set; }
 
@@ -442,11 +442,12 @@ namespace ReplayViewer
                 Try("the look under water", ComeUp);
             if (View == null)
                 return;
-            _before = View;
+            ViewerCamera view = View;
             View = null;
-            Try("the camera", _before.End);
+            _before = view.Last;
+            Try("the camera", view.End);
             if (_watched != null)
-                Try("comparing cameras", Compare);
+                Try("comparing cameras", () => Compare(view.People.All[Watchables.Me].Track));
         }
 
         private static void ComeUp() => SurfaceLook.End();
@@ -454,13 +455,17 @@ namespace ReplayViewer
         private static GuardedStep LookUnderWater(Camera camera)
         {
             SurfaceLook look = null;
-            return new GuardedStep(GameAccess.ShowSurface, () => (look ??= new SurfaceLook(camera)).Show(), () => Notices.ShowMissing(GameAccess.ShowSurface));
+            return new GuardedStep(GameAccess.ShowSurface, () => (look ??= new SurfaceLook(camera)).Show(), () =>
+            {
+                // Without the match nothing else would take it away again.
+                Try("the look under water", ComeUp);
+                Notices.ShowMissing(GameAccess.ShowSurface);
+            });
         }
 
         /// <summary>For the check report: your own camera is the only one that is known, so it says how good the rebuilt ones are.</summary>
-        private void Compare()
+        private void Compare(EntityTrack me)
         {
-            EntityTrack me = _before.People.All[Watchables.Me].Track;
             if (me != null)
                 _watched.Rebuilt = ViewAccuracy.Measure(new[] { (Hole, me, RebuiltAim.Build(Hole, me, Orbit.UsualPitch)) });
         }

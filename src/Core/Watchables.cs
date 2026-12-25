@@ -9,6 +9,8 @@ namespace ReplayViewer
         internal readonly string Name;
         /// <summary>Null for you when you only watched: there is no body, but what you saw was saved.</summary>
         internal readonly EntityTrack Track;
+        /// <summary>One of their balls shows at some time in the hole.</summary>
+        internal readonly bool HasBall;
         private readonly List<EntityTrack> _balls = new List<EntityTrack>();
 
         internal Watchable(int id, string name, EntityTrack track, HoleTimeline hole)
@@ -19,7 +21,16 @@ namespace ReplayViewer
             foreach (EntityTrack thing in hole.Entities)
                 if (thing.Kind == EntityKind.Ball && thing.Owner == id && thing.HasPlace)
                     _balls.Add(thing);
+            HasBall = BallAt(0) != null || BallAt(hole.Length) != null;
         }
+
+        /// <summary>What the player is told when they can't be shown.</summary>
+        internal string Gone => Called("aren't", "isn't") + " on the hole now.";
+
+        internal string NoBall => Called("have", "has") + " no ball in this hole.";
+
+        private string Called(string you, string they) =>
+            Name == Watchables.Nobody ? $"{Name} {you}" : $"{(string.IsNullOrWhiteSpace(Name) ? "That player" : Name)} {they}";
 
         /// <summary>The one of their balls that shows at a time, or that showed last. Null when they never have one.</summary>
         internal EntityTrack BallAt(int time)
@@ -49,7 +60,8 @@ namespace ReplayViewer
     {
         /// <summary>The place of the one who recorded the replay.</summary>
         internal const int Me = 0;
-        private const string Nobody = "You";
+        /// <summary>What they are called when the replay doesn't say who they were.</summary>
+        internal const string Nobody = "You";
 
         internal readonly List<Watchable> All = new List<Watchable>();
 

@@ -29,7 +29,6 @@ namespace ReplayViewer
         {
             if (!CameraModuleController.TryGetOrbitModule(out _module) || _module == null)
                 throw new InvalidOperationException("The hole's camera has no such part.");
-            RestingPitch = GameAccess.OrbitFields.InitialPitch(_module);
             NetworkManager network = NetworkManager.singleton;
             _player = new CapsuleColliderSettings(GameAccess.OrbitFields.Body(network.playerPrefab.GetComponent<PlayerMovement>()));
             _cart = BoundsOf(network, prefab => prefab.TryGetComponent(out GolfCartInfo _), cart => cart.transform.GetLocalCompoundBounds());
@@ -44,7 +43,12 @@ namespace ReplayViewer
             _module.SetRoll(0);
         }
 
-        internal override float RestingPitch { get; }
+        /// <summary>How far down the hole's camera looks when nobody has turned it, in degrees.</summary>
+        internal static float ReadRestingPitch()
+        {
+            CameraModuleController.TryGetOrbitModule(out OrbitCameraModule module);
+            return GameAccess.OrbitFields.InitialPitch(module);
+        }
 
         private static Bounds BoundsOf(NetworkManager network, Predicate<GameObject> isIt, Func<GameObject, Bounds> measure)
         {
