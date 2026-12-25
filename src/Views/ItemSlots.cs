@@ -142,14 +142,15 @@ namespace ReplayViewer
             _fadeIn = ScreenCanvas.Part<float>(copy, "inventoryPitchFadeInTime");
             _fadeOut = ScreenCanvas.Part<float>(copy, "inventoryPitchFadeOutTime");
             _clubs = new ClubIcons(kit.Hole, ScreenCanvas.Part<Sprite>(copy, "defaultGolfClubIcon"));
-            // Asked for behind the loading screen, so that none changes while somebody looks at it.
-            if (kit.Others.HasItems)
-                foreach (PlayerRecord player in kit.Hole.Info.Players)
-                    _clubs.Of(player.Id);
             ScreenCanvas.Part<Image>(copy, "cycleLeftButtonPrompt").gameObject.SetActive(false);
             ScreenCanvas.Part<Image>(copy, "cycleRightButtonPrompt").gameObject.SetActive(false);
             ScreenCanvas.Part<CanvasGroup>(copy, "swingButtonPromptsGroup").alpha = 0;
             kit.Canvas.Show(Shown, original.transform.parent, original.transform.GetSiblingIndex());
+            // Asked for behind the loading screen, so that they are usually there when somebody looks. Last, as nobody lets go of
+            // them when this fails.
+            if (kit.Others.HasItems)
+                foreach (PlayerRecord player in kit.Hole.Info.Players)
+                    _clubs.Of(player.Id);
         }
 
         private static Key[] Keys(Hotkeys original, Hotkeys copy, string field)
