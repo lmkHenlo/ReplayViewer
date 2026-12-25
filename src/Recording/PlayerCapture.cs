@@ -29,6 +29,9 @@ namespace ReplayViewer
         /// <summary>The effects that are part of them have been looked for.</summary>
         internal bool HasExtras;
         internal int TeamSaved = Nothing, Strokes = Nothing, Score = Nothing, Resolution = Nothing;
+        /// <summary>What was in each item slot, and which of them was in their hands.</summary>
+        internal readonly int[] Slots = new int[ScreenSlots.MostHotkeys - 1];
+        internal int Selected = Nothing;
 
         // For the record.
         internal int Team;
@@ -48,6 +51,7 @@ namespace ReplayViewer
             Guid = guid;
             Id = id;
             Me = player.isLocalPlayer;
+            Array.Fill(Slots, Nothing);
         }
     }
 

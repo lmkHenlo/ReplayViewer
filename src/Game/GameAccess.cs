@@ -45,7 +45,7 @@ namespace ReplayViewer
         internal const string Matches = "recording matches", Players = "recording players", Animation = "recording animations",
             Scores = "recording scores", Outfits = "recording outfits", Pictures = "recording players' pictures", Balls = "recording balls", View = "recording your camera",
             ScreenEffects = "recording screen effects", FlashTeams = "recording the team colours of explosion flashes", Crosshairs = "recording crosshairs",
-            LockOns = "recording what you lock on to", Meter = "recording the swing meter", Slots = "recording your item slots", Preview = "recording the line of a shot",
+            Items = "recording everyone's items", LockOns = "recording what you lock on to", Meter = "recording the swing meter", Slots = "recording your item slots", Preview = "recording the line of a shot",
             Events = "recording what happens", Feed = "recording hits, knockouts and finishes", QuickChats = "recording quick chat", Overhead = "recording texts over heads",
             Objects = "recording carts and other objects", Hazards = "recording pendulums and lava spitters",
             ThrownItems = "recording thrown items", HitTees = "recording tees that fly off", Ice = "recording ice around frozen things", HeldItems = "recording items in hand",
@@ -67,7 +67,7 @@ namespace ReplayViewer
             ShowIceFloors = "showing how ice floors break", ShowTethers = "showing sparks on tethers", ShowGiantExtras = "showing effects on giants",
             ShowStars = "showing stars over players who are knocked out", ShowCelebrations = "showing effects for holing out",
             ShowScreenEffects = "showing effects over your screen", ShowSparkles = "showing the sparkles of camera flashes", ShowFade = "fading the display in camera flashes", ShowWindSign = "showing how strong the wind is", ShowMeter = "showing the swing meter",
-            ShowSlots = "showing your item slots", ShowLockOns = "showing what you locked on to", ShowCrosshairs = "showing crosshairs",
+            ShowCharges = "showing how far others draw back a swing or charge an item", ShowSlots = "showing item slots", ShowLockOns = "showing what you locked on to", ShowCrosshairs = "showing crosshairs",
             ShowProgress = "showing the bar toward the hole", ShowMarkers = "showing distance markers", ShowPreview = "showing the line of a shot",
             ShowOverhead = "showing texts over heads", ShowSurface = "the look under water and lava",
             Orbiting = "following others with the game's own camera", Pointer = "turning the camera with the mouse", MouseFeel = "the game's own mouse settings";
@@ -170,10 +170,22 @@ namespace ReplayViewer
             new Need("HotkeyUi", "icon", Kind.Field, Slots),
             new Need("PlayerInventory", "GetEffectiveSlot", Kind.Method, Slots),
             new Need("PlayerInventory", "GetUsesForSlot", Kind.Method, Slots),
+            new Need("InventorySlot", "itemType", Kind.Field, Slots),
             new Need("PlayerGolfer", "SwingPitch", Kind.Property, Slots),
             new Need("PlayerSpectator", "TargetPlayer", Kind.Property, Slots),
             new Need("UiSettings", "UnknownItemIcon", Kind.Property, Slots),
             new Need("GolfCartSettings", "MaxPassengers", Kind.Property, Slots),
+
+            new Need("PlayerInfo", "Inventory", Kind.Property, Items),
+            new Need("PlayerInfo", "NetworkedEquippedItemIndex", Kind.Property, Items),
+            new Need("PlayerInfo", "ActiveGolfCartSeat", Kind.Property, Items),
+            new Need("PlayerInventory", "slots", Kind.Field, Items),
+            new Need("PlayerInventory", "EquippedItemIndex", Kind.Property, Items),
+            new Need("PlayerInventory", "GetEffectivelyEquippedItem", Kind.Method, Items),
+            new Need("PlayerInventory", "GetEffectiveSlot", Kind.Method, Items),
+            new Need("PlayerInventory", "GetUsesForSlot", Kind.Method, Items),
+            new Need("PlayerInventory", "CanSelectItemAtAll", Kind.Method, Items),
+            new Need("InventorySlot", "itemType", Kind.Field, Items),
 
             new Need("SwingTrajectoryPreview", "isVisible", Kind.Field, Preview),
             new Need("SwingTrajectoryPreview", "worldOrigin", Kind.Field, Preview),
@@ -645,6 +657,18 @@ namespace ReplayViewer
             new Need("WindInfoUi", "windSpeedObject", Kind.Field, ShowMeter),
             new Need("WindInfoUi", "parent", Kind.Field, ShowMeter),
 
+            new Need("GameManager", "GolfSettings", Kind.Property, ShowCharges),
+            new Need("GameManager", "ItemSettings", Kind.Property, ShowCharges),
+            new Need("GolfSettings", "SwingChargeRiseDuration", Kind.Property, ShowCharges),
+            new Need("GolfSettings", "SwingRegularFullChargeCoyoteTime", Kind.Property, ShowCharges),
+            new Need("GolfSettings", "MaxSwingOvercharge", Kind.Property, ShowCharges),
+            new Need("ItemSettings", "RocketDriverBaseNormalizedSwingPower", Kind.Property, ShowCharges),
+            new Need("ItemSettings", "RocketDriverFullNormalizedSwingPower", Kind.Property, ShowCharges),
+            new Need("ItemSettings", "JumboBurgerGiantFormBaseNormalizedSwingPower", Kind.Property, ShowCharges),
+            new Need("ItemSettings", "JumboBurgerGiantFormFullNormalizedSwingPower", Kind.Property, ShowCharges),
+            new Need("ItemSettings", "RailgunChargeDuration", Kind.Property, ShowCharges),
+            new Need("ItemSettings", "FireballChargeDuration", Kind.Property, ShowCharges),
+
             new Need("GameplayScreenspaceUiCanvas", null, Kind.Type, ShowSlots),
             new Need("UiVisibilityController", null, Kind.Type, ShowSlots),
             new Need("CanvasAspectWidthScaler", null, Kind.Type, ShowSlots),
@@ -846,6 +870,11 @@ namespace ReplayViewer
             internal static readonly AccessTools.FieldRef<Hotkeys, HotkeyUi[]> Small = AccessTools.FieldRefAccess<Hotkeys, HotkeyUi[]>("hotkeyPreviewUis");
             internal static readonly AccessTools.FieldRef<Hotkeys, bool> HasAngle = AccessTools.FieldRefAccess<Hotkeys, bool>("isInventoryPitchVisible");
             internal static readonly AccessTools.FieldRef<HotkeyUi, UnityEngine.UI.Image> Icon = AccessTools.FieldRefAccess<HotkeyUi, UnityEngine.UI.Image>("icon");
+        }
+
+        /// <summary>Apart from the above, as everyone's items are recorded without a display.</summary>
+        internal static class ItemFields
+        {
             /// <summary>What is in a slot of someone's inventory, counting what your game has done before the host said so.</summary>
             internal static readonly Func<PlayerInventory, int, InventorySlot> Item =
                 AccessTools.MethodDelegate<Func<PlayerInventory, int, InventorySlot>>(Method(nameof(PlayerInventory), "GetEffectiveSlot"));

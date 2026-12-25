@@ -29,7 +29,7 @@ namespace ReplayViewer
             typeof(Recorder), typeof(RigShape), typeof(RigScripts), typeof(RigCapture), typeof(ShaderCapture), typeof(RigShare), typeof(Newcomers), typeof(DrawnPlace), typeof(ThingGroup),
             typeof(LevelGroup), typeof(LevelShapes), typeof(ObjectCapture), typeof(ThrownCapture), typeof(PooledGroup), typeof(TakenThings), typeof(TeeCapture), typeof(IceCapture),
             typeof(HeldCapture), typeof(ExtrasCapture), typeof(EffectCapture), typeof(StormCapture), typeof(ParticleReader),
-            typeof(CallLog), typeof(CelebrationCapture), typeof(ScreenCapture), typeof(LockOnCapture), typeof(PictureCapture), typeof(PictureReader), typeof(PictureTurn), typeof(MeterLog), typeof(EventLog), typeof(EventCapture), typeof(FinishDetails), typeof(ItemSlot), typeof(GroundMark), typeof(SeenThing), typeof(EffectTraits), typeof(ParticleState), typeof(NodePath), typeof(HoleReader), typeof(HoleStats), typeof(MatchPhase),
+            typeof(CallLog), typeof(CelebrationCapture), typeof(ScreenCapture), typeof(ItemCapture), typeof(LockOnCapture), typeof(PictureCapture), typeof(PictureReader), typeof(PictureTurn), typeof(MeterLog), typeof(EventLog), typeof(EventCapture), typeof(FinishDetails), typeof(ItemSlot), typeof(GroundMark), typeof(SeenThing), typeof(EffectTraits), typeof(ParticleState), typeof(NodePath), typeof(HoleReader), typeof(HoleStats), typeof(MatchPhase),
             typeof(MatchFile), typeof(ReplayNames),
         };
 
@@ -56,6 +56,7 @@ namespace ReplayViewer
         private readonly HoleReader _reader = new HoleReader();
         private readonly PlayerCapture _players;
         private readonly AnimationCapture _animations;
+        private readonly ItemCapture _items;
         private readonly BallCapture _balls;
         private readonly CameraCapture _camera;
         private readonly ScreenCapture _display;
@@ -71,7 +72,7 @@ namespace ReplayViewer
         private readonly ThingGroup[] _groups;
 
         private readonly GuardedStep _everything, _writing, _menu;
-        private readonly GuardedStep _who, _bodies, _scores, _outfits, _records, _icons, _happened, _ball, _view, _exitCause;
+        private readonly GuardedStep _who, _bodies, _slots, _scores, _outfits, _records, _icons, _happened, _ball, _view, _exitCause;
         /// <summary>What was on your screen, each kind of thing on its own.</summary>
         private readonly GuardedStep[] _screen;
         private readonly List<GuardedStep> _steps = new List<GuardedStep>();
@@ -109,6 +110,7 @@ namespace ReplayViewer
             _things = new RecordedThings(this);
             _players = new PlayerCapture(this);
             _animations = new AnimationCapture(this, _players);
+            _items = new ItemCapture(this, _players);
             _newcomers = new Newcomers(this);
             _balls = new BallCapture(this, _players, _newcomers);
             _camera = new CameraCapture(this);
@@ -122,6 +124,7 @@ namespace ReplayViewer
             _menu = GameAccess.Works(GameAccess.MenuReport) ? new GuardedStep(GameAccess.MenuReport, new MenuReport(_reports).Step) : null;
             _who = Part(GameAccess.Players, _players.Follow);
             _bodies = Part(GameAccess.Animation, _animations.Save);
+            _slots = Part(GameAccess.Items, _items.Save);
             _scores = Part(GameAccess.Scores, _players.SaveScores);
             _outfits = Part(GameAccess.Outfits, _players.ReadOutfits);
             _records = Part(GameAccess.Players, _players.SaveRecords);
@@ -601,6 +604,7 @@ namespace ReplayViewer
             if (playerTick)
             {
                 Run(_bodies);
+                Run(_slots);
                 // When a course ends, the host clears everyone's score just before it announces the change of scene.
                 if (_notice == Notice.None)
                     Run(_scores);

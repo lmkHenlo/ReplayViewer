@@ -15,7 +15,7 @@ namespace ReplayViewer.Dev
     {
         /// <summary>All pictures that the game has for a hit.</summary>
         private static readonly InfoFeedIconType[] Icons = ((InfoFeedIconType[])Enum.GetValues(typeof(InfoFeedIconType))).Where(icon => icon != InfoFeedIconType.None).ToArray();
-        private const int Slots = 17, SwingCharge = 16, Clips = 80, LevelObjects = 60;
+        private const int Slots = 17, SwingCharge = 16, Clips = 80, LevelObjects = 60, ItemSlots = 3;
         private const int FirstBall = 1001, FirstCart = 2001, FirstLevel = 3001, FirstPassing = 5001;
         private const uint Body = 0x9E3779B9, Sparks = 0x3C6EF372, Smoke = 0xDAA66D2B, Seat = 0x78DDE6E4, Beam = 0x1715609D, Arm = 0xB54CDA56;
 
@@ -34,7 +34,7 @@ namespace ReplayViewer.Dev
 
         private sealed class Golfer
         {
-            internal int Id, Strokes;
+            internal int Id, Strokes, Taken;
             internal bool Here;
             internal Thing Place, Ball;
             internal double UntilTurn, Yaw, WantedYaw, Wander, Speed, Riding, Charge = -1, Flying;
@@ -167,6 +167,17 @@ namespace ReplayViewer.Dev
             Step(g.Id, StepKind.Strokes, 0, 0);
             Step(g.Id, StepKind.Score, 0, 0);
             Step(g.Id, StepKind.RightHand, 0, 1);
+            for (uint place = 1; place <= ItemSlots; place++)
+                Step(g.Id, StepKind.Slot, place, new ItemSlot { Kind = SlotKind.Empty }.Number);
+            Step(g.Id, StepKind.Selected, 0, 0);
+        }
+
+        /// <summary>They have another item, and it is in their hands.</summary>
+        private void Take(Golfer g)
+        {
+            int place = 1 + g.Taken++ % ItemSlots;
+            Step(g.Id, StepKind.Slot, (uint)place, new ItemSlot { Kind = SlotKind.Item, Item = 1 + (g.Id + g.Taken) % 20, Uses = 1 + g.Taken % 3, MaxUses = 3, IsGrey = true }.Number);
+            Step(g.Id, StepKind.Selected, 0, place);
         }
 
         private static int State(int clip) => unchecked((clip + 1) * -1640531535);
@@ -390,6 +401,7 @@ namespace ReplayViewer.Dev
         /// <summary>A golfer uses an item: a rocket flies off, or an effect plays where they are or on them.</summary>
         private void Use(Golfer g)
         {
+            Take(g);
             bool rocket = _random.Next(8) == 0, carried = !rocket && _random.Next(3) == 0;
             var p = new Passing
             {
