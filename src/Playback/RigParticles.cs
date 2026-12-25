@@ -393,6 +393,8 @@ namespace ReplayViewer
             ParticleUnit unit = _units[u];
             for (int i = unit.Top; i < unit.End; i++)
             {
+                // Also of a particle that was only partly due by the way it had gone.
+                _due[i] = 0;
                 if (_quiet[i])
                     SetEmission(i, true);
                 if (Kind.Nodes[i].IsRibbon)
@@ -530,7 +532,7 @@ namespace ReplayViewer
             }
             bool byDistance = goes && EmitsByDistance(unit);
             if (byDistance)
-                TakeRates(unit, restart);
+                TakeRates(unit);
             try
             {
                 // The first step only puts it at the start of the way.
@@ -569,8 +571,7 @@ namespace ReplayViewer
             return false;
         }
 
-        /// <param name="restart">False when it goes on from where it was: then what is due of the next particle still is.</param>
-        private void TakeRates(ParticleUnit unit, bool restart)
+        private void TakeRates(ParticleUnit unit)
         {
             for (int i = unit.Top; i < unit.End; i++)
             {
@@ -579,8 +580,6 @@ namespace ReplayViewer
                 ParticleSystem.EmissionModule emission = _systems[i].emission;
                 _rates[i] = emission.rateOverDistance;
                 emission.rateOverDistance = 0;
-                if (restart)
-                    _due[i] = 0;
             }
         }
 
