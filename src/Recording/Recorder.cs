@@ -444,8 +444,7 @@ namespace ReplayViewer
             _display.NewHole();
             _lockOns.NewHole();
             _pictures.NewHole();
-            // What happened between two holes is in neither.
-            EventLog.Forget();
+            _events.NewHole();
             _newcomers.NewHole();
             _share.NewHole();
             foreach (ThingGroup group in _groups)

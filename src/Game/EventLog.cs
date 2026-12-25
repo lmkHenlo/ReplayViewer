@@ -20,7 +20,7 @@ namespace ReplayViewer
     /// </summary>
     internal static class EventLog
     {
-        /// <summary>What can wait at once, for a host who sends no end of it. It is emptied in every frame of a hole.</summary>
+        /// <summary>What can wait at once, in case of a host who sends no end of it. It is emptied in every frame of a hole.</summary>
         internal const int Most = 200;
 
         private static readonly List<ToldEvent> _told = new List<ToldEvent>(16);
@@ -143,14 +143,14 @@ namespace ReplayViewer
             /// <summary>Finds what it asks the game with now, as that takes a while.</summary>
             internal static void Prepare() => _ = GameAccess.ChatFields.IsShown;
 
-            /// <summary>It runs for messages from people you have muted, too, and then nothing shows.</summary>
+            /// <summary>It runs for messages from people you have muted, too, and for ones the game doesn't have. Then nothing shows.</summary>
             internal static void AfterMessage(TextChatManager __instance, QuickChatMessageType __0, PlayerInfo __1)
             {
                 if (_off.Contains(GameAccess.QuickChats))
                     return;
                 try
                 {
-                    if (GameAccess.ChatFields.IsShown(__instance, __1, true))
+                    if (Enum.IsDefined(typeof(QuickChatMessageType), __0) && GameAccess.ChatFields.IsShown(__instance, __1, true))
                         Tell(new ToldEvent { Kind = EventKind.QuickChat, Actor = __1.PlayerId.Guid, Icon = (int)__0 });
                 }
                 catch (Exception e)

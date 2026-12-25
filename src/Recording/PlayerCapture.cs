@@ -119,10 +119,7 @@ namespace ReplayViewer
         private void Meet()
         {
             _round++;
-            Meet(GameManager.LocalPlayerInfo);
-            List<PlayerInfo> others = GameManager.RemotePlayers;
-            for (int i = 0; i < others?.Count; i++)
-                Meet(others[i]);
+            MeetNewcomers();
             for (int i = _all.Count - 1; i >= 0; i--)
             {
                 SeenPlayer seen = _all[i];
@@ -144,6 +141,15 @@ namespace ReplayViewer
         {
             if (_to.Now > 0 && !_to.Ending)
                 _to.Out.Events.Add(new MatchEvent { Time = _to.Now, Kind = kind, Actor = id });
+        }
+
+        /// <summary>Enters whoever isn't known yet. Nobody leaves by it.</summary>
+        internal void MeetNewcomers()
+        {
+            Meet(GameManager.LocalPlayerInfo);
+            List<PlayerInfo> others = GameManager.RemotePlayers;
+            for (int i = 0; i < others?.Count; i++)
+                Meet(others[i]);
         }
 
         private void Meet(PlayerInfo player)
