@@ -306,7 +306,7 @@ namespace ReplayViewer.Dev
             Check(Faces(YawAt(Aim(jump, 10), 5), 90, .5), "in the air it is where they push");
 
             // Knocked out, the body tumbles.
-            aim = Aim(Runs(Turning(20, t => t < 10.03 ? 30 : t * 400), 0, 9.9).Step(1, StepKind.Look, 10, Visible | (int)Look.KnockedOut), 20);
+            aim = Aim(Runs(Turning(20, t => t < 10.03 ? 30 : t * 400), 0, 20).Step(1, StepKind.Look, 10, Visible | (int)Look.KnockedOut), 20);
             Check(Faces(YawAt(aim, 14), 30, 1) && LargestStep(aim, 0, 19) < .5, "knocked out they still look where they did");
             aim = Aim(Turning(20, t => t < 10 ? 30 : t * 400).Step(1, StepKind.Look, 0, Visible | (int)Look.KnockedOut | (int)Look.AimingItem), 20);
             Check(LargestStep(aim, 11, 19) < .5, "whatever else is said of them");
