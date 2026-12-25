@@ -184,22 +184,15 @@ namespace ReplayViewer
         }
 
         /// <summary>
-        /// Goes to a little before the next event of this hole, or of the one before, and says what it is. It goes on playing
-        /// or waiting as it did. For while a hole is showing.
+        /// Goes to the next event of this hole, or to the one before, early enough to see it coming in the direction it plays,
+        /// and says what it is. It goes on playing or waiting as it did. For while a hole is showing.
         /// </summary>
         internal void GoToEvent(bool before)
         {
-            var now = (int)Clock.Time;
-            MatchEvent? found = before ? _events.Previous(now, Clock.Reverse) : _events.Next(now, Clock.Reverse);
-            string line = _events.All.Count == 0 ? NoEvents : NoMoreEvents;
-            if (found is MatchEvent e)
-            {
-                Clock.Seek(EventList.JumpTime(e));
-                // In reverse it would leave for the hole before at once.
-                if (Clock.Reverse && Clock.Time <= 0)
-                    Clock.Playing = false;
-                line = EventWords.Line(e, _events.Others(e), NameOf);
-            }
+            EventPlace place = before ? _events.Previous(Clock) : _events.Next(Clock);
+            if (place != null)
+                Clock.Seek(place.Landing);
+            string line = place != null ? EventWords.Line(place, NameOf) : _events.All.Count == 0 ? NoEvents : NoMoreEvents;
             Notices.ShowInstead(_eventLine, line);
             _eventLine = line;
         }
@@ -639,7 +632,7 @@ namespace ReplayViewer
         {
             Hole = hole;
             HoleNumber = number;
-            _events = new EventList(hole.Events);
+            _events = new EventList(hole.Events, hole.Length);
             Clock.Length = hole.Length;
             Clock.Seek(time);
             MoveAll(0);

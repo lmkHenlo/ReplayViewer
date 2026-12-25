@@ -43,7 +43,7 @@ namespace ReplayViewer
             { (int)Icon.SwingHit, Thing("a golf club") },
             // Whatever was hit by a club and flew into somebody: mostly a ball.
             { (int)Icon.ProjectileHit, Thing("a shot") },
-            { (int)Icon.FallKnockout, Thing("a fall") },
+            { (int)Icon.FallKnockout, new Way(" by making them fall", " by a fall") },
             { (int)Icon.TimedOut, End(" as time ran out", "ran out of time") },
             { (int)Icon.FellIntoWater, End(" in the water", "fell into the water") },
             { (int)Icon.OutOfBounds, End(" out of bounds", "went out of bounds") },
@@ -72,20 +72,20 @@ namespace ReplayViewer
             { (int)Icon.Airhorn, Thing("an airhorn") },
             { (int)Icon.ReflectedFreezeBomb, Thing("a reflected freeze bomb") },
             { (int)Icon.ThunderstormDirectHit, Thing("a thunderstorm") },
-            { (int)Icon.ThunderstormPeripheralHit, Thing("the edge of a thunderstorm") },
+            { (int)Icon.ThunderstormPeripheralHit, Thing("lightning striking nearby") },
             { (int)Icon.RailgunDirectHit, Thing("a railgun") },
             { (int)Icon.TrafficVehicle, Thing("traffic", "was hit by traffic") },
-            // A shield, or being a giant, turns what would eliminate them into a knockout.
-            { (int)Icon.RailgunElectromagnetShieldHit, Thing("a railgun, shield or not") },
+            // The shield is that of whoever was hit, and so with being a giant: it turns what would eliminate them into a knockout.
+            { (int)Icon.RailgunElectromagnetShieldHit, Thing("a railgun, through a shield") },
             { (int)Icon.JumboBurgerGiantSwing, Thing("a giant's swing") },
             { (int)Icon.JumboBurgerGiantSwingProjectile, Thing("a giant's shot") },
-            { (int)Icon.JumboBurgerGiantCollision, new Way(" as a giant", " by a giant") },
-            { (int)Icon.OrbitalLaserElectromagnetShieldDirectHit, Thing("an orbital laser, shield or not") },
-            { (int)Icon.ThunderstormElectromagnetShieldDirectHit, Thing("a thunderstorm, shield or not") },
+            { (int)Icon.JumboBurgerGiantCollision, new Way(" by running into them as a giant", " by a giant running into them") },
+            { (int)Icon.OrbitalLaserElectromagnetShieldDirectHit, Thing("an orbital laser, through a shield") },
+            { (int)Icon.ThunderstormElectromagnetShieldDirectHit, Thing("a thunderstorm, through a shield") },
             { (int)Icon.ElectromagnetShieldExplosion, Thing("an exploding shield") },
-            { (int)Icon.OrbitalLaserJumboBurgerGiantDirectHit, Thing("an orbital laser, giant or not") },
-            { (int)Icon.ThunderstormJumboBurgerGiantDirectHit, Thing("a thunderstorm, giant or not") },
-            { (int)Icon.RailgunJumboBurgerGiantDirectHit, Thing("a railgun, giant or not") },
+            { (int)Icon.OrbitalLaserJumboBurgerGiantDirectHit, Thing("an orbital laser, giant and all") },
+            { (int)Icon.ThunderstormJumboBurgerGiantDirectHit, Thing("a thunderstorm, giant and all") },
+            { (int)Icon.RailgunJumboBurgerGiantDirectHit, Thing("a railgun, giant and all") },
             { (int)Icon.RailgunOverloadedExplosionHit, Thing("an overloaded railgun") },
             { (int)Icon.Fireball, Thing("a fireball") },
             { (int)Icon.ReflectedFireball, Thing("a reflected fireball") },
@@ -148,9 +148,9 @@ namespace ReplayViewer
             return startsWithNobody ? char.ToUpperInvariant(words[0]) + words.Substring(1) : words;
         }
 
-        /// <summary>One line for going to an event: when it is, what it is, and how many more there are at that place.</summary>
-        internal static string Line(MatchEvent e, int others, Func<int, string> name) =>
-            Ticks.Clock(e.Time) + "  " + For(e, name) + (others > 0 ? ", and " + others.ToString(CultureInfo.InvariantCulture) + " more" : "");
+        /// <summary>One line for going to a place: when its first event is, what it is, and how many more there are.</summary>
+        internal static string Line(EventPlace place, Func<int, string> name) =>
+            Ticks.Clock(place.First.Time) + "  " + For(place.First, name) + (place.Others > 0 ? ", and " + place.Others.ToString(CultureInfo.InvariantCulture) + " more" : "");
 
         private static string NameOf(int id, Func<int, string> name)
         {

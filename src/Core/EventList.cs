@@ -6,44 +6,90 @@ namespace ReplayViewer
     /// <summary>What a list of events can be cut down to.</summary>
     internal enum EventGroup { All, Hits, Knockouts, Scores, Chat }
 
+    /// <summary>A place in time to go to: where the clock lands, and what is about to be seen from there.</summary>
+    internal sealed class EventPlace
+    {
+        /// <summary>The one that is seen first, playing on from there.</summary>
+        internal readonly MatchEvent First;
+        /// <summary>In ticks.</summary>
+        internal readonly int Landing;
+        /// <summary>How many more events come at nearly the same moment.</summary>
+        internal int Others;
+
+        internal EventPlace(MatchEvent first, int landing)
+        {
+            First = first;
+            Landing = landing;
+        }
+    }
+
     /// <summary>
     /// What happened in a hole, and the places in time to go to for it. An event is reached a little early, so that it can be
-    /// seen coming. Those that are reached at nearly the same moment, such as the three knockouts of one rocket, are one place.
+    /// seen coming: before it, or after it for a clock that runs backward. Everything goes by the clock that it is asked with.
     /// </summary>
     internal sealed class EventList
     {
-        /// <summary>How long before an event it is reached.</summary>
+        /// <summary>How long before it is seen an event is reached.</summary>
         private const int Early = 5 * Ticks.PerSecond;
         /// <summary>
-        /// Playing goes on after a jump. So a place that the clock has only just run away from counts as the one where you are.
+        /// Playing goes on after a jump. So a place that the clock has run away from for only so long, as the player counts it,
+        /// is the one where you are.
         /// </summary>
         private const int JustNow = Ticks.PerSecond;
         /// <summary>Places are at least this far apart.</summary>
         private const int Apart = Ticks.PerSecond / 2;
 
-        /// <summary>In order of time: the first event of each place, and how many more there are.</summary>
-        private readonly List<(MatchEvent First, int Others)> _places = new List<(MatchEvent, int)>();
-        private readonly List<MatchEvent> _all = new List<MatchEvent>();
-
-        /// <param name="events">In order of time. Those of a kind that only a newer version knows are left out.</param>
-        internal EventList(IReadOnlyList<MatchEvent> events)
+        /// <summary>The places for one direction, where the clock lands for an event in it, and nothing of the other.</summary>
+        private sealed class Way
         {
-            for (int i = 0; i < events.Count; i++)
+            /// <summary>In order of time.</summary>
+            internal readonly List<EventPlace> Places = new List<EventPlace>();
+            private readonly bool _reverse;
+            private readonly int _length;
+
+            internal Way(List<MatchEvent> events, int length, bool reverse)
             {
-                MatchEvent e = events[i];
-                if (e.Kind < EventKind.ItemHit || e.Kind > EventKind.Left)
-                    continue;
-                _all.Add(e);
+                _reverse = reverse;
+                _length = length;
+                // In the order they are seen, so that the first of a place is the one that comes first.
+                for (int i = 0; i < events.Count; i++)
+                    Add(events[reverse ? events.Count - 1 - i : i]);
+                if (reverse)
+                    Places.Reverse();
+            }
+
+            private void Add(MatchEvent e)
+            {
                 // There can be a lot of these, and nobody looks for one.
                 if (e.Kind == EventKind.QuickChat || e.Kind == EventKind.Popup)
-                    continue;
-                int last = _places.Count - 1;
+                    return;
+                EventPlace last = Places.Count == 0 ? null : Places[Places.Count - 1];
+                int landing = Landing(e);
                 // From the first of a place on, or a row of events would be one place without end.
-                if (last >= 0 && JumpTime(e) - JumpTime(_places[last].First) < Apart)
-                    _places[last] = (_places[last].First, _places[last].Others + 1);
+                if (last != null && Math.Abs(landing - last.Landing) < Apart)
+                    last.Others++;
                 else
-                    _places.Add((e, 0));
+                    Places.Add(new EventPlace(e, landing));
             }
+
+            internal int Landing(MatchEvent e) => (int)Math.Min(Math.Max((long)e.Time + (_reverse ? Early : -Early), 0), _length);
+        }
+
+        private readonly List<MatchEvent> _all = new List<MatchEvent>();
+        private readonly Way _forward, _backward;
+
+        /// <param name="events">
+        /// In order of time. Those of a kind that only a newer version knows are left out, and so is what a file has after the
+        /// end of the hole.
+        /// </param>
+        /// <param name="length">The hole's, in ticks.</param>
+        internal EventList(IReadOnlyList<MatchEvent> events, int length)
+        {
+            for (int i = 0; i < events.Count; i++)
+                if (events[i].Kind >= EventKind.ItemHit && events[i].Kind <= EventKind.Left && events[i].Time <= length)
+                    _all.Add(events[i]);
+            _forward = new Way(_all, length, false);
+            _backward = new Way(_all, length, true);
         }
 
         /// <summary>In order of time.</summary>
@@ -82,38 +128,33 @@ namespace ReplayViewer
             }
         }
 
-        /// <summary>The first event of the next place to go to. Null when there is none ahead.</summary>
-        /// <param name="reverse">The clock runs backward, so what was reached last is a little ahead by now.</param>
-        internal MatchEvent? Next(int time, bool reverse = false)
+        /// <summary>The next place later in the hole, or null. For a clock that runs backward that is where it comes from.</summary>
+        internal EventPlace Next(Transport clock)
         {
-            long after = time + (reverse ? (long)JustNow : 0);
-            foreach ((MatchEvent first, _) in _places)
-                if (JumpTime(first) > after)
-                    return first;
+            long after = (int)clock.Time + (clock.Reverse ? Grace(clock) : 0);
+            foreach (EventPlace place in WayOf(clock).Places)
+                if (place.Landing > after)
+                    return place;
             return null;
         }
 
-        /// <summary>The first event of the place before. Null when there is none.</summary>
-        /// <param name="reverse">The clock runs backward, and away from what was reached last.</param>
-        internal MatchEvent? Previous(int time, bool reverse = false)
+        /// <summary>The next place earlier in the hole, or null.</summary>
+        internal EventPlace Previous(Transport clock)
         {
-            long before = time - (reverse ? 0 : (long)JustNow);
-            for (int i = _places.Count - 1; i >= 0; i--)
-                if (JumpTime(_places[i].First) < before)
-                    return _places[i].First;
+            long before = (int)clock.Time - (clock.Reverse ? 0 : Grace(clock));
+            List<EventPlace> places = WayOf(clock).Places;
+            for (int i = places.Count - 1; i >= 0; i--)
+                if (places[i].Landing < before)
+                    return places[i];
             return null;
         }
 
-        /// <summary>How many more events there are at the place that one is the first of.</summary>
-        internal int Others(MatchEvent first)
-        {
-            foreach ((MatchEvent one, int others) in _places)
-                if (JumpTime(one) == JumpTime(first))
-                    return others;
-            return 0;
-        }
+        /// <summary>The time that a clock goes to for one event, in ticks.</summary>
+        internal int Landing(MatchEvent e, Transport clock) => WayOf(clock).Landing(e);
 
-        /// <summary>The time to go to for an event, in ticks.</summary>
-        internal static int JumpTime(MatchEvent e) => Math.Max(e.Time, Early) - Early;
+        private Way WayOf(Transport clock) => clock.Reverse ? _backward : _forward;
+
+        /// <summary>How far the clock has gone in the time that it takes to press a key again. While it is paused it goes nowhere.</summary>
+        private static long Grace(Transport clock) => clock.Playing ? (long)(JustNow * Math.Max(1, clock.Speed)) : 0;
     }
 }
