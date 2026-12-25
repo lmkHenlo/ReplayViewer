@@ -68,7 +68,8 @@ namespace ReplayViewer
             ShowStars = "showing stars over players who are knocked out", ShowCelebrations = "showing effects for holing out",
             ShowScreenEffects = "showing effects over your screen", ShowSparkles = "showing the sparkles of camera flashes", ShowFade = "fading the display in camera flashes", ShowWindSign = "showing how strong the wind is", ShowMeter = "showing the swing meter",
             ShowSlots = "showing your item slots", ShowLockOns = "showing what you locked on to", ShowCrosshairs = "showing crosshairs",
-            ShowProgress = "showing the bar toward the hole", ShowMarkers = "showing distance markers", ShowPreview = "showing the line of a shot";
+            ShowProgress = "showing the bar toward the hole", ShowMarkers = "showing distance markers", ShowPreview = "showing the line of a shot",
+            ShowOverhead = "showing texts over heads";
 
         /// <summary>The one script here that is a library's and not the game's own.</summary>
         internal const string Trail = "Ara.AraTrail";
@@ -702,6 +703,24 @@ namespace ReplayViewer
 
             new Need("SwingTrajectoryPreview", "lineRenderer", Kind.Field, ShowPreview),
             new Need("SwingTrajectoryPreview", "distance", Kind.Field, ShowPreview),
+
+            new Need("GameplayScreenspaceUiCanvas", null, Kind.Type, ShowOverhead),
+            new Need("UiVisibilityController", null, Kind.Type, ShowOverhead),
+            new Need("CanvasAspectWidthScaler", null, Kind.Type, ShowOverhead),
+            new Need("TextPopupManager", "popupPrefab", Kind.Field, ShowOverhead),
+            new Need("TextPopupManager", "defaultPopupSettings", Kind.Field, ShowOverhead),
+            new Need("TextPopupManager", "penaltyPopupSettings", Kind.Field, ShowOverhead),
+            new Need("TextPopupUi", "text", Kind.Field, ShowOverhead),
+            new Need("TextPopupUiSettings", "Color", Kind.Property, ShowOverhead),
+            new Need("TextPopupUiSettings", "MaxTextSize", Kind.Property, ShowOverhead),
+            new Need("TextPopupUiSettings", "MinScale", Kind.Property, ShowOverhead),
+            new Need("TextPopupUiSettings", "FinalHeightOffset", Kind.Property, ShowOverhead),
+            new Need("GameManager", "UiSettings", Kind.Property, ShowOverhead),
+            new Need("UiSettings", "PlayerTextPopupLocalOffset", Kind.Property, ShowOverhead),
+            new Need("UiSettings", "PlayerTextPopupWorldOffset", Kind.Property, ShowOverhead),
+            new Need("GameManager", "RichTextNoParse", Kind.Method, ShowOverhead),
+            new Need("CameraModuleController", "WorldToScreenPoint", Kind.Method, ShowOverhead),
+
             new Need("Mirror.NetworkManager", "singleton", Kind.Property, ShowExtras),
             new Need("Mirror.NetworkManager", "playerPrefab", Kind.Field, ShowExtras),
         };

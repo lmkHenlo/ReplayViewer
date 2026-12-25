@@ -5,8 +5,8 @@ using UnityEngine;
 namespace ReplayViewer
 {
     /// <summary>
-    /// All that was on the player's screen in a hole: effects over it, crosshair, swing meter, item slots, the wind and the
-    /// extras. One that fails is taken away and the rest goes on.
+    /// All that was on the player's screen in a hole: effects over it, crosshair, swing meter, item slots, the wind, the texts
+    /// over heads and the extras. One that fails is taken away and the rest goes on.
     /// </summary>
     internal sealed class ScreenView
     {
@@ -26,8 +26,8 @@ namespace ReplayViewer
 
         internal readonly HoleTimeline Hole;
         /// <summary>
-        /// The view is that of the player whose screen this was. Without that nothing shows but the wind, which is the same
-        /// for everyone.
+        /// The view is that of the player whose screen this was. Without that nothing shows but the wind and the texts over heads,
+        /// which are the same for everyone.
         /// </summary>
         internal bool Own = true;
 
@@ -56,6 +56,7 @@ namespace ReplayViewer
                 new One { Feature = GameAccess.ShowSlots, IsWanted = Has(ScreenSlots.HotbarMode), Make = kit => new ItemSlots(kit) },
                 new One { Feature = GameAccess.ShowLockOns, IsWanted = LockOns.Any(hole), Make = kit => new LockOnMarks(kit) },
                 new One { Feature = GameAccess.ShowCrosshairs, IsWanted = Has(ScreenSlots.Crosshair) || AimsThroughScope(hole), Make = kit => new Crosshairs(kit) },
+                new One { Feature = GameAccess.ShowOverhead, IsWanted = OverheadTexts.Any(hole), Make = kit => new Popups(kit) },
                 new One { Feature = GameAccess.ShowProgress, IsWanted = true, IsAskedFor = () => Settings.ShowProgressBar.Value, Make = kit => new ProgressBar(kit) },
                 new One { Feature = GameAccess.ShowMarkers, IsWanted = true, IsAskedFor = () => Settings.ShowDistanceMarkers.Value, Make = kit => new DistanceMarkers(kit) },
                 new One { Feature = GameAccess.ShowPreview, IsWanted = Has(ScreenSlots.PreviewShown), IsAskedFor = () => Settings.ShowShotPreview.Value, Make = kit => new ShotPreview(kit) },

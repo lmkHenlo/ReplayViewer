@@ -6,6 +6,9 @@ namespace ReplayViewer
     /// <summary>What the parts of the screen share.</summary>
     internal sealed class ScreenKit
     {
+        /// <summary>The way along the bones of the game's player.</summary>
+        private const string HeadFromChest = "Spine2/Chest/Neck/Head";
+
         internal readonly HoleTimeline Hole;
         internal readonly Viewer Viewer;
         internal readonly Camera Camera;
@@ -41,6 +44,13 @@ namespace ReplayViewer
                 if (one != null)
                     Object.Destroy(one);
             _made.Clear();
+        }
+
+        /// <summary>The head of a player's double, or null like the chest.</summary>
+        internal Transform HeadOf(int player)
+        {
+            Transform chest = ChestOf(player);
+            return chest == null ? null : chest.Find(HeadFromChest);
         }
 
         /// <summary>

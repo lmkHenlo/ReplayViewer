@@ -20,21 +20,17 @@ namespace ReplayViewer
     /// </summary>
     internal static class EventLog
     {
-        /// <summary>What can wait at once, for a host who sends no end of it. It is emptied in every frame.</summary>
+        /// <summary>What can wait at once, for a host who sends no end of it. It is emptied in every frame of a hole.</summary>
         internal const int Most = 200;
 
-        private static readonly List<ToldEvent> _told = new List<ToldEvent>();
+        private static readonly List<ToldEvent> _told = new List<ToldEvent>(16);
         /// <summary>What has failed is off for good.</summary>
         private static readonly HashSet<string> _off = new HashSet<string>();
 
         /// <summary>In the order they came.</summary>
         internal static IReadOnlyList<ToldEvent> Told => _told;
 
-        internal static void Forget()
-        {
-            if (_told.Count > 0)
-                _told.Clear();
-        }
+        internal static void Forget() => _told.Clear();
 
         internal static void ListenToFeed() => Patch("InfoFeed", "ShowMessage", typeof(FromFeed), nameof(FromFeed.AfterMessage));
 
