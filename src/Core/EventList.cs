@@ -79,14 +79,14 @@ namespace ReplayViewer
         private readonly Way _forward, _backward;
 
         /// <param name="events">
-        /// In order of time. Those of a kind that only a newer version knows are left out, and so is what a file has after the
-        /// end of the hole.
+        /// In order of time. Those of a kind that only a newer version knows are left out, and so is what a file has from
+        /// before or after the hole.
         /// </param>
         /// <param name="length">The hole's, in ticks.</param>
         internal EventList(IReadOnlyList<MatchEvent> events, int length)
         {
             for (int i = 0; i < events.Count; i++)
-                if (events[i].Kind >= EventKind.ItemHit && events[i].Kind <= EventKind.Left && events[i].Time <= length)
+                if (events[i].Kind >= EventKind.ItemHit && events[i].Kind <= EventKind.Left && events[i].Time >= 0 && events[i].Time <= length)
                     _all.Add(events[i]);
             _forward = new Way(_all, length, false);
             _backward = new Way(_all, length, true);
