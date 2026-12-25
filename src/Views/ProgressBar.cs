@@ -39,7 +39,7 @@ namespace ReplayViewer
             _viewer = kit.Viewer;
             _cup = kit.Cup;
             _hasTeams = _hole.Info.Mode == HoleInfo.Teams;
-            _longest = LongestWay(_cup);
+            _longest = LongestWay(_hole, _cup);
             HoleProgressBarUi original = ScreenCanvas.Find<HoleProgressBarUi>(), copy = kit.Canvas.Copy(original);
             Shown = copy.gameObject;
             _strokes = ScreenCanvas.Part<TextMeshProUGUI>(copy, "strokesLabel");
@@ -92,17 +92,14 @@ namespace ReplayViewer
         }
 
         /// <summary>
-        /// How far the tee is from the hole. The game works it out from the tees that are in use, which it may not know without
-        /// a match. Then the nearest one counts, as it does there.
+        /// The game works this out from the tees that a match switches on. Without one they are all in the scene, but off.
         /// </summary>
-        private static float LongestWay(Vector3 cup)
+        private static float LongestWay(HoleTimeline hole, Vector3 cup)
         {
-            if (GolfHoleManager.HasMaxReferenceDistance)
-                return GolfHoleManager.MaxReferenceDistance;
-            float nearest = float.PositiveInfinity;
-            foreach (GolfTeeingPlatform tee in Object.FindObjectsByType<GolfTeeingPlatform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
-                nearest = Mathf.Min(nearest, Vector3.Distance(cup, tee.transform.position));
-            return float.IsInfinity(nearest) ? 0 : nearest;
+            var tees = new List<(float, int)>();
+            foreach (GolfTeeingPlatform tee in Object.FindObjectsByType<GolfTeeingPlatform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                tees.Add((Vector3.Distance(cup, tee.transform.position), tee.MinPlayerCount));
+            return HoleProgress.LongestWay(tees, hole, cup);
         }
 
         internal override void Show(int time, bool own)

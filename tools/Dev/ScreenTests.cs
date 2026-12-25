@@ -306,6 +306,10 @@ namespace ReplayViewer.Dev
             Check(HoleProgress.Place(new Vector3(0, 0, -500), cup, 100) == 0 && HoleProgress.Place(Vector3.zero, cup, 0) == 1 && HoleProgress.Place(new Vector3(float.NaN, 0, 0), cup, 100) == 1, "never off the bar");
             var hole = ScreenHole("", (1, true, false), (2, false, false), (3, false, true));
             Check(HoleProgress.IsOn(hole.Entity(1), false, 0) && !HoleProgress.IsOn(hole.Entity(1), false, 9_500) && !HoleProgress.IsOn(hole.Entity(3), true, 0), "who has left or only watches isn't on it");
+            float Way(params (float, int)[] tees) => HoleProgress.LongestWay(tees.ToList(), hole, cup);
+            Check(Way((90, 0), (80, 2), (60, 3)) == 80 && Way((90, 0), (95, 2)) == 90, "from the nearest tee that is used for so many players, and who only watches isn't one");
+            Check(Way((70, 20), (75, 30)) == 70, "or the nearest at all");
+            Check(Near(Way(), Mathf.Sqrt(100 * 100 + 9), 1e-3) && HoleProgress.LongestWay(new List<(float, int)>(), HoleTimeline.Build(new HoleInfo(), new[] { new SegmentData() }), cup) == 0, "or from where the furthest player began");
             var ended = new SegmentData();
             ended.Entities.Add(new EntitySample { Id = 1, Kind = EntityKind.Player, Here = true });
             ended.Poses.Add(new PoseSample { Id = 1, R = Quaternion.identity });
