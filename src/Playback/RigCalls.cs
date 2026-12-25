@@ -224,13 +224,11 @@ namespace ReplayViewer
         }
 
         /// <summary>
-        /// Tells the scripts what counts at a time, as far as that is something else than before. Whether parts may have been
-        /// switched or moved by that.
+        /// Tells the scripts what counts at a time, as far as that is something else than before.
         /// </summary>
         /// <param name="particles">What the model plays, or null when nothing of it does yet.</param>
-        internal bool Tell(ToldTrack[] thing, int time, RigParticles particles)
+        internal void Tell(ToldTrack[] thing, int time, RigParticles particles)
         {
-            bool moved = false;
             for (int i = 0; i < thing?.Length; i++)
             {
                 if (thing[i].IsUnknown || _tell[i] == null)
@@ -255,9 +253,7 @@ namespace ReplayViewer
                     _tell[i] = null;
                     _gaps.Add($"Not working in this hole: telling an effect how it was ({MessageTally.Causes(e)}).");
                 }
-                moved |= call == RigTables.Slash;
             }
-            return moved;
         }
 
         // Each has a method of its own: one that names a type that is gone can't run.
