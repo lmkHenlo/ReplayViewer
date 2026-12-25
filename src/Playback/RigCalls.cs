@@ -125,6 +125,9 @@ namespace ReplayViewer
             internal ToldBy[] Sources;
         }
 
+        /// <summary>How many scripts of a model are told something at most, as there is a bit for each. The game's have two.</summary>
+        private const int MostScripts = 32;
+
         private readonly Action<Vector3>[] _tell;
         private readonly ToldBy[] _sources;
         private readonly Vector3[] _told;
@@ -169,7 +172,7 @@ namespace ReplayViewer
                 Type script = GameAccess.TypeOf(Kinds[kind].Script);
                 if (script == null)
                     continue;
-                for (int part = 0; part < shape.Parts.Length; part++)
+                for (int part = 0; part < shape.Parts.Length && sources.Count < MostScripts; part++)
                 {
                     if (!shape.Parts[part].Object.TryGetComponent(script, out Component _))
                         continue;
@@ -215,15 +218,17 @@ namespace ReplayViewer
         }
 
         /// <summary>
-        /// Whether it can show something without being left with what another thing's scripts were told: nothing can take that
-        /// back.
+        /// How many of its scripts would be told something for the first time to show a thing. -1 when it can't show it, as it
+        /// would be left with what another thing's scripts were told: nothing can take that back.
         /// </summary>
-        internal bool Fits(RigTracks thing)
+        internal int NewFor(RigTracks thing)
         {
-            for (int i = 0; i < _tell.Length; i++)
-                if ((_has & 1u << i) != 0 && (thing.Told == null || thing.Told[i].IsUnknown))
-                    return false;
-            return true;
+            if ((_has & ~thing.Known) != 0)
+                return -1;
+            int count = 0;
+            for (uint left = thing.Known & ~_has; left != 0; left &= left - 1)
+                count++;
+            return count;
         }
 
         /// <summary>

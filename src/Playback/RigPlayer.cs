@@ -110,8 +110,8 @@ namespace ReplayViewer
 
         internal GameObject Body => _shape.Parts[0].Object;
 
-        /// <summary>Whether nothing would be left of what it showed before, see <see cref="RigCalls.Fits"/>.</summary>
-        internal bool Fits(RigTracks thing) => _calls == null || _calls.Fits(thing);
+        /// <summary>See <see cref="RigCalls.NewFor"/>.</summary>
+        internal int NewFor(RigTracks thing) => _calls == null ? 0 : _calls.NewFor(thing);
 
         /// <summary>Shows another thing from now on, or the same one again after it was away.</summary>
         /// <param name="time">The moment that is shown first.</param>
