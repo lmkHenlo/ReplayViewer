@@ -269,9 +269,6 @@ namespace ReplayViewer
                 else if (!now.DrivingRange)
                     Prepare();
             }
-            if (!_onHole)
-                // What happens between holes is in none.
-                EventLog.Forget();
             if (!_onHole || _notice != Notice.None)
                 return;
             if (_match.Failed)
@@ -447,6 +444,7 @@ namespace ReplayViewer
             _display.NewHole();
             _lockOns.NewHole();
             _pictures.NewHole();
+            // What happened between two holes is in neither.
             EventLog.Forget();
             _newcomers.NewHole();
             _share.NewHole();

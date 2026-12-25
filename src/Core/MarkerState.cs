@@ -64,6 +64,6 @@ namespace ReplayViewer
         }
 
         /// <summary>How far a value is from one to another, from 0 to 1.</summary>
-        private static float Part(float from, float to, float value) => from == to ? (value < from ? 0 : 1) : Mathf.Clamp01((value - from) / (to - from));
+        internal static float Part(float from, float to, float value) => from == to ? (value < from ? 0 : 1) : Mathf.Clamp01((value - from) / (to - from));
     }
 }
