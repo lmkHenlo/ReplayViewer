@@ -21,6 +21,7 @@ namespace ReplayViewer.Dev
             AimUpAndDown();
             AimOfBadFiles();
             HowClose();
+            AskedByTwo();
             AimsInTheBackground();
             Gliding();
             Flying();
@@ -352,6 +353,30 @@ namespace ReplayViewer.Dev
             // They come back somewhere else, and the game turns the camera there.
             aim = Aim(Turning(20, t => t < 10 ? 0 : 150).Step(1, StepKind.Look, 8, 0).Step(1, StepKind.Look, 10.5, Visible), 20);
             Check(Faces(YawAt(aim, 8), 0, .5) && Faces(YawAt(aim, 10.6), 150, 1), "after coming back they look where they stand");
+        }
+
+        /// <summary>A track remembers what was asked last, and several threads that ask it mustn't get each other's answers.</summary>
+        private static void AskedByTwo()
+        {
+            var track = new HereTrack();
+            var room = new MemoryBudget();
+            for (int i = 0; i < 40; i++)
+                track.Add(i * 10, true, room);
+            int Wrong(int seed)
+            {
+                var any = new System.Random(seed);
+                int wrong = 0;
+                for (int i = 0; i < 3000000; i++)
+                {
+                    int time = any.Next(400);
+                    if (track.Find(time) != time / 10)
+                        wrong++;
+                }
+                return wrong;
+            }
+            System.Threading.Tasks.Task<int> other = System.Threading.Tasks.Task.Run(() => Wrong(1));
+            int wrong = Wrong(2) + other.Result;
+            Check(wrong == 0, "two threads can ask a track at once: wrong " + wrong);
         }
 
         /// <summary>Several who run about, each their own way.</summary>
