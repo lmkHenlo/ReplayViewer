@@ -136,6 +136,12 @@ namespace ReplayViewer.Dev
                 return this;
             }
 
+            internal HoleOf Plays(int id, byte layer, double time, int state)
+            {
+                _all.Anims.Add(new AnimSample { Id = id, Layer = layer, Time = Ticks.From(time), State = state, Weight = 1 });
+                return this;
+            }
+
             /// <param name="yaw">In degrees, clockwise from north.</param>
             internal HoleOf Pose(int id, double time, Vector3 at, double yaw = 0, Mark mark = Mark.None, int carrier = 0)
             {
@@ -466,8 +472,10 @@ namespace ReplayViewer.Dev
             Check(!zoom.Tap(5.75) && zoom.Tap(6), "taps that are further apart than 0.3 seconds are single ones");
             zoom.Keep(33);
             Check(zoom.Of(60) == 33, "letting go keeps the zoom there was");
-            zoom.Keep(150);
-            Check(zoom.Of(60) == 100, "within its limits");
+            zoom.Keep(120);
+            Check(zoom.Of(60) == 120, "also one that the wheel wouldn't go to");
+            zoom.Scroll(-1, 60);
+            Check(zoom.Of(60) == 100, "which it leaves for its own limit");
             zoom.Scroll(float.NaN, 60);
             Check(zoom.Of(60) == 100, "and nothing that is no number");
             zoom.Reset();
@@ -504,7 +512,7 @@ namespace ReplayViewer.Dev
             var spots = new SavedSpots(file);
             string there = string.Join(" ", Enumerable.Range(0, 14).Where(i => spots.TryGet(Cliff, i, out _)));
             Check(there == "1 4 6", "damaged lines cost only themselves: " + there);
-            Check(spots.TryGet(Cliff, 4, out CameraPose pose) && pose.Fov == 100, "and a zoom is kept within its limits");
+            Check(spots.TryGet(Cliff, 4, out CameraPose pose) && pose.Fov == 179, "and a zoom is kept to what a camera can see");
             spots.Save(Cliff, "Cliff", 7, Pose(Vector3.zero));
             spots.Flush(5000);
             Check(System.IO.File.ReadAllText(file).StartsWith("my best ones") && new SavedSpots(file).TryGet(Cliff, 1, out _), "what somebody wrote there stays");
@@ -532,7 +540,7 @@ namespace ReplayViewer.Dev
                 .Pose(1, 0, Somewhere, 30).Pose(1, 2, Somewhere + Vector3.right * 200, 30, Mark.Jump).Pose(1, 4, Vector3.up, 90, carrier: 9).Pose(1, 6, Somewhere, 0, Mark.Jump)
                 .Pose(2, 0, Somewhere).Pose(9, 0, cart, 45).Pose(3, 0, ball)
                 .Step(1, StepKind.Look, 0, Visible).Step(1, StepKind.Look, 7, Swings).Step(1, StepKind.Look, 8, Aims).Step(1, StepKind.RightHand, 8, (int)EquipmentType.FreezeBomb).Step(1, StepKind.RightHand, 8.5, (int)EquipmentType.Railgun)
-                .Step(1, StepKind.RightHand, 9, (int)EquipmentType.Wall).Step(1, StepKind.RightHand, 9.5, (int)EquipmentType.ThunderstormWhole).Number(1, 16, 7, .5f)
+                .Step(1, StepKind.RightHand, 9, (int)EquipmentType.Wall).Step(1, StepKind.RightHand, 9.5, (int)EquipmentType.ThunderstormWhole).Number(1, 16, 7, .5f).Plays(1, 1, 7, 5).Plays(1, 1, 7.2, -1529445479).Plays(1, 1, 7.8, 5)
                 .Step(3, StepKind.Shown, 0, 1).Step(3, StepKind.Shown, 5, 0).Make(10);
             Watchables all = new Watchables(hole);
             Watchable mossy = all.All.Find(one => one.Name == "Mossy"), ghost = all.All.Find(one => one.Name == "Ghost");
@@ -548,6 +556,7 @@ namespace ReplayViewer.Dev
             Check(Cut(3.9, 4.1) && Cut(5.9, 6.1) && !Cut(4.1, 5) && !Cut(5, 5), "nor on getting into a cart, or out of it");
 
             Check(At(1).Aims == Stance.None && At(7.5).Aims == Stance.Swing && At(7.5).Charge == .5f, "what they aim, and how far they have drawn back");
+            Check(At(7.1).Charge == 0 && At(7.9).Charge == 0, "but not how far they did for the swing before");
             Check(At(8.2).Aims == Stance.FreezeBomb && At(8.7).Aims == Stance.Swing && At(9.2).Aims == Stance.Wall && At(9.7).Aims == Stance.Thunderstorm, "with some items the game's camera goes somewhere else");
             hole = new HoleOf().Player(1, "Big").Here(1, EntityKind.Player).Pose(1, 0, Somewhere).Step(1, StepKind.Look, 0, Visible).Make(1);
             Check(Followed.Find(hole, new Watchables(hole).All[1], false, 0, out Followed big) && big.Size == 1, "without a saved size they have their own");

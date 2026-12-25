@@ -5,7 +5,9 @@ namespace ReplayViewer
     /// <summary>How much of the hole a camera sees, when it isn't as much as the view has by itself. In degrees from top to bottom.</summary>
     internal sealed class Zoom
     {
-        internal const float Closest = 10, Widest = 100;
+        private const float Closest = 10, Widest = 100;
+        /// <summary>What a camera can see at all. The game's own goes over 100, depending on the player's settings.</summary>
+        internal const float Least = 1, Most = 179;
         /// <summary>What one notch of the wheel leaves of it.</summary>
         private const float Notch = .9f;
         /// <summary>Two taps of the key within so many seconds are a double tap.</summary>
@@ -25,7 +27,7 @@ namespace ReplayViewer
         {
             double to = Of(own) * Math.Pow(Notch, notches);
             if (!double.IsNaN(to))
-                Keep((float)to);
+                _fov = (float)Math.Min(Math.Max(to, Closest), Widest);
         }
 
         /// <summary>The key goes down. The second time soon after the first, the view has its own again, and this is true.</summary>
@@ -39,7 +41,7 @@ namespace ReplayViewer
         }
 
         /// <summary>Stays at this, whatever the view has.</summary>
-        internal void Keep(float fov) => _fov = Math.Min(Math.Max(fov, Closest), Widest);
+        internal void Keep(float fov) => _fov = Math.Min(Math.Max(fov, Least), Most);
 
         internal void Reset() => _fov = 0;
     }
