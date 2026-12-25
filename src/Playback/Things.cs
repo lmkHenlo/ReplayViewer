@@ -302,6 +302,12 @@ namespace ReplayViewer
 
         private void SayUnknown(EntityKind kind, string key)
         {
+            if (ThingKey.ReadCelebration(key, out _))
+            {
+                _effects.Report?.NotShown(key, "couldn't be loaded");
+                Notices.SayOnce("celebration", "A player's effect for holing out couldn't be loaded.");
+                return;
+            }
             if (IsEffect(kind))
                 _effects.Report?.NotShown(key, "not in this version of the game");
             else if (!_counts.Unknown.Contains(key))
