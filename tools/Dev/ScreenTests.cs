@@ -294,7 +294,7 @@ namespace ReplayViewer.Dev
             Check(HoleProgress.Place(Vector3.zero, cup, 100) == 0 && HoleProgress.Place(new Vector3(0, 0, 50), cup, 100) == .5f && HoleProgress.Place(cup, cup, 100) == 1, "from the tee to the hole");
             Check(HoleProgress.Place(new Vector3(0, 0, -500), cup, 100) == 0 && HoleProgress.Place(Vector3.zero, cup, 0) == 1 && HoleProgress.Place(new Vector3(float.NaN, 0, 0), cup, 100) == 1, "never off the bar");
             var hole = ScreenHole("", (1, true, false), (2, false, false), (3, false, true));
-            Check(HoleProgress.IsOn(hole, hole.Entity(1), 0) && !HoleProgress.IsOn(hole, hole.Entity(1), 9_500) && !HoleProgress.IsOn(hole, hole.Entity(3), 0), "who has left or only watches isn't on it");
+            Check(HoleProgress.IsOn(hole.Entity(1), false, 0) && !HoleProgress.IsOn(hole.Entity(1), false, 9_500) && !HoleProgress.IsOn(hole.Entity(3), true, 0), "who has left or only watches isn't on it");
             var ended = new SegmentData();
             ended.Entities.Add(new EntitySample { Id = 1, Kind = EntityKind.Player, Here = true });
             ended.Poses.Add(new PoseSample { Id = 1, R = Quaternion.identity });
@@ -302,7 +302,7 @@ namespace ReplayViewer.Dev
             var later = new SegmentData { End = 10 };
             later.Steps.Add(new StepSample { Id = 1, Time = 5, Kind = StepKind.Result, Value = 1 });
             hole = HoleTimeline.Build(new HoleInfo(), new[] { ended, later });
-            Check(HoleProgress.IsOn(hole, hole.Entity(1), 4) && !HoleProgress.IsOn(hole, hole.Entity(1), 5), "nor who has finished");
+            Check(HoleProgress.IsOn(hole.Entity(1), false, 4) && !HoleProgress.IsOn(hole.Entity(1), false, 5), "nor who has finished");
             Color[] colours = Enumerable.Range(0, 24).Select(PlayerColours.Of).ToArray();
             Check(colours.Distinct().Count() == 24 && colours.All(c => c.a == 1 && c.r >= 0 && c.r <= 1 && c.g >= 0 && c.g <= 1 && c.b >= 0 && c.b <= 1 && c.r + c.g + c.b > .8f), "each player has a colour of their own, and none is dark");
             double Apart(Color a, Color b) => Math.Abs(a.r - b.r) + Math.Abs(a.g - b.g) + Math.Abs(a.b - b.b);
