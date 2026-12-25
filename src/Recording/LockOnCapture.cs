@@ -44,8 +44,10 @@ namespace ReplayViewer
             }
         }
 
-        private void Meet(LockOnTarget target)
+        /// <param name="mark">As a component only, like below: the methods here are looked at when the game starts, which ends it if one names a type that is gone.</param>
+        private void Meet(Component mark)
         {
+            var target = (LockOnTarget)mark;
             int id = _to.EntityOf(target.transform);
             if (id == 0)
             {
@@ -75,10 +77,10 @@ namespace ReplayViewer
         }
 
         /// <summary>From the thing's own place, as it is turned.</summary>
-        private static Vector3 PlaceOn(LockOnTarget target)
+        private static Vector3 PlaceOn(Component target)
         {
             new DrawnPlace(target.transform).Get(out Vector3 p, out Quaternion r);
-            return Rotation.Conjugate(r) * (target.GetLockOnPosition() - p);
+            return Rotation.Conjugate(r) * (((LockOnTarget)target).GetLockOnPosition() - p);
         }
 
         private void Add(CallSample now)
