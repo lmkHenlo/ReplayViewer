@@ -107,7 +107,7 @@ namespace ReplayViewer
             ReplaysToKeep = cfg.Bind("General", "ReplaysToKeep", 99, new ConfigDescription("How many replays to keep; older ones are deleted. 0 keeps all. Pinned replays and replays recorded by someone else are never deleted.", new AcceptableValueRange<int>(0, 10000)));
 
             FreeCameraSpeed = cfg.Bind("Viewer", "FreeCameraSpeed", 12f, new ConfigDescription("How fast the free camera flies, in metres per second.", new AcceptableValueRange<float>(1f, 100f)));
-            LookSensitivity = cfg.Bind("Viewer", "LookSensitivity", 1f, new ConfigDescription("How far the mouse turns the camera in a replay. Higher turns further.", new AcceptableValueRange<float>(0.1f, 5f)));
+            LookSensitivity = cfg.Bind("Viewer", "LookSensitivity", 1f, new ConfigDescription("How far the mouse turns the camera in a replay. 1 is as far as in a match, with the game's own mouse setting. Higher turns further.", new AcceptableValueRange<float>(0.1f, 5f)));
             GlideSeconds = cfg.Bind("Viewer", "GlideSeconds", 0.35f, new ConfigDescription("How many seconds the camera takes to glide from one view to the next. 0 cuts straight there.", new AcceptableValueRange<float>(0f, 2f)));
             ShowNames = cfg.Bind("Viewer", "ShowNames", true, "Show names above players in a replay.");
             ShowProgressBar = cfg.Bind("Viewer", "ShowProgressBar", false, "Show the bar toward the hole at the top left, with everyone's picture, while you see what the player who recorded the replay saw.");
@@ -131,7 +131,7 @@ namespace ReplayViewer
             GoToHole = Key(cfg, "GoToHole", "Digit0", "Move the camera to the hole.");
             Spots = Keys(cfg, "Spots", "Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9", "Go back to a saved camera spot, one key per spot, separated by commas.");
             SaveSpot = Key(cfg, "SaveSpot", "LeftCtrl", "Hold and press a spot key to save the camera there.", held: true);
-            Zoom = Key(cfg, "Zoom", "H", "Hold and scroll to zoom; tap twice to reset the zoom.", held: true);
+            Zoom = Key(cfg, "Zoom", "H", "Hold and scroll to zoom, in all views but your own; tap twice to reset the zoom.", held: true);
             PlayPause = Key(cfg, "PlayPause", "LeftCtrl+P", "Play or pause.");
             Reverse = Key(cfg, "Reverse", "R", "Switch between forward and reverse.");
             Faster = Key(cfg, "Faster", "UpArrow", "Play faster.");
@@ -141,7 +141,7 @@ namespace ReplayViewer
             SkipFurther = Key(cfg, "SkipFurther", "LeftShift", "Hold to skip 20 seconds instead of 5.", held: true);
             PreviousEvent = Key(cfg, "PreviousEvent", "Comma", "Go to the previous event.");
             NextEvent = Key(cfg, "NextEvent", "Period", "Go to the next event.");
-            Panels = Key(cfg, "Panels", "N", "Hide or show the panels.");
+            Panels = Key(cfg, "Panels", "N", "Hide or show the panels. While they are hidden, the mouse turns the camera.");
             Back = Key(cfg, "Back", "Escape", "Go back to the replay list.");
 
             ConfigEntry<string> cut = cfg.Bind("Keys", "CutButtons", "BackButton, ForwardButton", "Mouse buttons to hold so the camera cuts straight to the next view: BackButton, ForwardButton, LeftButton, RightButton or MiddleButton, separated by commas. Empty means none.");
