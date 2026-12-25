@@ -10,7 +10,12 @@ namespace ReplayViewer
         {
             internal int Id, Round;
             internal bool OnChest;
+            /// <summary>The place on it that was saved.</summary>
+            internal Vector3 At;
         }
+
+        /// <summary>In metres. Less than this isn't seen.</summary>
+        private const float Moved = .05f;
 
         private readonly Recorder _to;
         private readonly List<Seen> _all = new List<Seen>();
@@ -59,9 +64,19 @@ namespace ReplayViewer
             int at = IndexOf(id);
             // On a player it goes along with the chest. In a cart it is where that has it.
             bool onChest = target.AsEntity.IsPlayer && !target.AsEntity.PlayerInfo.ActiveGolfCartSeat.IsValid();
-            if (at < 0 || _all[at].OnChest != onChest)
-                Add(new CallSample { Id = id, X = 1, Y = onChest ? 1 : 0, A = onChest ? Vector3.zero : PlaceOn(target) });
-            var seen = new Seen { Id = id, Round = _round, OnChest = onChest };
+            bool isNew = at < 0 || _all[at].OnChest != onChest;
+            var seen = new Seen { Id = id, Round = _round, OnChest = onChest, At = isNew ? Vector3.zero : _all[at].At };
+            // Who rides can change seats, or isn't in theirs yet, and the mark stays on the cart.
+            bool canMove = !isNew && !onChest && target.AsEntity.IsPlayer && _to.PlayerTick;
+            if (!onChest && (isNew || canMove))
+            {
+                Vector3 now = PlaceOn(target);
+                isNew |= (now - seen.At).sqrMagnitude > Moved * Moved;
+                if (isNew)
+                    seen.At = now;
+            }
+            if (isNew)
+                Add(new CallSample { Id = id, X = 1, Y = onChest ? 1 : 0, A = seen.At });
             if (at < 0)
                 _all.Add(seen);
             else
