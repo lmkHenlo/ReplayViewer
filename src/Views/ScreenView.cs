@@ -44,11 +44,13 @@ namespace ReplayViewer
             _watched = watched;
             _kit = new ScreenKit(hole, camera, cup, chestOf);
             bool Has(byte slot) => hole.Screen.Slot(slot) != null;
+            bool flashes = Flashes(hole.Screen.Slot(ScreenSlots.FlashOn));
             _all = new[]
             {
                 // Before all that asks where something is on the screen.
                 new One { Feature = GameAccess.ShowScreenEffects, IsWanted = Has(ScreenSlots.FlashOn) || Has(ScreenSlots.StealthOn), Make = kit => new ScreenEffects(kit) },
-                new One { Feature = GameAccess.ShowSparkles, IsWanted = Flashes(hole.Screen.Slot(ScreenSlots.FlashOn)), Make = kit => new FlashSparkles(kit) },
+                new One { Feature = GameAccess.ShowSparkles, IsWanted = flashes, Make = kit => new FlashSparkles(kit) },
+                new One { Feature = GameAccess.ShowFade, IsWanted = flashes, Make = kit => new DisplayFade(kit) },
                 new One { Feature = GameAccess.ShowWindSign, IsWanted = hole.Info.WindSpeed > 0, Make = kit => new WindDisplay(kit) },
                 new One { Feature = GameAccess.ShowMeter, IsWanted = Has(ScreenSlots.MeterOpen), Make = kit => new SwingMeter(kit) },
                 new One { Feature = GameAccess.ShowSlots, IsWanted = Has(ScreenSlots.HotbarMode), Make = kit => new ItemSlots(kit) },

@@ -222,6 +222,8 @@ namespace ReplayViewer.Dev
             Check(!At(4.9).Crt && At(5).Crt, "and the old television");
             Check(At(2.9).FlashSince == 0 && At(3).FlashSince == 0 && Near(At(3.5).FlashSince, .5, 1e-4), "and since when a camera's flash is on");
             Check(Near(ScreenTints.At(Screen((0, 0, 1)), 5_000).FlashSince, .5, 1e-4), "from the hole's start if it was on by then");
+            Check(At(2.9).Display == 1 && Near(At(3).Display, .2, 1e-6), "and the display goes as far as it is bright");
+            Check(ScreenTints.At(Screen((0, 0, 1), (1, 0, 5)), 100).Display == 0 && ScreenTints.At(Screen((0, 0, 0), (1, 0, 1)), 100).Display == 1, "never beyond nothing, and only while it is on");
             Check(At(3).ImpactTeam == 0, "without a team until one is known");
         }
 
