@@ -76,6 +76,14 @@ namespace ReplayViewer
 
         internal readonly List<Target> All = new List<Target>();
 
+        internal static bool Any(HoleTimeline hole)
+        {
+            foreach (EntityTrack thing in hole.Entities)
+                if (thing.Call(RigTables.LockedOn) != null)
+                    return true;
+            return false;
+        }
+
         internal LockOns(HoleTimeline hole)
         {
             foreach (EntityTrack thing in hole.Entities)

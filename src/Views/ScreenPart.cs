@@ -1,0 +1,69 @@
+using UnityEngine;
+
+namespace ReplayViewer
+{
+    /// <summary>What the parts of the screen share.</summary>
+    internal sealed class ScreenKit
+    {
+        internal readonly HoleTimeline Hole;
+        internal readonly Viewer Viewer;
+        internal readonly Camera Camera;
+        /// <summary>Where the hole itself is.</summary>
+        internal readonly Vector3 Cup;
+        /// <summary>Gives the chest of a player's double, or null when they have none now.</summary>
+        internal readonly System.Func<int, Transform> ChestOf;
+        private ScreenCanvas _canvas;
+
+        internal ScreenKit(HoleTimeline hole, Camera camera, Vector3 cup, System.Func<int, Transform> chestOf)
+        {
+            Hole = hole;
+            Viewer = new Viewer(hole);
+            Camera = camera;
+            Cup = cup;
+            ChestOf = chestOf;
+        }
+
+        /// <summary>Made for the first part that needs it.</summary>
+        internal ScreenCanvas Canvas => _canvas ??= new ScreenCanvas();
+
+        /// <summary>
+        /// Where something is on the screen, in pixels, and how far ahead of the camera. The game's own answer, which goes by the
+        /// same camera and counts that the old television bends the picture.
+        /// </summary>
+        internal static Vector3 OnScreen(Vector3 place) => CameraModuleController.WorldToScreenPoint(place);
+
+        internal void LetGo() => _canvas?.LetGo();
+    }
+
+    /// <summary>One thing on the player's screen. It is given the time and shows what there was then, and keeps nothing.</summary>
+    internal abstract class ScreenPart
+    {
+        /// <summary>To be called every frame, once the camera and everyone on the hole are where they belong.</summary>
+        /// <param name="own">The view is that of the player whose screen this was.</param>
+        internal abstract void Show(int time, bool own);
+
+        /// <summary>Takes it off the screen and gives back what it took. It can come after a failure.</summary>
+        internal abstract void LetGo();
+    }
+
+    /// <summary>One that is made of copies of the game's own display.</summary>
+    internal abstract class CopiedPart : ScreenPart
+    {
+        /// <summary>The copy, once it is on the display.</summary>
+        private protected GameObject Shown;
+
+        /// <summary>Switches the whole of it on or off, and says which.</summary>
+        private protected bool Switch(bool on)
+        {
+            if (Shown.activeSelf != on)
+                Shown.SetActive(on);
+            return on;
+        }
+
+        internal override void LetGo()
+        {
+            if (Shown != null)
+                Object.Destroy(Shown);
+        }
+    }
+}

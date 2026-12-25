@@ -7,7 +7,7 @@ namespace ReplayViewer
     /// <summary>The parts of the game's own loadout by their number in an <see cref="Outfit"/>.</summary>
     internal static class OutfitParts
     {
-        internal const int Body = 5, GolfBall = 11, Shoes = 12, ScoreEffect = 13;
+        internal const int Body = 5, Club = 6, GolfBall = 11, Shoes = 12, ScoreEffect = 13;
 
         /// <summary>For the log.</summary>
         internal static readonly string[] Names =
@@ -29,7 +29,7 @@ namespace ReplayViewer
                 case 3: return from.upperFace;
                 case 4: return from.lowerFace;
                 case Body: return from.body;
-                case 6: return from.club;
+                case Club: return from.club;
                 case 7: return from.mouth;
                 case 8: return from.eyes;
                 case 9: return from.cheeks;
@@ -50,7 +50,7 @@ namespace ReplayViewer
                 case 3: to.upperFace = key; break;
                 case 4: to.lowerFace = key; break;
                 case Body: to.body = key; break;
-                case 6: to.club = key; break;
+                case Club: to.club = key; break;
                 case 7: to.mouth = key; break;
                 case 8: to.eyes = key; break;
                 case 9: to.cheeks = key; break;

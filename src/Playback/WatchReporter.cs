@@ -90,11 +90,16 @@ namespace ReplayViewer
                 left.Add("its course manager");
             if (SingletonBehaviour<CameraModuleController>.HasInstance)
                 left.Add("its camera controller");
+            if (GameAccess.Works(GameAccess.ShowScreenEffects) && IsScreenCovered())
+                left.Add("an effect over the screen");
             int alive = _made.FindAll(model => model != null).Count;
             if (alive > 0)
                 left.Add($"{alive} of {_made.Count} players, balls and objects");
             return "Back in the menu: " + (left.Count == 0 ? "clean." : "left over are " + string.Join(", ", left) + ".");
         }
+
+        /// <summary>A method of its own, as an update could take the types away.</summary>
+        private static bool IsScreenCovered() => ScreenEffects.IsAnyOn;
 
         private void End(string line)
         {

@@ -1,4 +1,5 @@
 using System.Collections;
+using UnityEngine;
 
 namespace ReplayViewer
 {
@@ -19,6 +20,9 @@ namespace ReplayViewer
 
         /// <summary>To be called every frame once the animations have run.</summary>
         internal abstract void Finish(int time);
+
+        /// <summary>The chest of a player's double. Null for one who isn't shown, or isn't here.</summary>
+        internal virtual Transform ChestOf(int player) => null;
 
         /// <summary>To be called while the hole's scene is still there. Whatever goes wrong, all of it is let go of.</summary>
         internal abstract void LetGo();
