@@ -256,7 +256,7 @@ namespace ReplayViewer
         {
             _waits = false;
             if (Choice.Kind == ViewKind.Free)
-                _fly.Move(flying, realSeconds);
+                _fly.Move(flying, realSeconds, Settings.FreeCameraSoftness.Value);
             // Without anything to follow it stays where it is.
             if (Find(speed, realSeconds, out CameraPose view))
                 _shown = _glide.Toward(view);
