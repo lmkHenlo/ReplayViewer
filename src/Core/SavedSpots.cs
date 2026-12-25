@@ -9,7 +9,7 @@ namespace ReplayViewer
 {
     /// <summary>
     /// Places for the camera that the player has saved, up to nine for each hole, in a text file that a person can read. It is
-    /// read when it is first needed. Lines that make no sense, such as somebody's own notes, are left alone, and so is what
+    /// read when it is first needed in a replay. Lines that make no sense, such as somebody's own notes, are left alone, and so is what
     /// another copy of the game has saved meanwhile.
     /// </summary>
     internal sealed class SavedSpots
@@ -36,6 +36,14 @@ namespace ReplayViewer
 
         /// <summary>Why the file couldn't be written the last time. Null when it could.</summary>
         internal Exception Problem => _problem;
+
+        /// <summary>For the next replay: somebody may have changed the file. Not while something still has to go into it.</summary>
+        internal void ReadAgain()
+        {
+            lock (_lock)
+                if (!_writing && _waiting.Count == 0)
+                    _spots = null;
+        }
 
         /// <param name="hole">The asset id of its scene.</param>
         internal bool TryGet(string hole, int number, out CameraPose pose)

@@ -663,6 +663,16 @@ namespace ReplayViewer.Dev
             string file = Sample.TempPath("txt");
             CameraPose here = Pose(Vector3.one), there = Pose(new Vector3(5, 6, 7));
             SavedSpots ours = new SavedSpots(file), theirs = new SavedSpots(file);
+            var patient = new SavedSpots(file);
+            Check(!patient.TryGet("late", 5, out _), "a spot that nobody has saved isn't there");
+            var elsewhere = new SavedSpots(file);
+            elsewhere.Save("late", "Late", 5, new CameraPose { P = new Vector3(1, 2, 3), R = Quaternion.identity, Fov = 50 });
+            Check(elsewhere.Flush(5000) && !patient.TryGet("late", 5, out _), "what is written meanwhile isn't looked for in the middle of a replay");
+            patient.ReadAgain();
+            Check(patient.TryGet("late", 5, out _), "but the next replay has it");
+            patient.Save("late", "Late", 6, new CameraPose { P = new Vector3(1, 2, 3), R = Quaternion.identity, Fov = 50 });
+            patient.ReadAgain();
+            Check(patient.TryGet("late", 6, out _) && patient.Flush(5000), "and one that may not be written yet isn't lost by it");
             Check(!ours.TryGet(Cliff, 1, out _) && !theirs.TryGet(Cliff, 1, out _), "two copies of the game have read the file");
             ours.Save(Cliff, "Cliff", 1, here);
             ours.Flush(5000);
