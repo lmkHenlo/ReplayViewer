@@ -88,7 +88,6 @@ namespace ReplayViewer.Dev
                 told.Tell(one, Vector3.up);
                 one.IsGone = true;
             }
-            Check(ToldThings.Asked < 50_000, "and are looked for seldom: " + ToldThings.Asked);
             Check(told.Count < 1000 && told.TryGet(a, out value) && value == Vector3.right && told.TryGet(b, out _), "those that were destroyed leave nothing behind for long: " + told.Count);
             var many = new List<Pooled>();
             for (int i = 0; i < 3000; i++)
@@ -97,6 +96,7 @@ namespace ReplayViewer.Dev
                 told.Tell(many[i], new Vector3(i, 0, 0));
             }
             Check(many.Select((one, i) => told.TryGet(one, out Vector3 its) && its.x == i).All(right => right), "however many there are");
+            Check(ToldThings.Asked < 50_000, "those that were destroyed are looked for seldom: " + ToldThings.Asked);
             long before = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < 1000; i++)
                 told.Tell(a, new Vector3(i, 0, 0));
