@@ -63,7 +63,13 @@ namespace ReplayViewer.Dev
 
         private sealed class ToldThings : LastValues<Pooled>
         {
-            protected override bool IsGone(Pooled thing) => thing.IsGone;
+            internal static int Asked;
+
+            protected override bool IsGone(Pooled thing)
+            {
+                Asked++;
+                return thing.IsGone;
+            }
         }
 
         private static void LastTold()
@@ -82,6 +88,7 @@ namespace ReplayViewer.Dev
                 told.Tell(one, Vector3.up);
                 one.IsGone = true;
             }
+            Check(ToldThings.Asked < 50_000, "and are looked for seldom: " + ToldThings.Asked);
             Check(told.Count < 1000 && told.TryGet(a, out value) && value == Vector3.right && told.TryGet(b, out _), "those that were destroyed leave nothing behind for long: " + told.Count);
             var many = new List<Pooled>();
             for (int i = 0; i < 3000; i++)

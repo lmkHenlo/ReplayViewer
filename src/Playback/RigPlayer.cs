@@ -194,8 +194,7 @@ namespace ReplayViewer
             }
             if (!_on)
                 return;
-            if (_calls != null && _calls.Tell(_thing.Told, time, _particles))
-                StartAnew();
+            _calls?.Tell(_thing.Told, time, _particles);
             if (!_again)
                 for (int i = 0; i < parts.Length; i++)
                 {
