@@ -90,6 +90,8 @@ namespace ReplayViewer
         /// plays on.
         /// </summary>
         internal bool IsHidden { get; private set; }
+        /// <summary>Some of it should show and has nothing yet, as it has only just come into view.</summary>
+        internal bool IsBlank { get; private set; }
 
         /// <summary>Follows another thing from now on. Nothing of it shows yet.</summary>
         /// <param name="seed">Says what its patterns are, so that they are the same each time it is shown.</param>
@@ -126,7 +128,7 @@ namespace ReplayViewer
             _byEngine = false;
             _done = int.MinValue;
             _quarter = 0;
-            IsHidden = false;
+            IsHidden = IsBlank = false;
         }
 
         /// <summary>Nothing of it shows any more, and what should show is built anew.</summary>
@@ -162,6 +164,7 @@ namespace ReplayViewer
                 return;
             _byEngine = false;
             bool isDone = true;
+            IsBlank = false;
             for (int u = 0; u < _units.Length; u++)
             {
                 ref Playing now = ref _now[u];
@@ -174,6 +177,7 @@ namespace ReplayViewer
                 if (now.ByEngine && !(now.Loose && _player.Turns))
                     Hold(u);
                 isDone &= now.Run == run && now.At == time;
+                IsBlank |= now.Run == None;
             }
             if (isDone)
                 _done = time;
@@ -211,7 +215,7 @@ namespace ReplayViewer
                 }
                 byEngine &= now.ByEngine;
             }
-            IsHidden = false;
+            IsHidden = IsBlank = false;
             _byEngine = _player.RunsOn && byEngine;
             _next = _byEngine ? NextChange(time) : 0;
             _done = _player.RunsOn ? int.MinValue : time;
