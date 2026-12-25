@@ -17,7 +17,7 @@ namespace ReplayViewer.Dev
         {
             Jumps();
             Stops();
-            NearTheStart();
+            NearTheEnds();
             Groups();
             EventsOfBadFiles();
             Phrases();
@@ -41,74 +41,103 @@ namespace ReplayViewer.Dev
         private static MatchEvent Event(string clock, EventKind kind, int actor = Mossy, int target = 0, InfoFeedIconType icon = 0) =>
             new MatchEvent { Time = At(clock), Kind = kind, Actor = actor, Target = target, Icon = (int)icon, Text = "" };
 
-        private static string When(MatchEvent? e) => e == null ? "none" : Ticks.Clock(e.Value.Time);
-
-        private static EventList Three() => new EventList(new[]
+        /// <summary>A clock over 5 minutes that is at a time.</summary>
+        private static Transport ClockAt(string time, bool reverse = false, bool playing = true, float speed = 1)
         {
-            Event("1:01", EventKind.SelfElimination, Pip, 0, InfoFeedIconType.FellIntoWater), Event("1:44", EventKind.ItemHit, Mossy, Henlo), Event("2:05", EventKind.Knockout, Henlo, Pip),
-        });
+            var clock = new Transport { Length = At("5:00"), Reverse = reverse, Playing = playing, Speed = speed };
+            clock.Seek(At(time));
+            return clock;
+        }
+
+        private static string When(EventPlace place) => place == null ? "none" : Ticks.Clock(place.First.Time);
+
+        private static EventList Events(params MatchEvent[] events) => new EventList(events, At("5:00"));
+
+        private static EventList Three() => Events(
+            Event("1:01", EventKind.SelfElimination, Pip, 0, InfoFeedIconType.FellIntoWater), Event("1:44", EventKind.ItemHit, Mossy, Henlo), Event("2:05", EventKind.Knockout, Henlo, Pip));
 
         private static void Jumps()
         {
             EventList list = Three();
-            Check(When(list.Next(At("1:02"))) == "1:44.0" && When(list.Next(At("1:39"))) == "2:05.0" && list.Next(At("2:00")) == null, "next, next again, and none after the last");
-            Check(When(list.Next(At("1:38.9"))) == "1:44.0", "one is ahead until it is reached");
-            Check(When(list.Previous(At("1:50"))) == "1:44.0" && When(list.Previous(At("1:39.5"))) == "1:01.0" && list.Previous(At("0:56")) == null, "previous, and previous again right after landing");
-            Check(EventList.JumpTime(Event("1:44", 0)) == At("1:39") && EventList.JumpTime(Event("0:03", 0)) == 0 && EventList.JumpTime(new MatchEvent { Time = int.MinValue }) == 0, "it is reached 5 seconds early, but not before the start");
+            string Next(string time, bool reverse = false) => When(list.Next(ClockAt(time, reverse)));
+            string Previous(string time, bool reverse = false) => When(list.Previous(ClockAt(time, reverse)));
+            Check(Next("1:02") == "1:44.0" && Next("1:39") == "2:05.0" && Next("2:00") == "none", "next, next again, and none after the last");
+            Check(Next("1:38.9") == "1:44.0", "one is ahead until it is reached");
+            Check(Previous("1:50") == "1:44.0" && Previous("1:39.5") == "1:01.0" && Previous("0:56") == "none", "previous, and previous again right after landing");
+            Check(Next("1:02", true) == "1:01.0" && Next("1:05.5", true) == "1:44.0" && Next("1:48.5", true) == "2:05.0" && Next("2:09.5", true) == "none", "in reverse, next, and next again right after landing");
+            Check(Previous("2:30", true) == "2:05.0" && Previous("2:10", true) == "1:44.0" && Previous("1:49", true) == "1:01.0" && Previous("1:06", true) == "none", "in reverse, previous, and previous again");
+            Check(Next("1:46", true) == "1:44.0" && Previous("1:46", true) == "1:01.0" && Previous("1:42") == "1:44.0" && Next("1:42") == "2:05.0", "after turning round, one that is about to be seen is passed over by the key that goes its way");
 
-            // In reverse the clock runs away from where it landed the other way.
-            Check(When(list.Next(At("1:38.5"), true)) == "2:05.0" && When(list.Next(At("1:37.9"), true)) == "1:44.0", "in reverse, next again right after landing");
-            Check(When(list.Previous(At("1:39"), true)) == "1:01.0" && When(list.Previous(At("1:39.1"), true)) == "1:44.0" && list.Previous(At("0:56"), true) == null, "in reverse, previous again right after landing");
-            var none = new EventList(Array.Empty<MatchEvent>());
-            Check(none.All.Count == 0 && none.Next(0) == null && none.Previous(int.MaxValue) == null && none.Next(int.MaxValue, true) == null, "a hole without events has none either way");
+            int Lands(string time, bool reverse) => list.Landing(Event(time, 0), ClockAt("0:00", reverse));
+            Check(Lands("1:44", false) == At("1:39") && Lands("0:03", false) == 0 && Lands("4:59", false) == At("4:54"), "it is reached 5 seconds early, but not before the start");
+            Check(Lands("1:44", true) == At("1:49") && Lands("0:03", true) == At("0:08") && Lands("4:59", true) == At("5:00"), "in reverse 5 seconds after it, but not after the end");
+            Check(list.Landing(new MatchEvent { Time = int.MinValue }, ClockAt("0:00", true)) == 0 && list.Landing(new MatchEvent { Time = int.MaxValue }, ClockAt("0:00")) == At("5:00"), "and always in the hole");
+            foreach (bool reverse in new[] { false, true })
+                foreach (string time in new[] { "0:00", "5:00" })
+                    Check(Events().Next(ClockAt(time, reverse)) == null && Events().Previous(ClockAt(time, reverse)) == null && Events().All.Count == 0, "a hole without events has none either way");
         }
 
-        /// <summary>Where the clock lands when it goes on from one event to the next, or back, until there are none.</summary>
-        private static string Walk(EventList list, int from, bool back, bool reverse = false)
+        /// <summary>Where the clock lands when a key is pressed again and again, half a second apart, until nothing is left.</summary>
+        private static string Walk(EventList list, string from, bool back, bool reverse = false, bool playing = true, float speed = 1)
         {
+            Transport clock = ClockAt(from, reverse, playing, speed);
             var landed = new List<string>();
-            for (int time = from; landed.Count < 100;)
+            while (landed.Count < 100 && (back ? list.Previous(clock) : list.Next(clock)) is EventPlace place)
             {
-                MatchEvent? e = back ? list.Previous(time, reverse) : list.Next(time, reverse);
-                if (e == null)
-                    break;
-                time = EventList.JumpTime(e.Value);
-                landed.Add($"{Ticks.Clock(time)}+{list.Others(e.Value)}");
-                // It plays on a little before the key is pressed again.
-                time += reverse ? -100 : 100;
+                clock.Seek(place.Landing);
+                landed.Add($"{Ticks.Clock(place.Landing)}+{place.Others}");
+                clock.Advance(.5);
             }
             return string.Join(" ", landed);
         }
 
         private static void Stops()
         {
-            var list = new EventList(new[]
-            {
+            EventList list = Events(
                 Event("0:20", EventKind.Knockout), Event("0:20", EventKind.Knockout), Event("0:20", EventKind.Domination), Event("0:20.1", EventKind.QuickChat), Event("0:20.2", EventKind.Popup),
-                Event("0:30", EventKind.Knockout), Event("0:30.4", EventKind.Joined), Event("0:30.5", EventKind.Left), Event("0:31.9", EventKind.Popup), Event("0:32", EventKind.Finished),
-            });
-            Check(Walk(list, 0, false) == "0:15.0+2 0:25.0+1 0:25.5+0 0:27.0+0", "one rocket that hits three is one place to go to, and chat and texts over heads are none: " + Walk(list, 0, false));
-            Check(Walk(list, At("1:00"), true) == "0:27.0+0 0:25.5+0 0:15.0+2", "the same places backward, but for one that has only just gone by: " + Walk(list, At("1:00"), true));
-            Check(Walk(list, At("1:00"), true, true) == "0:27.0+0 0:25.5+0 0:25.0+1 0:15.0+2", "and in reverse, in one direction: " + Walk(list, At("1:00"), true, true));
-            Check(Walk(list, 0, false, true) == "0:15.0+2 0:25.0+1 0:27.0+0", "and in the other: " + Walk(list, 0, false, true));
-            var close = new EventList(Enumerable.Range(0, 100).Select(i => new MatchEvent { Time = 100_000 + i * 1000, Kind = EventKind.Knockout, Actor = 1 }).ToArray());
-            string[] places = Walk(close, 0, false).Split(' ');
-            Check(places.Length == 20 && places.All(place => place.EndsWith("+4")), "a row of them that never ends is many places, half a second apart: " + string.Join(" ", places));
+                Event("0:30", EventKind.Knockout), Event("0:30.4", EventKind.Joined), Event("0:30.5", EventKind.Left), Event("0:31.9", EventKind.Popup), Event("0:40", EventKind.Finished));
+            const string Forward = "0:15.0+2 0:25.0+1 0:25.5+0 0:35.0+0", Back = "0:45.0+0 0:35.5+1 0:35.0+0 0:25.0+2";
+            string Turned(string places) => string.Join(" ", places.Split(' ').Reverse());
+            Check(Walk(list, "0:00", false, playing: false) == Forward && Walk(list, "0:00", false, speed: .25f) == Forward, "one rocket that hits three is one place to go to, and chat and texts over heads are none: " + Walk(list, "0:00", false, playing: false));
+            Check(Walk(list, "1:00", true, playing: false) == Turned(Forward), "paused, the same places backward, however near each other: " + Walk(list, "1:00", true, playing: false));
+            Check(Walk(list, "1:00", true) == "0:35.0+0 0:25.5+0 0:15.0+2", "while it plays, but for one that has only just gone by: " + Walk(list, "1:00", true));
+            Check(Walk(list, "1:00", true, true, false) == Back && Walk(list, "0:00", false, true, false) == Turned(Back), "in reverse they are counted from their end, with the last one first: " + Walk(list, "1:00", true, true, false) + " / " + Walk(list, "0:00", false, true, false));
+            Check(When(list.Previous(ClockAt("0:36", true))) == "0:30.5" && list.Previous(ClockAt("0:36", true)).Others == 1, "so that one is said to come which does");
+
+            EventList far = Events(Event("0:20", EventKind.Knockout), Event("0:40", EventKind.Knockout), Event("1:00", EventKind.Knockout), Event("1:20", EventKind.Knockout));
+            foreach (float speed in new[] { .25f, 1, 4 })
+            {
+                Check(Walk(far, "2:00", true, speed: speed) == "1:15.0+0 0:55.0+0 0:35.0+0 0:15.0+0" && Walk(far, "0:00", false, speed: speed) == "0:15.0+0 0:35.0+0 0:55.0+0 1:15.0+0", $"at {speed}x every press goes on: " + Walk(far, "2:00", true, speed: speed));
+                Check(Walk(far, "2:00", true, true, speed: speed) == "1:25.0+0 1:05.0+0 0:45.0+0 0:25.0+0" && Walk(far, "0:00", false, true, speed: speed) == "0:25.0+0 0:45.0+0 1:05.0+0 1:25.0+0", $"in reverse, too: " + Walk(far, "0:00", false, true, speed: speed));
+            }
+
+            EventList close = Events(Enumerable.Range(0, 100).Select(i => new MatchEvent { Time = 100_000 + i * 1000, Kind = EventKind.Knockout, Actor = 1 }).ToArray());
+            string[] places = Walk(close, "0:00", false, playing: false).Split(' '), back = Walk(close, "5:00", true, true, false).Split(' ');
+            Check(places.Length == 20 && places.All(place => place.EndsWith("+4")) && back.Length == 20 && back.All(place => place.EndsWith("+4")), "a row of them that never ends is many places, half a second apart: " + string.Join(" ", places));
         }
 
-        private static void NearTheStart()
+        private static void NearTheEnds()
         {
-            var list = new EventList(new[] { Event("0:01", EventKind.Knockout), Event("0:04.9", EventKind.ItemHit), Event("0:05.3", EventKind.Left), Event("0:06", EventKind.Knockout), Event("0:09", EventKind.Knockout) });
-            Check(Walk(list, 0, false) == "0:01.0+0 0:04.0+0", "the first seconds are where you are at the start already, so next goes past them: " + Walk(list, 0, false));
-            Check(Walk(list, At("0:20"), true) == "0:04.0+0 0:01.0+0 0:00.0+2" && Walk(list, At("0:02"), true) == "0:00.0+2" && Walk(list, At("0:00.9"), true) == "", "previous goes there, with all of them: " + Walk(list, At("0:20"), true) + ", " + Walk(list, At("0:02"), true));
-            Check(Walk(list, At("0:20"), true, true) == "0:04.0+0 0:01.0+0 0:00.0+2", "in reverse too: " + Walk(list, At("0:20"), true, true));
+            EventList list = Events(
+                Event("0:01", EventKind.Knockout), Event("0:04.9", EventKind.ItemHit), Event("0:05.3", EventKind.Left), Event("0:20", EventKind.Knockout),
+                Event("4:40", EventKind.Knockout), Event("4:54.8", EventKind.Knockout), Event("4:56", EventKind.Knockout), Event("5:00", EventKind.Finished));
+            Check(Walk(list, "0:00", false) == "0:15.0+0 4:35.0+0 4:49.8+0 4:51.0+0 4:55.0+0", "the first seconds are where you are at the start already, so next goes past them: " + Walk(list, "0:00", false));
+            Check(Walk(list, "5:00", true, playing: false) == "4:55.0+0 4:51.0+0 4:49.8+0 4:35.0+0 0:15.0+0 0:00.0+2", "previous goes there, with all of them: " + Walk(list, "5:00", true, playing: false));
+            Check(Walk(list, "5:00", true, true) == "4:45.0+0 0:25.0+0 0:10.3+1 0:06.0+0", "in reverse the last seconds are where you are at the end: " + Walk(list, "5:00", true, true));
+            Check(Walk(list, "0:00", false, true, false) == "0:06.0+0 0:10.3+1 0:25.0+0 4:45.0+0 5:00.0+2", "and next goes there, with all of them, and no further: " + Walk(list, "0:00", false, true, false));
+            Check(When(list.Next(ClockAt("4:50", true))) == "5:00.0", "the last of them is named");
+            foreach (bool reverse in new[] { false, true })
+                foreach (float speed in new[] { .25f, 1, 4 })
+                    Check(new[] { true, false }.All(back => new[] { "0:00", "0:06", "4:50", "5:00" }.All(from => Walk(list, from, back, reverse, speed: speed).Split(' ') is var landed && landed.Length < 9 && landed.Distinct().Count() == landed.Length)), "it never goes to the same place forever");
+            var late = new EventList(new[] { Event("0:20", EventKind.Knockout), Event("0:50", EventKind.Knockout) }, At("0:30"));
+            Check(late.All.Count == 1 && late.Next(ClockAt("0:20")) == null, "what a file has after the end of the hole is left out");
         }
 
         private static void Groups()
         {
             EventList three = Three();
             Check(three.Where(Henlo, EventGroup.All).Count() == 2 && three.Where(Mossy, EventGroup.All).Count() == 1, "a player's events include being hit");
-            var one = new EventList(((EventKind[])Enum.GetValues(typeof(EventKind))).Select((kind, i) => new MatchEvent { Time = i, Kind = kind, Actor = 1 + i % 2 }).ToArray());
+            var one = new EventList(((EventKind[])Enum.GetValues(typeof(EventKind))).Select((kind, i) => new MatchEvent { Time = i, Kind = kind, Actor = 1 + i % 2 }).ToArray(), 100);
             string Of(EventGroup group, int player = 0) => string.Join(" ", one.Where(player, group).Select(e => e.Kind));
             Check(Of(EventGroup.Hits) == "ItemHit Deflection SelfDeflection", "hits: " + Of(EventGroup.Hits));
             Check(Of(EventGroup.Knockouts) == "Knockout SelfKnockout Elimination SelfElimination Domination Revenge", "knockouts: " + Of(EventGroup.Knockouts));
@@ -125,7 +154,7 @@ namespace ReplayViewer.Dev
             {
                 Time = i, Kind = (EventKind)random.Next(256), Actor = Odd(), Target = Odd(), Icon = Odd(), Number = Odd(), Text = texts[random.Next(texts.Length)],
             }).ToArray();
-            var list = new EventList(events);
+            var list = new EventList(events, int.MaxValue);
             Check(list.All.Count == events.Count(e => e.Kind >= EventKind.ItemHit && e.Kind <= EventKind.Left), "kinds that a newer version may have are left out");
             Check(list.All.All(e => !string.IsNullOrWhiteSpace(EventWords.For(e, Name)) && !string.IsNullOrWhiteSpace(EventWords.For(e, _ => null))), "all others have words, whatever else is in them");
             Check(events.All(e => EventWords.For(e, Name) != null), "and even those that are left out do no harm");
@@ -140,7 +169,7 @@ namespace ReplayViewer.Dev
             Says("Mossy hit Henlo with a flash camera", EventKind.ItemHit, InfoFeedIconType.FlashCamera);
             Says("Mossy hit Henlo with a rocket", EventKind.ItemHit, InfoFeedIconType.Rocket);
             Says("Mossy knocked out Henlo with a golf club", EventKind.Knockout, InfoFeedIconType.SwingHit);
-            Says("Mossy knocked out Henlo as a giant", EventKind.Knockout, InfoFeedIconType.JumboBurgerGiantCollision);
+            Says("Mossy knocked out Henlo by running into them as a giant", EventKind.Knockout, InfoFeedIconType.JumboBurgerGiantCollision);
             Says("Mossy eliminated Henlo with a railgun", EventKind.Elimination, InfoFeedIconType.RailgunDirectHit);
             Says("Mossy eliminated Henlo", EventKind.Elimination, InfoFeedIconType.Elimination);
             Says("Mossy was hit by traffic", EventKind.SelfKnockout, InfoFeedIconType.TrafficVehicle);
@@ -186,13 +215,93 @@ namespace ReplayViewer.Dev
                 bool both = kind == EventKind.ItemHit || kind == EventKind.Knockout || kind == EventKind.Elimination || kind == EventKind.Deflection;
                 Check(icons.All(icon => Words(kind, icon).Contains("Mossy") && Words(kind, icon).Contains("Henlo") == both), "with who did it and to whom, " + kind);
             }
-            // As good as no two of them say the same, so none has been given another's words.
-            string[] twice = icons.Where(icon => (int)icon < (int)InfoFeedIconType.DuelingPistolBallDeflection || icon == InfoFeedIconType.ReflectedLandmine)
-                .GroupBy(icon => Words(EventKind.Knockout, icon)).Where(same => same.Count() > 1).Select(same => string.Join(" = ", same)).ToArray();
-            Check(twice.Length == 0, "each its own: " + string.Join(", ", twice));
-            twice = icons.Where(icon => (int)icon >= (int)InfoFeedIconType.DuelingPistolBallDeflection && icon != InfoFeedIconType.ReflectedLandmine)
-                .GroupBy(icon => Words(EventKind.Deflection, icon)).Where(same => same.Count() > 1).Select(same => string.Join(" = ", same)).ToArray();
-            Check(twice.Length == 0, "for balls too: " + string.Join(", ", twice));
+            // Every one with the words it has to have: done to somebody else, and to oneself.
+            var knockouts = new (InfoFeedIconType Icon, string Other, string Self)[]
+            {
+                (InfoFeedIconType.Elimination, "Mossy knocked out Henlo", "Mossy was knocked out"),
+                (InfoFeedIconType.SwingHit, "Mossy knocked out Henlo with a golf club", "Mossy was knocked out by a golf club"),
+                (InfoFeedIconType.ProjectileHit, "Mossy knocked out Henlo with a shot", "Mossy was knocked out by a shot"),
+                (InfoFeedIconType.FallKnockout, "Mossy knocked out Henlo by making them fall", "Mossy was knocked out by a fall"),
+                (InfoFeedIconType.TimedOut, "Mossy knocked out Henlo as time ran out", "Mossy ran out of time"),
+                (InfoFeedIconType.FellIntoWater, "Mossy knocked out Henlo in the water", "Mossy fell into the water"),
+                (InfoFeedIconType.OutOfBounds, "Mossy knocked out Henlo out of bounds", "Mossy went out of bounds"),
+                (InfoFeedIconType.ReturnedBallKnockout, "Mossy knocked out Henlo with a returning ball", "Mossy was knocked out by their own ball coming back"),
+                (InfoFeedIconType.DuelingPistol, "Mossy knocked out Henlo with a dueling pistol", "Mossy was knocked out by a dueling pistol"),
+                (InfoFeedIconType.Dive, "Mossy knocked out Henlo with a dive", "Mossy was knocked out by a dive"),
+                (InfoFeedIconType.ElephantGun, "Mossy knocked out Henlo with an elephant gun", "Mossy was knocked out by an elephant gun"),
+                (InfoFeedIconType.GolfCart, "Mossy knocked out Henlo with a golf cart", "Mossy was knocked out by a golf cart"),
+                (InfoFeedIconType.Rocket, "Mossy knocked out Henlo with a rocket", "Mossy was knocked out by a rocket"),
+                (InfoFeedIconType.RocketBackBlast, "Mossy knocked out Henlo with the back blast of a rocket launcher", "Mossy was knocked out by the back blast of a rocket launcher"),
+                (InfoFeedIconType.Landmine, "Mossy knocked out Henlo with a landmine", "Mossy was knocked out by a landmine"),
+                (InfoFeedIconType.ReflectedSwingProjectile, "Mossy knocked out Henlo with a reflected shot", "Mossy was knocked out by a reflected shot"),
+                (InfoFeedIconType.ReflectedRocket, "Mossy knocked out Henlo with a reflected rocket", "Mossy was knocked out by a reflected rocket"),
+                (InfoFeedIconType.DeflectedDuelingPistolShot, "Mossy knocked out Henlo with a deflected pistol shot", "Mossy was knocked out by a deflected pistol shot"),
+                (InfoFeedIconType.DeflectedElephantGunShot, "Mossy knocked out Henlo with a deflected elephant gun shot", "Mossy was knocked out by a deflected elephant gun shot"),
+                (InfoFeedIconType.FellIntoFog, "Mossy knocked out Henlo in the fog", "Mossy fell into the fog"),
+                (InfoFeedIconType.OrbitalLaserCenter, "Mossy knocked out Henlo with an orbital laser", "Mossy was knocked out by an orbital laser"),
+                (InfoFeedIconType.OrbitalLaserPeriphery, "Mossy knocked out Henlo with the edge of an orbital laser", "Mossy was knocked out by the edge of an orbital laser"),
+                (InfoFeedIconType.FellIntoHole, "Mossy knocked out Henlo in the hole", "Mossy fell into the hole"),
+                (InfoFeedIconType.RocketDriverSwing, "Mossy knocked out Henlo with a rocket driver", "Mossy was knocked out by a rocket driver"),
+                (InfoFeedIconType.RocketDriverSwingPostHitSpin, "Mossy knocked out Henlo with the spin of a rocket driver", "Mossy was knocked out by the spin of a rocket driver"),
+                (InfoFeedIconType.FreezeBomb, "Mossy knocked out Henlo with a freeze bomb", "Mossy was knocked out by a freeze bomb"),
+                (InfoFeedIconType.RocketDriverSwingProjectile, "Mossy knocked out Henlo with a rocket driver shot", "Mossy was knocked out by a rocket driver shot"),
+                (InfoFeedIconType.FlashCamera, "Mossy knocked out Henlo with a flash camera", "Mossy was knocked out by a flash camera"),
+                (InfoFeedIconType.Airhorn, "Mossy knocked out Henlo with an airhorn", "Mossy was knocked out by an airhorn"),
+                (InfoFeedIconType.ReflectedFreezeBomb, "Mossy knocked out Henlo with a reflected freeze bomb", "Mossy was knocked out by a reflected freeze bomb"),
+                (InfoFeedIconType.ThunderstormDirectHit, "Mossy knocked out Henlo with a thunderstorm", "Mossy was knocked out by a thunderstorm"),
+                (InfoFeedIconType.ThunderstormPeripheralHit, "Mossy knocked out Henlo with lightning striking nearby", "Mossy was knocked out by lightning striking nearby"),
+                (InfoFeedIconType.RailgunDirectHit, "Mossy knocked out Henlo with a railgun", "Mossy was knocked out by a railgun"),
+                (InfoFeedIconType.TrafficVehicle, "Mossy knocked out Henlo with traffic", "Mossy was hit by traffic"),
+                (InfoFeedIconType.RailgunElectromagnetShieldHit, "Mossy knocked out Henlo with a railgun, through a shield", "Mossy was knocked out by a railgun, through a shield"),
+                (InfoFeedIconType.JumboBurgerGiantSwing, "Mossy knocked out Henlo with a giant's swing", "Mossy was knocked out by a giant's swing"),
+                (InfoFeedIconType.JumboBurgerGiantSwingProjectile, "Mossy knocked out Henlo with a giant's shot", "Mossy was knocked out by a giant's shot"),
+                (InfoFeedIconType.JumboBurgerGiantCollision, "Mossy knocked out Henlo by running into them as a giant", "Mossy was knocked out by a giant running into them"),
+                (InfoFeedIconType.OrbitalLaserElectromagnetShieldDirectHit, "Mossy knocked out Henlo with an orbital laser, through a shield", "Mossy was knocked out by an orbital laser, through a shield"),
+                (InfoFeedIconType.ThunderstormElectromagnetShieldDirectHit, "Mossy knocked out Henlo with a thunderstorm, through a shield", "Mossy was knocked out by a thunderstorm, through a shield"),
+                (InfoFeedIconType.ElectromagnetShieldExplosion, "Mossy knocked out Henlo with an exploding shield", "Mossy was knocked out by an exploding shield"),
+                (InfoFeedIconType.OrbitalLaserJumboBurgerGiantDirectHit, "Mossy knocked out Henlo with an orbital laser, giant and all", "Mossy was knocked out by an orbital laser, giant and all"),
+                (InfoFeedIconType.ThunderstormJumboBurgerGiantDirectHit, "Mossy knocked out Henlo with a thunderstorm, giant and all", "Mossy was knocked out by a thunderstorm, giant and all"),
+                (InfoFeedIconType.RailgunJumboBurgerGiantDirectHit, "Mossy knocked out Henlo with a railgun, giant and all", "Mossy was knocked out by a railgun, giant and all"),
+                (InfoFeedIconType.RailgunOverloadedExplosionHit, "Mossy knocked out Henlo with an overloaded railgun", "Mossy was knocked out by an overloaded railgun"),
+                (InfoFeedIconType.Fireball, "Mossy knocked out Henlo with a fireball", "Mossy was knocked out by a fireball"),
+                (InfoFeedIconType.ReflectedFireball, "Mossy knocked out Henlo with a reflected fireball", "Mossy was knocked out by a reflected fireball"),
+                (InfoFeedIconType.Switcheroo, "Mossy knocked out Henlo with a switcheroo", "Mossy was knocked out by a switcheroo"),
+                (InfoFeedIconType.ReflectedSwitcheroo, "Mossy knocked out Henlo with a reflected switcheroo", "Mossy was knocked out by a reflected switcheroo"),
+                (InfoFeedIconType.Wall, "Mossy knocked out Henlo with a wall", "Mossy was knocked out by a wall"),
+                (InfoFeedIconType.FellIntoLava, "Mossy knocked out Henlo in the lava", "Mossy fell into the lava"),
+                (InfoFeedIconType.GolfCartExplosion, "Mossy knocked out Henlo with an exploding golf cart", "Mossy was knocked out by an exploding golf cart"),
+                (InfoFeedIconType.PendulumHazard, "Mossy knocked out Henlo with a pendulum", "Mossy was knocked out by a pendulum"),
+                (InfoFeedIconType.LavaHazard, "Mossy knocked out Henlo with lava", "Mossy was knocked out by lava"),
+                (InfoFeedIconType.LavaSpitterHazardProjectile, "Mossy knocked out Henlo with a lava spitter", "Mossy was knocked out by a lava spitter"),
+                (InfoFeedIconType.ReflectedLandmine, "Mossy knocked out Henlo with a reflected landmine", "Mossy was knocked out by a reflected landmine"),
+            };
+            var deflections = new (InfoFeedIconType Icon, string Other, string Self)[]
+            {
+                (InfoFeedIconType.DuelingPistolBallDeflection, "Mossy deflected Henlo's ball with a dueling pistol", "Mossy deflected their own ball with a dueling pistol"),
+                (InfoFeedIconType.LandmineBallDeflection, "Mossy deflected Henlo's ball with a landmine", "Mossy deflected their own ball with a landmine"),
+                (InfoFeedIconType.PlayerHitBallDeflection, "Mossy was in the way of Henlo's ball", "Mossy was in the way of their own ball"),
+                (InfoFeedIconType.PlayerDiveBallDeflection, "Mossy dived into Henlo's ball", "Mossy dived into their own ball"),
+                (InfoFeedIconType.ElectromagnetShieldHitBallDeflection, "Mossy's shield threw Henlo's ball back", "Mossy's shield threw their own ball back"),
+                (InfoFeedIconType.GolfCartHitBallDeflection, "Mossy deflected Henlo's ball with a golf cart", "Mossy deflected their own ball with a golf cart"),
+                (InfoFeedIconType.ElephantGunBallDeflection, "Mossy deflected Henlo's ball with an elephant gun", "Mossy deflected their own ball with an elephant gun"),
+                (InfoFeedIconType.RocketLauncherBallDeflection, "Mossy deflected Henlo's ball with a rocket", "Mossy deflected their own ball with a rocket"),
+                (InfoFeedIconType.RocketLauncherBackblastBallDeflection, "Mossy deflected Henlo's ball with the back blast of a rocket launcher", "Mossy deflected their own ball with the back blast of a rocket launcher"),
+                (InfoFeedIconType.RailgunBallDeflection, "Mossy deflected Henlo's ball with a railgun", "Mossy deflected their own ball with a railgun"),
+                (InfoFeedIconType.ThunderstormBallDeflection, "Mossy deflected Henlo's ball with a thunderstorm", "Mossy deflected their own ball with a thunderstorm"),
+                (InfoFeedIconType.OrbitalLaserBallDeflection, "Mossy deflected Henlo's ball with an orbital laser", "Mossy deflected their own ball with an orbital laser"),
+                (InfoFeedIconType.RocketDriverPirouetteBallDeflection, "Mossy deflected Henlo's ball with the spin of a rocket driver", "Mossy deflected their own ball with the spin of a rocket driver"),
+                (InfoFeedIconType.FireballBallDeflection, "Mossy deflected Henlo's ball with a fireball", "Mossy deflected their own ball with a fireball"),
+                (InfoFeedIconType.PlayerPlacedWallCollisionBallDeflection, "Henlo's ball bounced off Mossy's wall", "Mossy's ball bounced off their own wall"),
+                (InfoFeedIconType.BallCollisionBallDeflection, "Mossy's ball hit Henlo's ball", "Mossy's ball hit another of their own"),
+                (InfoFeedIconType.ItemCollisionBallDeflection, "Henlo's ball bounced off Mossy's item", "Mossy's ball bounced off their own item"),
+                (InfoFeedIconType.FreezingBallDeflection, "Mossy froze Henlo's ball", "Mossy froze their own ball"),
+                (InfoFeedIconType.GolfCartExplosionBallDeflection, "Mossy deflected Henlo's ball with an exploding golf cart", "Mossy deflected their own ball with an exploding golf cart"),
+            };
+            Check(knockouts.Concat(deflections).Select(row => row.Icon).OrderBy(icon => icon).SequenceEqual(icons.OrderBy(icon => icon)), "all of them are looked at, once");
+            foreach ((var rows, EventKind other, EventKind self) in new[] { (knockouts, EventKind.Knockout, EventKind.SelfKnockout), (deflections, EventKind.Deflection, EventKind.SelfDeflection) })
+                foreach ((InfoFeedIconType icon, string byOther, string bySelf) in rows)
+                    Check(Words(other, icon) == byOther && Words(self, icon) == bySelf, $"{icon}: {Words(other, icon)} / {Words(self, icon)}");
+            Check(knockouts.All(row => Words(EventKind.Elimination, row.Icon) == row.Other.Replace("knocked out", "eliminated") && Words(EventKind.ItemHit, row.Icon) == row.Other.Replace("knocked out", "hit") && Words(EventKind.SelfElimination, row.Icon) == row.Self.Replace("knocked out", "eliminated")), "the same for the other ways that it can end");
         }
 
         private static void Finishes()
@@ -220,8 +329,9 @@ namespace ReplayViewer.Dev
         private static void JumpLines()
         {
             MatchEvent hit = Event("1:44", EventKind.ItemHit, Mossy, Henlo, InfoFeedIconType.Rocket);
-            Check(EventWords.Line(hit, 0, Name) == "1:44.0  Mossy hit Henlo with a rocket", "one line says when and what: " + EventWords.Line(hit, 0, Name));
-            Check(EventWords.Line(hit, 2, Name) == "1:44.0  Mossy hit Henlo with a rocket, and 2 more", "and how many more there are at that moment");
+            string Line(int others) => EventWords.Line(new EventPlace(hit, 0) { Others = others }, Name);
+            Check(Line(0) == "1:44.0  Mossy hit Henlo with a rocket", "one line says when and what: " + Line(0));
+            Check(Line(2) == "1:44.0  Mossy hit Henlo with a rocket, and 2 more", "and how many more there are at that moment");
         }
 
         private static MatchEvent Text(double at, int player, string text, bool isPenalty = false) =>

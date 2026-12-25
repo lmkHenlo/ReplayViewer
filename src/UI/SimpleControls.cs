@@ -72,21 +72,26 @@ namespace ReplayViewer
 
         private void Read()
         {
-            bool before = WasPressed(Settings.PreviousEvent);
-            if ((before || WasPressed(Settings.NextEvent)) && !IsTyping())
-                Session.GoToEvent(before);
+            int before = Pressed(Settings.PreviousEvent), after = Pressed(Settings.NextEvent);
+            if ((before > 0 || after > 0) && !IsTyping())
+                Session.GoToEvent(before >= after);
             ReadMouse();
         }
 
-        private static bool WasPressed(KeySetting setting)
+        /// <summary>
+        /// How much of a setting's keys was pressed in this frame: 0 for nothing, 1 for a plain key, and 2 for one with its
+        /// modifier, which goes before another setting that has the same key without it.
+        /// </summary>
+        private static int Pressed(KeySetting setting)
         {
+            int most = 0;
             Keyboard keys = Keyboard.current;
             if (keys == null)
-                return false;
+                return most;
             foreach (KeyChord key in setting.Keys)
                 if (key.Main != Key.None && keys[key.Main].wasPressedThisFrame && (key.Modifier == Key.None || keys[key.Modifier].isPressed))
-                    return true;
-            return false;
+                    most = Math.Max(most, key.Modifier == Key.None ? 1 : 2);
+            return most;
         }
 
         /// <summary>The keys go to a text field, of the game's or of another mod's.</summary>
