@@ -24,6 +24,7 @@ namespace ReplayViewer
         private readonly GameObject _root;
         private readonly Canvas _canvas;
         private readonly Transform _original, _workshop;
+        private readonly List<GameObject> _made;
         /// <summary>The empty places of ours that stand for what the game's parts are in.</summary>
         private readonly Dictionary<Transform, Transform> _places = new Dictionary<Transform, Transform>();
         /// <summary>Which came before the others in the game's display, for all of ours. The later ones are drawn over them.</summary>
@@ -32,8 +33,10 @@ namespace ReplayViewer
         /// <summary>The pixels to one unit of the display.</summary>
         internal float Scale => _canvas.scaleFactor;
 
-        internal ScreenCanvas()
+        /// <param name="made">Gets every copy, as soon as there is one.</param>
+        internal ScreenCanvas(List<GameObject> made)
         {
+            _made = made;
             GameplayScreenspaceUiCanvas game = Find<GameplayScreenspaceUiCanvas>();
             _original = game.transform;
             _root = new GameObject("Replay screen") { layer = game.gameObject.layer };
@@ -92,7 +95,12 @@ namespace ReplayViewer
         /// <summary>
         /// A copy that is still off and has its scripts, which say what is what in it. It is to be given to <see cref="Show"/>.
         /// </summary>
-        internal T Copy<T>(T original) where T : Component => Object.Instantiate(original.gameObject, _workshop, false).GetComponent<T>();
+        internal T Copy<T>(T original) where T : Component
+        {
+            GameObject copy = Object.Instantiate(original.gameObject, _workshop, false);
+            _made.Add(copy);
+            return copy.GetComponent<T>();
+        }
 
         /// <summary>Takes what a copy mustn't have off it, and puts it on the display where the original is, or in another part.</summary>
         /// <param name="within">What the original is in, or what the copies of a model of the game's go in.</param>
