@@ -44,8 +44,11 @@ namespace ReplayViewer
         private const int TurnsLater = 4 * AimTrack.Interval, AimsLater = 2 * AimTrack.Interval;
         /// <summary>How long the guess takes to follow, in seconds: for a turn about three times that.</summary>
         private const float Softness = .3f;
-        /// <summary>Someone who dodges to the side for less than half of so many samples hasn't turned the camera for it.</summary>
-        private const int Around = 41;
+        /// <summary>
+        /// Someone who dodges to the side for less than half of the time around a moment hasn't turned the camera for it. That is
+        /// so many samples, each so far from the next: all of them would take long and say the same.
+        /// </summary>
+        private const int Around = 15, Apart = 3;
         /// <summary>How much each counts: where someone drives, and where they looked last when nothing else says anything.</summary>
         private const float Driving = .3f, Resting = .1f;
         /// <summary>The camera that is thrown is held this much further up than it looks, in degrees.</summary>
@@ -190,10 +193,13 @@ namespace ReplayViewer
                     continue;
                 int used = 0;
                 around[used++] = from[i];
-                for (int k = 1; k <= Around / 2 && i - k >= 0 && !cut[i - k + 1]; k++)
-                    around[used++] = from[i - k];
-                for (int k = 1; k <= Around / 2 && i + k < turns.Length && !cut[i + k]; k++)
-                    around[used++] = from[i + k];
+                for (int k = i - 1; used <= Around / 2 && k >= 0 && !cut[k + 1]; k--)
+                    if ((i - k) % Apart == 0)
+                        around[used++] = from[k];
+                int before = used;
+                for (int k = i + 1; used < before + Around / 2 && k < turns.Length && !cut[k]; k++)
+                    if ((k - i) % Apart == 0)
+                        around[used++] = from[k];
                 Array.Sort(around, 0, used);
                 turns[i] = around[used / 2];
             }
