@@ -169,11 +169,12 @@ namespace ReplayViewer
 
         /// <param name="kind">What it is when there is anything in it.</param>
         /// <param name="at">Its place among the items.</param>
-        private static ItemSlot Read(HotkeyUi shown, SlotKind kind, PlayerInventory items, int at)
+        /// <param name="shown">One of the game's slots. As a component only: the methods here are looked at when the game starts, which ends it if one names a type that is gone.</param>
+        private static ItemSlot Read(Component shown, SlotKind kind, PlayerInventory items, int at)
         {
             if (!shown.gameObject.activeSelf)
                 return default;
-            Image icon = GameAccess.SlotFields.Icon(shown);
+            Image icon = GameAccess.SlotFields.Icon((HotkeyUi)shown);
             var slot = new ItemSlot { Kind = kind, IsGrey = icon.color.a < Grey };
             if (!icon.gameObject.activeSelf)
                 slot.Kind = SlotKind.Empty;

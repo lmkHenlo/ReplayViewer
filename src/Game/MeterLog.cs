@@ -1,6 +1,7 @@
 using System;
 using HarmonyLib;
 using Unity.Collections;
+using UnityEngine;
 
 namespace ReplayViewer
 {
@@ -11,8 +12,11 @@ namespace ReplayViewer
     internal static class MeterLog
     {
         private static readonly GroundMark[] _marks = new GroundMark[ScreenSlots.MostMarks];
-        /// <summary>The meter that was told. The next scene has another.</summary>
-        private static SwingPowerBarUi _meter;
+        /// <summary>
+        /// The meter that was told. The next scene has another. As an object only: if its type were gone from the game, nothing
+        /// at all could be recorded.
+        /// </summary>
+        private static Component _meter;
 
         internal static bool HasFlag { get; private set; }
         internal static float FlagYaw { get; private set; }
@@ -26,16 +30,16 @@ namespace ReplayViewer
         {
             Patch("SetFlagIconInternal", nameof(AfterFlag));
             Patch("HideFlagIconInternal", nameof(AfterNoFlag));
-            Patch("SetTerrainLayersInternal", nameof(AfterMarks));
+            Patch("SetTerrainLayersInternal", nameof(Listed.AfterMarks), typeof(Listed));
             Patch("HideTerrainLayersInternal", nameof(AfterNoMarks));
         }
 
-        private static void Patch(string method, string patch) =>
+        private static void Patch(string method, string patch, Type of = null) =>
             Plugin.Harmony.Patch(GameAccess.Method(nameof(SwingPowerBarUi), method) ?? throw new MissingMethodException(nameof(SwingPowerBarUi), method),
-                postfix: new HarmonyMethod(typeof(MeterLog), patch));
+                postfix: new HarmonyMethod(of ?? typeof(MeterLog), patch));
 
         /// <summary>Nothing it was told counts for another meter.</summary>
-        internal static void LookAt(SwingPowerBarUi meter)
+        internal static void LookAt(Component meter)
         {
             if (ReferenceEquals(meter, _meter))
                 return;
@@ -44,7 +48,7 @@ namespace ReplayViewer
             Marks = 0;
         }
 
-        private static void AfterFlag(SwingPowerBarUi __instance, float __0, float __1)
+        private static void AfterFlag(Component __instance, float __0, float __1)
         {
             LookAt(__instance);
             HasFlag = true;
@@ -52,32 +56,39 @@ namespace ReplayViewer
             FlagPower = __1;
         }
 
-        private static void AfterNoFlag(SwingPowerBarUi __instance)
+        private static void AfterNoFlag(Component __instance)
         {
             LookAt(__instance);
             HasFlag = false;
         }
 
-        private static void AfterNoMarks(SwingPowerBarUi __instance)
+        private static void AfterNoMarks(Component __instance)
         {
             LookAt(__instance);
             Marks = 0;
         }
 
-        private static void AfterMarks(SwingPowerBarUi __instance, NativeList<PlayerGolfer.TerrainLayerNormalizedSwingPower> __0)
+        /// <summary>
+        /// Apart from the others: the methods of those are looked at when the game starts, which ends it if one names a type that
+        /// is gone.
+        /// </summary>
+        private static class Listed
         {
-            LookAt(__instance);
-            Marks = 0;
-            // The game has sorted them by kind, those that aren't in use last.
-            for (int i = 0; i < __0.Length && !__0[i].IsInvalid(); i++)
+            internal static void AfterMarks(Component __instance, NativeList<PlayerGolfer.TerrainLayerNormalizedSwingPower> __0)
             {
-                PlayerGolfer.TerrainLayerNormalizedSwingPower one = __0[i];
-                if (one.layer >= 0 || one.levelHazard >= 0 || one.outOfBoundsHazard >= 0)
-                    Add(new GroundMark
-                    {
-                        Layer = (int)one.layer, Hazard = (int)one.levelHazard, OutOfBounds = (int)one.outOfBoundsHazard, IsOutside = one.isOutOfLevelBounds, IsMaybeHazard = one.isPotentialHazard,
-                        Start = one.startNormalizedPower, End = one.endNormalizedPower,
-                    });
+                LookAt(__instance);
+                Marks = 0;
+                // The game has sorted them by kind, those that aren't in use last.
+                for (int i = 0; i < __0.Length && !__0[i].IsInvalid(); i++)
+                {
+                    PlayerGolfer.TerrainLayerNormalizedSwingPower one = __0[i];
+                    if (one.layer >= 0 || one.levelHazard >= 0 || one.outOfBoundsHazard >= 0)
+                        Add(new GroundMark
+                        {
+                            Layer = (int)one.layer, Hazard = (int)one.levelHazard, OutOfBounds = (int)one.outOfBoundsHazard, IsOutside = one.isOutOfLevelBounds,
+                            IsMaybeHazard = one.isPotentialHazard, Start = one.startNormalizedPower, End = one.endNormalizedPower,
+                        });
+                }
             }
         }
 
