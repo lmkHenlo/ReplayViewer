@@ -19,7 +19,7 @@ namespace ReplayViewer
         {
             "TeamColorImageHandler", "TeamColorImageAdjustment", "RailgunReticleFillBar", "RailgunReticleFillBarFullscreen", "RailgunReticleFillBarSimple",
         };
-        private static readonly string[] Libraries = { "UnityEngine.UI", "TMPro", "SoftMasking" };
+        private static readonly string[] Libraries = { "UnityEngine.UI", "TMPro", "SoftMasking", "Coffee.UIExtensions" };
 
         private readonly GameObject _root;
         private readonly Canvas _canvas;

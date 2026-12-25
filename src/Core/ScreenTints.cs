@@ -11,6 +11,8 @@ namespace ReplayViewer
 
         internal bool Stealth, Flash, Impact, Crt;
         internal float StealthBlend, FlashBright, FlashDuplicate, FlashOffset;
+        /// <summary>For how many seconds a camera's flash is on.</summary>
+        internal float FlashSince;
         internal Vector2 ImpactAt;
         /// <summary>The game's number of the team that the explosion was from. 0 when that isn't known.</summary>
         internal int ImpactTeam;
@@ -20,6 +22,7 @@ namespace ReplayViewer
             Stealth = screen.At(time, ScreenSlots.StealthOn) > 0,
             StealthBlend = Mathf.Clamp(screen.At(time, ScreenSlots.StealthBlend), 0, Most),
             Flash = screen.At(time, ScreenSlots.FlashOn) > 0,
+            FlashSince = On(screen.Slot(ScreenSlots.FlashOn), time),
             FlashBright = Mathf.Clamp(screen.At(time, ScreenSlots.FlashBright), 0, Most),
             FlashDuplicate = Mathf.Clamp(screen.At(time, ScreenSlots.FlashDuplicate), 0, Most),
             FlashOffset = Mathf.Clamp(screen.At(time, ScreenSlots.FlashOffset), -Most, Most),
@@ -28,6 +31,13 @@ namespace ReplayViewer
             ImpactTeam = TeamOf(screen.Has(time, ScreenSlots.ImpactTeam) ? screen.At(time, ScreenSlots.ImpactTeam) : 0),
             Crt = screen.At(time, ScreenSlots.CrtOn) > 0,
         };
+
+        /// <summary>For how many seconds a switch is on. 0 while it isn't.</summary>
+        private static float On(NumberTrack track, int time)
+        {
+            int at = track == null ? -1 : track.Find(time);
+            return at < 0 || track.Values[at] <= 0 ? 0 : Eased.Seconds(time - track.Times[at]);
+        }
 
         /// <summary>A team by the game's number. A file can hold any.</summary>
         internal static int TeamOf(float saved) => saved == 1 || saved == LastTeam ? (int)saved : 0;
