@@ -69,7 +69,8 @@ namespace ReplayViewer
             ShowScreenEffects = "showing effects over your screen", ShowSparkles = "showing the sparkles of camera flashes", ShowFade = "fading the display in camera flashes", ShowWindSign = "showing how strong the wind is", ShowMeter = "showing the swing meter",
             ShowSlots = "showing your item slots", ShowLockOns = "showing what you locked on to", ShowCrosshairs = "showing crosshairs",
             ShowProgress = "showing the bar toward the hole", ShowMarkers = "showing distance markers", ShowPreview = "showing the line of a shot",
-            ShowOverhead = "showing texts over heads";
+            ShowOverhead = "showing texts over heads", ShowSurface = "the look under water and lava",
+            Orbiting = "following others with the game's own camera", Pointer = "turning the camera with the mouse", MouseFeel = "the game's own mouse settings";
 
         /// <summary>The one script here that is a library's and not the game's own.</summary>
         internal const string Trail = "Ara.AraTrail";
@@ -352,6 +353,69 @@ namespace ReplayViewer
             new Need("Mirror.NetworkServer", "active", Kind.Property, Playback),
             new Need("Mirror.NetworkManager", "singleton", Kind.Property, Playback),
             new Need("Mirror.NetworkManager", "offlineScene", Kind.Field, Playback),
+
+            new Need("CameraModuleController", "TryGetOrbitModule", Kind.Method, Orbiting),
+            new Need("OrbitCameraModule", "initialPitch", Kind.Field, Orbiting),
+            new Need("OrbitCameraModule", "SetSubject", Kind.Method, Orbiting),
+            new Need("OrbitCameraModule", "SetSubjectLocalBounds", Kind.Method, Orbiting),
+            new Need("OrbitCameraModule", "SetYaw", Kind.Method, Orbiting),
+            new Need("OrbitCameraModule", "SetPitch", Kind.Method, Orbiting),
+            new Need("OrbitCameraModule", "SetRoll", Kind.Method, Orbiting),
+            new Need("OrbitCameraModule", "SetCameraSpaceTrackingOffset", Kind.Method, Orbiting),
+            new Need("OrbitCameraModule", "SetUseHorizontalTrackingSpeedForVertical", Kind.Method, Orbiting),
+            new Need("OrbitCameraModule", "SetDistanceAddition", Kind.Method, Orbiting),
+            new Need("OrbitCameraModule", "UpdateModule", Kind.Method, Orbiting),
+            new Need("OrbitCameraModule", "ForceUpdateModule", Kind.Method, Orbiting),
+            new Need("OrbitCameraModule", "FieldOfView", Kind.Property, Orbiting),
+            new Need("CameraModule", "position", Kind.Field, Orbiting),
+            new Need("CameraModule", "rotation", Kind.Field, Orbiting),
+            new Need("PlayerMovement", "uprightCollider", Kind.Field, Orbiting),
+            new Need("CapsuleColliderSettings", "Scale", Kind.Method, Orbiting),
+            new Need("CapsuleColliderSettings", "ToLocalBounds", Kind.Method, Orbiting),
+            new Need("TransformExtensions", "GetLocalCompoundBounds", Kind.Method, Orbiting),
+            new Need("GolfCartInfo", null, Kind.Type, Orbiting),
+            new Need("GolfBall", null, Kind.Type, Orbiting),
+            new Need("Mirror.NetworkManager", "playerPrefab", Kind.Field, Orbiting),
+            new Need("Mirror.NetworkManager", "spawnPrefabs", Kind.Field, Orbiting),
+            new Need("GameManager", "CameraGameplaySettings", Kind.Property, Orbiting),
+            new Need("GameManager", "GolfSettings", Kind.Property, Orbiting),
+            new Need("GameManager", "ItemSettings", Kind.Property, Orbiting),
+            new Need("GolfSettings", "SwingHitBoxLocalCenter", Kind.Property, Orbiting),
+            new Need("ItemSettings", "JumboBurgerSwingHitBoxLocalCenter", Kind.Property, Orbiting),
+            new Need("ItemSettings", "JumboBurgerGiantFormScale", Kind.Property, Orbiting),
+            new Need("ItemSettings", "JumboBurgerCameraDistanceAddition", Kind.Property, Orbiting),
+            new Need("CameraGameplaySettings", "IntoSwingAimTransitionDuration", Kind.Property, Orbiting),
+            new Need("CameraGameplaySettings", "OutOfSwingAimTransitionDuration", Kind.Property, Orbiting),
+            new Need("CameraGameplaySettings", "SwingAimVerticalTrackingOffset", Kind.Property, Orbiting),
+            new Need("CameraGameplaySettings", "SwingAimDistanceAddition", Kind.Property, Orbiting),
+            new Need("CameraGameplaySettings", "MaxSwingChargeDistanceAddition", Kind.Property, Orbiting),
+            new Need("CameraGameplaySettings", "IntoFreezeBombAimTransitionDuration", Kind.Property, Orbiting),
+            new Need("CameraGameplaySettings", "FreezeBombAimHorizontalTrackingOffset", Kind.Property, Orbiting),
+            new Need("CameraGameplaySettings", "FreezeBombAimVerticalTrackingOffset", Kind.Property, Orbiting),
+            new Need("CameraGameplaySettings", "FreezeBombAimDistanceAddition", Kind.Property, Orbiting),
+            new Need("CameraGameplaySettings", "IntoThunderstormAimTransitionDuration", Kind.Property, Orbiting),
+            new Need("CameraGameplaySettings", "ThunderstormAimVerticalTrackingOffset", Kind.Property, Orbiting),
+            new Need("CameraGameplaySettings", "ThunderstormAimDistanceAddition", Kind.Property, Orbiting),
+            new Need("CameraGameplaySettings", "IntoWallAimTransitionDuration", Kind.Property, Orbiting),
+            new Need("CameraGameplaySettings", "WallAimVerticalTrackingOffset", Kind.Property, Orbiting),
+            new Need("CameraGameplaySettings", "WallAimDistanceAddition", Kind.Property, Orbiting),
+
+            new Need("LevelBoundsTracker", "CurrentOutOfBoundsHazardWorldHeightLocalOnly", Kind.Property, ShowSurface),
+            new Need("LevelBoundsTracker", "CurrentSecondaryHazardLocalOnly", Kind.Property, ShowSurface),
+            new Need("SecondaryOutOfBoundsHazard", "Type", Kind.Property, ShowSurface),
+            new Need("MainOutOfBoundsHazard", "Type", Kind.Property, ShowSurface),
+            new Need("BoundsManager", null, Kind.Type, ShowSurface),
+            new Need("OutOfBoundsHazard", null, Kind.Type, ShowSurface),
+            new Need("PostProcessingManager", "SetDistanceBelowOutOfBoundsHazardSurface", Kind.Method, ShowSurface),
+
+            new Need("InputManager", "SetCursorForceLocked", Kind.Method, Pointer),
+            new Need("InputManager", "CurrentModeMask", Kind.Property, Pointer),
+
+            new Need("GameSettings", "All", Kind.Property, MouseFeel),
+            new Need("GameSettings+AllSettings", "Controls", Kind.Property, MouseFeel),
+            new Need("GameSettings+AllSettings", "Graphics", Kind.Property, MouseFeel),
+            new Need("GameSettings+ControlSettings", "Mouse", Kind.Property, MouseFeel),
+            new Need("GameSettings+GraphicsSettings", "FieldOfView", Kind.Property, MouseFeel),
 
             new Need("PostProcessingManager", "courseVolume", Kind.Field, Colours),
             new Need("HoleData", "PostProcessingVolumeProfileOverride", Kind.Property, Colours),
@@ -904,6 +968,16 @@ namespace ReplayViewer
         {
             internal static readonly AccessTools.FieldRef<MainMenu, bool> IntroDone =
                 AccessTools.FieldRefAccess<MainMenu, bool>("finishedIntro");
+        }
+
+        internal static class OrbitFields
+        {
+            /// <summary>How far down the camera looks when nobody has turned it.</summary>
+            internal static readonly AccessTools.FieldRef<OrbitCameraModule, float> InitialPitch =
+                AccessTools.FieldRefAccess<OrbitCameraModule, float>("initialPitch");
+            /// <summary>What a player is to the camera, whatever they do.</summary>
+            internal static readonly AccessTools.FieldRef<PlayerMovement, CapsuleCollider> Body =
+                AccessTools.FieldRefAccess<PlayerMovement, CapsuleCollider>("uprightCollider");
         }
 
         internal static class ColourFields

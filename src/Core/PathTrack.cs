@@ -18,6 +18,16 @@ namespace ReplayViewer
         /// <summary>Whether there is no way from a sample to the next: it stays where it is until then.</summary>
         protected virtual bool Held(int i) => (MarkOf(i + 1) & Mark.Jump) != 0;
 
+        /// <summary>Whether it was put somewhere else, or got on or off something, between two times.</summary>
+        internal bool IsBroken(int from, int to)
+        {
+            int first = Math.Min(from, to);
+            for (int i = Find(Math.Max(from, to)); i > 0 && Times[i] > first; i--)
+                if (Held(i - 1))
+                    return true;
+            return false;
+        }
+
         /// <summary>The place that far between a sample and the next.</summary>
         protected Vector3 Along(int i, float fraction)
         {

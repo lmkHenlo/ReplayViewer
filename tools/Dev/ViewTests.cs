@@ -25,6 +25,8 @@ namespace ReplayViewer.Dev
             Zooming();
             Spots();
             BadSpots();
+            Following();
+            Offsets();
         }
 
         private static ViewChoice Views(int players, int me = 0, Func<int, bool> here = null, Func<int, bool> left = null) =>
@@ -89,8 +91,15 @@ namespace ReplayViewer.Dev
 
             v = Views(2, left: _ => true);
             Check(!v.Refresh() && v.IsOwn, "what you saw is there after you have left");
-            v.Show(ViewKind.Player);
-            Check(v.IsOwn, "and can be asked for");
+            v.LetGo();
+            Check(v.Show(ViewKind.Player) && v.IsOwn, "and can be asked for");
+            v = Views(3, left: i => i == 2);
+            v.Begin(ViewKind.Ball, 1);
+            Check(Shows(v, ViewKind.Ball, 1) && v.Ball() && v.Kind == ViewKind.Player, "the next hole goes on with the same view");
+            v.Begin(ViewKind.ThirdPerson, 2);
+            Check(v.IsOwn, "or with what you saw when they aren't there");
+            v.Begin(ViewKind.Free, 1);
+            Check(Shows(v, ViewKind.Free, 1), "the free camera stays free");
         }
 
         private static readonly Vector3 Somewhere = new Vector3(10, 0, 5);
@@ -371,10 +380,9 @@ namespace ReplayViewer.Dev
             {
                 var glide = new CameraGlide();
                 glide.Begin(from, seconds);
-                CameraPose now = default;
                 foreach (float frame in frames)
-                    now = glide.Toward(to, frame);
-                return now;
+                    glide.Pass(frame);
+                return glide.Toward(to);
             }
             Check(Same(Glide(.35f, 0), from) && Same(Glide(.35f, .35f), to) && Same(Glide(0, 0), to), "it glides, or cuts at 0");
             CameraPose half = Glide(.35f, .1f, .075f);
@@ -384,16 +392,16 @@ namespace ReplayViewer.Dev
 
             var moving = new CameraGlide();
             moving.Begin(from, .35f);
-            moving.Toward(to, .2f);
+            moving.Pass(.34f);
             to.P += Vector3.up * 50;
-            Check(Same(moving.Toward(to, .15f), to) && !moving.IsOn, "it arrives where the new view is by then");
-            to.P += Vector3.up;
-            Check(Same(moving.Toward(to, .01f), to), "and then it is that view");
+            Check(moving.IsOn && (moving.Toward(to).P - to.P).magnitude < .2f, "it arrives where the new view is by then");
+            moving.Pass(.01f);
+            Check(!moving.IsOn && Same(moving.Toward(to), to), "and then it is that view");
             moving.Begin(from, .35f);
             moving.Stop();
-            Check(Same(moving.Toward(to, 0), to), "or at once, when it is stopped");
+            Check(Same(moving.Toward(to), to), "or at once, when it is stopped");
             moving.Begin(from, float.NaN);
-            Check(Same(moving.Toward(to, 0), to), "a time that is no number is none");
+            Check(Same(moving.Toward(to), to), "a time that is no number is none");
         }
 
         private static void Flying()
@@ -514,6 +522,53 @@ namespace ReplayViewer.Dev
             Check(!spots.TryGet(Cliff, 1, out _), "a file that is far too big isn't read");
             spots.Save(Cliff, "Cliff", 1, Pose(Vector3.zero));
             Check(spots.TryGet(Cliff, 1, out _) && spots.Problem != null && spots.Flush(5000) && new System.IO.FileInfo(file).Length == 3_000_000, "nor written over");
+        }
+
+        private static void Following()
+        {
+            Vector3 cart = new Vector3(0, 0, 100), ball = new Vector3(7, 1, 7);
+            HoleTimeline hole = new HoleOf().Player(1, "Mossy").Player(2, "Ghost")
+                .Here(1, EntityKind.Player).Here(2, EntityKind.Player).Here(9, EntityKind.Spawned).Here(3, EntityKind.Ball, owner: 1)
+                .Pose(1, 0, Somewhere, 30).Pose(1, 2, Somewhere + Vector3.right * 200, 30, Mark.Jump).Pose(1, 4, Vector3.up, 90, carrier: 9).Pose(1, 6, Somewhere, 0, Mark.Jump)
+                .Pose(2, 0, Somewhere).Pose(9, 0, cart, 45).Pose(3, 0, ball)
+                .Step(1, StepKind.Look, 0, Visible).Step(1, StepKind.Look, 7, Swings).Step(1, StepKind.Look, 8, Aims).Step(1, StepKind.RightHand, 8, (int)EquipmentType.FreezeBomb).Step(1, StepKind.RightHand, 8.5, (int)EquipmentType.Railgun)
+                .Step(1, StepKind.RightHand, 9, (int)EquipmentType.Wall).Step(1, StepKind.RightHand, 9.5, (int)EquipmentType.ThunderstormWhole).Number(1, 16, 7, .5f)
+                .Step(3, StepKind.Shown, 0, 1).Step(3, StepKind.Shown, 5, 0).Make(10);
+            Watchables all = new Watchables(hole);
+            Watchable mossy = all.All.Find(one => one.Name == "Mossy"), ghost = all.All.Find(one => one.Name == "Ghost");
+            Followed At(double time, bool itsBall = false) => Followed.Find(hole, mossy, itsBall, Ticks.From(time), out Followed found) ? found : default;
+            Check(At(1).P == Somewhere && At(1).Kind == FollowedKind.Player && At(1).Size == 1, "a player is followed where they are");
+            Followed riding = At(5);
+            Check(riding.P == cart && riding.Kind == FollowedKind.Cart && riding.Thing.Id == 9, "in a cart it is the cart, as in the game");
+            Check(At(3, true).P == ball && At(3, true).Kind == FollowedKind.Ball && At(9, true).Seen < Ticks.From(5) && At(9, true).P == ball, "their ball, or where it was last");
+            Check(!Followed.Find(hole, ghost, false, 0, out _) && !Followed.Find(hole, ghost, true, 0, out _) && !Followed.Find(hole, all.All[0], false, 0, out _), "nothing of somebody who never shows, has no ball or no body");
+
+            bool Cut(double from, double to) => Followed.IsCut(At(from), At(to));
+            Check(!Cut(.5, 1.5) && Cut(1.9, 2.1) && Cut(2.1, 1.9) && !Cut(2.1, 3), "somebody who is suddenly elsewhere isn't followed there, in either direction");
+            Check(Cut(3.9, 4.1) && Cut(5.9, 6.1) && !Cut(4.1, 5) && !Cut(5, 5), "nor on getting into a cart, or out of it");
+
+            Check(At(1).Aims == Stance.None && At(7.5).Aims == Stance.Swing && At(7.5).Charge == .5f, "what they aim, and how far they have drawn back");
+            Check(At(8.2).Aims == Stance.FreezeBomb && At(8.7).Aims == Stance.Swing && At(9.2).Aims == Stance.Wall && At(9.7).Aims == Stance.Thunderstorm, "with some items the game's camera goes somewhere else");
+            hole = new HoleOf().Player(1, "Big").Here(1, EntityKind.Player).Pose(1, 0, Somewhere).Step(1, StepKind.Look, 0, Visible).Make(1);
+            Check(Followed.Find(hole, new Watchables(hole).All[1], false, 0, out Followed big) && big.Size == 1, "without a saved size they have their own");
+        }
+
+        private static void Offsets()
+        {
+            var aside = new Offset { Way = new Vector3(1, -1, 0), Distance = -2 };
+            var move = new OffsetMove();
+            Check(move.Now.Distance == 0 && move.Now.Way == Vector3.zero, "at first the camera is where it is");
+            move.Begin(aside, .2f, false);
+            move.Step(.1f);
+            Check(Math.Abs(move.Now.Distance + 1.5f) < 1e-4 && Math.Abs(move.Now.Way.x - .75f) < 1e-4 && move.IsOn, "it goes aside for aiming, first quickly: " + move.Now.Distance);
+            move.Step(.2f);
+            Check(move.Now.Distance == -2 && !move.IsOn, "and stays there");
+            move.Begin(default, .2f, true);
+            move.Step(.1f);
+            Check(Math.Abs(move.Now.Distance + 1.5f) < 1e-4, "back it goes slowly first: " + move.Now.Distance);
+            move.Begin(aside, 0, false);
+            move.Step(0);
+            Check(move.Now.Distance == -2, "in no time it is there at once");
         }
     }
 }

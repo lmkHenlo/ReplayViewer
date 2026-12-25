@@ -3,6 +3,15 @@ using UnityEngine;
 
 namespace ReplayViewer
 {
+    /// <summary>What the parts have to know of the view that is shown.</summary>
+    internal sealed class ShownView
+    {
+        /// <summary>It is what the player who recorded the replay saw.</summary>
+        internal bool IsOwn = true;
+        /// <summary>The player whom it is of, or 0.</summary>
+        internal int Of;
+    }
+
     /// <summary>
     /// What is put on a hole once its scene is up: its players and balls, or its carts, items and hazards. The session
     /// treats all of them alike, and goes on without one that fails.

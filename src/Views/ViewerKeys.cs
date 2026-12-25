@@ -1,0 +1,280 @@
+using System;
+using System.IO;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.UI;
+
+namespace ReplayViewer
+{
+    /// <summary>
+    /// All keys and the mouse while a hole is shown, but for Esc and what the panels do with the mouse. While the panels show,
+    /// the mouse is a pointer; without them it turns the camera.
+    /// </summary>
+    internal sealed class ViewerKeys
+    {
+        private const float ShortSkip = 5, LongSkip = 20;
+        /// <summary>How many times as fast the camera flies with one of the two keys held.</summary>
+        private const float Faster = 4, Slower = .25f;
+        /// <summary>What some systems report for one notch of the wheel, and others report 1.</summary>
+        private const float OneNotch = 120;
+        /// <summary>Over this it is the first of the two.</summary>
+        private const float MostNotches = 20;
+        /// <summary>Windows of the game that need the pointer and the keys.</summary>
+        private const InputMode Windows = InputMode.DevConsole | InputMode.SteamOverlay | InputMode.FullScreenMessage;
+
+        private readonly ViewerSession _session;
+        private readonly SimpleControls _panels;
+        private readonly PointerLock _pointer = new PointerLock();
+        private readonly SavedSpots _spots = new SavedSpots(Path.Combine(Recorder.Folder, SavedSpots.FileName));
+        /// <summary>What was turned of the wheel and isn't a whole step of the speed yet.</summary>
+        private float _wheel;
+        /// <summary>What the last key said on the screen. The next one takes its place.</summary>
+        private string _line;
+        private bool _hinted;
+        private Exception _spotProblem;
+
+        internal ViewerKeys(ViewerSession session, SimpleControls panels)
+        {
+            _session = session;
+            _panels = panels;
+        }
+
+        /// <summary>For the free camera: in metres a second to the right, up and ahead.</summary>
+        internal Vector3 Flying { get; private set; }
+
+        private ViewerCamera View => _session.View;
+
+        /// <summary>To be called once a frame while a hole is there to be watched, before the clock runs.</summary>
+        internal void Read()
+        {
+            Flying = Vector3.zero;
+            bool elsewhere = GameAccess.Works(GameAccess.Pointer) && IsWindowOpen();
+            Keyboard keys = Keyboard.current;
+            Mouse mouse = Mouse.current;
+            View.Cuts = mouse != null && IsCutting(mouse);
+            if (keys != null && !elsewhere && !IsTyping())
+                ReadKeys(keys);
+            _pointer.Set(_panels.IsHidden && !elsewhere);
+            // Also while it is a pointer, so that it is known when it can be trusted.
+            Vector2 turned = _pointer.Turned();
+            if (mouse == null || elsewhere)
+                return;
+            View.Turn(turned);
+            ReadWheel(mouse, keys);
+            if (_pointer.IsSettled && IsClicked(mouse) && (_pointer.IsOn || !_panels.Covers(mouse.position.ReadValue())))
+                View.LetGo();
+            Hint();
+        }
+
+        /// <summary>Nothing is there to be watched: the pointer is back, whatever comes now. Can be called any time.</summary>
+        internal void Rest()
+        {
+            Flying = Vector3.zero;
+            _wheel = 0;
+            _pointer.Set(false);
+        }
+
+        private static bool IsWindowOpen() => (InputManager.CurrentModeMask & Windows) != 0;
+
+        private void ReadKeys(Keyboard keys)
+        {
+            Transport clock = _session.Clock;
+            if (IsPressed(Settings.Panels))
+                _panels.IsHidden = !_panels.IsHidden;
+
+            if (IsPressed(Settings.ThirdPerson))
+                Try(View.ThirdPerson());
+            if (IsPressed(Settings.Ball))
+                Try(View.Ball());
+            if (IsPressed(Settings.PreviousPlayer))
+                View.Cycle(-1);
+            else if (IsPressed(Settings.NextPlayer))
+                View.Cycle(+1);
+            for (int i = 0; i < Settings.Players.Keys.Length && i < View.People.All.Count; i++)
+                if (IsPressed(Settings.Players.Keys[i]) && !View.Watch(i))
+                    NotHere(i);
+
+            if (IsPressed(Settings.GoToHole))
+                View.FlyToHole();
+            for (int i = 0; i < Settings.Spots.Keys.Length && i < SavedSpots.Most; i++)
+                if (IsPressed(Settings.Spots.Keys[i]))
+                    UseSpot(i + 1, IsHeld(keys, Settings.SaveSpot));
+            if (WasPressed(keys, Settings.Zoom))
+                View.TapZoom(Time.realtimeSinceStartupAsDouble);
+
+            if (IsPressed(Settings.PlayPause))
+                clock.TogglePlay();
+            if (IsPressed(Settings.Reverse))
+                clock.ToggleReverse();
+            if (IsPressed(Settings.Faster))
+                clock.Faster();
+            if (IsPressed(Settings.Slower))
+                clock.Slower();
+            float skip = IsHeld(keys, Settings.SkipFurther) ? LongSkip : ShortSkip;
+            if (IsPressed(Settings.SkipBack))
+                clock.Skip(-skip);
+            if (IsPressed(Settings.SkipForward))
+                clock.Skip(skip);
+            if (IsPressed(Settings.PreviousEvent))
+                _session.GoToEvent(true);
+            else if (IsPressed(Settings.NextEvent))
+                _session.GoToEvent(false);
+
+            float speed = Settings.FreeCameraSpeed.Value * (IsHeld(keys, Settings.FlyFaster) ? Faster : 1) * (IsHeld(keys, Settings.FlySlower) ? Slower : 1);
+            Flying = Vector3.ClampMagnitude(new Vector3(Way(keys, Settings.FlyLeft, Settings.FlyRight), Way(keys, Settings.FlyDown, Settings.FlyUp), Way(keys, Settings.FlyBack, Settings.FlyForward)), 1) * speed;
+        }
+
+        private void ReadWheel(Mouse mouse, Keyboard keys)
+        {
+            float turned = mouse.scroll.ReadValue().y, notches = Mathf.Abs(turned) > MostNotches ? turned / OneNotch : turned;
+            if (notches == 0)
+                return;
+            if (keys != null && IsHeld(keys, Settings.Zoom))
+            {
+                View.ZoomBy(notches);
+                return;
+            }
+            // Some wheels turn by less than a notch at a time.
+            _wheel = _wheel * notches < 0 ? notches : _wheel + notches;
+            for (; _wheel >= 1; _wheel--)
+                _session.Clock.Faster();
+            for (; _wheel <= -1; _wheel++)
+                _session.Clock.Slower();
+        }
+
+        private void UseSpot(int number, bool save)
+        {
+            HoleInfo hole = _session.Hole.Info;
+            if (save)
+            {
+                _spots.Save(hole.Guid, hole.Name, number, View.Place);
+                Say($"Camera spot {number} saved.");
+            }
+            else if (_spots.TryGet(hole.Guid, number, out CameraPose place))
+                View.FlyTo(place);
+            else
+                Say($"Nothing is saved as spot {number} on this hole.");
+        }
+
+        /// <summary>What the player is told when somebody can't be shown.</summary>
+        internal void Try(bool worked)
+        {
+            if (!worked)
+                NotHere(View.Choice.Watched);
+        }
+
+        private void NotHere(int player) => Say($"{View.People.All[player].Name} isn't on the hole now.");
+
+        private void Say(string line)
+        {
+            Notices.ShowInstead(_line, line);
+            _line = line;
+        }
+
+        /// <summary>Said once in a replay, when the mouse could turn the camera but is a pointer.</summary>
+        private void Hint()
+        {
+            Exception problem = _spots.Problem;
+            if (problem != _spotProblem && problem != null)
+            {
+                Plugin.Log.LogWarning($"The camera spots couldn't be saved ({problem.GetType().Name}: {problem.Message}).");
+                Say("The camera spots can't be saved for next time. Details are in the log.");
+            }
+            _spotProblem = problem;
+            if (_hinted || _pointer.IsOn || !View.IsTurned || Settings.Panels.Keys.Length == 0)
+                return;
+            _hinted = true;
+            Notices.Show($"Press {Settings.Panels.Keys[0]} to hide the buttons and turn the camera with the mouse.");
+        }
+
+        private static bool IsPressed(KeySetting setting)
+        {
+            foreach (KeyChord key in setting.Keys)
+                if (IsPressed(key))
+                    return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Whether a key was pressed in this frame, together with its modifier if it has one. One without goes after another
+        /// setting that has the same key with a modifier that is held.
+        /// </summary>
+        private static bool IsPressed(KeyChord key)
+        {
+            Keyboard keys = Keyboard.current;
+            if (!IsDown(keys, key))
+                return false;
+            if (key.Modifier != Key.None)
+                return true;
+            for (int i = 0; i < Settings.AllKeys.Count; i++)
+                foreach (KeyChord other in Settings.AllKeys[i].Keys)
+                    if (other.Main == key.Main && other.Modifier != Key.None && IsDown(keys, other))
+                        return false;
+            return true;
+        }
+
+        private static bool IsDown(Keyboard keys, KeyChord key) =>
+            key.Main != Key.None && keys[key.Main].wasPressedThisFrame && (key.Modifier == Key.None || keys[key.Modifier].isPressed);
+
+        /// <summary>For a key that is held: what else is pressed with it doesn't matter.</summary>
+        private static bool WasPressed(Keyboard keys, KeySetting setting)
+        {
+            foreach (KeyChord key in setting.Keys)
+                if (IsDown(keys, key))
+                    return true;
+            return false;
+        }
+
+        private static bool IsHeld(Keyboard keys, KeySetting setting)
+        {
+            foreach (KeyChord key in setting.Keys)
+                if (key.Main != Key.None && keys[key.Main].isPressed && (key.Modifier == Key.None || keys[key.Modifier].isPressed))
+                    return true;
+            return false;
+        }
+
+        private static float Way(Keyboard keys, KeySetting back, KeySetting ahead) => (IsHeld(keys, ahead) ? 1 : 0) - (IsHeld(keys, back) ? 1 : 0);
+
+        /// <summary>The keys go to a text field, of the game's or of another mod's.</summary>
+        private static bool IsTyping()
+        {
+            if (GUIUtility.keyboardControl != 0)
+                return true;
+            GameObject chosen = EventSystem.current == null ? null : EventSystem.current.currentSelectedGameObject;
+            return chosen != null && (chosen.TryGetComponent(out TMP_InputField field) && field.isFocused || chosen.TryGetComponent(out InputField old) && old.isFocused);
+        }
+
+        private static bool IsCutting(Mouse mouse)
+        {
+            foreach (MouseButton button in Settings.CutButtons)
+                if (ButtonOf(mouse, button).isPressed)
+                    return true;
+            return false;
+        }
+
+        /// <summary>A button that makes the camera cut doesn't let go of the player as well.</summary>
+        private static bool IsClicked(Mouse mouse) =>
+            mouse.leftButton.wasPressedThisFrame && Array.IndexOf(Settings.CutButtons, MouseButton.Left) < 0
+            || mouse.rightButton.wasPressedThisFrame && Array.IndexOf(Settings.CutButtons, MouseButton.Right) < 0;
+
+        private static UnityEngine.InputSystem.Controls.ButtonControl ButtonOf(Mouse mouse, MouseButton button)
+        {
+            switch (button)
+            {
+                case MouseButton.Left:
+                    return mouse.leftButton;
+                case MouseButton.Right:
+                    return mouse.rightButton;
+                case MouseButton.Middle:
+                    return mouse.middleButton;
+                case MouseButton.Forward:
+                    return mouse.forwardButton;
+                default:
+                    return mouse.backButton;
+            }
+        }
+    }
+}

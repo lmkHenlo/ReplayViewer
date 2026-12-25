@@ -17,6 +17,20 @@ namespace ReplayViewer
         internal readonly EffectReport Effects = new EffectReport();
         /// <summary>What there was to show of the player's own screen.</summary>
         internal readonly List<string> OnScreen = new List<string>();
+        /// <summary>For each <see cref="Situation"/>. Null when your real camera isn't known.</summary>
+        internal Accuracy[] Rebuilt;
+
+        /// <summary>How close your camera would be if it had been rebuilt, or null.</summary>
+        internal string RebuiltLine()
+        {
+            var parts = new List<string>();
+            for (int i = 0; i < Rebuilt?.Length; i++)
+                if (Rebuilt[i] is Accuracy one)
+                    parts.Add(FormattableString.Invariant($"{Doing[i]} {one.Yaw:F1} and {one.YawWorstTenth:F0} around, {one.Pitch:F1} and {one.PitchWorstTenth:F0} down ({one.Seconds:F0} s)"));
+            return parts.Count == 0 ? null : string.Join("; ", parts);
+        }
+
+        private static readonly string[] Doing = { "aiming a swing", "aiming an item", "running", "all else" };
     }
 
     /// <summary>
@@ -28,6 +42,7 @@ namespace ReplayViewer
         /// <summary>Unity's errors while the replay was open.</summary>
         internal readonly MessageTally Errors = new MessageTally();
         internal readonly AnimatorChecks Animations = new AnimatorChecks();
+        internal readonly ViewTimes Views = new ViewTimes();
         /// <summary>How closing went.</summary>
         internal string End = "Still open.";
 
@@ -38,7 +53,8 @@ namespace ReplayViewer
         private int _notDrawn;
         private int _frames;
         private double _seconds;
-        private Cost _before, _after, _rest;
+        private Cost _before, _after, _rest, _camera;
+        private int _filmed;
 
         /// <summary>By the <see cref="Stopwatch"/>.</summary>
         private struct Cost
@@ -103,6 +119,13 @@ namespace ReplayViewer
             _rest.Add(rest);
         }
 
+        /// <summary>What the camera took of a frame, by the <see cref="Stopwatch"/>. It moves while the replay is paused, too.</summary>
+        internal void Camera(long cost)
+        {
+            _filmed++;
+            _camera.Add(cost);
+        }
+
         internal string Text()
         {
             var text = new StringBuilder();
@@ -118,10 +141,16 @@ namespace ReplayViewer
                     text.Append("  ").Append(line).Append('\n');
                 if (hole.OnScreen.Count > 0)
                     text.Append("  Screen: ").Append(string.Join(", ", hole.OnScreen)).Append(".\n");
+                if (hole.RebuiltLine() is string rebuilt)
+                    text.Append("  Your camera, rebuilt, is off by (median and worst tenth, in degrees): ").Append(rebuilt).Append(".\n");
             }
             text.Append("\nAnimations: ").Append(string.Join("\n  ", Animations.Lines()));
             text.Append(Text($"\nPlaces: players at most {_worstPlayer:F4} m from where they were recorded, balls {_worstBall:F4} m, objects {_worstThing:F4} m; {_notDrawn} times a ball wasn't drawn.\n"));
             text.Append(Costs()).Append('\n');
+            text.Append("Views: ").Append(Views.Line());
+            if (_filmed > 0)
+                text.Append(Text($". The camera took {_camera.Average(_filmed):F3} ms a frame on average, {_camera.Worst:F2} ms at worst"));
+            text.Append(".\n");
             MatchReport.List(text, "Turned off", _off);
             MatchReport.List(text, "Unity errors", Errors.Lines());
             text.Append('\n').Append(End).Append('\n');

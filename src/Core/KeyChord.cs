@@ -25,6 +25,8 @@ namespace ReplayViewer
             return true;
         }
 
+        public override string ToString() => Modifier == Key.None ? Main.ToString() : Modifier + "+" + Main;
+
         private static bool TryKey(string text, out Key key)
         {
             key = Key.None;

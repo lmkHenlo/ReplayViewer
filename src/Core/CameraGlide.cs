@@ -24,17 +24,19 @@ namespace ReplayViewer
         internal void Stop() => IsOn = false;
 
         /// <summary>To be called once a frame.</summary>
-        internal CameraPose Toward(in CameraPose to, float realSeconds)
+        internal void Pass(float realSeconds)
         {
-            if (!IsOn)
-                return to;
             _passed += realSeconds;
             // Written so that a number that is none ends it.
             if (!(_passed < _length))
-            {
                 IsOn = false;
+        }
+
+        /// <param name="to">Where the new view is now.</param>
+        internal CameraPose Toward(in CameraPose to)
+        {
+            if (!IsOn)
                 return to;
-            }
             float way = _passed / _length;
             way = way * way * (3 - 2 * way);
             return new CameraPose { P = Stretch.Blend(_from.P, to.P, way), R = Rotation.Slerp(_from.R, to.R, way), Fov = Stretch.Blend(_from.Fov, to.Fov, way) };
