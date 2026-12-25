@@ -5,7 +5,7 @@ using UnityEngine;
 namespace ReplayViewer
 {
     /// <summary>
-    /// All that was on the player's screen in a hole: effects over it, crosshair, swing meter, item slots, the wind, the texts
+    /// All that is on the display in a hole: effects over the screen, crosshair, swing meter, item slots, the wind, the texts
     /// over heads and the extras. One that fails is taken away and the rest goes on.
     /// </summary>
     internal sealed class ScreenView
@@ -25,11 +25,6 @@ namespace ReplayViewer
         }
 
         internal readonly HoleTimeline Hole;
-        /// <summary>
-        /// The view is that of the player whose screen this was. Without that nothing shows but the wind and the texts over heads,
-        /// which are the same for everyone.
-        /// </summary>
-        internal bool Own = true;
 
         private readonly ScreenKit _kit;
         private readonly One[] _all;
@@ -52,10 +47,10 @@ namespace ReplayViewer
                 new One { Feature = GameAccess.ShowSparkles, IsWanted = flashes, Make = kit => new FlashSparkles(kit) },
                 new One { Feature = GameAccess.ShowFade, IsWanted = flashes, Make = kit => new DisplayFade(kit) },
                 new One { Feature = GameAccess.ShowWindSign, IsWanted = hole.Info.WindSpeed > 0, Make = kit => new WindDisplay(kit) },
-                new One { Feature = GameAccess.ShowMeter, IsWanted = Has(ScreenSlots.MeterOpen), Make = kit => new SwingMeter(kit) },
-                new One { Feature = GameAccess.ShowSlots, IsWanted = Has(ScreenSlots.HotbarMode), Make = kit => new ItemSlots(kit) },
+                new One { Feature = GameAccess.ShowMeter, IsWanted = true, Make = kit => new SwingMeter(kit) },
+                new One { Feature = GameAccess.ShowSlots, IsWanted = true, Make = kit => new ItemSlots(kit) },
                 new One { Feature = GameAccess.ShowLockOns, IsWanted = LockOns.Any(hole), Make = kit => new LockOnMarks(kit) },
-                new One { Feature = GameAccess.ShowCrosshairs, IsWanted = Has(ScreenSlots.Crosshair) || AimsThroughScope(hole), Make = kit => new Crosshairs(kit) },
+                new One { Feature = GameAccess.ShowCrosshairs, IsWanted = true, Make = kit => new Crosshairs(kit) },
                 new One { Feature = GameAccess.ShowOverhead, IsWanted = OverheadTexts.Any(hole), Make = kit => new Popups(kit) },
                 new One { Feature = GameAccess.ShowProgress, IsWanted = true, IsAskedFor = () => Settings.ShowProgressBar.Value, Make = kit => new ProgressBar(kit) },
                 new One { Feature = GameAccess.ShowMarkers, IsWanted = true, IsAskedFor = () => Settings.ShowDistanceMarkers.Value, Make = kit => new DistanceMarkers(kit) },
@@ -64,20 +59,15 @@ namespace ReplayViewer
             foreach (One one in _all)
                 if (one.IsWanted && one.IsAskedFor == null)
                     Make(one);
+            // Behind the loading screen, so that no change of view has to wait for it. What fails here fails again when it is
+            // needed, and is told then.
+            new GuardedStep("working out the others' displays", _kit.Others.MakeAll).Try();
         }
 
         private static bool Flashes(NumberTrack flash)
         {
             for (int i = 0; i < flash?.Count; i++)
                 if (flash.Values[i] > 0)
-                    return true;
-            return false;
-        }
-
-        private static bool AimsThroughScope(HoleTimeline hole)
-        {
-            for (int i = 0; i < hole.Camera.Count; i++)
-                if (hole.Camera.Values[i].FirstPerson)
                     return true;
             return false;
         }
@@ -103,14 +93,15 @@ namespace ReplayViewer
         }
 
         /// <summary>To be called every frame, once the camera and everyone on the hole are where they belong.</summary>
-        /// <param name="isShowing">The hole is there to be watched. If not, nothing of it may cover the loading screen or the menu.</param>
-        internal void Move(int time, bool isShowing)
+        /// <param name="view">Null while the hole isn't there to be watched. Then nothing of it may cover the loading screen or the menu.</param>
+        internal void Move(int time, ViewerCamera view)
         {
+            WhoseScreen whose = view == null ? default : view.Screen(_kit.Viewer, _kit.Others, time);
             foreach (One one in _all)
             {
                 if (one.Now == null)
                 {
-                    if (one.IsOff || !one.IsWanted || !isShowing || one.IsAskedFor == null || !one.IsAskedFor())
+                    if (one.IsOff || !one.IsWanted || !whose.IsOn || one.IsAskedFor == null || !one.IsAskedFor())
                         continue;
                     Make(one);
                     if (one.Now == null)
@@ -119,7 +110,7 @@ namespace ReplayViewer
                 _kit.Begin();
                 try
                 {
-                    one.Now.Show(time, Own && isShowing);
+                    one.Now.Show(time, whose);
                 }
                 catch (Exception e)
                 {

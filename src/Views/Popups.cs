@@ -76,7 +76,7 @@ namespace ReplayViewer
             return made;
         }
 
-        internal override void Show(int time, bool own)
+        internal override void Show(int time, in WhoseScreen whose)
         {
             _texts.At(time, _now);
             int used = 0;

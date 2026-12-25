@@ -45,10 +45,10 @@ namespace ReplayViewer
             return made;
         }
 
-        internal override void Show(int time, bool own)
+        internal override void Show(int time, in WhoseScreen whose)
         {
             int used = 0;
-            if (own)
+            if (whose.Saved != null)
                 foreach (LockOns.Target target in _targets.All)
                 {
                     if (!target.At(time, _kit.Hole, out bool onChest, out Vector3 place, out float since))

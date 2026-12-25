@@ -59,7 +59,7 @@ namespace ReplayViewer
         private OnStage[] _onStage;
         /// <summary>What the particles of all of them share. Null while no hole is there.</summary>
         private EffectPlayer _effects;
-        /// <summary>What was on the player's screen. Null while no hole is shown.</summary>
+        /// <summary>What is on the display. Null while no hole is shown.</summary>
         private ScreenView _screen;
         /// <summary>What the parts on the hole know of <see cref="View"/>.</summary>
         private readonly ShownView _shownView = new ShownView();
@@ -288,11 +288,7 @@ namespace ReplayViewer
                 _surface?.Run();
                 Reporter?.Report.Camera(Now() - filming);
                 _stage.MoveWind();
-                if (_screen != null)
-                {
-                    _screen.Own = View.IsOwn;
-                    _screen.Move(_time, _flow.State == State.Showing);
-                }
+                _screen?.Move(_time, _flow.State == State.Showing ? View : null);
             }
             catch (Exception e)
             {

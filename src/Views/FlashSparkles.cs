@@ -38,9 +38,9 @@ namespace ReplayViewer
             drawn.Pause();
         }
 
-        internal override void Show(int time, bool own)
+        internal override void Show(int time, in WhoseScreen whose)
         {
-            ScreenTints now = own ? ScreenTints.At(_hole.Screen, time) : default;
+            ScreenTints now = whose.IsExact ? ScreenTints.At(_hole.Screen, time) : default;
             if (!Switch(now.Flash))
                 return;
             _group.alpha = now.FlashBright;

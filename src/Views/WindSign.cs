@@ -109,6 +109,6 @@ namespace ReplayViewer
             kit.Canvas.Show(Shown, original.transform.parent, original.transform.GetSiblingIndex());
         }
 
-        internal override void Show(int time, bool own) => _sign.Show(time, _camera);
+        internal override void Show(int time, in WhoseScreen whose) => _sign.Show(time, _camera);
     }
 }
