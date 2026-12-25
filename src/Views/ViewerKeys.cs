@@ -42,6 +42,7 @@ namespace ReplayViewer
         {
             _session = session;
             _panels = panels;
+            Spots.ReadAgain();
         }
 
         /// <summary>For the free camera: in metres a second to the right, up and ahead.</summary>
