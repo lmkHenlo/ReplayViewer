@@ -29,7 +29,7 @@ namespace ReplayViewer
             typeof(Recorder), typeof(RigShape), typeof(RigScripts), typeof(RigCapture), typeof(ShaderCapture), typeof(RigShare), typeof(Newcomers), typeof(DrawnPlace), typeof(ThingGroup),
             typeof(LevelGroup), typeof(LevelShapes), typeof(ObjectCapture), typeof(ThrownCapture), typeof(PooledGroup), typeof(TakenThings), typeof(TeeCapture), typeof(IceCapture),
             typeof(HeldCapture), typeof(ExtrasCapture), typeof(EffectCapture), typeof(StormCapture), typeof(ParticleReader),
-            typeof(CallLog), typeof(CelebrationCapture), typeof(ScreenCapture), typeof(LockOnCapture), typeof(PictureCapture), typeof(PictureReader), typeof(MeterLog), typeof(ItemSlot), typeof(GroundMark), typeof(SeenThing), typeof(EffectTraits), typeof(ParticleState), typeof(NodePath), typeof(HoleReader), typeof(HoleStats), typeof(MatchPhase),
+            typeof(CallLog), typeof(CelebrationCapture), typeof(ScreenCapture), typeof(LockOnCapture), typeof(PictureCapture), typeof(PictureReader), typeof(PictureTurn), typeof(MeterLog), typeof(ItemSlot), typeof(GroundMark), typeof(SeenThing), typeof(EffectTraits), typeof(ParticleState), typeof(NodePath), typeof(HoleReader), typeof(HoleStats), typeof(MatchPhase),
             typeof(MatchFile), typeof(ReplayNames),
         };
 
