@@ -72,7 +72,8 @@ namespace ReplayViewer
 
         /// <summary>To be called before the animations run.</summary>
         /// <param name="firstPerson">The view is through the recording player's own eyes.</param>
-        internal void Move(int time, bool firstPerson)
+        /// <param name="followed">The camera is with this one.</param>
+        internal void Move(int time, bool firstPerson, bool followed)
         {
             if (_out)
                 return;
@@ -93,7 +94,7 @@ namespace ReplayViewer
                 added |= Wear(look, added);
             if (_kit.Fade == null)
                 return;
-            _kit.Fade.Put(_fade, place, _me);
+            _kit.Fade.Put(_fade, place, followed);
             if (added)
                 _kit.Fade.Mark(_fade, _body);
         }

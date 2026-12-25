@@ -13,8 +13,8 @@ namespace ReplayViewer
         private static readonly int PlacesId = Shader.PropertyToID("_PlayerPositions");
         private static readonly int IndexId = Shader.PropertyToID("_CameraFadePlayerIndex"), NearId = Shader.PropertyToID("_CameraFadeNearDistance"),
             FarId = Shader.PropertyToID("_CameraFadeFarDistance");
-        // As in the game's PlayerShaderDataHelper and PlayerShaderDataManager. Your own body fades from further away.
-        private const float Near = 1.5f, Far = 2.5f, Mine = 1.5f, Others = 1;
+        // As in the game's PlayerShaderDataHelper and PlayerShaderDataManager. The body that the camera is with fades from further away.
+        private const float Near = 1.5f, Far = 2.5f, Followed = 1.5f, Others = 1;
         private static readonly Vector3 Middle = new Vector3(0, .5f, 0);
 
         /// <summary>The game's own list.</summary>
@@ -35,12 +35,12 @@ namespace ReplayViewer
         /// <summary>A new player's place in the list, or -1 when it is full.</summary>
         internal int Add() => _used < _places.Length ? _used++ : -1;
 
-        internal void Put(int index, Vector3 place, bool me)
+        internal void Put(int index, Vector3 place, bool followed)
         {
             if (index < 0)
                 return;
             Vector4 at = place + Middle;
-            at.w = me ? Mine : Others;
+            at.w = followed ? Followed : Others;
             _places[index] = at;
         }
 

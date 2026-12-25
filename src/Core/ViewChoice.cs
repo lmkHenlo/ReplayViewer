@@ -95,6 +95,18 @@ namespace ReplayViewer
 
         internal void LetGo() => Kind = ViewKind.Free;
 
+        /// <summary>Goes on from another hole. What can't be shown here is what you saw.</summary>
+        internal void Begin(ViewKind kind, int player)
+        {
+            Kind = kind;
+            Watched = player;
+            _before = ViewKind.Player;
+            if (kind == ViewKind.Free || IsOwn || !_left(player))
+                return;
+            Kind = ViewKind.Player;
+            Watched = _me;
+        }
+
         /// <summary>To be called every frame. True when the player who was watched has left, and the camera is free from now on.</summary>
         internal bool Refresh()
         {

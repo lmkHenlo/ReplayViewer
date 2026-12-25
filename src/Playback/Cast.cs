@@ -23,6 +23,7 @@ namespace ReplayViewer
         private const string NoPlayer = "One player can't be shown.", NoBall = "One ball can't be shown.";
 
         private readonly HoleTimeline _hole;
+        private readonly ShownView _view;
         private readonly Func<bool> _stop;
         /// <summary>The two are null when reports are off.</summary>
         private readonly WatchReporter _reporter;
@@ -36,10 +37,12 @@ namespace ReplayViewer
         private int _time;
         private bool _firstPerson;
 
+        /// <param name="view">What is shown from now on, by the time everyone is moved.</param>
         /// <param name="stop">Says that the hole isn't wanted any more.</param>
-        internal Cast(HoleTimeline hole, EffectPlayer effects, Func<bool> stop, WatchReporter reporter, WatchedHole watched)
+        internal Cast(HoleTimeline hole, EffectPlayer effects, ShownView view, Func<bool> stop, WatchReporter reporter, WatchedHole watched)
         {
             _hole = hole;
+            _view = view;
             _stop = stop;
             _reporter = reporter;
             _watched = watched;
@@ -77,7 +80,8 @@ namespace ReplayViewer
         {
             _time = time;
             _hole.Camera.At(time, out CameraPose view);
-            _firstPerson = view.FirstPerson;
+            // Of nobody else it is known, and in every other view you are there.
+            _firstPerson = _view.IsOwn && view.FirstPerson;
             foreach (GuardedStep move in _moves)
                 move.Run();
             _kit.Fade?.Send();
@@ -172,11 +176,11 @@ namespace ReplayViewer
         {
             _players.Add(id, player);
             if (_reporter == null)
-                Add(name, NoPlayer, () => player.Move(_time, _firstPerson), () => player.Finish(_time), player.Leave);
+                Add(name, NoPlayer, () => player.Move(_time, _firstPerson, id == _view.Of), () => player.Finish(_time), player.Leave);
             else
             {
                 _reporter.Made(player.Body);
-                Add(name, NoPlayer, () => player.Move(_time, _firstPerson), () =>
+                Add(name, NoPlayer, () => player.Move(_time, _firstPerson, id == _view.Of), () =>
                 {
                     player.Finish(_time);
                     player.Check(_time, _reporter.Report);

@@ -61,6 +61,10 @@ namespace ReplayViewer
         private EffectPlayer _effects;
         /// <summary>What was on the player's screen. Null while no hole is shown.</summary>
         private ScreenView _screen;
+        /// <summary>What the parts on the hole know of <see cref="View"/>.</summary>
+        private readonly ShownView _view = new ShownView();
+        /// <summary>What it looks like under water. Null when this version of the game can't show it.</summary>
+        private GuardedStep _surface;
         /// <summary>What happened in the hole that is shown.</summary>
         private EventList _events;
         /// <summary>What was said last about going to an event.</summary>
@@ -92,6 +96,14 @@ namespace ReplayViewer
 
         /// <summary>The hole that is shown, or null.</summary>
         internal HoleTimeline Hole { get; private set; }
+
+        /// <summary>The camera of that hole, and whose view it shows.</summary>
+        internal ViewerCamera View { get; private set; }
+
+        /// <summary>That of the hole before, whose view goes on in the next.</summary>
+        private ViewerCamera _before;
+
+        internal ViewerKeys Keys { get; private set; }
 
         /// <summary>The replay's number of that hole, from 0.</summary>
         internal int HoleNumber { get; private set; }
@@ -156,10 +168,11 @@ namespace ReplayViewer
             Reporter = WatchReporter.Begin(_name);
             _onStage = new[]
             {
-                new OnStage { Feature = GameAccess.ShowPlayers, Failure = NoPlayers, Make = hole => new Cast(hole, _effects, () => _flow.Stale, Reporter, _watched) },
+                new OnStage { Feature = GameAccess.ShowPlayers, Failure = NoPlayers, Make = hole => new Cast(hole, _effects, _view, () => _flow.Stale, Reporter, _watched) },
                 new OnStage { Feature = GameAccess.ShowObjects, Failure = NoThings, Make = hole => new Things(hole, _effects, () => _flow.Stale, Reporter, _watched) },
             };
             _controls = gameObject.AddComponent<SimpleControls>();
+            Keys = new ViewerKeys(this, _controls);
             // Which hole is first is known once the file is open.
             _flow.Open(0, 0);
             GamePatches.Watch();
@@ -242,6 +255,8 @@ namespace ReplayViewer
                 }
                 else if (_flow.State == State.Showing)
                     Play();
+                if (!IsShowing)
+                    Keys.Rest();
             }
             catch (Exception e)
             {
@@ -268,9 +283,16 @@ namespace ReplayViewer
             try
             {
                 FinishAll();
-                MoveCamera();
+                long filming = Now();
+                View.Move(Keys.Flying, Clock.Playing ? Clock.Speed : 1, Math.Min(Time.unscaledDeltaTime, LongestFrame));
+                _surface?.Run();
+                Reporter?.Report.Camera(Now() - filming);
                 _stage.MoveWind();
-                _screen?.Move(_time, _flow.State == State.Showing);
+                if (_screen != null)
+                {
+                    _screen.Own = View.IsOwn;
+                    _screen.Move(_time, _flow.State == State.Showing);
+                }
             }
             catch (Exception e)
             {
@@ -328,6 +350,8 @@ namespace ReplayViewer
                 return;
             }
             float passed = Math.Min(Time.unscaledDeltaTime, LongestFrame);
+            View.Pass(passed);
+            Keys.Read();
             Edge edge = ClockHeld ? Edge.None : Clock.Advance(passed);
             _played = Clock.Playing && !ClockHeld;
             MoveAll(passed);
@@ -344,6 +368,9 @@ namespace ReplayViewer
         private void MoveAll(float passed)
         {
             _time = (int)Clock.Time;
+            View.Follow(_time);
+            _view.IsOwn = View.IsOwn;
+            _view.Of = View.Of;
             long from = Now();
             _effects.Begin(Clock, _time, _played, passed);
             foreach (OnStage one in _onStage)
@@ -408,21 +435,40 @@ namespace ReplayViewer
             screen?.LetGo();
         }
 
+        private void LetGoOfView()
+        {
+            _surface = null;
+            if (GameAccess.Works(GameAccess.ShowSurface))
+                Try("the look under water", ComeUp);
+            if (View == null)
+                return;
+            _before = View;
+            View = null;
+            Try("the camera", _before.End);
+            if (_watched != null)
+                Try("comparing cameras", Compare);
+        }
+
+        private static void ComeUp() => SurfaceLook.End();
+
+        private static GuardedStep LookUnderWater(Camera camera)
+        {
+            SurfaceLook look = null;
+            return new GuardedStep(GameAccess.ShowSurface, () => (look ??= new SurfaceLook(camera)).Show(), () => Notices.ShowMissing(GameAccess.ShowSurface));
+        }
+
+        /// <summary>For the check report: your own camera is the only one that is known, so it says how good the rebuilt ones are.</summary>
+        private void Compare()
+        {
+            EntityTrack me = _before.People.All[Watchables.Me].Track;
+            if (me != null)
+                _watched.Rebuilt = ViewAccuracy.Measure(new[] { (Hole, me, RebuiltAim.Build(Hole, me, Orbit.UsualPitch)) });
+        }
+
         private void LetGoOfStage()
         {
             foreach (OnStage one in _onStage)
                 LetGo(one);
-        }
-
-        /// <summary>Your view as it was recorded. With nothing recorded, the camera stays where it is.</summary>
-        private void MoveCamera()
-        {
-            if (Hole.Camera.Count == 0)
-                return;
-            Hole.Camera.At(_time, out CameraPose view);
-            _stage.Camera.transform.SetPositionAndRotation(view.P, view.R);
-            // The file can say anything.
-            _stage.Camera.fieldOfView = Mathf.Clamp(view.Fov, 1, 179);
         }
 
         private IEnumerator OpenFile()
@@ -635,6 +681,8 @@ namespace ReplayViewer
             _events = new EventList(hole.Events, hole.Length);
             Clock.Length = hole.Length;
             Clock.Seek(time);
+            View = new ViewerCamera(hole, _stage.Camera, _stage.Cup, (int)Clock.Time, _before, Reporter?.Report);
+            _surface = GameAccess.Works(GameAccess.ShowSurface) ? LookUnderWater(_stage.Camera) : null;
             MoveAll(0);
             if (_screen?.Hole != hole)
             {
@@ -655,6 +703,8 @@ namespace ReplayViewer
 
         private void LetGo()
         {
+            Keys?.Rest();
+            LetGoOfView();
             Hole = null;
             _events = null;
             _cutShort = false;
@@ -713,6 +763,7 @@ namespace ReplayViewer
 
         private void End()
         {
+            Keys?.Rest();
             LetGoOfFile();
             _flow.Gone();
             if (_controls != null)
