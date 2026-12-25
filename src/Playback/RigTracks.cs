@@ -36,6 +36,8 @@ namespace ReplayViewer
         internal readonly ParticleUnit[] Particles;
         /// <summary>What each of the model's scripts was told. Null when there are none, or nothing is known.</summary>
         internal readonly ToldTrack[] Told;
+        /// <summary>Which of them the recording has, a bit for each.</summary>
+        internal readonly uint Known;
         /// <summary>
         /// How many parts were recorded that the model doesn't have, and how many of those had particles. In older recordings
         /// those can be effects that hung on the thing: they were saved as parts of it, and no model has them.
@@ -145,6 +147,9 @@ namespace ReplayViewer
                     NotFoundWithParticles++;
             if (told != null)
                 Told = Array.ConvertAll(told, by => by.Call != 0 ? new ToldTrack(thing.Call(by.Call)) : new ToldTrack(parts[by.Part].Place));
+            for (int i = 0; i < Told?.Length; i++)
+                if (!Told[i].IsUnknown)
+                    Known |= 1u << i;
             ParticleNode[] played = systems == null || systems.Length == 0 ? null : Played(thing, systems, shape, parts, particles);
             Particles = played == null ? NoParticles : ParticleUnit.Of(played);
             HasTooMany = played != null && Array.Exists(played, system => system.Runs.Length == ParticleRun.Most);

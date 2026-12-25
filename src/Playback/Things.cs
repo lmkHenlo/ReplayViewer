@@ -376,7 +376,10 @@ namespace ReplayViewer
             _bursts = bursts;
         }
 
-        /// <summary>For each model that is to be made ahead, a thing that it is for.</summary>
+        /// <summary>
+        /// For each model that is to be made ahead, a thing that it is for. Those of which more or less is known can't share
+        /// models, so they are counted apart.
+        /// </summary>
         private List<EntityTrack> ModelsToMake()
         {
             var needs = new Dictionary<(EntityKind, string), EntityTrack>();
@@ -384,12 +387,13 @@ namespace ReplayViewer
                 needs.TryAdd((thing.Track.Kind, thing.Track.Key), thing.Track);
             var all = new List<EntityTrack>();
             int things = 0, effects = 0;
-            foreach (KeyValuePair<(EntityKind, string), int> need in ModelNeeds.Of(_things.ConvertAll(thing => thing.Track)))
-                for (int i = 0; i < need.Value; i++)
-                    if ((IsEffect(needs[need.Key].Kind) ? effects++ : things++) < MostReady)
-                        all.Add(needs[need.Key]);
-                    else
-                        break;
+            foreach (IGrouping<uint, Thing> alike in _things.GroupBy(thing => thing.Parts.Known))
+                foreach (KeyValuePair<(EntityKind, string), int> need in ModelNeeds.Of(alike.Select(thing => thing.Track)))
+                    for (int i = 0; i < need.Value; i++)
+                        if ((IsEffect(needs[need.Key].Kind) ? effects++ : things++) < MostReady)
+                            all.Add(needs[need.Key]);
+                        else
+                            break;
             return all;
         }
 

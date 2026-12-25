@@ -100,22 +100,31 @@ namespace ReplayViewer
             return template.AsMade;
         }
 
-        /// <summary>A model that is off, one that was given back if there is one. Null when there is none to give.</summary>
+        /// <summary>
+        /// A model that is off, one that was given back if there is one. Null when there is none to give. Of those that were
+        /// given back, one whose scripts were told most already: one that was told less can also show things of which less is
+        /// known, and would be missed there.
+        /// </summary>
         /// <param name="look">What it will show.</param>
         internal RigPlayer Take(EntityKind kind, string key, RigTracks look)
         {
             Template template = Find(kind, key);
             if (template == null)
                 return null;
-            for (int i = template.Spare.Count - 1; i >= 0; i--)
+            int best = -1, least = int.MaxValue;
+            for (int i = template.Spare.Count - 1; i >= 0 && least > 0; i--)
             {
-                RigPlayer model = template.Spare[i];
-                if (!model.Fits(look))
+                int isNew = template.Spare[i].NewFor(look);
+                if (isNew < 0 || isNew >= least)
                     continue;
-                template.Spare.RemoveAt(i);
-                return model;
+                best = i;
+                least = isNew;
             }
-            return Make(template);
+            if (best < 0)
+                return Make(template);
+            RigPlayer model = template.Spare[best];
+            template.Spare.RemoveAt(best);
+            return model;
         }
 
         internal void Return(EntityKind kind, string key, RigPlayer model)
