@@ -16,23 +16,25 @@ namespace ReplayViewer
 
         /// <summary>What a sample takes in both arrays.</summary>
         private readonly int _bytes;
-        /// <summary>What <see cref="Find(int)"/> found last.</summary>
+        /// <summary>What <see cref="Find(int)"/> found last, on whichever thread. It is only where to look first.</summary>
         private int _last = -1;
 
         protected Track(int bytes) => _bytes = bytes;
 
         /// <summary>
         /// The last sample at or before a time, or -1 when the track starts later. It remembers where it was, so times
-        /// that follow each other cost no search. So a track must be used from one thread only.
+        /// that follow each other cost no search. Several threads can ask once nothing is added any more: each reads what is
+        /// remembered only once, and checks it.
         /// </summary>
         internal int Find(int time)
         {
-            if (Holds(_last, time))
-                return _last;
-            if (Holds(_last + 1, time))
-                return ++_last;
-            if (Holds(_last - 1, time))
-                return --_last;
+            int last = _last;
+            if (Holds(last, time))
+                return last;
+            if (Holds(last + 1, time))
+                return _last = last + 1;
+            if (Holds(last - 1, time))
+                return _last = last - 1;
             int low = 0, high = Count - 1;
             while (low <= high)
             {

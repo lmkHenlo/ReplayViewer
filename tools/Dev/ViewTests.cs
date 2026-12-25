@@ -12,6 +12,7 @@ namespace ReplayViewer.Dev
         {
             Choosing();
             Leaving();
+            WithoutABall();
             WhoIsWatched();
             LastPlaces();
             LookingAngles();
@@ -20,17 +21,19 @@ namespace ReplayViewer.Dev
             AimUpAndDown();
             AimOfBadFiles();
             HowClose();
+            AimsInTheBackground();
             Gliding();
             Flying();
             Zooming();
             Spots();
             BadSpots();
+            SpotsOfTwoGames();
             Following();
             Offsets();
         }
 
-        private static ViewChoice Views(int players, int me = 0, Func<int, bool> here = null, Func<int, bool> left = null) =>
-            new ViewChoice(players, me, here ?? (_ => true), left ?? (_ => false));
+        private static ViewChoice Views(int players, int me = 0, Func<int, bool> here = null, Func<int, bool> left = null, Func<int, bool> ball = null) =>
+            new ViewChoice(players, me, here ?? (_ => true), left ?? (_ => false), ball ?? (_ => true));
 
         private static bool Shows(ViewChoice v, ViewKind kind, int watched) => v.Kind == kind && v.Watched == watched;
 
@@ -100,6 +103,28 @@ namespace ReplayViewer.Dev
             Check(v.IsOwn, "or with what you saw when they aren't there");
             v.Begin(ViewKind.Free, 1);
             Check(Shows(v, ViewKind.Free, 1), "the free camera stays free");
+        }
+
+        private static void WithoutABall()
+        {
+            // Of you, 1, 2 and 3 only you and 2 ever have a ball.
+            ViewChoice v = Views(4, ball: i => i == 0 || i == 2);
+            Check(v.Watch(1) && v.ThirdPerson() && !v.Ball() && Shows(v, ViewKind.ThirdPerson, 1), "B does nothing for somebody who never has a ball");
+            Check(!v.Show(ViewKind.Ball) && Shows(v, ViewKind.ThirdPerson, 1), "nor does the button");
+            v.LetGo();
+            Check(!v.Ball() && Shows(v, ViewKind.Free, 1), "nor B in the free camera");
+            Check(v.Watch(2) && v.Ball() && !v.Watch(1) && !v.Watch(3) && Shows(v, ViewKind.Ball, 2), "looking at a ball, a player's key goes to nobody without one");
+            Check(v.Cycle(+1) && Shows(v, ViewKind.Ball, 0) && v.Cycle(+1) && Shows(v, ViewKind.Ball, 2) && v.Cycle(-1) && Shows(v, ViewKind.Ball, 0), "and Z and X pass them over");
+            Check(v.Ball() && v.Cycle(+1) && Shows(v, ViewKind.Player, 1), "in other views they are there as ever");
+            v = Views(3, ball: i => i == 1);
+            Check(v.Watch(1) && v.Ball() && !v.Cycle(+1) && Shows(v, ViewKind.Ball, 1), "with no other ball, nothing changes");
+            Check(v.Watch(0) && v.IsOwn, "but what you saw can always be watched, ball or not");
+
+            v.Begin(ViewKind.Ball, 2);
+            Check(Shows(v, ViewKind.Player, 2), "in a hole where they have none, it goes on with the player");
+            v = Views(3, left: i => i == 2, ball: i => i == 1);
+            v.Begin(ViewKind.Ball, 2);
+            Check(v.IsOwn, "or with what you saw when they aren't there either");
         }
 
         private static readonly Vector3 Somewhere = new Vector3(10, 0, 5);
@@ -201,6 +226,13 @@ namespace ReplayViewer.Dev
             string Ball(double time) => mossy.BallAt(Ticks.From(time)) is EntityTrack ball ? ball.Id + " at " + Seen(ball, time) : "none";
             Check(Ball(2) == "3 at 2.0" && Ball(4) == "3 at 3.0" && Ball(6) == "4 at 6.0" && Ball(8) == "4 at 7.0", "of several balls it is the one that shows, or that showed last: " + Ball(4) + ", " + Ball(8));
             Check(new Watchables(hole).All.Find(one => one.Name == "Pip").BallAt(0) == null, "and none for somebody without");
+            Check(Ball(0) == "3 at 0.0" && mossy.HasBall && !new Watchables(hole).All.Find(one => one.Name == "Pip").HasBall, "it is known who has one at all");
+            hole = new HoleOf().Player(1, "Late").Player(2, "Never").Player(5, " ").Here(1, EntityKind.Player).Here(2, EntityKind.Player).Here(5, EntityKind.Player).Here(3, EntityKind.Ball, 4, owner: 1).Here(4, EntityKind.Ball, owner: 2)
+                .Pose(1, 0, Somewhere).Pose(2, 0, Somewhere).Pose(5, 0, Somewhere).Pose(3, 4, Somewhere).Pose(4, 0, Somewhere).Step(3, StepKind.Shown, 4, 1).Step(4, StepKind.Shown, 0, 0).Make(10);
+            Watchable[] all = new Watchables(hole).All.ToArray();
+            Check(all[1].HasBall && !all[2].HasBall, "also one that comes later, but not one that never shows");
+            Check(all[1].Gone == "Late isn't on the hole now." && all[2].NoBall == "Never has no ball in this hole.", "what is said of them");
+            Check(all[3].NoBall == "That player has no ball in this hole." && all[3].Gone == "That player isn't on the hole now." && all[0].NoBall == "You have no ball in this hole." && all[0].Gone == "You aren't on the hole now.", "also when nobody knows their name");
         }
 
         private static void LookingAngles()
@@ -320,6 +352,75 @@ namespace ReplayViewer.Dev
             // They come back somewhere else, and the game turns the camera there.
             aim = Aim(Turning(20, t => t < 10 ? 0 : 150).Step(1, StepKind.Look, 8, 0).Step(1, StepKind.Look, 10.5, Visible), 20);
             Check(Faces(YawAt(aim, 8), 0, .5) && Faces(YawAt(aim, 10.6), 150, 1), "after coming back they look where they stand");
+        }
+
+        /// <summary>Several who run about, each their own way.</summary>
+        private static HoleTimeline Crowd(int players, double seconds)
+        {
+            var hole = new HoleOf();
+            for (int id = 1; id <= players; id++)
+            {
+                hole.Player(id, "Player " + id).Here(id, EntityKind.Player).Step(id, StepKind.Look, 0, Visible);
+                for (int i = 0; i * Stretch.Interval < Ticks.From(seconds); i++)
+                {
+                    double time = i * Stretch.Interval / (double)Ticks.PerSecond;
+                    hole.Pose(id, time, Somewhere, 90 * Math.Sin(time * (1 + id * .1)));
+                    if (i % 30 == 0)
+                        hole.Number(id, 4, time, i / 30 % 3 == 0 ? 0 : 1);
+                }
+            }
+            return hole.Make(seconds);
+        }
+
+        private static bool SameAim(AimTrack a, AimTrack b) => a != null && a.Yaw.SequenceEqual(b.Yaw) && a.Pitch.SequenceEqual(b.Pitch);
+
+        private static void AimsInTheBackground()
+        {
+            HoleTimeline hole = Crowd(8, 20);
+            var people = new Watchables(hole);
+            AimTrack[] alone = people.All.Select(one => one.Track == null ? null : RebuiltAim.Build(hole, one.Track, Rest)).ToArray();
+
+            var aims = new RebuiltAims(hole, people, Rest);
+            Check(!aims.TryGet(3, out _), "before it has begun nobody's is there");
+            aims.Begin();
+            // The game goes on asking the same tracks where everybody is.
+            var any = new System.Random(5);
+            int wrong = 0;
+            EntityTrack[] tracks = people.All.Where(one => one.Track != null).Select(one => one.Track).ToArray();
+            for (int i = 0; i < 300000 || !aims.IsDone; i++)
+            {
+                NumberTrack pushes = tracks[i % tracks.Length].Number(4);
+                int time = any.Next(hole.Length), at = pushes.Find(time);
+                if (at < 0 || at >= pushes.Count || pushes.Times[at] > time || at + 1 < pushes.Count && pushes.Times[at + 1] <= time)
+                    wrong++;
+            }
+            Check(wrong == 0, "while they are worked out, the tracks answer as ever: wrong " + wrong);
+            Check(Enumerable.Range(1, 8).All(i => aims.TryGet(i, out AimTrack aim) && SameAim(aim, alone[i])), "and each is as if it had been worked out alone");
+            Check(aims.Problem == null && aims.Count == 8 && aims.Milliseconds > 0, "how many, and what they took");
+
+            // One thread at a time takes them in turn, so what it has done is known.
+            var order = new List<int>();
+            aims = new RebuiltAims(hole, people, Rest, (h, player, pitch) =>
+            {
+                order.Add(player.Id);
+                if (order.Count == 1)
+                    aims.TryGet(6, out _);
+                if (order.Count == 4)
+                    throw new InvalidOperationException("made up");
+                return alone[1];
+            });
+            aims.Work();
+            Check(string.Join(" ", order) == "1 6 2 3 4 5 7 8", "the one that is asked for comes next: " + string.Join(" ", order));
+            Check(aims.TryGet(3, out AimTrack none) && none == null && aims.Problem is InvalidOperationException && aims.TryGet(8, out none) && none != null, "one that fails is known, and costs the others nothing");
+            order.Clear();
+            aims = new RebuiltAims(hole, people, Rest, (h, player, pitch) =>
+            {
+                order.Add(player.Id);
+                aims.Stop();
+                return alone[1];
+            });
+            aims.Work();
+            Check(order.Count == 1, "when the hole goes, it stops after the one it is at");
         }
 
         private static void AimUpAndDown()
@@ -529,7 +630,40 @@ namespace ReplayViewer.Dev
             spots = new SavedSpots(file);
             Check(!spots.TryGet(Cliff, 1, out _), "a file that is far too big isn't read");
             spots.Save(Cliff, "Cliff", 1, Pose(Vector3.zero));
-            Check(spots.TryGet(Cliff, 1, out _) && spots.Problem != null && spots.Flush(5000) && new System.IO.FileInfo(file).Length == 3_000_000, "nor written over");
+            Check(spots.TryGet(Cliff, 1, out _) && spots.Flush(5000) && spots.Problem != null && new System.IO.FileInfo(file).Length == 3_000_000, "nor written over");
+        }
+
+        private static void SpotsOfTwoGames()
+        {
+            string file = Sample.TempPath("txt");
+            CameraPose here = Pose(Vector3.one), there = Pose(new Vector3(5, 6, 7));
+            SavedSpots ours = new SavedSpots(file), theirs = new SavedSpots(file);
+            Check(!ours.TryGet(Cliff, 1, out _) && !theirs.TryGet(Cliff, 1, out _), "two copies of the game have read the file");
+            ours.Save(Cliff, "Cliff", 1, here);
+            ours.Flush(5000);
+            theirs.Save(Cliff, "Cliff", 2, there);
+            theirs.Flush(5000);
+            System.IO.File.AppendAllText(file, "a note of mine\n");
+            ours.Save(Bridge, "Bridge", 1, there);
+            ours.Flush(5000);
+            var after = new SavedSpots(file);
+            Check(after.TryGet(Cliff, 1, out _) && after.TryGet(Cliff, 2, out _) && after.TryGet(Bridge, 1, out _), "what one of them saves the other leaves there");
+            Check(System.IO.File.ReadAllText(file).Contains("a note of mine") && System.IO.File.ReadAllLines(file).Count(line => line.StartsWith("#")) == 1, "and what somebody wrote meanwhile, too");
+            theirs.Save(Cliff, "Cliff", 1, there);
+            theirs.Flush(5000);
+            Check(new SavedSpots(file).TryGet(Cliff, 1, out CameraPose got) && Same(got, there, .002), "of the same spot the last one counts");
+
+            // It can't be written for a while.
+            string folder = Sample.TempPath("folder"), blocked = System.IO.Path.Combine(folder, "spots.txt");
+            System.IO.Directory.CreateDirectory(blocked);
+            ours = new SavedSpots(blocked);
+            ours.Save(Cliff, "Cliff", 1, here);
+            ours.Save(Cliff, "Cliff", 2, here);
+            Check(ours.Flush(5000) && ours.Problem != null, "a spot that can't be written");
+            System.IO.Directory.Delete(blocked);
+            ours.Save(Cliff, "Cliff", 1, there);
+            after = new SavedSpots(blocked);
+            Check(ours.Flush(5000) && ours.Problem == null && after.TryGet(Cliff, 2, out _) && after.TryGet(Cliff, 1, out got) && Same(got, there, .002), "is written along with the next one");
         }
 
         private static void Following()
@@ -549,6 +683,11 @@ namespace ReplayViewer.Dev
             Followed riding = At(5);
             Check(riding.P == cart && riding.Kind == FollowedKind.Cart && riding.Thing.Id == 9, "in a cart it is the cart, as in the game");
             Check(At(3, true).P == ball && At(3, true).Kind == FollowedKind.Ball && At(9, true).Seen < Ticks.From(5) && At(9, true).P == ball, "their ball, or where it was last");
+            var hidden = new HoleOf().Player(1, "Mossy").Here(1, EntityKind.Player).Here(3, EntityKind.Ball, owner: 1).Pose(1, 0, Somewhere).Pose(3, 0, ball).Step(1, StepKind.Look, 0, Visible).Step(3, StepKind.Shown, 0, 1);
+            for (int i = 1; i < 3000; i++)
+                hidden.Step(3, StepKind.Shown, i * .01, 0);
+            HoleTimeline flicker = hidden.Make(40);
+            Check(Followed.Find(flicker, new Watchables(flicker).All[1], true, Ticks.From(20), out Followed instead) && instead.Kind == FollowedKind.Player && instead.P == Somewhere, "when nobody can tell where it was, it is the player");
             Check(!Followed.Find(hole, ghost, false, 0, out _) && !Followed.Find(hole, ghost, true, 0, out _) && !Followed.Find(hole, all.All[0], false, 0, out _), "nothing of somebody who never shows, has no ball or no body");
 
             bool Cut(double from, double to) => Followed.IsCut(At(from), At(to));

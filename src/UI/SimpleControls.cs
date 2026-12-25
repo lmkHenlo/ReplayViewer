@@ -68,6 +68,9 @@ namespace ReplayViewer
         private void LetGo()
         {
             _held = false;
+            // Hidden, it would hold on to a hole that has gone.
+            _hole = null;
+            _viewOf = null;
             Notices.Below = 0;
             if (Session is object)
                 Session.ClockHeld = false;
@@ -126,7 +129,7 @@ namespace ReplayViewer
             else if (button == Play)
                 clock.TogglePlay();
             else if (button >= FirstView)
-                Session.Keys.Try(Session.View.Show((ViewKind)(button - FirstView)));
+                Session.Keys.Show((ViewKind)(button - FirstView));
             else
                 clock.Speed = Transport.Speeds[button - FirstSpeed];
         }

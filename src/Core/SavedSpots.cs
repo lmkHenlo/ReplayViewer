@@ -9,7 +9,8 @@ namespace ReplayViewer
 {
     /// <summary>
     /// Places for the camera that the player has saved, up to nine for each hole, in a text file that a person can read. It is
-    /// read when it is first needed. Lines that make no sense, such as somebody's own notes, are left alone.
+    /// read when it is first needed. Lines that make no sense, such as somebody's own notes, are left alone, and so is what
+    /// another copy of the game has saved meanwhile.
     /// </summary>
     internal sealed class SavedSpots
     {
@@ -23,16 +24,13 @@ namespace ReplayViewer
         private const int Parts = 8;
 
         private readonly string _file;
-        /// <summary>The lines of the file, and which of them each spot is. Null until it has been read.</summary>
-        private List<string> _lines;
-        private readonly Dictionary<(string Hole, int Number), (int Line, CameraPose Pose)> _spots = new Dictionary<(string, int), (int, CameraPose)>();
+        /// <summary>Null until the file has been read.</summary>
+        private Dictionary<(string Hole, int Number), CameraPose> _spots;
         private readonly object _lock = new object();
-        /// <summary>What is to be written next. Null when that is done.</summary>
-        private string _waiting;
+        /// <summary>The lines that aren't in the file yet.</summary>
+        private Dictionary<(string Hole, int Number), string> _waiting = new Dictionary<(string, int), string>();
         private bool _writing;
         private volatile Exception _problem;
-        /// <summary>Why the file couldn't be read. It is left as it is then.</summary>
-        private Exception _unread;
 
         internal SavedSpots(string file) => _file = file;
 
@@ -43,9 +41,7 @@ namespace ReplayViewer
         internal bool TryGet(string hole, int number, out CameraPose pose)
         {
             Read();
-            bool found = _spots.TryGetValue((hole, number), out (int, CameraPose Pose) spot);
-            pose = spot.Pose;
-            return found;
+            return _spots.TryGetValue((hole, number), out pose);
         }
 
         /// <param name="name">What the hole is called, for whoever reads the file.</param>
@@ -57,47 +53,42 @@ namespace ReplayViewer
             // As it will be when it is read.
             if (!TryRead(line, out _, out _, out CameraPose kept))
                 return;
-            if (_spots.TryGetValue((hole, number), out (int Line, CameraPose) old))
-                _lines[old.Line] = line;
-            else
+            _spots[(hole, number)] = kept;
+            lock (_lock)
             {
-                if (_lines.Count == 0)
-                    _lines.Add(Heading);
-                old.Line = _lines.Count;
-                _lines.Add(line);
+                _waiting[(hole, number)] = line;
+                if (_writing)
+                    return;
+                _writing = true;
             }
-            _spots[(hole, number)] = (old.Line, kept);
-            if (_unread != null)
-                _problem = _unread;
-            else
-                Write(string.Join(Environment.NewLine, _lines) + Environment.NewLine);
+            ThreadPool.QueueUserWorkItem(_ => WriteAll());
         }
 
         private static string OneLine(string name) => string.Join(" ", (name ?? "").Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
 
         private void Read()
         {
-            if (_lines != null)
+            if (_spots != null)
                 return;
-            _lines = new List<string>();
+            _spots = new Dictionary<(string, int), CameraPose>();
             try
             {
-                var file = new FileInfo(_file);
-                if (!file.Exists)
-                    return;
-                if (file.Length > LargestFile)
-                    throw new IOException("the file is too big");
-                _lines.AddRange(File.ReadAllLines(_file));
+                foreach (string line in Lines())
+                    if (TryRead(line, out string hole, out int number, out CameraPose pose))
+                        _spots[(hole, number)] = pose;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                // Writing now would lose what is in it.
-                _unread = e;
                 Plugin.Log?.LogWarning($"The camera spots couldn't be read ({e.Message}).");
             }
-            for (int i = 0; i < _lines.Count; i++)
-                if (TryRead(_lines[i], out string hole, out int number, out CameraPose pose))
-                    _spots[(hole, number)] = (i, pose);
+        }
+
+        private List<string> Lines()
+        {
+            var file = new FileInfo(_file);
+            if (file.Exists && file.Length > LargestFile)
+                throw new IOException("the file is too big");
+            return file.Exists ? new List<string>(File.ReadAllLines(_file)) : new List<string>();
         }
 
         private static bool TryRead(string line, out string hole, out int number, out CameraPose pose)
@@ -117,19 +108,6 @@ namespace ReplayViewer
             return Math.Abs(pose.P.x) < Furthest && Math.Abs(pose.P.y) < Furthest && Math.Abs(pose.P.z) < Furthest;
         }
 
-        /// <summary>Off the game's thread. Of texts that come faster than the disk is, only the last counts.</summary>
-        private void Write(string text)
-        {
-            lock (_lock)
-            {
-                _waiting = text;
-                if (_writing)
-                    return;
-                _writing = true;
-            }
-            ThreadPool.QueueUserWorkItem(_ => WriteAll());
-        }
-
         /// <summary>Waits until all is written; false when that takes longer than given.</summary>
         internal bool Flush(int milliseconds)
         {
@@ -137,39 +115,74 @@ namespace ReplayViewer
                 return !_writing || Monitor.Wait(_lock, milliseconds);
         }
 
+        /// <summary>Off the game's thread.</summary>
         private void WriteAll()
         {
             while (true)
             {
-                string text;
+                Dictionary<(string Hole, int Number), string> writing;
                 lock (_lock)
                 {
-                    text = _waiting;
-                    _waiting = null;
-                    if (text == null)
+                    if (_waiting.Count == 0)
                     {
-                        _writing = false;
-                        Monitor.PulseAll(_lock);
+                        Rest();
                         return;
                     }
+                    writing = _waiting;
+                    _waiting = new Dictionary<(string, int), string>();
                 }
                 try
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(_file));
-                    // Whatever happens, there is always a whole file.
-                    string made = _file + ".new";
-                    File.WriteAllText(made, text);
-                    if (File.Exists(_file))
-                        File.Replace(made, _file, null);
-                    else
-                        File.Move(made, _file);
+                    Write(writing);
                     _problem = null;
                 }
                 catch (Exception e)
                 {
                     _problem = e;
+                    lock (_lock)
+                    {
+                        bool isLast = _waiting.Count == 0;
+                        // They go along with the next one that is saved.
+                        foreach (KeyValuePair<(string, int), string> spot in writing)
+                            _waiting.TryAdd(spot.Key, spot.Value);
+                        if (!isLast)
+                            continue;
+                        Rest();
+                        return;
+                    }
                 }
             }
+        }
+
+        private void Rest()
+        {
+            _writing = false;
+            Monitor.PulseAll(_lock);
+        }
+
+        /// <summary>Into the file as it is now. When that can't be read it is left alone, as writing would lose what is in it.</summary>
+        private void Write(Dictionary<(string Hole, int Number), string> spots)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_file));
+            List<string> lines = Lines();
+            var at = new Dictionary<(string, int), int>();
+            for (int i = 0; i < lines.Count; i++)
+                if (TryRead(lines[i], out string hole, out int number, out _))
+                    at[(hole, number)] = i;
+            if (lines.Count == 0)
+                lines.Add(Heading);
+            foreach (KeyValuePair<(string, int), string> spot in spots)
+                if (at.TryGetValue(spot.Key, out int line))
+                    lines[line] = spot.Value;
+                else
+                    lines.Add(spot.Value);
+            // Whatever happens, there is always a whole file.
+            string made = _file + ".new";
+            File.WriteAllLines(made, lines);
+            if (File.Exists(_file))
+                File.Replace(made, _file, null);
+            else
+                File.Move(made, _file);
         }
     }
 }

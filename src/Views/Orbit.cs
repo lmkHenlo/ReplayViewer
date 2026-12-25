@@ -5,10 +5,8 @@ namespace ReplayViewer
     /// <summary>A camera that follows a player, a cart or a ball, and is turned around it.</summary>
     internal abstract class Orbit
     {
+        /// <summary>About how far down the game's camera looks when nobody has turned it, in degrees.</summary>
         internal const float UsualPitch = 20;
-
-        /// <summary>How far down the game's camera looks when nobody has turned it, in degrees.</summary>
-        internal virtual float RestingPitch => UsualPitch;
 
         /// <summary>To be called once a frame while it is needed.</summary>
         /// <param name="aims">Whether it goes where the player's own camera goes while they aim.</param>

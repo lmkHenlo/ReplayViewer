@@ -96,6 +96,9 @@ namespace ReplayViewer.Dev
             report.Views.Pass(ViewKind.Ball, false, 60);
             report.Camera(0);
             Check(report.Text().Contains("\nViews: another player's view 3 s, the ball 60 s, your own view 12 s. The camera took 0.000 ms a frame on average, 0.00 ms at worst.\n"), "which views, for how long, and what they cost: " + report.Text());
+            report.Aims(7, 91.4);
+            report.Aims(8, 100);
+            Check(report.Text().Contains("0.00 ms at worst. Rebuilding 15 cameras took 191 ms beside the game.\n"), "and what working out the others' took");
             WatchedHole hole = report.Begin(new HoleInfo { Number = 3, Name = "Seaside Cliff" });
             Check(hole.RebuiltLine() == null && !report.Text().Contains("rebuilt"), "without your real camera nothing is compared");
             hole.Rebuilt = new[] { new Accuracy { Seconds = 12, Yaw = .26f, YawWorstTenth = 5.2f, Pitch = 8, PitchWorstTenth = 17.7f }, null, null, new Accuracy { Seconds = 3 } };

@@ -28,13 +28,15 @@ namespace ReplayViewer
         private readonly ViewerSession _session;
         private readonly SimpleControls _panels;
         private readonly PointerLock _pointer = new PointerLock();
-        private readonly SavedSpots _spots = new SavedSpots(Path.Combine(Recorder.Folder, SavedSpots.FileName));
+        /// <summary>One for all replays, so that what the last one saved is there even if it isn't written yet.</summary>
+        private static readonly SavedSpots Spots = new SavedSpots(Path.Combine(Recorder.Folder, SavedSpots.FileName));
         /// <summary>What was turned of the wheel and isn't a whole step of the speed yet.</summary>
         private float _wheel;
         /// <summary>What the last key said on the screen. The next one takes its place.</summary>
         private string _line;
         private bool _hinted;
-        private Exception _spotProblem;
+        /// <summary>What was said about them last, also in the replay before.</summary>
+        private static Exception _spotProblem;
 
         internal ViewerKeys(ViewerSession session, SimpleControls panels)
         {
@@ -87,16 +89,16 @@ namespace ReplayViewer
                 _panels.IsHidden = !_panels.IsHidden;
 
             if (IsPressed(Settings.ThirdPerson))
-                Try(View.ThirdPerson());
+                Try(View.ThirdPerson(), false);
             if (IsPressed(Settings.Ball))
-                Try(View.Ball());
+                Try(View.Ball(), true);
             if (IsPressed(Settings.PreviousPlayer))
-                View.Cycle(-1);
+                Cycle(-1);
             else if (IsPressed(Settings.NextPlayer))
-                View.Cycle(+1);
+                Cycle(+1);
             for (int i = 0; i < Settings.Players.Keys.Length && i < View.People.All.Count; i++)
                 if (IsPressed(Settings.Players.Keys[i]) && !View.Watch(i))
-                    NotHere(i);
+                    CantShow(i, View.Choice.Kind == ViewKind.Ball);
 
             if (IsPressed(Settings.GoToHole))
                 View.FlyToHole();
@@ -151,23 +153,35 @@ namespace ReplayViewer
             HoleInfo hole = _session.Hole.Info;
             if (save)
             {
-                _spots.Save(hole.Guid, hole.Name, number, View.Place);
+                Spots.Save(hole.Guid, hole.Name, number, View.Place);
                 Say($"Camera spot {number} saved.");
             }
-            else if (_spots.TryGet(hole.Guid, number, out CameraPose place))
+            else if (Spots.TryGet(hole.Guid, number, out CameraPose place))
                 View.FlyTo(place);
             else
                 Say($"Nothing is saved as spot {number} on this hole.");
         }
 
-        /// <summary>What the player is told when somebody can't be shown.</summary>
-        internal void Try(bool worked)
+        /// <summary>One view of the player who is watched, or why it can't be.</summary>
+        internal void Show(ViewKind kind) => Try(View.Show(kind), kind == ViewKind.Ball);
+
+        private void Try(bool worked, bool ball)
         {
             if (!worked)
-                NotHere(View.Choice.Watched);
+                CantShow(View.Choice.Watched, ball);
         }
 
-        private void NotHere(int player) => Say($"{View.People.All[player].Name} isn't on the hole now.");
+        private void CantShow(int player, bool ball)
+        {
+            Watchable who = View.People.All[player];
+            Say(ball && !who.HasBall ? who.NoBall : who.Gone);
+        }
+
+        private void Cycle(int direction)
+        {
+            if (!View.Cycle(direction))
+                Say(View.AreOthersHere() ? "Nobody else on the hole has a ball." : "Nobody else is on the hole now.");
+        }
 
         private void Say(string line)
         {
@@ -187,7 +201,7 @@ namespace ReplayViewer
         /// <summary>Spots are written off the game's thread, so it is known a little later that it didn't work.</summary>
         private void TellOfSpots()
         {
-            Exception problem = _spots.Problem;
+            Exception problem = Spots.Problem;
             if (problem == _spotProblem)
                 return;
             _spotProblem = problem;

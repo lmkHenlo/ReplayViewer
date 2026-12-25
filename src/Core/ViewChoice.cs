@@ -11,19 +11,21 @@ namespace ReplayViewer
     internal sealed class ViewChoice
     {
         private readonly int _players, _me;
-        private readonly Func<int, bool> _here, _left;
+        private readonly Func<int, bool> _here, _left, _ball;
         /// <summary>The view that the ball was looked at from.</summary>
         private ViewKind _before;
 
         /// <param name="me">Who recorded the replay. What they saw was saved, so it is there whatever became of them.</param>
         /// <param name="here">Whether somebody shows on the hole now.</param>
         /// <param name="left">Whether they aren't in the hole any more, or not yet. Hidden for a while isn't that.</param>
-        internal ViewChoice(int players, int me, Func<int, bool> here, Func<int, bool> left)
+        /// <param name="ball">Whether somebody ever has a ball in the hole.</param>
+        internal ViewChoice(int players, int me, Func<int, bool> here, Func<int, bool> left, Func<int, bool> ball)
         {
             _players = players;
             _me = Watched = me;
             _here = here;
             _left = left;
+            _ball = ball;
         }
 
         internal ViewKind Kind { get; private set; }
@@ -52,7 +54,7 @@ namespace ReplayViewer
         /// <summary>One view of the player who is watched, or the free camera.</summary>
         internal bool Show(ViewKind kind)
         {
-            if (kind != ViewKind.Free && !(kind == ViewKind.Player && Watched == _me) && _left(Watched))
+            if (kind != ViewKind.Free && !(kind == ViewKind.Player && Watched == _me) && _left(Watched) || kind == ViewKind.Ball && !_ball(Watched))
                 return false;
             if (kind == ViewKind.Ball && Kind != ViewKind.Ball)
                 _before = ViewKind.Player;
@@ -78,7 +80,7 @@ namespace ReplayViewer
         }
 
         /// <summary>
-        /// On to the next player who is there, or the one before. From the free camera it goes back to the one who was watched
+        /// On to the next player who is there, or the one before; looking at a ball, to the next who has one. From the free camera it goes back to the one who was watched
         /// last, if they are there.
         /// </summary>
         internal bool Cycle(int direction)
@@ -95,9 +97,11 @@ namespace ReplayViewer
 
         internal void LetGo() => Kind = ViewKind.Free;
 
-        /// <summary>Goes on from another hole. What can't be shown here is what you saw.</summary>
+        /// <summary>Goes on from another hole. Who has no ball here is shown themselves, and what can't be shown at all is what you saw.</summary>
         internal void Begin(ViewKind kind, int player)
         {
+            if (kind == ViewKind.Ball && !_ball(player))
+                kind = ViewKind.Player;
             Kind = kind;
             Watched = player;
             _before = ViewKind.Player;
@@ -116,6 +120,6 @@ namespace ReplayViewer
             return true;
         }
 
-        private bool CanGoTo(int player, ViewKind kind) => player == _me && kind == ViewKind.Player || _here(player);
+        private bool CanGoTo(int player, ViewKind kind) => player == _me && kind == ViewKind.Player || _here(player) && (kind != ViewKind.Ball || _ball(player));
     }
 }
