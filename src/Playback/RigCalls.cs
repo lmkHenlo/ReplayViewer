@@ -60,8 +60,8 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class RigCalls
     {
-        /// <summary>The longest shot or tether, in metres, and the largest hole in the ice, in square metres. A file can claim more.</summary>
-        private const float Longest = 1000, Largest = 10_000, Smallest = .1f, Highest = 10;
+        /// <summary>The longest shot or tether and the widest shield, in metres, the largest hole in the ice, in square metres, and the sizes of giants. A file can claim more.</summary>
+        private const float Longest = 1000, Widest = 50, Largest = 10_000, Smallest = .1f, Highest = 10;
 
         /// <summary>One of the game's scripts that is told something.</summary>
         private readonly struct Kind
@@ -312,7 +312,7 @@ namespace ReplayViewer
         private static Ear ShieldBreak(Component script)
         {
             var shield = (ElectromagnetShieldBreakVfx)script;
-            return new Ear(size => shield.SetRadius(Mathf.Clamp(size.x, 0, Longest)), script.transform);
+            return new Ear(size => shield.SetRadius(Mathf.Clamp(size.x, 0, Widest)), script.transform);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
