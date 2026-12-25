@@ -273,7 +273,7 @@ namespace ReplayViewer
                             NoteOthers(known, script);
                         break;
                 }
-            if (pooled && up >= 0 && NodePath.IsPooled(place.name))
+            if (up >= 0 && (pooled && NodePath.IsPooled(place.name) || !(part.Renderer is null) && NodePath.IsSmokeCopy(place.name)))
             {
                 _told.RemoveRange(told, _told.Count - told);
                 return;
