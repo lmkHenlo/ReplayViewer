@@ -63,6 +63,8 @@ namespace ReplayViewer
         private readonly Recorder _to;
         private readonly List<SeenPlayer> _all = new List<SeenPlayer>();
         private readonly Dictionary<ulong, SeenPlayer> _byGuid = new Dictionary<ulong, SeenPlayer>();
+        /// <summary>The ids of all who were in the hole at any time: what somebody did can be told after they have left.</summary>
+        private readonly Dictionary<ulong, int> _ids = new Dictionary<ulong, int>();
         /// <summary>Whether carts can be recorded in this version of the game. If not, a rider is saved like anyone else.</summary>
         private readonly bool _knowsCarts = GameAccess.Works(GameAccess.Objects);
         private int _round, _nextOutfit, _outfitDue, _resultDue;
@@ -82,6 +84,7 @@ namespace ReplayViewer
         {
             _all.Clear();
             _byGuid.Clear();
+            _ids.Clear();
             _outfitDue = _resultDue = 0;
             _toldOfCart = false;
             Result = "";
@@ -90,6 +93,9 @@ namespace ReplayViewer
         /// <summary>A recorded player's id, or 0.</summary>
         internal int IdOf(PlayerInfo player) =>
             player != null && _byGuid.TryGetValue(player.PlayerId.Guid, out SeenPlayer seen) && ReferenceEquals(seen.Player, player) ? seen.Id : 0;
+
+        /// <summary>The id of someone who is or was in the hole, by their guid. 0 for one whom nobody knows.</summary>
+        internal int IdOf(ulong guid) => _ids.TryGetValue(guid, out int id) ? id : 0;
 
         /// <summary>Whether one who was here still is.</summary>
         internal bool IsHere(SeenPlayer seen) => IdOf(seen.Player) == seen.Id;
@@ -126,7 +132,18 @@ namespace ReplayViewer
                 if (_byGuid.TryGetValue(seen.Guid, out SeenPlayer current) && current == seen)
                     _byGuid.Remove(seen.Guid);
                 _to.Left(seen.Id);
+                Say(EventKind.Left, seen.Id);
             }
+        }
+
+        /// <summary>
+        /// Somebody came or left while the hole was going on. Those there from the start haven't come, and when it ends everyone
+        /// goes.
+        /// </summary>
+        private void Say(EventKind kind, int id)
+        {
+            if (_to.Now > 0 && !_to.Ending)
+                _to.Out.Events.Add(new MatchEvent { Time = _to.Now, Kind = kind, Actor = id });
         }
 
         private void Meet(PlayerInfo player)
@@ -142,7 +159,9 @@ namespace ReplayViewer
                 seen = new SeenPlayer(player, guid, _to.IdOf(player, EntityKind.Player, "Player", 0));
                 _all.Add(seen);
                 _byGuid.Add(guid, seen);
+                _ids[guid] = seen.Id;
                 _to.Met(guid, player.PlayerId.PlayerName, false);
+                Say(EventKind.Joined, seen.Id);
             }
             // Someone who reconnects can be here twice for a moment. The new one waits until the old one is gone.
             if (ReferenceEquals(seen.Player, player))

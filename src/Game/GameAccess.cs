@@ -46,6 +46,7 @@ namespace ReplayViewer
             Scores = "recording scores", Outfits = "recording outfits", Pictures = "recording players' pictures", Balls = "recording balls", View = "recording your camera",
             ScreenEffects = "recording screen effects", FlashTeams = "recording the team colours of explosion flashes", Crosshairs = "recording crosshairs",
             LockOns = "recording what you lock on to", Meter = "recording the swing meter", Slots = "recording your item slots", Preview = "recording the line of a shot",
+            Events = "recording what happens", Feed = "recording hits, knockouts and finishes", QuickChats = "recording quick chat", Overhead = "recording texts over heads",
             Objects = "recording carts and other objects", Hazards = "recording pendulums and lava spitters",
             ThrownItems = "recording thrown items", HitTees = "recording tees that fly off", Ice = "recording ice around frozen things", HeldItems = "recording items in hand",
             Extras = "recording effects on players", Effects = "recording effects", Storms = "recording storm clouds",
@@ -175,6 +176,53 @@ namespace ReplayViewer
             new Need("SwingTrajectoryPreview", "isVisible", Kind.Field, Preview),
             new Need("SwingTrajectoryPreview", "worldOrigin", Kind.Field, Preview),
             new Need("SwingTrajectoryPreview", "direction", Kind.Field, Preview),
+
+            new Need("InfoFeed", "ShowMessage", Kind.Method, Feed),
+            new Need("InfoFeed+IMessageData", null, Kind.Type, Feed),
+            new Need("InfoFeedIconType", null, Kind.Type, Feed),
+            new Need("StrokesUnderParType", null, Kind.Type, Feed),
+            new Need("InfoFeed+ItemHitMessageData", "responsiblePlayer", Kind.Field, Feed),
+            new Need("InfoFeed+ItemHitMessageData", "hitPlayer", Kind.Field, Feed),
+            new Need("InfoFeed+ItemHitMessageData", "icon", Kind.Field, Feed),
+            new Need("InfoFeed+KnockoutMessageData", "responsiblePlayer", Kind.Field, Feed),
+            new Need("InfoFeed+KnockoutMessageData", "knockedOutPlayer", Kind.Field, Feed),
+            new Need("InfoFeed+KnockoutMessageData", "icon", Kind.Field, Feed),
+            new Need("InfoFeed+EliminationMessaqeData", "responsiblePlayer", Kind.Field, Feed),
+            new Need("InfoFeed+EliminationMessaqeData", "knockedOutPlayer", Kind.Field, Feed),
+            new Need("InfoFeed+EliminationMessaqeData", "icon", Kind.Field, Feed),
+            new Need("InfoFeed+SelfKnockoutMessageData", "playerGuid", Kind.Field, Feed),
+            new Need("InfoFeed+SelfKnockoutMessageData", "icon", Kind.Field, Feed),
+            new Need("InfoFeed+SelfEliminationMessageData", "playerGuid", Kind.Field, Feed),
+            new Need("InfoFeed+SelfEliminationMessageData", "icon", Kind.Field, Feed),
+            new Need("InfoFeed+FinishedHoleMessageData", "playerGuid", Kind.Field, Feed),
+            new Need("InfoFeed+FinishedHoleMessageData", "displayPlacement", Kind.Field, Feed),
+            new Need("InfoFeed+FinishedHoleMessageData", "strokesUnderParType", Kind.Field, Feed),
+            new Need("InfoFeed+FinishedHoleMessageData", "strokesUnderPar", Kind.Field, Feed),
+            new Need("InfoFeed+FinishedHoleMessageData", "isChipIn", Kind.Field, Feed),
+            new Need("InfoFeed+FinishedHoleMessageData", "distance", Kind.Field, Feed),
+            new Need("InfoFeed+FinishedHoleMessageData", "isSpeedrun", Kind.Field, Feed),
+            new Need("InfoFeed+FinishedHoleMessageData", "time", Kind.Field, Feed),
+            new Need("InfoFeed+DominatingMessageData", "dominatingPlayerGuid", Kind.Field, Feed),
+            new Need("InfoFeed+DominatingMessageData", "dominatedPlayerGuid", Kind.Field, Feed),
+            new Need("InfoFeed+RevengeMessageData", "previouslyDominatedPlayerGuid", Kind.Field, Feed),
+            new Need("InfoFeed+RevengeMessageData", "previouslyDominatingPlayerGuid", Kind.Field, Feed),
+            new Need("InfoFeed+BallDeflectionMessageData", "responsiblePlayer", Kind.Field, Feed),
+            new Need("InfoFeed+BallDeflectionMessageData", "deflectedBallOwner", Kind.Field, Feed),
+            new Need("InfoFeed+BallDeflectionMessageData", "icon", Kind.Field, Feed),
+            new Need("InfoFeed+SelfBallDeflectionMessageData", "player", Kind.Field, Feed),
+            new Need("InfoFeed+SelfBallDeflectionMessageData", "icon", Kind.Field, Feed),
+
+            new Need("TextChatManager", "UserCode_RpcDisplayQuickChatMessage__QuickChatMessageType__PlayerInfo", Kind.Method, QuickChats),
+            new Need("TextChatManager", "CanDisplayMessageFrom", Kind.Method, QuickChats),
+            new Need("QuickChatMessageType", null, Kind.Type, QuickChats),
+            new Need("PlayerInfo", "PlayerId", Kind.Property, QuickChats),
+            new Need("PlayerId", "Guid", Kind.Property, QuickChats),
+
+            new Need("PlayerInfo", "PopUpText", Kind.Method, Overhead),
+            new Need("PlayerInfo", "Movement", Kind.Property, Overhead),
+            new Need("PlayerMovement", "IsVisible", Kind.Property, Overhead),
+            new Need("PlayerInfo", "PlayerId", Kind.Property, Overhead),
+            new Need("PlayerId", "Guid", Kind.Property, Overhead),
 
             new Need("Mirror.NetworkClient", "spawned", Kind.StaticField, Objects),
             new Need("Mirror.NetworkIdentity", "sceneId", Kind.Field, Objects),
@@ -725,6 +773,13 @@ namespace ReplayViewer
             internal static readonly AccessTools.FieldRef<SwingTrajectoryPreview, bool> IsVisible = AccessTools.FieldRefAccess<SwingTrajectoryPreview, bool>("isVisible");
             internal static readonly AccessTools.FieldRef<SwingTrajectoryPreview, Vector3> From = AccessTools.FieldRefAccess<SwingTrajectoryPreview, Vector3>("worldOrigin");
             internal static readonly AccessTools.FieldRef<SwingTrajectoryPreview, Vector3> Direction = AccessTools.FieldRefAccess<SwingTrajectoryPreview, Vector3>("direction");
+        }
+
+        internal static class ChatFields
+        {
+            /// <summary>Whether you see what somebody says. The last is true for a quick message.</summary>
+            internal static readonly Func<TextChatManager, PlayerInfo, bool, bool> IsShown =
+                AccessTools.MethodDelegate<Func<TextChatManager, PlayerInfo, bool, bool>>(Method(nameof(TextChatManager), "CanDisplayMessageFrom"));
         }
 
         internal static class IceFields

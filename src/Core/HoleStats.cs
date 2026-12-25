@@ -29,6 +29,8 @@ namespace ReplayViewer
         private readonly int[] _calls = new int[byte.MaxValue + 1];
         /// <summary>The same for what was on the screen, by slot. The marks of the ground count together.</summary>
         private readonly int[] _screen = new int[ScreenSlots.Marks + 1];
+        /// <summary>And for what happened, by kind.</summary>
+        private readonly int[] _events = new int[byte.MaxValue + 1];
         private readonly long[] _firstParts = new long[4];
         /// <summary>How many things there were of each kind.</summary>
         private readonly SortedDictionary<EntityKind, int> _things = new SortedDictionary<EntityKind, int>();
@@ -117,6 +119,8 @@ namespace ReplayViewer
                 _calls[call.Call]++;
             foreach (ScreenSample one in data.Screen)
                 _screen[Math.Min((int)one.Slot, ScreenSlots.Marks)]++;
+            foreach (MatchEvent e in data.Events)
+                _events[(byte)e.Kind]++;
             foreach (PoseSample pose in data.Poses)
                 if (pose.Mark == Mark.Corner)
                     _corners++;
@@ -174,6 +178,9 @@ namespace ReplayViewer
                 if (numbers != "")
                     text.Append(", ").Append(what).Append(": ").Append(numbers);
             }
+            string events = string.Join(", ", Enumerable.Range(0, _events.Length).Where(kind => _events[kind] > 0).Select(kind => Text($"{(EventKind)kind} {_events[kind]:N0}")));
+            if (events != "")
+                text.Append(", events by kind: ").Append(events);
             return text.ToString();
         }
 

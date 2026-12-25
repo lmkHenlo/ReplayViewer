@@ -13,6 +13,8 @@ namespace ReplayViewer.Dev
     /// </summary>
     internal sealed class SampleMatch
     {
+        /// <summary>All pictures that the game has for a hit.</summary>
+        private static readonly InfoFeedIconType[] Icons = ((InfoFeedIconType[])Enum.GetValues(typeof(InfoFeedIconType))).Where(icon => icon != InfoFeedIconType.None).ToArray();
         private const int Slots = 17, SwingCharge = 16, Clips = 80, LevelObjects = 60;
         private const int FirstBall = 1001, FirstCart = 2001, FirstLevel = 3001, FirstPassing = 5001;
         private const uint Body = 0x9E3779B9, Sparks = 0x3C6EF372, Smoke = 0xDAA66D2B, Seat = 0x78DDE6E4, Beam = 0x1715609D, Arm = 0xB54CDA56;
@@ -172,8 +174,8 @@ namespace ReplayViewer.Dev
         private void Step(int id, StepKind kind, uint node, int value, string text = "") =>
             _to.Steps.Add(new StepSample { Id = id, Time = Now, Kind = kind, Node = node, Value = value, Text = text });
 
-        private void Event(EventKind kind, int actor, int target = 0, int icon = 0, string text = "") =>
-            _to.Events.Add(new MatchEvent { Time = Now, Kind = kind, Actor = actor, Target = target, Icon = icon, Text = text });
+        private void Event(EventKind kind, int actor, int target = 0, int icon = 0, int number = 0, string text = "") =>
+            _to.Events.Add(new MatchEvent { Time = Now, Kind = kind, Actor = actor, Target = target, Icon = icon, Number = number, Text = text });
 
         /// <summary>Saves where a thing is, when that moved by over 1 mm or turned by over 0.1 degrees.</summary>
         private void Save(Thing t, Mark mark = Mark.None)
@@ -240,7 +242,8 @@ namespace ReplayViewer.Dev
                 {
                     Step(g.Id, StepKind.Score, 0, g.Strokes - Hole.Par);
                     Step(g.Id, StepKind.Result, 0, 1 + g.Id % 3);
-                    Event(EventKind.Finished, g.Id, text: "Birdie");
+                    Event(EventKind.Finished, g.Id, 0, (int)StrokesUnderParType.Birdie, g.Id, FinishDetails.Of(1, null, null));
+                    Event(EventKind.Popup, g.Id, text: "Birdie +20");
                 }
                 if (!tick)
                     continue;
@@ -402,7 +405,7 @@ namespace ReplayViewer.Dev
             if (p.Sort == 2)
                 _to.Calls.Add(new CallSample { Id = id, Time = Now, Call = 6, A = g.Place.P, B = g.Ball.P, X = 1, Z = -.5f });
             if (rocket)
-                Event(EventKind.ItemHit, g.Id, _golfers[_random.Next(_golfers.Length)].Id, _random.Next(75), "Rocket");
+                Event(EventKind.ItemHit, g.Id, _golfers[_random.Next(_golfers.Length)].Id, (int)Icons[_random.Next(Icons.Length)]);
         }
 
         private void Pass(double dt, bool tick)
