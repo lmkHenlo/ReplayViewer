@@ -625,9 +625,7 @@ namespace ReplayViewer
             new Need("WindInfoUi", "windDirectionObject", Kind.Field, ShowProgress),
             new Need("WindInfoUi", "windSpeedObject", Kind.Field, ShowProgress),
             new Need("WindInfoUi", "parent", Kind.Field, ShowProgress),
-            new Need("GolfHoleManager", "HasMaxReferenceDistance", Kind.Property, ShowProgress),
-            new Need("GolfHoleManager", "MaxReferenceDistance", Kind.Property, ShowProgress),
-            new Need("GolfTeeingPlatform", null, Kind.Type, ShowProgress),
+            new Need("GolfTeeingPlatform", "MinPlayerCount", Kind.Property, ShowProgress),
             new Need("TeamSettings", "TryGetTeamData", Kind.Method, ShowProgress),
             new Need("TeamData", "HoleProgressBarPlayerTeamColor", Kind.Property, ShowProgress),
 

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ReplayViewer
@@ -11,6 +12,30 @@ namespace ReplayViewer
         {
             float far = Vector3.Distance(player, cup) / longest;
             return longest > 0 && !float.IsNaN(far) ? 1 - Mathf.Clamp01(far) : 1;
+        }
+
+        /// <summary>
+        /// How far the tee is from the hole: the nearest that is in use, as in the game. One is once there are enough players
+        /// (GolfTeeManager.UpdateActivePlatforms), and stays so when some leave.
+        /// </summary>
+        /// <param name="tees">How far each is from the hole, and from how many players on it is used.</param>
+        /// <returns>Without any tee, how far away the furthest player was at first. 0 without one either.</returns>
+        internal static float LongestWay(List<(float Way, int Players)> tees, HoleTimeline hole, Vector3 cup)
+        {
+            int players = hole.Info.Players.FindAll(player => !player.Spectator).Count;
+            float used = float.PositiveInfinity, any = float.PositiveInfinity, furthest = 0;
+            foreach ((float way, int least) in tees)
+            {
+                any = Mathf.Min(any, way);
+                if (least <= players)
+                    used = Mathf.Min(used, way);
+            }
+            if (!float.IsInfinity(any))
+                return float.IsInfinity(used) ? any : used;
+            foreach (EntityTrack thing in hole.Entities)
+                if (thing.Kind == EntityKind.Player && thing.HasPlace)
+                    furthest = Mathf.Max(furthest, Vector3.Distance(thing.Pose.Values[0].P, cup));
+            return furthest;
         }
 
         /// <summary>Whether a player is on the bar: here, playing, and not done with the hole.</summary>
