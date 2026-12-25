@@ -13,6 +13,7 @@ namespace ReplayViewer
         internal readonly Vector3 Cup;
         /// <summary>Gives the chest of a player's double, or null when they have none now.</summary>
         internal readonly System.Func<int, Transform> ChestOf;
+        internal readonly PlayerPictures Pictures;
         private ScreenCanvas _canvas;
         /// <summary>What was made since the last <see cref="Begin"/>. It isn't known yet to the part that it is for.</summary>
         private readonly List<GameObject> _made = new List<GameObject>();
@@ -20,6 +21,7 @@ namespace ReplayViewer
         internal ScreenKit(HoleTimeline hole, Camera camera, Vector3 cup, System.Func<int, Transform> chestOf)
         {
             Hole = hole;
+            Pictures = new PlayerPictures(hole);
             Viewer = new Viewer(hole);
             Camera = camera;
             Cup = cup;
@@ -47,7 +49,11 @@ namespace ReplayViewer
         /// </summary>
         internal static Vector3 OnScreen(Vector3 place) => CameraModuleController.WorldToScreenPoint(place);
 
-        internal void LetGo() => _canvas?.LetGo();
+        internal void LetGo()
+        {
+            _canvas?.LetGo();
+            Pictures.LetGo();
+        }
     }
 
     /// <summary>One thing on the player's screen. It is given the time and shows what there was then, and keeps nothing.</summary>

@@ -68,6 +68,8 @@ namespace ReplayViewer
             stats.Line(0);
             file.StartHole(hole, state);
             file.Send(data);
+            new PictureNumbers().Learn(1, SmallPicture.Pack(new byte[SmallPicture.FullBytes]), out PictureSample picture);
+            file.Send(picture);
             file.EndHole(stats);
             file.Finish(null);
             return file;
@@ -113,6 +115,12 @@ namespace ReplayViewer
         {
             _blocks++;
             _pump.Send(_hole, data);
+        }
+
+        internal void Send(PictureSample picture)
+        {
+            _blocks++;
+            _pump.Send(_hole, picture);
         }
 
         internal void EndHole(HoleStats stats)

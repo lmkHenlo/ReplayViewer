@@ -29,7 +29,7 @@ namespace ReplayViewer
             typeof(Recorder), typeof(RigShape), typeof(RigScripts), typeof(RigCapture), typeof(ShaderCapture), typeof(RigShare), typeof(Newcomers), typeof(DrawnPlace), typeof(ThingGroup),
             typeof(LevelGroup), typeof(LevelShapes), typeof(ObjectCapture), typeof(ThrownCapture), typeof(PooledGroup), typeof(TakenThings), typeof(TeeCapture), typeof(IceCapture),
             typeof(HeldCapture), typeof(ExtrasCapture), typeof(EffectCapture), typeof(StormCapture), typeof(ParticleReader),
-            typeof(CallLog), typeof(CelebrationCapture), typeof(ScreenCapture), typeof(LockOnCapture), typeof(MeterLog), typeof(ItemSlot), typeof(GroundMark), typeof(SeenThing), typeof(EffectTraits), typeof(ParticleState), typeof(NodePath), typeof(HoleReader), typeof(HoleStats), typeof(MatchPhase),
+            typeof(CallLog), typeof(CelebrationCapture), typeof(ScreenCapture), typeof(LockOnCapture), typeof(PictureCapture), typeof(PictureReader), typeof(MeterLog), typeof(ItemSlot), typeof(GroundMark), typeof(SeenThing), typeof(EffectTraits), typeof(ParticleState), typeof(NodePath), typeof(HoleReader), typeof(HoleStats), typeof(MatchPhase),
             typeof(MatchFile), typeof(ReplayNames),
         };
 
@@ -60,6 +60,7 @@ namespace ReplayViewer
         private readonly CameraCapture _camera;
         private readonly ScreenCapture _display;
         private readonly LockOnCapture _lockOns;
+        private readonly PictureCapture _pictures;
         private readonly Newcomers _newcomers;
         private readonly RigShare _share;
         private readonly LevelGroup _objects, _hazards;
@@ -69,7 +70,7 @@ namespace ReplayViewer
         private readonly ThingGroup[] _groups;
 
         private readonly GuardedStep _everything, _writing, _menu;
-        private readonly GuardedStep _who, _bodies, _scores, _outfits, _records, _ball, _view, _exitCause;
+        private readonly GuardedStep _who, _bodies, _scores, _outfits, _records, _icons, _ball, _view, _exitCause;
         /// <summary>What was on your screen, each kind of thing on its own.</summary>
         private readonly GuardedStep[] _screen;
         private readonly List<GuardedStep> _steps = new List<GuardedStep>();
@@ -112,6 +113,7 @@ namespace ReplayViewer
             _camera = new CameraCapture(this);
             _display = new ScreenCapture(this, _players);
             _lockOns = new LockOnCapture(this);
+            _pictures = new PictureCapture(this, _players);
 
             _everything = new GuardedStep(GameAccess.Matches, Step, GiveUp);
             _writing = new GuardedStep("reporting on saved replays", LookAtFiles);
@@ -121,6 +123,7 @@ namespace ReplayViewer
             _scores = Part(GameAccess.Scores, _players.SaveScores);
             _outfits = Part(GameAccess.Outfits, _players.ReadOutfits);
             _records = Part(GameAccess.Players, _players.SaveRecords);
+            _icons = Part(GameAccess.Pictures, _pictures.Save);
             _ball = Part(GameAccess.Balls, _balls.Save);
             _view = Part(GameAccess.View, _camera.SaveView);
             _screen = new[]
@@ -432,6 +435,7 @@ namespace ReplayViewer
             _camera.NewHole();
             _display.NewHole();
             _lockOns.NewHole();
+            _pictures.NewHole();
             _newcomers.NewHole();
             _share.NewHole();
             foreach (ThingGroup group in _groups)
@@ -483,6 +487,7 @@ namespace ReplayViewer
         private void StartMatch(HoleInfo info)
         {
             var description = new MatchDescription { ModVersion = Plugin.Version, StartedUtc = DateTime.UtcNow };
+            _pictures.NewMatch();
             _reader.Describe(description, info);
             Spent(FirstFrame.Reading);
             _match = new MatchFile(_folder, description, Settings.ReportsOn ? _reports : null);
@@ -588,6 +593,7 @@ namespace ReplayViewer
                     Run(_scores);
                 Run(_outfits);
                 Run(_records);
+                Run(_icons);
             }
             Run(_ball);
             CaptureThings();
@@ -627,6 +633,13 @@ namespace ReplayViewer
             Out.End = Now;
             _stats.Count(Out);
             _match.Send(Out);
+        }
+
+        /// <summary>It is in no segment: it goes to the file on its own.</summary>
+        internal void Save(PictureSample picture)
+        {
+            _stats.Pictures++;
+            _match.Send(picture);
         }
 
         private void LookAtFiles()

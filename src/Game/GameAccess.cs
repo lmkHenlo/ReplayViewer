@@ -43,7 +43,7 @@ namespace ReplayViewer
 
         // The features, in words a player understands: the log says "Turned off: recording outfits".
         internal const string Matches = "recording matches", Players = "recording players", Animation = "recording animations",
-            Scores = "recording scores", Outfits = "recording outfits", Balls = "recording balls", View = "recording your camera",
+            Scores = "recording scores", Outfits = "recording outfits", Pictures = "recording players' pictures", Balls = "recording balls", View = "recording your camera",
             ScreenEffects = "recording screen effects", FlashTeams = "recording the team colours of explosion flashes", Crosshairs = "recording crosshairs",
             LockOns = "recording what you lock on to", Meter = "recording the swing meter", Slots = "recording your item slots", Preview = "recording the line of a shot",
             Objects = "recording carts and other objects", Hazards = "recording pendulums and lava spitters",
@@ -108,6 +108,10 @@ namespace ReplayViewer
             new Need("CourseManager", "TeamStates", Kind.Property, Scores),
 
             new Need("PlayerCosmetics+Loadout", "Get", Kind.Method, Outfits),
+            new Need("PlayerId", "MediumIcon", Kind.Property, Pictures),
+            new Need("PlayerIconManager", "AllocateIcon", Kind.Method, Pictures),
+            new Need("PlayerIconManager", "ReturnIcon", Kind.Method, Pictures),
+            new Need("PlayerIconManager+IconSize", null, Kind.Type, Pictures),
             new Need("PlayerCosmetics", "Switcher", Kind.Property, Outfits),
             new Need("PlayerCosmetics", "victoryDance", Kind.Field, Outfits),
 

@@ -22,7 +22,7 @@ namespace ReplayViewer
         private const int Spares = 4;
         private const int ClosingWait = 2000;
 
-        private enum Task { StartHole, Segment, EndHole, Finish }
+        private enum Task { StartHole, Segment, Picture, EndHole, Finish }
 
         private struct Job
         {
@@ -31,6 +31,7 @@ namespace ReplayViewer
             internal SegmentData Data;
             internal HoleInfo Info;
             internal ReplayInfo Description;
+            internal PictureSample Picture;
         }
 
         // The lock is only ever held to move things in and out of the queue and the spares.
@@ -97,6 +98,8 @@ namespace ReplayViewer
             Add(new Job { Task = Task.StartHole, Hole = hole, Info = info, Data = state, Description = soFar });
 
         internal void Send(int hole, SegmentData data) => Add(new Job { Task = Task.Segment, Hole = hole, Data = data });
+
+        internal void Send(int hole, PictureSample picture) => Add(new Job { Task = Task.Picture, Hole = hole, Picture = picture });
 
         internal void EndHole(int hole, int length, ReplayInfo soFar) =>
             Add(new Job { Task = Task.EndHole, Hole = hole, Length = length, Description = soFar });
@@ -283,6 +286,12 @@ namespace ReplayViewer
                     lock (_lock)
                         if (_failed == null)
                             _waiting--;
+                    break;
+
+                case Task.Picture:
+                    job.Picture.Write(_packed);
+                    Append(ChunkType.Pictures, job.Hole);
+                    _blocks++;
                     break;
 
                 case Task.EndHole:

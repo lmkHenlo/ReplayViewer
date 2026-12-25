@@ -50,6 +50,8 @@ namespace ReplayViewer
         internal readonly ScreenTrack Screen = new ScreenTrack();
         /// <summary>The effects that only play once where they are. In order of time.</summary>
         internal readonly BurstTrack Bursts = new BurstTrack();
+        /// <summary>What <see cref="PictureBook"/> has of its players.</summary>
+        internal IReadOnlyDictionary<int, byte[]> Pictures = new Dictionary<int, byte[]>();
 
         private HoleTimeline(HoleInfo info)
         {

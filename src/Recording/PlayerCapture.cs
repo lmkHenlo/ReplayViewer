@@ -37,6 +37,13 @@ namespace ReplayViewer
         /// <summary>The last one saved. The writing thread has it too, so it isn't changed.</summary>
         internal PlayerRecord Record;
 
+        // For PictureCapture.
+        internal int PictureLooks;
+        /// <summary>Their own one was read in this hole.</summary>
+        internal bool PictureRead;
+        /// <summary>The file says which one they have in this hole.</summary>
+        internal bool PictureSaved;
+
         internal readonly SeenAnimation Animation = new SeenAnimation();
 
         internal SeenPlayer(PlayerInfo player, ulong guid, int id)

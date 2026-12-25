@@ -12,6 +12,8 @@ namespace ReplayViewer
         HoleEnd = 3,
         /// <summary>The bursts of the segment before it. Only there when there were any.</summary>
         Bursts = 4,
+        /// <summary>Which picture a player of the hole has, and the picture if it is new.</summary>
+        Pictures = 5,
         /// <summary>Kept for a later version.</summary>
         ExactViews = 40,
     }
