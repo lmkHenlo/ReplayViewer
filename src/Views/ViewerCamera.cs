@@ -59,7 +59,7 @@ namespace ReplayViewer
             float fov = UsualFov;
             if (GameAccess.Works(GameAccess.MouseFeel))
                 new GuardedStep("reading the game's field of view", () => fov = FovSetting()).Run();
-            _usualFov = Mathf.Clamp(fov, Zoom.Closest, Zoom.Widest);
+            _usualFov = Mathf.Clamp(fov, Zoom.Least, Zoom.Most);
             if (!Recorded(out _shown))
                 _shown = new CameraPose { P = _at.position, R = _at.rotation, Fov = fov };
             _fly = new FreeFly(cup);
@@ -272,7 +272,7 @@ namespace ReplayViewer
         {
             _hole.Camera.At(_time, out view);
             // The file can say anything.
-            view.Fov = Mathf.Clamp(view.Fov, 1, 179);
+            view.Fov = Mathf.Clamp(view.Fov, Zoom.Least, Zoom.Most);
             return _hole.Camera.Count > 0;
         }
 

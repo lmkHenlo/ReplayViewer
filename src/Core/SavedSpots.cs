@@ -113,7 +113,7 @@ namespace ReplayViewer
             for (int i = 0; i < numbers.Length; i++)
                 if (!float.TryParse(parts[i + 2], NumberStyles.Float, CultureInfo.InvariantCulture, out numbers[i]) || !(Math.Abs(numbers[i]) < 1e10))
                     return false;
-            pose = new CameraPose { P = new Vector3(numbers[0], numbers[1], numbers[2]), R = Rotation.FromAngles(numbers[3], numbers[4]), Fov = Mathf.Clamp(numbers[5], Zoom.Closest, Zoom.Widest) };
+            pose = new CameraPose { P = new Vector3(numbers[0], numbers[1], numbers[2]), R = Rotation.FromAngles(numbers[3], numbers[4]), Fov = Mathf.Clamp(numbers[5], Zoom.Least, Zoom.Most) };
             return Math.Abs(pose.P.x) < Furthest && Math.Abs(pose.P.y) < Furthest && Math.Abs(pose.P.z) < Furthest;
         }
 

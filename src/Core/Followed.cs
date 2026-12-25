@@ -1,3 +1,5 @@
+using System;
+using System.Text;
 using UnityEngine;
 
 namespace ReplayViewer
@@ -12,6 +14,13 @@ namespace ReplayViewer
     {
         /// <summary>The slot of the player animator's numbers that says how far a swing is drawn back.</summary>
         private const int SwingCharge = 16;
+        /// <summary>The layer of the player's animator that draws back, and its states while it does.</summary>
+        private const int UpperBody = 1;
+        private static readonly int[] Charging =
+        {
+            StateOf("Upper body.Swing.Charge swing.Charge regular swing"), StateOf("Upper body.Swing.Fully charged swing cycle.Fully charged regular swing"),
+            StateOf("Upper body.Swing.Charge swing.Charge putt"), StateOf("Upper body.Swing.Fully charged swing cycle.Fully charged putt"),
+        };
         /// <summary>A file can say any size.</summary>
         private const float Smallest = .1f, Largest = 10;
 
@@ -26,6 +35,13 @@ namespace ReplayViewer
         internal Stance Aims;
         /// <summary>From 0 to 1.</summary>
         internal float Charge;
+
+        /// <summary>What the engine knows a state by.</summary>
+        private static int StateOf(string name)
+        {
+            byte[] text = Encoding.ASCII.GetBytes(name);
+            return unchecked((int)Crc32.Of(text, 0, text.Length));
+        }
 
         /// <returns>False for what is never seen in the hole.</returns>
         internal static bool Find(HoleTimeline hole, Watchable who, bool ball, int time, out Followed found)
@@ -54,8 +70,17 @@ namespace ReplayViewer
                 return;
             }
             Aims = StanceOf(player, Seen);
-            if (Aims == Stance.Swing)
+            if (Aims == Stance.Swing && IsCharging(player, Seen))
                 Charge = Mathf.Clamp01(player.Number(SwingCharge)?.At(Seen) ?? 0);
+        }
+
+        /// <summary>The number stays as it was after a swing, so only the animation tells whether the next one is drawn back.</summary>
+        private static bool IsCharging(EntityTrack player, int time)
+        {
+            if (!(player.Anim(0, UpperBody) is AnimTrack arms))
+                return false;
+            arms.At(time, out AnimPose pose);
+            return Array.IndexOf(Charging, pose.Next != 0 ? pose.Next : pose.State) >= 0;
         }
 
         private static Stance StanceOf(EntityTrack player, int time)
