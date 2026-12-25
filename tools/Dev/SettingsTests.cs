@@ -44,17 +44,27 @@ namespace ReplayViewer.Dev
                   && buttons.SequenceEqual(new[] { MouseButton.Left, MouseButton.Right, MouseButton.Middle }), "mouse button names, any case");
             Check(!Settings.TryParseButtons("BackButton, SideButton", out _) && !Settings.TryParseButtons("3", out _), "unknown mouse button names are refused");
 
-            Check(!Settings.ShowProgressBar.Value && !Settings.ShowDistanceMarkers.Value && !Settings.ShowShotPreview.Value, "the three extras of your own view are off by default");
+            Check(!Settings.ShowProgressBar.Value && !Settings.ShowDistanceMarkers.Value && !Settings.ShowShotPreview.Value, "the three extras are off by default");
 
             BadNames();
             EmptyMeansNone();
+            KeyOfTheBall();
+        }
+
+        /// <summary>B is kept free, also for somebody whose file is from when it was the ball's key.</summary>
+        private static void KeyOfTheBall()
+        {
+            string path = Sample.TempPath("cfg");
+            File.WriteAllText(path, "[Keys]\nBall = B\n");
+            Settings.Bind(new ConfigFile(path, false));
+            Check(Only(Settings.Ball) == Key.V && Settings.AllKeys.All(k => k.Keys.All(key => key.Main != Key.B)), "V is for the ball, and nothing is on B");
         }
 
         /// <summary>A setting left empty turns its key off; an empty list entry keeps its place.</summary>
         private static void EmptyMeansNone()
         {
             string path = Sample.TempPath("cfg");
-            File.WriteAllText(path, "[Keys]\nBall =\nReverse =    \nPlayers = F1,,F3\nSpots =\nCutButtons =\n");
+            File.WriteAllText(path, "[Keys]\nBallView =\nReverse =    \nPlayers = F1,,F3\nSpots =\nCutButtons =\n");
 
             var lines = new List<string>();
             Plugin.Log = new ManualLogSource("test");
@@ -85,10 +95,10 @@ namespace ReplayViewer.Dev
         private static void BadNames()
         {
             string path = Sample.TempPath("cfg");
-            File.WriteAllText(path, "[Keys]\nBall = Bee\nSpots = Digit1, Nine\nCutButtons = Thumb\n");
+            File.WriteAllText(path, "[Keys]\nBallView = Bee\nSpots = Digit1, Nine\nCutButtons = Thumb\n");
 
             Settings.Bind(new ConfigFile(path, false));
-            Check(!Settings.Ball.Parses && Only(Settings.Ball) == Key.B, "a bad key falls back to the default, also with no log");
+            Check(!Settings.Ball.Parses && Only(Settings.Ball) == Key.V, "a bad key falls back to the default, also with no log");
 
             var lines = new List<string>();
             Plugin.Log = new ManualLogSource("test");
@@ -97,7 +107,7 @@ namespace ReplayViewer.Dev
             {
                 Settings.Bind(new ConfigFile(path, false));
                 Check(lines.Count == 3, "one line for each bad setting");
-                Check(lines.Any(l => l.Contains("Ball") && l.Contains("\"Bee\"") && l.EndsWith("default: B.")), "it names the setting, the text and the default");
+                Check(lines.Any(l => l.Contains("BallView") && l.Contains("\"Bee\"") && l.EndsWith("default: V.")), "it names the setting, the text and the default");
                 Check(lines.Any(l => l.Contains("Spots") && l.Contains("\"Nine\"")) && !Settings.Spots.Parses && Settings.Spots.Keys.Length == 9, "one bad entry drops a list to its default");
                 Check(lines.Any(l => l.Contains("CutButtons") && l.Contains("\"Thumb\"")) && Settings.CutButtons.Length == 2, "mouse buttons fall back too");
 
@@ -105,7 +115,7 @@ namespace ReplayViewer.Dev
                 Settings.Ball.Entry.Value = "G";
                 Check(Settings.Ball.Parses && Only(Settings.Ball) == Key.G && lines.Count == 0, "an edited key takes effect at once");
                 Settings.Ball.Entry.Value = "7";
-                Check(!Settings.Ball.Parses && Only(Settings.Ball) == Key.B && lines.Count == 1, "an edit to a bad name falls back and is logged");
+                Check(!Settings.Ball.Parses && Only(Settings.Ball) == Key.V && lines.Count == 1, "an edit to a bad name falls back and is logged");
             }
             finally
             {

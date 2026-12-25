@@ -118,7 +118,8 @@ namespace ReplayViewer
 
             _allKeys.Clear();
             ThirdPerson = Key(cfg, "ThirdPerson", "Space", "Switches between the player's view and third person. Clear a key setting to turn that key off.");
-            Ball = Key(cfg, "Ball", "B", "Switches between the player and their ball.");
+            // Not "Ball" in the file: early builds saved B as that, which is for something else.
+            Ball = Key(cfg, "BallView", "V", "Switches between the player and their ball.");
             Players = Keys(cfg, "Players", "F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12", "Watch a player, one key each in the order along the top, separated by commas.");
             PreviousPlayer = Key(cfg, "PreviousPlayer", "Z", "Watch the previous player.");
             NextPlayer = Key(cfg, "NextPlayer", "X", "Watch the next player.");
