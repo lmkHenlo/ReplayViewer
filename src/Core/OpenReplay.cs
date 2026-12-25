@@ -14,6 +14,7 @@ namespace ReplayViewer
         private readonly string _path;
         private ReplayReader _reader;
         private bool _cutOff;
+        private PictureBook _pictures;
         /// <summary>What was asked for last.</summary>
         private Task _last = Task.CompletedTask;
 
@@ -33,11 +34,17 @@ namespace ReplayViewer
         internal Task Open() => Next(() =>
         {
             _reader = ReplayReader.Open(_path);
-            return Holes = _reader.ReadIndex(out _cutOff);
+            List<HoleIndex> holes = _reader.ReadIndex(out _cutOff);
+            _pictures = PictureBook.Load(_reader, holes);
+            return Holes = holes;
         });
 
         internal Task<HoleTimeline> Unpack(int hole) => Next(() =>
-            HoleTimeline.Load(_reader, Holes.Find(h => h.Hole == hole) ?? new HoleIndex()));
+        {
+            HoleTimeline unpacked = HoleTimeline.Load(_reader, Holes.Find(h => h.Hole == hole) ?? new HoleIndex());
+            unpacked.Pictures = _pictures.Of(hole);
+            return unpacked;
+        });
 
         /// <summary>Lets go of the file: right away, or when what is being read is done.</summary>
         public void Dispose() => Next(() =>

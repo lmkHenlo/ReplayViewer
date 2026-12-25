@@ -109,6 +109,7 @@ namespace ReplayViewer.Dev
             SharesByKind(reader, index, hole, to);
             Things(hole, to);
             Bursts(hole, index, to);
+            Pictures(reader, index, to);
 
             to.WriteLine($"\n  {"Id",5}  {"Player",-20} {"First place",-24} {"Last place",-24} {"Poses",7} {"Strokes",7} {"Score",5} {"Result",6}");
             foreach (PlayerRecord player in info.Players)
@@ -254,6 +255,13 @@ namespace ReplayViewer.Dev
                 var keys = kind.GroupBy(e => kind.Key == EntityKind.Level ? ThingKey.NameOf(e.Key) : e.Key).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal);
                 to.WriteLine($"\n  {kind.Key}: " + string.Join(", ", keys.Select(g => $"{g.Count()} {g.Key}")));
             }
+        }
+
+        private static void Pictures(ReplayReader reader, HoleIndex index, TextWriter to)
+        {
+            IReadOnlyDictionary<int, byte[]> pictures = PictureBook.Load(reader, reader.ReadIndex(out _)).Of(index.Hole);
+            var stored = index.Chunks.Where(c => c.Type == ChunkType.Pictures).ToArray();
+            to.WriteLine(Text($"\n  Pictures of {Many(pictures.Count, "player")}, {stored.Count(c => c.Raw >= SmallPicture.Bytes)} of them new here, {stored.Sum(c => (long)c.Stored) / 1000.0:N1} KB"));
         }
 
         private static void Bursts(HoleTimeline hole, HoleIndex index, TextWriter to)

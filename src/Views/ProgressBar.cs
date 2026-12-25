@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace ReplayViewer
 {
     /// <summary>
-    /// The bar toward the hole at the top left, with a dot for each player in place of their picture, and your strokes. It is
+    /// The bar toward the hole at the top left, with each player's picture, or a dot for one without, and your strokes. It is
     /// only shown when the setting says so.
     /// </summary>
     internal sealed class ProgressBar : CopiedPart
@@ -60,7 +60,7 @@ namespace ReplayViewer
                 PlayerRecord player = _hole.Info.Players[i];
                 EntityTrack track = _hole.Entity(player.Id);
                 if (track != null && track.Kind == EntityKind.Player)
-                    _dots.Add(Make(kit.Canvas, model, within, track, player, PlayerColours.Of(i)));
+                    _dots.Add(Make(kit, model, within, track, player, PlayerColours.Of(i)));
             }
             Shown.SetActive(false);
         }
@@ -75,17 +75,18 @@ namespace ReplayViewer
             group.alpha = 0;
         }
 
-        private static Dot Make(ScreenCanvas canvas, HoleProgressBarPlayerEntryUi model, RectTransform within, EntityTrack player, PlayerRecord record, Color colour)
+        private static Dot Make(ScreenKit kit, HoleProgressBarPlayerEntryUi model, RectTransform within, EntityTrack player, PlayerRecord record, Color colour)
         {
-            HoleProgressBarPlayerEntryUi copy = canvas.Copy(model);
+            HoleProgressBarPlayerEntryUi copy = kit.Canvas.Copy(model);
             var made = new Dot { Player = player, IsMe = record.Me, Watches = record.Spectator, Place = (RectTransform)copy.transform, Border = ScreenCanvas.Part<Image>(copy, "teamBorder") };
-            // A picture that is all of one colour. What it is in makes it round.
+            // What it is in makes it round. Without a sprite it is all of one colour.
             var picture = ScreenCanvas.Part<Image>(copy, "playerIcon");
-            picture.sprite = null;
-            picture.color = colour;
+            picture.sprite = kit.Pictures.Of(player.Id);
+            if (picture.sprite == null)
+                picture.color = colour;
             ScreenCanvas.Part<GameObject>(copy, "speakingIcon").SetActive(false);
             float size = record.Me ? ScreenCanvas.Part<float>(copy, "localPlayerScale") : 1;
-            canvas.Show(copy.gameObject, within);
+            kit.Canvas.Show(copy.gameObject, within);
             made.Place.anchoredPosition = Vector2.zero;
             made.Place.localScale = Vector3.one * size;
             return made;

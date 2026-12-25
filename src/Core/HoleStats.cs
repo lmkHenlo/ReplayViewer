@@ -21,6 +21,8 @@ namespace ReplayViewer
         /// <summary>In ticks.</summary>
         internal int Length;
         internal int Players;
+        /// <summary>How often it was saved which picture somebody has.</summary>
+        internal int Pictures;
 
         private readonly int[] _samples = new int[Types.Length];
         /// <summary>How many calls there were with each number.</summary>
@@ -129,7 +131,8 @@ namespace ReplayViewer
         /// <summary>What the line leaves out: the hole's first frame does far more than the others, so it is told apart.</summary>
         internal string Details() =>
             Text($"{_frames:N0} frames, {_frames / Math.Max(Ticks.ToSeconds(Length), .001):F0} a second. The first took {Milliseconds(_first):F2} ms, ")
-            + Text($"the slowest after it {Milliseconds(_worst):F2} ms at {Clock(_worstAt)}. {_slow:N0} took over {Slow} ms.");
+            + Text($"the slowest after it {Milliseconds(_worst):F2} ms at {Clock(_worstAt)}. {_slow:N0} took over {Slow} ms.")
+            + (Pictures == 0 ? "" : Text($" {Many(Pictures, "player picture")}."));
 
         internal string First()
         {
