@@ -203,6 +203,10 @@ namespace ReplayViewer.Dev
             Check(Grown(.5, 0) == 1 && Grown(.5, 1) == 0 && Grown(1, 0) == 1 && Near(Grown(1.05, 1), .75, 1e-3) && Near(Grown(1.05, 0), .25, 1e-3) && Grown(1.1, 1) == 1 && Grown(1.1, 0) == 0, "a slot grows while the last one shrinks");
             Check(Grown(3, 0) == 1 && Grown(3, 1) == 0, "all at once when the slots are others");
             Check(At(1.9).SwingAlpha == 0 && Near(At(2.05).SwingAlpha, 1 - Math.Exp(-1.2), 1e-3) && Near(At(2.9).SwingAlpha, 1, 1e-3), "the angle takes the slots' place");
+            ScreenTrack brief = Screen((22, 0, HotbarState.Items), (22, 1, HotbarState.Swing), (22, 1.05, HotbarState.Items), (22, 1.1, HotbarState.Watching));
+            float Crossed(double seconds) => HotbarState.At(brief, Ticks.From(seconds), .1f, .1f).SwingAlpha;
+            double top = 1 - Math.Exp(-1.2);
+            Check(Near(Crossed(1.05), top, 1e-3) && Near(Crossed(1.09), top * Math.Exp(-.96), 1e-3) && Near(Crossed(1.12), top * Math.Exp(-1.68), 1e-3) && Crossed(3) < 1e-4, "after a brief aim they go back from where they were");
             Check(Near(At(1).AngleFill, .375, 1e-3) && Near(At(2.55).AngleFill, .75 - .375 * Math.Exp(-.8), 1e-3) && At(2.9).Angle == 60, "its ring follows");
             Check(At(.5).AngleAlpha == 1 && At(1).AngleAlpha == 1 && At(1.1).AngleAlpha == 0, "the angle beside the slots is there with the club");
             Check(HotbarState.Slot(screen, 0, 1).Item == 7 && HotbarState.Slot(screen, 0, 5).Kind == SlotKind.None && HotbarState.Slot(screen, 0, 99).Kind == SlotKind.None && HotbarState.SmallSlot(screen, 0, 0).Kind == SlotKind.None, "slots that were never saved aren't there");
@@ -216,6 +220,8 @@ namespace ReplayViewer.Dev
             Check(!At(2.9).Flash && At(3).Flash && Near(At(3).FlashBright, .8, 1e-6) && Near(At(3).FlashDuplicate, .2, 1e-6) && Near(At(3).FlashOffset, 1.5, 1e-6), "a camera's flash");
             Check(!At(3.9).Impact && At(4.1).Impact && At(4.1).ImpactAt == new Vector2(.3f, .6f) && At(4.1).ImpactTeam == 2 && !At(4.12).Impact, "an explosion's flash");
             Check(!At(4.9).Crt && At(5).Crt, "and the old television");
+            Check(At(2.9).FlashSince == 0 && At(3).FlashSince == 0 && Near(At(3.5).FlashSince, .5, 1e-4), "and since when a camera's flash is on");
+            Check(Near(ScreenTints.At(Screen((0, 0, 1)), 5_000).FlashSince, .5, 1e-4), "from the hole's start if it was on by then");
             Check(At(3).ImpactTeam == 0, "without a team until one is known");
         }
 
@@ -403,6 +409,9 @@ namespace ReplayViewer.Dev
             int samples = 0;
             var last = new int[ScreenSlots.Count];
             var data = new SegmentData();
+            var opening = new SegmentData();
+            var state = new HoleState();
+            state.Begin(new SegmentData());
             var random = new System.Random(3);
             for (int tick = 0; tick <= 180 * 60; tick++)
             {
@@ -446,6 +455,10 @@ namespace ReplayViewer.Dev
                     continue;
                 data.End = time;
                 samples += data.Screen.Count;
+                // Each block says how all of it stood before, as the writing thread does it.
+                state.WriteOpening(opening);
+                data.Opening = opening;
+                state.Fold(data);
                 var packed = new ByteWriter();
                 SegmentCodec.Pack(data, packed);
                 using var file = new System.IO.MemoryStream();

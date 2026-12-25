@@ -48,6 +48,7 @@ namespace ReplayViewer
             {
                 // Before all that asks where something is on the screen.
                 new One { Feature = GameAccess.ShowScreenEffects, IsWanted = Has(ScreenSlots.FlashOn) || Has(ScreenSlots.StealthOn), Make = kit => new ScreenEffects(kit) },
+                new One { Feature = GameAccess.ShowSparkles, IsWanted = Flashes(hole.Screen.Slot(ScreenSlots.FlashOn)), Make = kit => new FlashSparkles(kit) },
                 new One { Feature = GameAccess.ShowWindSign, IsWanted = hole.Info.WindSpeed > 0, Make = kit => new WindDisplay(kit) },
                 new One { Feature = GameAccess.ShowMeter, IsWanted = Has(ScreenSlots.MeterOpen), Make = kit => new SwingMeter(kit) },
                 new One { Feature = GameAccess.ShowSlots, IsWanted = Has(ScreenSlots.HotbarMode), Make = kit => new ItemSlots(kit) },
@@ -60,6 +61,14 @@ namespace ReplayViewer
             foreach (One one in _all)
                 if (one.IsWanted && one.IsAskedFor == null)
                     Make(one);
+        }
+
+        private static bool Flashes(NumberTrack flash)
+        {
+            for (int i = 0; i < flash?.Count; i++)
+                if (flash.Values[i] > 0)
+                    return true;
+            return false;
         }
 
         private static bool AimsThroughScope(HoleTimeline hole)

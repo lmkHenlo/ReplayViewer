@@ -65,7 +65,7 @@ namespace ReplayViewer
             ShowShots = "showing railgun shots in full length", ShowShieldBreaks = "showing how shields burst", ShowGiantSteps = "showing the steps of giants",
             ShowIceFloors = "showing how ice floors break", ShowTethers = "showing sparks on tethers", ShowGiantExtras = "showing effects on giants",
             ShowStars = "showing stars over players who are knocked out", ShowCelebrations = "showing effects for holing out",
-            ShowScreenEffects = "showing effects over your screen", ShowWindSign = "showing how strong the wind is", ShowMeter = "showing the swing meter",
+            ShowScreenEffects = "showing effects over your screen", ShowSparkles = "showing the sparkles of camera flashes", ShowWindSign = "showing how strong the wind is", ShowMeter = "showing the swing meter",
             ShowSlots = "showing your item slots", ShowLockOns = "showing what you locked on to", ShowCrosshairs = "showing crosshairs",
             ShowProgress = "showing the bar toward the hole", ShowMarkers = "showing distance markers", ShowPreview = "showing the line of a shot";
 
@@ -455,6 +455,16 @@ namespace ReplayViewer
             new Need("Game.Rendering.CRT.CRTFeature", "Enabled", Kind.Property, ShowScreenEffects),
             new Need("GameSettings+GeneralSettings", "ExplosionFlashes", Kind.Property, ShowScreenEffects),
             new Need("GameSettings+GraphicsSettings", "CrtEnabled", Kind.Property, ShowScreenEffects),
+
+            new Need("GameplayScreenspaceUiCanvas", null, Kind.Type, ShowSparkles),
+            new Need("UiVisibilityController", null, Kind.Type, ShowSparkles),
+            new Need("CanvasAspectWidthScaler", null, Kind.Type, ShowSparkles),
+            new Need("FlashScreenVfx", "canvasGroup", Kind.Field, ShowSparkles),
+            new Need("FlashScreenVfx", "uiParticle", Kind.Field, ShowSparkles),
+            new Need("FlashScreenVfx", "sparkleParticles", Kind.Field, ShowSparkles),
+            new Need("FlashScreenVfx", "brightColor", Kind.Field, ShowSparkles),
+            new Need("FlashScreenVfx", "darkColor", Kind.Field, ShowSparkles),
+            new Need("GameSettings+GeneralSettings", "CameraFlashes", Kind.Property, ShowSparkles),
 
             new Need("GameplayScreenspaceUiCanvas", null, Kind.Type, ShowWindSign),
             new Need("UiVisibilityController", null, Kind.Type, ShowWindSign),
