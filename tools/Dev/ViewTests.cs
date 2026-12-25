@@ -143,17 +143,37 @@ namespace ReplayViewer.Dev
                 return this;
             }
 
-            internal HoleOf Here(int id, EntityKind kind, double from = 0, double? until = null, int owner = 0)
+            internal HoleOf InTeams()
             {
-                (from == 0 ? _first : _all).Entities.Add(new EntitySample { Id = id, Kind = kind, Time = Ticks.From(from), Here = true, Key = kind.ToString(), Owner = owner });
-                if (until != null)
-                    _all.Entities.Add(new EntitySample { Id = id, Kind = kind, Time = Ticks.From(until.Value), Key = kind.ToString(), Owner = owner });
+                _info.Mode = HoleInfo.Teams;
                 return this;
             }
 
-            internal HoleOf Step(int id, StepKind kind, double time, int value)
+            internal HoleOf Here(int id, EntityKind kind, double from = 0, double? until = null, int owner = 0, string key = null)
             {
-                _all.Steps.Add(new StepSample { Id = id, Kind = kind, Time = Ticks.From(time), Value = value, Text = "" });
+                key ??= kind.ToString();
+                (from == 0 ? _first : _all).Entities.Add(new EntitySample { Id = id, Kind = kind, Time = Ticks.From(from), Here = true, Key = key, Owner = owner });
+                if (until != null)
+                    _all.Entities.Add(new EntitySample { Id = id, Kind = kind, Time = Ticks.From(until.Value), Key = key, Owner = owner });
+                return this;
+            }
+
+            internal HoleOf Step(int id, StepKind kind, double time, int value, uint node = 0)
+            {
+                _all.Steps.Add(new StepSample { Id = id, Kind = kind, Node = node, Time = Ticks.From(time), Value = value, Text = "" });
+                return this;
+            }
+
+            /// <summary>What was on the screen of the one who recorded it.</summary>
+            internal HoleOf Screen(byte slot, double time, float value)
+            {
+                _all.Screen.Add(new ScreenSample { Slot = slot, Time = Ticks.From(time), Value = value });
+                return this;
+            }
+
+            internal HoleOf Size(int id, double time, float size)
+            {
+                _all.Nodes.Add(new NodeSample { Id = id, Node = PlayerNodes.Bones, Time = Ticks.From(time), R = Quaternion.identity, S = Vector3.one * size });
                 return this;
             }
 
@@ -184,6 +204,8 @@ namespace ReplayViewer.Dev
                 _all.Steps.Sort((a, b) => a.Time.CompareTo(b.Time));
                 _all.Poses.Sort((a, b) => a.Time.CompareTo(b.Time));
                 _all.Numbers.Sort((a, b) => a.Time.CompareTo(b.Time));
+                _all.Anims.Sort((a, b) => a.Time.CompareTo(b.Time));
+                _all.Screen.Sort((a, b) => a.Time.CompareTo(b.Time));
                 return HoleTimeline.Build(_info, new[] { _first, _all });
             }
         }

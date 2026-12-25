@@ -16,8 +16,12 @@ namespace ReplayViewer
     [Flags]
     internal enum Look { Visible = 1, SmokeHidden = 2, Blinded = 4, KnockedOut = 8, SpringBoots = 16, AimingSwing = 32, AimingItem = 64 }
 
-    /// <summary>Animations: which set of them a body uses, by its name, in the text.</summary>
-    internal enum StepKind : byte { Shown = 1, Drawn, Material, Particles, Trail, RightHand, LeftHand, Look, Team, Strokes, Score, Result, Animations }
+    /// <summary>
+    /// Animations: which set of them a body uses, by its name, in the text. Slot: what a player has in one of their item slots
+    /// (see <see cref="ItemSlot"/>); the node is its place, from 1, as the club has 0. Selected: the place of what is in their
+    /// hands, or -1.
+    /// </summary>
+    internal enum StepKind : byte { Shown = 1, Drawn, Material, Particles, Trail, RightHand, LeftHand, Look, Team, Strokes, Score, Result, Animations, Slot, Selected }
 
     internal enum EventKind : byte
     {
