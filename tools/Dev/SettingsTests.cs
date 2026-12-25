@@ -44,6 +44,8 @@ namespace ReplayViewer.Dev
                   && buttons.SequenceEqual(new[] { MouseButton.Left, MouseButton.Right, MouseButton.Middle }), "mouse button names, any case");
             Check(!Settings.TryParseButtons("BackButton, SideButton", out _) && !Settings.TryParseButtons("3", out _), "unknown mouse button names are refused");
 
+            Check(!Settings.ShowProgressBar.Value && !Settings.ShowDistanceMarkers.Value && !Settings.ShowShotPreview.Value, "the three extras of your own view are off by default");
+
             BadNames();
             EmptyMeansNone();
         }

@@ -74,6 +74,7 @@ namespace ReplayViewer
         internal static ConfigEntry<float> LookSensitivity;
         internal static ConfigEntry<float> GlideSeconds;
         internal static ConfigEntry<bool> ShowNames;
+        internal static ConfigEntry<bool> ShowProgressBar, ShowDistanceMarkers, ShowShotPreview;
 
         internal static KeySetting ThirdPerson, Ball, Players, PreviousPlayer, NextPlayer;
         internal static KeySetting FlyForward, FlyLeft, FlyBack, FlyRight, FlyDown, FlyUp, FlyFaster, FlySlower;
@@ -109,6 +110,9 @@ namespace ReplayViewer
             LookSensitivity = cfg.Bind("Viewer", "LookSensitivity", 1f, new ConfigDescription("How far the mouse turns the camera in a replay. Higher turns further.", new AcceptableValueRange<float>(0.1f, 5f)));
             GlideSeconds = cfg.Bind("Viewer", "GlideSeconds", 0.35f, new ConfigDescription("How many seconds the camera takes to glide from one view to the next. 0 cuts straight there.", new AcceptableValueRange<float>(0f, 2f)));
             ShowNames = cfg.Bind("Viewer", "ShowNames", true, "Show names above players in a replay.");
+            ShowProgressBar = cfg.Bind("Viewer", "ShowProgressBar", false, "Show the bar toward the hole at the top left, with a dot for each player, while you see what the player who recorded the replay saw.");
+            ShowDistanceMarkers = cfg.Bind("Viewer", "ShowDistanceMarkers", false, "Show the markers over the flag and over the ball, with how far away they are, while you see what the player who recorded the replay saw.");
+            ShowShotPreview = cfg.Bind("Viewer", "ShowShotPreview", false, "Show the line of a shot while it is aimed, while you see what the player who recorded the replay saw.");
 
             _allKeys.Clear();
             ThirdPerson = Key(cfg, "ThirdPerson", "Space", "Switches between the player's view and third person. Clear a key setting to turn that key off.");

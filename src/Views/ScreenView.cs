@@ -53,6 +53,9 @@ namespace ReplayViewer
                 new One { Feature = GameAccess.ShowSlots, IsWanted = Has(ScreenSlots.HotbarMode), Make = kit => new ItemSlots(kit) },
                 new One { Feature = GameAccess.ShowLockOns, IsWanted = LockOns.Any(hole), Make = kit => new LockOnMarks(kit) },
                 new One { Feature = GameAccess.ShowCrosshairs, IsWanted = Has(ScreenSlots.Crosshair) || AimsThroughScope(hole), Make = kit => new Crosshairs(kit) },
+                new One { Feature = GameAccess.ShowProgress, IsWanted = true, IsAskedFor = () => Settings.ShowProgressBar.Value, Make = kit => new ProgressBar(kit) },
+                new One { Feature = GameAccess.ShowMarkers, IsWanted = true, IsAskedFor = () => Settings.ShowDistanceMarkers.Value, Make = kit => new DistanceMarkers(kit) },
+                new One { Feature = GameAccess.ShowPreview, IsWanted = Has(ScreenSlots.PreviewShown), IsAskedFor = () => Settings.ShowShotPreview.Value, Make = kit => new ShotPreview(kit) },
             };
             foreach (One one in _all)
                 if (one.IsWanted && one.IsAskedFor == null)
