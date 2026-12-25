@@ -29,7 +29,7 @@ namespace ReplayViewer
             typeof(Recorder), typeof(RigShape), typeof(RigScripts), typeof(RigCapture), typeof(ShaderCapture), typeof(RigShare), typeof(Newcomers), typeof(DrawnPlace), typeof(ThingGroup),
             typeof(LevelGroup), typeof(LevelShapes), typeof(ObjectCapture), typeof(ThrownCapture), typeof(PooledGroup), typeof(TakenThings), typeof(TeeCapture), typeof(IceCapture),
             typeof(HeldCapture), typeof(ExtrasCapture), typeof(EffectCapture), typeof(StormCapture), typeof(ParticleReader),
-            typeof(CallLog), typeof(CelebrationCapture), typeof(SeenThing), typeof(EffectTraits), typeof(ParticleState), typeof(NodePath), typeof(HoleReader), typeof(HoleStats), typeof(MatchPhase),
+            typeof(CallLog), typeof(CelebrationCapture), typeof(ScreenCapture), typeof(LockOnCapture), typeof(MeterLog), typeof(ItemSlot), typeof(GroundMark), typeof(SeenThing), typeof(EffectTraits), typeof(ParticleState), typeof(NodePath), typeof(HoleReader), typeof(HoleStats), typeof(MatchPhase),
             typeof(MatchFile), typeof(ReplayNames),
         };
 
@@ -58,6 +58,8 @@ namespace ReplayViewer
         private readonly AnimationCapture _animations;
         private readonly BallCapture _balls;
         private readonly CameraCapture _camera;
+        private readonly ScreenCapture _display;
+        private readonly LockOnCapture _lockOns;
         private readonly Newcomers _newcomers;
         private readonly RigShare _share;
         private readonly LevelGroup _objects, _hazards;
@@ -67,7 +69,9 @@ namespace ReplayViewer
         private readonly ThingGroup[] _groups;
 
         private readonly GuardedStep _everything, _writing, _menu;
-        private readonly GuardedStep _who, _bodies, _scores, _outfits, _records, _ball, _view, _screen, _exitCause;
+        private readonly GuardedStep _who, _bodies, _scores, _outfits, _records, _ball, _view, _exitCause;
+        /// <summary>What was on your screen, each kind of thing on its own.</summary>
+        private readonly GuardedStep[] _screen;
         private readonly List<GuardedStep> _steps = new List<GuardedStep>();
 
         private readonly string _folder = Folder;
@@ -106,6 +110,8 @@ namespace ReplayViewer
             _newcomers = new Newcomers(this);
             _balls = new BallCapture(this, _players, _newcomers);
             _camera = new CameraCapture(this);
+            _display = new ScreenCapture(this, _players);
+            _lockOns = new LockOnCapture(this);
 
             _everything = new GuardedStep(GameAccess.Matches, Step, GiveUp);
             _writing = new GuardedStep("reporting on saved replays", LookAtFiles);
@@ -117,7 +123,11 @@ namespace ReplayViewer
             _records = Part(GameAccess.Players, _players.SaveRecords);
             _ball = Part(GameAccess.Balls, _balls.Save);
             _view = Part(GameAccess.View, _camera.SaveView);
-            _screen = Part(GameAccess.ScreenEffects, _camera.SaveScreen);
+            _screen = new[]
+            {
+                Part(GameAccess.ScreenEffects, _display.SaveEffects), Part(GameAccess.FlashTeams, _display.SaveFlashTeam), Part(GameAccess.Crosshairs, _display.SaveCrosshair),
+                Part(GameAccess.Meter, _display.SaveMeter), Part(GameAccess.Slots, _display.SaveSlots), Part(GameAccess.Preview, _display.SavePreview), Part(GameAccess.LockOns, _lockOns.Save),
+            };
             _exitCause = Part(GameAccess.ExitCause, SeeWhyExiting);
 
             _share = new RigShare(this);
@@ -420,6 +430,8 @@ namespace ReplayViewer
             _players.NewHole();
             _balls.NewHole();
             _camera.NewHole();
+            _display.NewHole();
+            _lockOns.NewHole();
             _newcomers.NewHole();
             _share.NewHole();
             foreach (ThingGroup group in _groups)
@@ -582,7 +594,8 @@ namespace ReplayViewer
             if (cameraTick)
             {
                 Run(_view);
-                Run(_screen);
+                foreach (GuardedStep part in _screen)
+                    Run(part);
             }
         }
 

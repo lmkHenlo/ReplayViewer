@@ -42,6 +42,8 @@ namespace ReplayViewer
             foreach (RigTables.Call call in RigTables.Calls)
                 if (GameAccess.Works(call.Recording))
                     new GuardedStep(call.Recording, () => CallLog.Listen(call)).Run();
+            if (GameAccess.Works(GameAccess.Meter))
+                new GuardedStep(GameAccess.Meter, MeterLog.Listen).Run();
             new GuardedStep(GameAccess.Matches, StartRecorder).Run();
             Home.AddComponent<NewestReplay>();
             Log.LogInfo($"{Name} {Version} ready");

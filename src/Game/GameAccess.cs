@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using Game.Rendering.FlashFrame;
+using Game.Rendering.ImpactFrame;
 using Game.Rendering.StealthFrame;
 using HarmonyLib;
 using UnityEngine;
@@ -43,7 +44,9 @@ namespace ReplayViewer
         // The features, in words a player understands: the log says "Turned off: recording outfits".
         internal const string Matches = "recording matches", Players = "recording players", Animation = "recording animations",
             Scores = "recording scores", Outfits = "recording outfits", Balls = "recording balls", View = "recording your camera",
-            ScreenEffects = "recording screen effects", Objects = "recording carts and other objects", Hazards = "recording pendulums and lava spitters",
+            ScreenEffects = "recording screen effects", FlashTeams = "recording the team colours of explosion flashes", Crosshairs = "recording crosshairs",
+            LockOns = "recording what you lock on to", Meter = "recording the swing meter", Slots = "recording your item slots", Preview = "recording the line of a shot",
+            Objects = "recording carts and other objects", Hazards = "recording pendulums and lava spitters",
             ThrownItems = "recording thrown items", HitTees = "recording tees that fly off", Ice = "recording ice around frozen things", HeldItems = "recording items in hand",
             Extras = "recording effects on players", Effects = "recording effects", Storms = "recording storm clouds",
             Teams = "recording the team colours of effects", Slashes = "recording how strong swings look", KnockoutColours = "recording the colours of knockouts",
@@ -119,6 +122,52 @@ namespace ReplayViewer
             new Need("Game.Rendering.StealthFrame.StealthFrameFeature", "Enabled", Kind.Property, ScreenEffects),
             new Need("Game.Rendering.ImpactFrame.ImpactFrameFeature", "DistortionCenter", Kind.Property, ScreenEffects),
             new Need("Game.Rendering.CRT.CRTFeature", "Enabled", Kind.Property, ScreenEffects),
+
+            new Need("CameraModuleController", "impactFrameController", Kind.Field, FlashTeams),
+            new Need("ImpactFrameController", "impactFrame", Kind.Field, FlashTeams),
+            new Need("ImpactFrameController", "teamData", Kind.Field, FlashTeams),
+            new Need("ImpactFrameTeamData", "lutTexture", Kind.Field, FlashTeams),
+
+            new Need("ReticleManager", "currentReticle", Kind.Field, Crosshairs),
+            new Need("ReticleManager", "railgunZoomReticle", Kind.Field, Crosshairs),
+            new Need("ReticleManager", "fireballReticle", Kind.Field, Crosshairs),
+            new Need("ReticleType", null, Kind.Type, Crosshairs),
+            new Need("RailgunReticle", "previousProgress", Kind.Field, Crosshairs),
+            new Need("FireballReticle", "valueRamp", Kind.Field, Crosshairs),
+            new Need("ValueRamp", "increasing", Kind.Field, Crosshairs),
+
+            new Need("LockOnTargetUiManager", "activeTargets", Kind.Field, LockOns),
+            new Need("LockOnTargetUi", null, Kind.Type, LockOns),
+            new Need("LockOnTarget", "GetLockOnPosition", Kind.Method, LockOns),
+            new Need("LockOnTarget", "AsEntity", Kind.Property, LockOns),
+
+            new Need("GameManager", "LocalPlayerAsGolfer", Kind.Property, Meter),
+            new Need("PlayerGolfer", "SwingNormalizedCharge", Kind.Property, Meter),
+            new Need("PlayerGolfer", "SwingNormalizedPower", Kind.Property, Meter),
+            new Need("PlayerGolfer", "IsChargingSwing", Kind.Property, Meter),
+            new Need("PlayerGolfer", "IsSwinging", Kind.Property, Meter),
+            new Need("PlayerGolfer+TerrainLayerNormalizedSwingPower", "startNormalizedPower", Kind.Field, Meter),
+            new Need("SwingPowerBarUi", "SetFlagIconInternal", Kind.Method, Meter),
+            new Need("SwingPowerBarUi", "HideFlagIconInternal", Kind.Method, Meter),
+            new Need("SwingPowerBarUi", "SetTerrainLayersInternal", Kind.Method, Meter),
+            new Need("SwingPowerBarUi", "HideTerrainLayersInternal", Kind.Method, Meter),
+
+            new Need("Hotkeys", "CurrentMode", Kind.Property, Slots),
+            new Need("Hotkeys", "SelectedIndex", Kind.Property, Slots),
+            new Need("Hotkeys", "hotkeyUis", Kind.Field, Slots),
+            new Need("Hotkeys", "hotkeyPreviewUis", Kind.Field, Slots),
+            new Need("Hotkeys", "isInventoryPitchVisible", Kind.Field, Slots),
+            new Need("HotkeyUi", "icon", Kind.Field, Slots),
+            new Need("PlayerInventory", "GetEffectiveSlot", Kind.Method, Slots),
+            new Need("PlayerInventory", "GetUsesForSlot", Kind.Method, Slots),
+            new Need("PlayerGolfer", "SwingPitch", Kind.Property, Slots),
+            new Need("PlayerSpectator", "TargetPlayer", Kind.Property, Slots),
+            new Need("UiSettings", "UnknownItemIcon", Kind.Property, Slots),
+            new Need("GolfCartSettings", "MaxPassengers", Kind.Property, Slots),
+
+            new Need("SwingTrajectoryPreview", "isVisible", Kind.Field, Preview),
+            new Need("SwingTrajectoryPreview", "worldOrigin", Kind.Field, Preview),
+            new Need("SwingTrajectoryPreview", "direction", Kind.Field, Preview),
 
             new Need("Mirror.NetworkClient", "spawned", Kind.StaticField, Objects),
             new Need("Mirror.NetworkIdentity", "sceneId", Kind.Field, Objects),
@@ -411,6 +460,51 @@ namespace ReplayViewer
                 AccessTools.FieldRefAccess<FlashFrameController, FlashFrameFeature>("flashFrame");
             internal static readonly AccessTools.FieldRef<StealthOverlayController, StealthFrameFeature> Stealth =
                 AccessTools.FieldRefAccess<StealthOverlayController, StealthFrameFeature>("stealthFrame");
+        }
+
+        internal static class FlashFields
+        {
+            internal static readonly AccessTools.FieldRef<CameraModuleController, ImpactFrameController> Controller =
+                AccessTools.FieldRefAccess<CameraModuleController, ImpactFrameController>("impactFrameController");
+            internal static readonly AccessTools.FieldRef<ImpactFrameController, ImpactFrameFeature> Feature =
+                AccessTools.FieldRefAccess<ImpactFrameController, ImpactFrameFeature>("impactFrame");
+            internal static readonly AccessTools.FieldRef<ImpactFrameController, List<ImpactFrameTeamData>> Teams =
+                AccessTools.FieldRefAccess<ImpactFrameController, List<ImpactFrameTeamData>>("teamData");
+        }
+
+        internal static class ReticleFields
+        {
+            internal static readonly AccessTools.FieldRef<ReticleManager, ReticleType> Current = AccessTools.FieldRefAccess<ReticleManager, ReticleType>("currentReticle");
+            internal static readonly AccessTools.FieldRef<ReticleManager, RailgunReticle> Scope = AccessTools.FieldRefAccess<ReticleManager, RailgunReticle>("railgunZoomReticle");
+            internal static readonly AccessTools.FieldRef<ReticleManager, FireballReticle> Fireball = AccessTools.FieldRefAccess<ReticleManager, FireballReticle>("fireballReticle");
+            internal static readonly AccessTools.FieldRef<RailgunReticle, float> Charge = AccessTools.FieldRefAccess<RailgunReticle, float>("previousProgress");
+            internal static readonly AccessTools.FieldRef<FireballReticle, ValueRamp> Ramp = AccessTools.FieldRefAccess<FireballReticle, ValueRamp>("valueRamp");
+            internal static readonly AccessTools.StructFieldRef<ValueRamp, bool> IsRising = AccessTools.StructFieldRefAccess<ValueRamp, bool>("increasing");
+        }
+
+        internal static class LockOnFields
+        {
+            internal static readonly AccessTools.FieldRef<LockOnTargetUiManager, Dictionary<LockOnTarget, LockOnTargetUi>> Marks =
+                AccessTools.FieldRefAccess<LockOnTargetUiManager, Dictionary<LockOnTarget, LockOnTargetUi>>("activeTargets");
+        }
+
+        internal static class SlotFields
+        {
+            /// <summary>The slots at the bottom, and the small ones above them that show your items in a cart.</summary>
+            internal static readonly AccessTools.FieldRef<Hotkeys, HotkeyUi[]> Large = AccessTools.FieldRefAccess<Hotkeys, HotkeyUi[]>("hotkeyUis");
+            internal static readonly AccessTools.FieldRef<Hotkeys, HotkeyUi[]> Small = AccessTools.FieldRefAccess<Hotkeys, HotkeyUi[]>("hotkeyPreviewUis");
+            internal static readonly AccessTools.FieldRef<Hotkeys, bool> HasAngle = AccessTools.FieldRefAccess<Hotkeys, bool>("isInventoryPitchVisible");
+            internal static readonly AccessTools.FieldRef<HotkeyUi, UnityEngine.UI.Image> Icon = AccessTools.FieldRefAccess<HotkeyUi, UnityEngine.UI.Image>("icon");
+            /// <summary>What is in a slot of someone's inventory, counting what your game has done before the host said so.</summary>
+            internal static readonly Func<PlayerInventory, int, InventorySlot> Item =
+                AccessTools.MethodDelegate<Func<PlayerInventory, int, InventorySlot>>(Method(nameof(PlayerInventory), "GetEffectiveSlot"));
+        }
+
+        internal static class PreviewFields
+        {
+            internal static readonly AccessTools.FieldRef<SwingTrajectoryPreview, bool> IsVisible = AccessTools.FieldRefAccess<SwingTrajectoryPreview, bool>("isVisible");
+            internal static readonly AccessTools.FieldRef<SwingTrajectoryPreview, Vector3> From = AccessTools.FieldRefAccess<SwingTrajectoryPreview, Vector3>("worldOrigin");
+            internal static readonly AccessTools.FieldRef<SwingTrajectoryPreview, Vector3> Direction = AccessTools.FieldRefAccess<SwingTrajectoryPreview, Vector3>("direction");
         }
 
         internal static class IceFields

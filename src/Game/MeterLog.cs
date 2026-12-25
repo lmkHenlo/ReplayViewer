@@ -1,0 +1,95 @@
+using System;
+using HarmonyLib;
+using Unity.Collections;
+
+namespace ReplayViewer
+{
+    /// <summary>
+    /// Listens for what the game tells its swing meter about the flag and the ground, as it keeps neither. The marks can't be
+    /// read later: the list they come in is being filled again by then.
+    /// </summary>
+    internal static class MeterLog
+    {
+        private static readonly GroundMark[] _marks = new GroundMark[ScreenSlots.MostMarks];
+        /// <summary>The meter that was told. The next scene has another.</summary>
+        private static SwingPowerBarUi _meter;
+
+        internal static bool HasFlag { get; private set; }
+        internal static float FlagYaw { get; private set; }
+        internal static float FlagPower { get; private set; }
+        internal static int Marks { get; private set; }
+
+        /// <summary>In the order they are along the meter.</summary>
+        internal static ref readonly GroundMark Mark(int i) => ref _marks[i];
+
+        internal static void Listen()
+        {
+            Patch("SetFlagIconInternal", nameof(AfterFlag));
+            Patch("HideFlagIconInternal", nameof(AfterNoFlag));
+            Patch("SetTerrainLayersInternal", nameof(AfterMarks));
+            Patch("HideTerrainLayersInternal", nameof(AfterNoMarks));
+        }
+
+        private static void Patch(string method, string patch) =>
+            Plugin.Harmony.Patch(GameAccess.Method(nameof(SwingPowerBarUi), method) ?? throw new MissingMethodException(nameof(SwingPowerBarUi), method),
+                postfix: new HarmonyMethod(typeof(MeterLog), patch));
+
+        /// <summary>Nothing it was told counts for another meter.</summary>
+        internal static void LookAt(SwingPowerBarUi meter)
+        {
+            if (ReferenceEquals(meter, _meter))
+                return;
+            _meter = meter;
+            HasFlag = false;
+            Marks = 0;
+        }
+
+        private static void AfterFlag(SwingPowerBarUi __instance, float __0, float __1)
+        {
+            LookAt(__instance);
+            HasFlag = true;
+            FlagYaw = __0;
+            FlagPower = __1;
+        }
+
+        private static void AfterNoFlag(SwingPowerBarUi __instance)
+        {
+            LookAt(__instance);
+            HasFlag = false;
+        }
+
+        private static void AfterNoMarks(SwingPowerBarUi __instance)
+        {
+            LookAt(__instance);
+            Marks = 0;
+        }
+
+        private static void AfterMarks(SwingPowerBarUi __instance, NativeList<PlayerGolfer.TerrainLayerNormalizedSwingPower> __0)
+        {
+            LookAt(__instance);
+            Marks = 0;
+            // The game has sorted them by kind, those that aren't in use last.
+            for (int i = 0; i < __0.Length && !__0[i].IsInvalid(); i++)
+            {
+                PlayerGolfer.TerrainLayerNormalizedSwingPower one = __0[i];
+                if (one.layer >= 0 || one.levelHazard >= 0 || one.outOfBoundsHazard >= 0)
+                    Add(new GroundMark
+                    {
+                        Layer = (int)one.layer, Hazard = (int)one.levelHazard, OutOfBounds = (int)one.outOfBoundsHazard, IsOutside = one.isOutOfLevelBounds, IsMaybeHazard = one.isPotentialHazard,
+                        Start = one.startNormalizedPower, End = one.endNormalizedPower,
+                    });
+            }
+        }
+
+        /// <summary>Along the meter each keeps its number for as long as the same grounds are ahead, so that less changes.</summary>
+        private static void Add(in GroundMark mark)
+        {
+            if (Marks == _marks.Length)
+                return;
+            int at = Marks++;
+            for (; at > 0 && _marks[at - 1].Start > mark.Start; at--)
+                _marks[at] = _marks[at - 1];
+            _marks[at] = mark;
+        }
+    }
+}

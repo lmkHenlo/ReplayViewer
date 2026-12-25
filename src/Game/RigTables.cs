@@ -106,6 +106,12 @@ namespace ReplayViewer
         internal const byte Team = 1, Slash = 2, KnockoutColour = 5, FireballProgress = 13, BurningProgress = 14, LightningLength = 15;
 
         /// <summary>
+        /// No script is told this one: the recording player locked on to the thing, or X is 0 and they don't any more. The mark is
+        /// at A from the thing's place, as it is turned, or on the chest of a player when Y is 1.
+        /// </summary>
+        internal const byte LockedOn = 26;
+
+        /// <summary>
         /// 3, 4, 6 to 12 and 16 to 25 are kept free: they stand for calls that a recording does without, as sizes, parts that
         /// are on or off and shader values say the same.
         /// </summary>

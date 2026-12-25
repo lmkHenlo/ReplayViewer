@@ -273,7 +273,7 @@ namespace ReplayViewer
         }
     }
 
-    /// <summary>The effects that cover the recording player's screen, one track for each slot that was saved.</summary>
+    /// <summary>What was on the recording player's screen, one track for each slot that was saved.</summary>
     internal sealed class ScreenTrack
     {
         internal readonly List<NumberTrack> Slots = new List<NumberTrack>();
@@ -282,32 +282,28 @@ namespace ReplayViewer
         /// <summary>Null when nothing was saved.</summary>
         internal NumberTrack Slot(int slot) => slot >= 0 && slot < _bySlot.Length ? _bySlot[slot] : null;
 
+        /// <summary>
+        /// Whether a slot is known by then. One that the first state doesn't have wasn't there yet, or was in a lost block.
+        /// </summary>
+        internal bool Has(int time, byte slot) => _bySlot[slot] != null && _bySlot[slot].Find(time) >= 0;
+
+        /// <summary>A slot's value within limits, as a whole number.</summary>
+        internal int Whole(int time, int slot, int min, int max) => (int)Mathf.Clamp(At(time, (byte)slot), min, max);
+
         /// <summary>A slot's value; 0 when nothing was saved. The screen is saved together with the camera.</summary>
         internal float At(int time, byte slot)
         {
             NumberTrack track = _bySlot[slot];
             if (track == null)
                 return 0;
-            switch (slot)
-            {
-                case ScreenSlots.FlashOn:
-                case ScreenSlots.StealthOn:
-                case ScreenSlots.ImpactOn:
-                case ScreenSlots.CrtOn:
-                // An explosion is where it is: a new one is somewhere else at once.
-                case ScreenSlots.ImpactX:
-                case ScreenSlots.ImpactY:
-                    return track.SetAt(time);
-                default:
-                    return track.At(time, Stretch.CameraInterval);
-            }
+            return ScreenSlots.IsSmooth(slot) ? track.At(time, Stretch.CameraInterval) : track.SetAt(time);
         }
 
         internal void Add(ScreenSample s, MemoryBudget budget)
         {
             NumberTrack track = _bySlot[s.Slot];
             if (track == null)
-                Slots.Add(_bySlot[s.Slot] = track = new NumberTrack { Slot = s.Slot });
+                Slots.Add(_bySlot[s.Slot] = track = new NumberTrack { Slot = s.Slot, HalfTurn = s.Slot == ScreenSlots.PreviewYaw ? 180 : 0 });
             track.Add(s.Time, s.Value, budget);
         }
     }

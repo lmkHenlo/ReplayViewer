@@ -1,0 +1,47 @@
+using UnityEngine;
+
+namespace ReplayViewer
+{
+    /// <summary>The bar that says how far each player is on the way to the hole.</summary>
+    internal static class HoleProgress
+    {
+        /// <summary>0 at the tee and 1 at the hole, as the game has it (HoleProgressBarPlayerEntryUi).</summary>
+        /// <param name="longest">How far the tee is from the hole. Without one everyone is at the end.</param>
+        internal static float Place(Vector3 player, Vector3 cup, float longest)
+        {
+            float far = Vector3.Distance(player, cup) / longest;
+            return longest > 0 && !float.IsNaN(far) ? 1 - Mathf.Clamp01(far) : 1;
+        }
+
+        /// <summary>Whether a player is on the bar: here, playing, and not done with the hole.</summary>
+        internal static bool IsOn(HoleTimeline hole, EntityTrack player, int time)
+        {
+            if (!player.Here(time) || !player.HasPlace || (player.Step(StepKind.Result, 0)?.At(time) ?? 0) > 0)
+                return false;
+            PlayerRecord record = hole.Info.Players.Find(one => one.Id == player.Id);
+            return record == null || !record.Spectator;
+        }
+    }
+
+    /// <summary>
+    /// A colour for each player of a hole. The game has none: it tells players apart by their pictures, which aren't saved.
+    /// </summary>
+    internal static class PlayerColours
+    {
+        /// <summary>From one hue to the next, as a part of the circle: neighbours are far apart, and none comes again.</summary>
+        private const double Step = .61803398875;
+
+        /// <param name="number">The player's place in the hole's list.</param>
+        internal static Color Of(int number)
+        {
+            double hue = (.58 + number * Step) % 1 * 6;
+            float strength = number / 8 % 2 == 0 ? .75f : .5f;
+            float Part(double from)
+            {
+                double away = System.Math.Abs((hue - from + 9) % 6 - 3);
+                return 1 - strength * (1 - Mathf.Clamp01((float)(2 - away)));
+            }
+            return new Color(Part(0), Part(2), Part(4));
+        }
+    }
+}

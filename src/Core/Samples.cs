@@ -142,7 +142,7 @@ namespace ReplayViewer
         internal bool FirstPerson;
     }
 
-    /// <summary>A value of an effect that covers the recording player's screen.</summary>
+    /// <summary>A value of something on the recording player's screen, see <see cref="ScreenSlots"/>.</summary>
     internal struct ScreenSample
     {
         internal int Time;
