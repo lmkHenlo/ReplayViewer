@@ -8,8 +8,12 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class EventCapture
     {
+        /// <summary>Many times what a hole has. With no end to it, a host could make a replay that nobody can open.</summary>
+        internal const int Most = 20_000;
+
         private readonly Recorder _to;
         private readonly PlayerCapture _players;
+        private int _saved;
 
         internal EventCapture(Recorder to, PlayerCapture players)
         {
@@ -17,11 +21,26 @@ namespace ReplayViewer
             _players = players;
         }
 
+        internal void NewHole()
+        {
+            _saved = 0;
+            // What happened between two holes is in neither.
+            EventLog.Forget();
+        }
+
         internal void Save()
         {
             IReadOnlyList<ToldEvent> told = EventLog.Told;
-            for (int i = 0; i < told.Count; i++)
+            if (told.Count == 0)
+                return;
+            MeetNewcomers(told);
+            for (int i = 0; i < told.Count && _saved <= Most; i++)
             {
+                if (_saved++ == Most)
+                {
+                    _to.Note($"More than {Most} things happened in one hole. The rest of them aren't in the replay.");
+                    break;
+                }
                 ToldEvent one = told[i];
                 _to.Out.Events.Add(new MatchEvent
                 {
@@ -30,5 +49,18 @@ namespace ReplayViewer
             }
             EventLog.Forget();
         }
+
+        /// <summary>Players are looked for 30 times a second, and somebody can have come since.</summary>
+        private void MeetNewcomers(IReadOnlyList<ToldEvent> told)
+        {
+            for (int i = 0; i < told.Count; i++)
+                if (IsUnknown(told[i].Actor) || IsUnknown(told[i].Target))
+                {
+                    _players.MeetNewcomers();
+                    return;
+                }
+        }
+
+        private bool IsUnknown(ulong guid) => guid != 0 && _players.IdOf(guid) == 0;
     }
 }
