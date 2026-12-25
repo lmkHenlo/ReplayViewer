@@ -110,6 +110,7 @@ namespace ReplayViewer.Dev
             Things(hole, to);
             Bursts(hole, index, to);
             Pictures(reader, index, to);
+            Items(hole, to);
 
             to.WriteLine($"\n  {"Id",5}  {"Player",-20} {"First place",-24} {"Last place",-24} {"Poses",7} {"Strokes",7} {"Score",5} {"Result",6}");
             foreach (PlayerRecord player in info.Players)
@@ -261,6 +262,13 @@ namespace ReplayViewer.Dev
             IReadOnlyDictionary<int, byte[]> pictures = PictureBook.Load(reader, reader.ReadIndex(out _)).Of(index.Hole);
             var stored = index.Chunks.Where(c => c.Type == ChunkType.Pictures).ToArray();
             to.WriteLine(Text($"\n  Pictures of {Many(pictures.Count, "player")}, {stored.Count(c => c.Raw >= SmallPicture.Bytes)} of them new here, {stored.Sum(c => (long)c.Stored) / 1000.0:N1} KB"));
+        }
+
+        private static void Items(HoleTimeline hole, TextWriter to)
+        {
+            EntityTrack[] known = hole.Entities.Where(RebuiltSlots.Any).ToArray();
+            int changes = known.Sum(player => player.Steps.Where(s => s.Kind == StepKind.Slot || s.Kind == StepKind.Selected).Sum(s => s.Count));
+            to.WriteLine(known.Length == 0 ? "\n  Nobody's item slots" : $"\n  Item slots of {Many(known.Length, "player")}, {Many(changes, "change")}");
         }
 
         private static void Bursts(HoleTimeline hole, HoleIndex index, TextWriter to)

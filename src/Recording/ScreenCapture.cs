@@ -184,7 +184,7 @@ namespace ReplayViewer
                 return slot;
             if (items == null)
                 return new ItemSlot { Kind = SlotKind.Empty, IsGrey = slot.IsGrey };
-            slot.Item = (int)GameAccess.SlotFields.Item(items, at).itemType;
+            slot.Item = (int)GameAccess.ItemFields.Item(items, at).itemType;
             items.GetUsesForSlot(at, out slot.Uses, out slot.MaxUses);
             return slot;
         }
