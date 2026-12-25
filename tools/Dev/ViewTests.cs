@@ -15,6 +15,11 @@ namespace ReplayViewer.Dev
             WhoIsWatched();
             LastPlaces();
             LookingAngles();
+            AimWhileAiming();
+            AimWhileGuessing();
+            AimUpAndDown();
+            AimOfBadFiles();
+            HowClose();
         }
 
         private static ViewChoice Views(int players, int me = 0, Func<int, bool> here = null, Func<int, bool> left = null) =>
@@ -194,6 +199,159 @@ namespace ReplayViewer.Dev
                 }
             Check(worst < .005, "and they come out of it again: " + worst);
             Check(Math.Abs(Rotation.Between(170, -170) - 20) < 1e-4 && Math.Abs(Rotation.Between(-170, 170) + 20) < 1e-4 && Rotation.Between(10, 730) == 0, "from one angle to another it is the short way round");
+        }
+
+        private const int Visible = (int)Look.Visible, Swings = Visible | (int)Look.AimingSwing, Aims = Visible | (int)Look.AimingItem;
+        private const float Rest = 20;
+
+        /// <summary>Somebody who is there from the start, with their body turned as asked, 30 times a second.</summary>
+        private static HoleOf Turning(double seconds, Func<double, double> yaw, bool me = false)
+        {
+            HoleOf hole = new HoleOf().Player(1, "Mossy", me).Here(1, EntityKind.Player).Step(1, StepKind.Look, 0, Visible);
+            for (int i = 0; i * Stretch.Interval < Ticks.From(seconds); i++)
+                hole.Pose(1, i * Stretch.Interval / (double)Ticks.PerSecond, Somewhere, yaw(i * Stretch.Interval / (double)Ticks.PerSecond));
+            return hole;
+        }
+
+        /// <summary>They run straight ahead between two times.</summary>
+        private static HoleOf Runs(HoleOf hole, double from, double to) => hole.Number(1, 4, from, 1).Number(1, 15, from, 1).Number(1, 4, to, 1).Number(1, 4, to + .001, 0);
+
+        private static AimTrack Aim(HoleOf hole, double seconds)
+        {
+            HoleTimeline made = hole.Make(seconds);
+            return RebuiltAim.Build(made, made.Entity(1), Rest);
+        }
+
+        private static float YawAt(AimTrack aim, double time)
+        {
+            aim.At(Ticks.From(time), out float yaw, out _);
+            return yaw;
+        }
+
+        private static float PitchAt(AimTrack aim, double time)
+        {
+            aim.At(Ticks.From(time), out _, out float pitch);
+            return pitch;
+        }
+
+        /// <summary>The most it turns from one frame to the next at 60 a second, in degrees.</summary>
+        private static float LargestStep(AimTrack aim, double from, double to)
+        {
+            float worst = 0;
+            for (double time = from; time < to; time += 1 / 60.0)
+                worst = Math.Max(worst, Math.Abs(Rotation.Between(YawAt(aim, time), YawAt(aim, time + 1 / 60.0))));
+            return worst;
+        }
+
+        private static bool Faces(double a, double b, double off = .01) => Math.Abs(Rotation.Between((float)a, (float)b)) <= off;
+
+        private static void AimWhileAiming()
+        {
+            AimTrack aim = Aim(Turning(10, t => t < 5 ? 0 : 90).Step(1, StepKind.Look, 5, Swings), 10);
+            Check(Faces(YawAt(aim, 9.5), 90) && Faces(YawAt(aim, 5.04), 90), "right while they aim, from the first moment on");
+            Check(Faces(YawAt(aim, 1), 0, 2), "and where they looked before that");
+            Check(LargestStep(aim, 0, 10) < 6, "it turns there and never snaps: " + LargestStep(aim, 0, 10));
+            float before = 0;
+            bool goesOn = true;
+            for (double t = 3; t < 5; t += .02)
+            {
+                goesOn &= YawAt(aim, t) >= before - .001f;
+                before = YawAt(aim, t);
+            }
+            Check(goesOn && before > 45, "it begins to turn before they aim, and only ever toward it");
+
+            // The body comes 0.13 seconds after the camera.
+            aim = Aim(Turning(10, t => 30 * Math.Max(t - .1332, 0)).Step(1, StepKind.Look, 0, Swings), 10);
+            Check(Faces(YawAt(aim, 4), 120, .1) && Faces(YawAt(aim, 7), -150, .1), "the body turns after the camera, which is made up for, also past south: " + YawAt(aim, 4) + ", " + YawAt(aim, 7));
+            Check(Math.Abs(YawAt(aim, 4.0167) - YawAt(aim, 4) - .5f) < .02f, "without steps between samples");
+
+            // They stop aiming and turn away at once.
+            aim = Aim(Turning(10, t => t < 4.996 ? 0 : 120).Step(1, StepKind.Look, 0, Aims).Step(1, StepKind.Look, 4.995, Visible), 10);
+            Check(Faces(YawAt(aim, 4.95), 0, .01), "where they turn after aiming isn't where they aimed");
+        }
+
+        private static void AimWhileGuessing()
+        {
+            AimTrack aim = Aim(Runs(Turning(10, _ => 60), 0, 10), 10);
+            Check(Faces(YawAt(aim, 5), 60, .1), "it is where they run");
+            aim = Aim(Runs(Turning(20, t => t > 9 && t < 9.4 ? 105 : 60), 0, 20), 20);
+            Check(LargestStep(aim, 0, 20) < .01 && Faces(YawAt(aim, 9.2), 60, .1), "a short dodge to the side turns nothing");
+            aim = Aim(Runs(Turning(20, t => t > 10 ? 105 : 60), 0, 20), 20);
+            Check(Faces(YawAt(aim, 13), 105, .1) && Faces(YawAt(aim, 7), 60, .1) && LargestStep(aim, 0, 20) < 4, "a turn that lasts does, smoothly: " + LargestStep(aim, 0, 20));
+            aim = Aim(Runs(Turning(20, t => t > 10 ? -170 : 170), 0, 20), 20);
+            Check(LargestStep(aim, 0, 20) < 2 && Faces(YawAt(aim, 9.93), 180, 5), "past south it goes the short way round: " + YawAt(aim, 9.93));
+
+            // Up in the air they can't turn, but the push shows where they want to go.
+            HoleOf jump = Turning(10, _ => 0).Number(1, 15, 0, 0).Number(1, 4, 0, 0).Number(1, 5, 0, 1).Number(1, 5, 9.9, 1);
+            Check(Faces(YawAt(Aim(jump, 10), 5), 90, .5), "in the air it is where they push");
+
+            // Knocked out, the body tumbles.
+            aim = Aim(Runs(Turning(20, t => t < 10.03 ? 30 : t * 400), 0, 9.9).Step(1, StepKind.Look, 10, Visible | (int)Look.KnockedOut), 20);
+            Check(Faces(YawAt(aim, 14), 30, 1) && LargestStep(aim, 0, 19) < .5, "knocked out they still look where they did");
+            aim = Aim(Turning(20, t => t < 10 ? 30 : t * 400).Step(1, StepKind.Look, 0, Visible | (int)Look.KnockedOut | (int)Look.AimingItem), 20);
+            Check(LargestStep(aim, 11, 19) < .5, "whatever else is said of them");
+
+            // In a cart they sit sideways, and the cart turns.
+            HoleOf ride = new HoleOf().Player(1, "Mossy").Here(1, EntityKind.Player).Here(9, EntityKind.Spawned).Step(1, StepKind.Look, 0, Visible);
+            for (double t = 0; t < 20; t += .1)
+                ride.Pose(9, t, Somewhere, 40).Pose(1, t, Vector3.zero, 90, carrier: 9);
+            Check(Faces(YawAt(Aim(ride, 20), 10), 40, 1), "in a cart it is where that goes, not where the seat faces");
+
+            // They come back somewhere else, and the game turns the camera there.
+            aim = Aim(Turning(20, t => t < 10 ? 0 : 150).Step(1, StepKind.Look, 8, 0).Step(1, StepKind.Look, 10.5, Visible), 20);
+            Check(Faces(YawAt(aim, 8), 0, .5) && Faces(YawAt(aim, 10.6), 150, 1), "after coming back they look where they stand");
+        }
+
+        private static void AimUpAndDown()
+        {
+            HoleOf Holding(EquipmentType item, float arms) => Turning(10, _ => 0).Step(1, StepKind.RightHand, 0, (int)item).Number(1, 0, 0, arms)
+                .Step(1, StepKind.Look, 3, Aims).Step(1, StepKind.Look, 6, Visible);
+            AimTrack aim = Aim(Holding(EquipmentType.Railgun, -10), 10);
+            Check(PitchAt(aim, 4) == -10 && Math.Abs(PitchAt(aim, 1) - Rest) < .1 && Math.Abs(PitchAt(aim, 9) - Rest) < .1, "up and down is as the arms point while an item is aimed, and at rest otherwise");
+            Check(Math.Abs(PitchAt(aim, 6.1) - PitchAt(aim, 5.9)) < 15 && PitchAt(aim, 6.3) > PitchAt(aim, 6.1), "with a smooth way between");
+            Check(PitchAt(Aim(Holding(EquipmentType.FlashCamera, -10), 10), 4) == 0, "a flash camera is held higher than it is looked over");
+            Check(Math.Abs(PitchAt(Aim(Holding(EquipmentType.Wall, -10), 10), 4) - Rest) < .01, "with some items the arms say nothing");
+            Check(Math.Abs(PitchAt(Aim(Turning(10, _ => 0).Number(1, 0, 0, -10).Step(1, StepKind.Look, 3, Swings), 10), 4) - Rest) < .01, "nor do they while a swing is aimed");
+        }
+
+        private static void AimOfBadFiles()
+        {
+            HoleTimeline hole = Turning(1, _ => 5).Make(1);
+            hole.Length = int.MaxValue;
+            AimTrack aim = RebuiltAim.Build(hole, hole.Entity(1), Rest);
+            Check(aim.Yaw.Length < 40 && Faces(YawAt(aim, 1000), 5, .1) && Faces(YawAt(aim, -5), 5, .1), "a hole that says it is endless takes no more room, and any time has an answer");
+            hole = Turning(1, _ => 5).Pose(1, 200000, Somewhere).Make(200001);
+            Check(RebuiltAim.Build(hole, hole.Entity(1), Rest).Yaw.Length == 2 * 60 * 60 * 30, "nor does a sample from days later");
+            hole = new HoleOf().Player(1, "Mossy").Here(1, EntityKind.Player).Pose(1, 0, Somewhere).Make(1);
+            aim = RebuiltAim.Build(hole, hole.Entity(1), Rest);
+            Check(aim.Yaw.All(float.IsFinite) && aim.Pitch.All(float.IsFinite), "nothing but one place is enough");
+            hole = Turning(3, _ => 0).Number(1, 4, 0, float.MaxValue).Number(1, 5, 0, float.MaxValue).Number(1, 0, 0, float.MaxValue).Step(1, StepKind.Look, 1, Aims).Make(3);
+            aim = RebuiltAim.Build(hole, hole.Entity(1), Rest);
+            Check(aim.Yaw.All(float.IsFinite) && aim.Pitch.All(pitch => Math.Abs(pitch) <= 90), "and no number in a file makes it look anywhere but around and up and down");
+        }
+
+        private static void HowClose()
+        {
+            HoleTimeline hole = Runs(Turning(20, _ => 0, me: true), 0, 10).Number(1, 6, 0, 8).Number(1, 6, 9.99, 8).Number(1, 6, 10, 0).Step(1, StepKind.Look, 15, Swings).Make(20);
+            Film(hole, t => t < 15 ? 10 : 3);
+            EntityTrack me = hole.Entity(1);
+            string Kind(double time) => ViewAccuracy.Of(hole, me, Ticks.From(time))?.ToString() ?? "none";
+            Check(Kind(5) == "Running" && Kind(12) == "Else" && Kind(16) == "AimingSwing", "what they are doing: " + Kind(5) + ", " + Kind(12) + ", " + Kind(16));
+            Accuracy[] found = ViewAccuracy.Measure(new[] { (hole, me, RebuiltAim.Build(hole, me, Rest)) });
+            Check(Faces(found[(int)Situation.Running].Yaw, 10, .1) && Faces(found[(int)Situation.AimingSwing].Yaw, 3, .1) && found[(int)Situation.AimingItem] == null, "how far the real camera was off to the side, for each");
+            Check(Faces(found[(int)Situation.Running].Pitch, 5, .1) && Math.Abs(found[(int)Situation.Running].Seconds - 10) < .2, "and up or down, and for how long");
+
+            foreach (int time in new[] { 0, 6 })
+                hole.Screen.Add(new ScreenSample { Time = Ticks.From(time), Slot = ScreenSlots.Watched, Value = time == 0 ? 0 : 4 }, new MemoryBudget());
+            Check(Kind(5) == "Running" && Kind(7) == "none", "while they watched somebody else it wasn't their camera");
+        }
+
+        /// <summary>Gives a hole a real camera: beside its player, turned as asked, and 5 degrees less down than at rest.</summary>
+        private static void Film(HoleTimeline hole, Func<double, float> yaw)
+        {
+            var budget = new MemoryBudget();
+            for (int time = 0; time < hole.Length; time += Stretch.CameraInterval)
+                hole.Camera.Add(time, new CameraSample { Time = time, P = Somewhere, R = Rotation.FromAngles(yaw(time / (double)Ticks.PerSecond), Rest - 5), Fov = 60 }, budget);
         }
     }
 }
