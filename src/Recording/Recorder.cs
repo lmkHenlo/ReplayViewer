@@ -29,7 +29,7 @@ namespace ReplayViewer
             typeof(Recorder), typeof(RigShape), typeof(RigScripts), typeof(RigCapture), typeof(ShaderCapture), typeof(RigShare), typeof(Newcomers), typeof(DrawnPlace), typeof(ThingGroup),
             typeof(LevelGroup), typeof(LevelShapes), typeof(ObjectCapture), typeof(ThrownCapture), typeof(PooledGroup), typeof(TakenThings), typeof(TeeCapture), typeof(IceCapture),
             typeof(HeldCapture), typeof(ExtrasCapture), typeof(EffectCapture), typeof(StormCapture), typeof(ParticleReader),
-            typeof(CallLog), typeof(CelebrationCapture), typeof(ScreenCapture), typeof(LockOnCapture), typeof(PictureCapture), typeof(PictureReader), typeof(PictureTurn), typeof(MeterLog), typeof(ItemSlot), typeof(GroundMark), typeof(SeenThing), typeof(EffectTraits), typeof(ParticleState), typeof(NodePath), typeof(HoleReader), typeof(HoleStats), typeof(MatchPhase),
+            typeof(CallLog), typeof(CelebrationCapture), typeof(ScreenCapture), typeof(LockOnCapture), typeof(PictureCapture), typeof(PictureReader), typeof(PictureTurn), typeof(MeterLog), typeof(EventLog), typeof(EventCapture), typeof(FinishDetails), typeof(ItemSlot), typeof(GroundMark), typeof(SeenThing), typeof(EffectTraits), typeof(ParticleState), typeof(NodePath), typeof(HoleReader), typeof(HoleStats), typeof(MatchPhase),
             typeof(MatchFile), typeof(ReplayNames),
         };
 
@@ -61,6 +61,7 @@ namespace ReplayViewer
         private readonly ScreenCapture _display;
         private readonly LockOnCapture _lockOns;
         private readonly PictureCapture _pictures;
+        private readonly EventCapture _events;
         private readonly Newcomers _newcomers;
         private readonly RigShare _share;
         private readonly LevelGroup _objects, _hazards;
@@ -70,7 +71,7 @@ namespace ReplayViewer
         private readonly ThingGroup[] _groups;
 
         private readonly GuardedStep _everything, _writing, _menu;
-        private readonly GuardedStep _who, _bodies, _scores, _outfits, _records, _icons, _ball, _view, _exitCause;
+        private readonly GuardedStep _who, _bodies, _scores, _outfits, _records, _icons, _happened, _ball, _view, _exitCause;
         /// <summary>What was on your screen, each kind of thing on its own.</summary>
         private readonly GuardedStep[] _screen;
         private readonly List<GuardedStep> _steps = new List<GuardedStep>();
@@ -114,6 +115,7 @@ namespace ReplayViewer
             _display = new ScreenCapture(this, _players);
             _lockOns = new LockOnCapture(this);
             _pictures = new PictureCapture(this, _players);
+            _events = new EventCapture(this, _players);
 
             _everything = new GuardedStep(GameAccess.Matches, Step, GiveUp);
             _writing = new GuardedStep("reporting on saved replays", LookAtFiles);
@@ -124,6 +126,7 @@ namespace ReplayViewer
             _outfits = Part(GameAccess.Outfits, _players.ReadOutfits);
             _records = Part(GameAccess.Players, _players.SaveRecords);
             _icons = Part(GameAccess.Pictures, _pictures.Save);
+            _happened = Part(GameAccess.Events, _events.Save);
             _ball = Part(GameAccess.Balls, _balls.Save);
             _view = Part(GameAccess.View, _camera.SaveView);
             _screen = new[]
@@ -266,6 +269,9 @@ namespace ReplayViewer
                 else if (!now.DrivingRange)
                     Prepare();
             }
+            if (!_onHole)
+                // What happens between holes is in none.
+                EventLog.Forget();
             if (!_onHole || _notice != Notice.None)
                 return;
             if (_match.Failed)
@@ -344,9 +350,14 @@ namespace ReplayViewer
             new GuardedStep("practising to write", () => MatchFile.Practise()).Try();
             // What can't be practised, as it would start a match or needs things that may not be there.
             foreach (Type type in _usedLater)
-                new GuardedStep("practising to start",
-                    () => Compile(type.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))).Try();
+                CompileAll(type);
+            foreach (Type type in EventLog.Listeners())
+                CompileAll(type);
         }
+
+        private static void CompileAll(Type type) =>
+            new GuardedStep("practising to start",
+                () => Compile(type.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))).Try();
 
         private void PractiseAtStart()
         {
@@ -436,6 +447,7 @@ namespace ReplayViewer
             _display.NewHole();
             _lockOns.NewHole();
             _pictures.NewHole();
+            EventLog.Forget();
             _newcomers.NewHole();
             _share.NewHole();
             foreach (ThingGroup group in _groups)
@@ -526,6 +538,9 @@ namespace ReplayViewer
             MoveClock();
             if (_notice != Notice.None && NetworkClient.isConnected)
                 Capture(true, true);
+            else
+                // What was told since the last frame was still in this hole.
+                Run(_happened);
             _share.Finish();
             Send();
             Out = null;
@@ -585,6 +600,7 @@ namespace ReplayViewer
             _hazards.Follow();
             _thingsCost = Stopwatch.GetTimestamp() - from;
             Run(_who);
+            Run(_happened);
             if (playerTick)
             {
                 Run(_bodies);

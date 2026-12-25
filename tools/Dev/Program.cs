@@ -126,8 +126,7 @@ namespace ReplayViewer.Dev
             to.WriteLine($"\n  {Many(hole.Events.Count, "event")}");
             string Name(int id) => info.Players.Find(p => p.Id == id)?.Name ?? "#" + id;
             foreach (MatchEvent e in hole.Events)
-                to.WriteLine(Text($"  {Clock(e.Time / Ticks.PerSecond),6}  {e.Kind,-15} {(e.Actor == 0 ? "" : Name(e.Actor))}{(e.Target == 0 ? "" : " > " + Name(e.Target))}")
-                             + (e.Icon == 0 ? "" : $", icon {e.Icon}") + (e.Number == 0 ? "" : $", number {e.Number}") + (string.IsNullOrEmpty(e.Text) ? "" : $", \"{e.Text}\""));
+                to.WriteLine($"  {Ticks.Clock(e.Time),8}  {e.Kind,-15} {EventWords.For(e, Name)}" + (e.Icon == 0 ? "" : $"  (icon {e.Icon})"));
             return hole.LostBlocks == 0;
         }
 

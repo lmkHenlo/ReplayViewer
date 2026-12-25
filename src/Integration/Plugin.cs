@@ -44,6 +44,12 @@ namespace ReplayViewer
                     new GuardedStep(call.Recording, () => CallLog.Listen(call)).Run();
             if (GameAccess.Works(GameAccess.Meter))
                 new GuardedStep(GameAccess.Meter, MeterLog.Listen).Run();
+            if (GameAccess.Works(GameAccess.Feed))
+                new GuardedStep(GameAccess.Feed, EventLog.ListenToFeed).Run();
+            if (GameAccess.Works(GameAccess.QuickChats))
+                new GuardedStep(GameAccess.QuickChats, EventLog.ListenToQuickChat).Run();
+            if (GameAccess.Works(GameAccess.Overhead))
+                new GuardedStep(GameAccess.Overhead, EventLog.ListenToOverhead).Run();
             new GuardedStep(GameAccess.Matches, StartRecorder).Run();
             Home.AddComponent<NewestReplay>();
             Log.LogInfo($"{Name} {Version} ready");
