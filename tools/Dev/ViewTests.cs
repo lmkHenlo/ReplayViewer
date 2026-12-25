@@ -20,6 +20,11 @@ namespace ReplayViewer.Dev
             AimUpAndDown();
             AimOfBadFiles();
             HowClose();
+            Gliding();
+            Flying();
+            Zooming();
+            Spots();
+            BadSpots();
         }
 
         private static ViewChoice Views(int players, int me = 0, Func<int, bool> here = null, Func<int, bool> left = null) =>
@@ -352,6 +357,163 @@ namespace ReplayViewer.Dev
             var budget = new MemoryBudget();
             for (int time = 0; time < hole.Length; time += Stretch.CameraInterval)
                 hole.Camera.Add(time, new CameraSample { Time = time, P = Somewhere, R = Rotation.FromAngles(yaw(time / (double)Ticks.PerSecond), Rest - 5), Fov = 60 }, budget);
+        }
+
+        private static CameraPose Pose(Vector3 at, float yaw = 0, float pitch = 0, float fov = 60) => new CameraPose { P = at, R = Rotation.FromAngles(yaw, pitch), Fov = fov };
+
+        private static bool Same(CameraPose a, CameraPose b, double off = 1e-4) =>
+            (a.P - b.P).magnitude < off && Rotation.Angle(a.R, b.R) < off * 100 && Math.Abs(a.Fov - b.Fov) < off * 10;
+
+        private static void Gliding()
+        {
+            CameraPose from = Pose(Somewhere, 170, 10), to = Pose(new Vector3(20, 4, 5), -170, 30, 40);
+            CameraPose Glide(float seconds, params float[] frames)
+            {
+                var glide = new CameraGlide();
+                glide.Begin(from, seconds);
+                CameraPose now = default;
+                foreach (float frame in frames)
+                    now = glide.Toward(to, frame);
+                return now;
+            }
+            Check(Same(Glide(.35f, 0), from) && Same(Glide(.35f, .35f), to) && Same(Glide(0, 0), to), "it glides, or cuts at 0");
+            CameraPose half = Glide(.35f, .1f, .075f);
+            Rotation.Angles(half.R, out float yaw, out _);
+            Check(Math.Abs(half.P.x - 15) < .01f && Math.Abs(half.Fov - 50) < .1f && Math.Abs(Rotation.Between(yaw, 180)) < 1, "halfway it is in the middle, the short way round: " + yaw);
+            Check(Glide(.35f, .03f).P.x - 10 < .3f && 20 - Glide(.35f, .32f).P.x < .3f, "it starts and stops softly");
+
+            var moving = new CameraGlide();
+            moving.Begin(from, .35f);
+            moving.Toward(to, .2f);
+            to.P += Vector3.up * 50;
+            Check(Same(moving.Toward(to, .15f), to) && !moving.IsOn, "it arrives where the new view is by then");
+            to.P += Vector3.up;
+            Check(Same(moving.Toward(to, .01f), to), "and then it is that view");
+            moving.Begin(from, .35f);
+            moving.Stop();
+            Check(Same(moving.Toward(to, 0), to), "or at once, when it is stopped");
+            moving.Begin(from, float.NaN);
+            Check(Same(moving.Toward(to, 0), to), "a time that is no number is none");
+        }
+
+        private static void Flying()
+        {
+            var fly = new FreeFly(Vector3.zero);
+            // A camera that shakes is a little askew.
+            CameraPose from = Pose(Somewhere, 50, 15, 33);
+            from.R = Rotation.Normalized(from.R * new Quaternion(0, 0, .05f, 1));
+            fly.Start(from);
+            Check(Same(fly.Pose(from.Fov), from), "letting go doesn't move the camera");
+            fly.Move(Vector3.zero, .01f);
+            double askew = Rotation.Angle(fly.Pose(33).R, from.R);
+            for (int i = 0; i < 100; i++)
+                fly.Move(Vector3.zero, .01f);
+            Check(askew > .1 && askew < 1.5 && (fly.Pose(33).P - Somewhere).magnitude == 0, "nor does it later");
+            Check(Rotation.Angle(fly.Pose(33).R, Rotation.FromAngles(50, 15)) < .01, "but its horizon gets level, smoothly");
+
+            fly.Start(Pose(Vector3.zero));
+            fly.Move(new Vector3(0, 0, 2), 1);
+            Check((fly.Pose(60).P - new Vector3(0, 0, 2)).magnitude < 1e-4, "it flies where it looks");
+            fly.Start(Pose(Vector3.zero, 90, 45));
+            fly.Move(new Vector3(0, 0, 1), 1);
+            Vector3 at = fly.Pose(60).P;
+            Check(Math.Abs(at.x - .7071f) < 1e-3 && Math.Abs(at.y + .7071f) < 1e-3, "down as well");
+            fly.Start(Pose(Vector3.zero, 90, 45));
+            fly.Move(new Vector3(1, 2, 0), 1);
+            at = fly.Pose(60).P;
+            Check(Math.Abs(at.z + 1) < 1e-3 && Math.Abs(at.y - 2) < 1e-3 && Math.Abs(at.x) < 1e-3, "aside and up are level, wherever it looks: " + at.x + " " + at.y + " " + at.z);
+
+            fly.Start(Pose(Vector3.zero));
+            fly.Turn(370, 500);
+            Rotation.Angles(fly.Pose(60).R, out float yaw, out float pitch);
+            Check(Math.Abs(yaw - 10) < .01 && Math.Abs(pitch - 88) < .1, "it turns all around, but not over its head");
+
+            fly = new FreeFly(new Vector3(100, 0, 0));
+            fly.Start(Pose(new Vector3(100, 0, 0)));
+            fly.Move(new Vector3(0, 0, 1e9f), 1);
+            Check(Math.Abs((fly.Pose(60).P - new Vector3(100, 0, 0)).magnitude - 5000) < 1, "it can't leave the hole behind");
+            fly.Move(new Vector3(float.NaN, 0, 0), 1);
+            fly.Turn(float.NaN, float.PositiveInfinity);
+            fly.Start(new CameraPose { P = new Vector3(float.NaN, 0, 0), R = new Quaternion(0, float.PositiveInfinity, 0, 0) });
+            CameraPose now = fly.Pose(60);
+            Check(float.IsFinite(now.P.x) && Rotation.IsFinite(now.R), "and nothing that is no number gets in");
+        }
+
+        private static void Zooming()
+        {
+            var zoom = new Zoom();
+            Check(zoom.Of(60) == 60 && !zoom.IsOn, "at first it is the view's own");
+            zoom.Scroll(1, 60);
+            float once = zoom.Of(60);
+            Check(once < 60 && once > 50 && zoom.IsOn && zoom.Of(70) == once, "the wheel goes closer, and stays there");
+            zoom.Scroll(-1, 60);
+            Check(Math.Abs(zoom.Of(60) - 60) < .01, "and back");
+            zoom.Scroll(100, 60);
+            Check(zoom.Of(60) == 10, "down to 10 degrees");
+            zoom.Scroll(-100, 60);
+            Check(zoom.Of(60) == 100, "and up to 100");
+            Check(!zoom.Tap(5) && zoom.Of(60) == 100 && zoom.Tap(5.25) && zoom.Of(60) == 60, "two taps go back to the view's own");
+            zoom.Scroll(1, 60);
+            Check(!zoom.Tap(5.4) && zoom.IsOn, "a third tap begins anew");
+            Check(!zoom.Tap(5.75) && zoom.Tap(6), "taps that are further apart than 0.3 seconds are single ones");
+            zoom.Keep(33);
+            Check(zoom.Of(60) == 33, "letting go keeps the zoom there was");
+            zoom.Keep(150);
+            Check(zoom.Of(60) == 100, "within its limits");
+            zoom.Scroll(float.NaN, 60);
+            Check(zoom.Of(60) == 100, "and nothing that is no number");
+            zoom.Reset();
+            Check(zoom.Of(60) == 60, "a change of view ends it");
+        }
+
+        private const string Cliff = "a0000000000000000000000000000001", Bridge = "b0000000000000000000000000000002";
+
+        private static void Spots()
+        {
+            string file = Sample.TempPath("txt");
+            var spots = new SavedSpots(file);
+            Check(!spots.TryGet(Cliff, 1, out _), "at first nothing is saved");
+            CameraPose first = Pose(new Vector3(12.5f, -3.25f, 1000.125f), 91.5f, -12.25f, 42.5f), second = Pose(Vector3.one);
+            spots.Save(Cliff, "Seaside Cliff", 1, first);
+            spots.Save(Cliff, "Seaside Cliff", 9, second);
+            spots.Save(Bridge, "A # in its\nname", 1, second);
+            Check(spots.TryGet(Cliff, 1, out CameraPose got) && Same(got, first, .002) && !spots.TryGet(Cliff, 2, out _), "a spot is there again as it was");
+            Check(spots.Flush(5000) && spots.Problem == null, "it is written");
+            var again = new SavedSpots(file);
+            Check(again.TryGet(Cliff, 1, out got) && Same(got, first, .002) && again.TryGet(Cliff, 9, out got) && Same(got, second, .002) && again.TryGet(Bridge, 1, out _), "also the next time, each on its own hole");
+            string text = System.IO.File.ReadAllText(file);
+            Check(text.Contains("Seaside Cliff") && text.Contains("12.5") && text.Split('\n').Length < 8, "and a person can read it: " + text);
+            again.Save(Cliff, "Seaside Cliff", 1, second);
+            Check(again.Flush(5000) && new SavedSpots(file).TryGet(Cliff, 1, out got) && Same(got, second, .002) && System.IO.File.ReadAllLines(file).Length == text.TrimEnd().Split('\n').Length, "a spot that is saved again takes the place of the old one");
+            Check(System.IO.Directory.GetFiles(System.IO.Path.GetDirectoryName(file), System.IO.Path.GetFileName(file) + "*").Length == 1, "nothing else is left behind");
+        }
+
+        private static void BadSpots()
+        {
+            string file = Sample.TempPath("txt");
+            System.IO.File.WriteAllText(file, string.Join("\r\n", "my best ones", "", Cliff + " 1 1 2 3 90 10 60", Cliff + " 2 1 2", Cliff + " x 1 2 3 90 10 60", Cliff + " 3 NaN 2 3 90 10 60", Cliff + " 4 1 2 3 90 10 1e9",
+                Cliff + " 5 1e30 2 3 90 10 60", Cliff + " 12 1 2 3 90 10 60", "\0\0\0\u0001", Cliff + " 6 1 2 3 90 10 60 # with words"));
+            var spots = new SavedSpots(file);
+            string there = string.Join(" ", Enumerable.Range(0, 14).Where(i => spots.TryGet(Cliff, i, out _)));
+            Check(there == "1 4 6", "damaged lines cost only themselves: " + there);
+            Check(spots.TryGet(Cliff, 4, out CameraPose pose) && pose.Fov == 100, "and a zoom is kept within its limits");
+            spots.Save(Cliff, "Cliff", 7, Pose(Vector3.zero));
+            spots.Flush(5000);
+            Check(System.IO.File.ReadAllText(file).StartsWith("my best ones") && new SavedSpots(file).TryGet(Cliff, 1, out _), "what somebody wrote there stays");
+
+            string folder = Sample.TempPath("folder");
+            spots = new SavedSpots(System.IO.Path.Combine(folder, "new", "spots.txt"));
+            spots.Save(Cliff, "Cliff", 1, Pose(Vector3.zero));
+            Check(spots.Flush(5000) && spots.Problem == null && System.IO.File.Exists(System.IO.Path.Combine(folder, "new", "spots.txt")), "its folder is made when there is none");
+            System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "file"), "");
+            spots = new SavedSpots(System.IO.Path.Combine(folder, "file", "spots.txt"));
+            spots.Save(Cliff, "Cliff", 1, Pose(Vector3.zero));
+            Check(spots.Flush(5000) && spots.Problem != null && spots.TryGet(Cliff, 1, out _), "when it can't be written that is told, and the spot is there until the game closes");
+            System.IO.File.WriteAllText(file, new string('x', 3_000_000));
+            spots = new SavedSpots(file);
+            Check(!spots.TryGet(Cliff, 1, out _), "a file that is far too big isn't read");
+            spots.Save(Cliff, "Cliff", 1, Pose(Vector3.zero));
+            Check(spots.TryGet(Cliff, 1, out _) && spots.Problem != null && spots.Flush(5000) && new System.IO.FileInfo(file).Length == 3_000_000, "nor written over");
         }
     }
 }
