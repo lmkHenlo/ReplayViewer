@@ -511,7 +511,7 @@ namespace ReplayViewer
         private void Age(ParticleUnit unit, int end, float age, float before, float seconds, bool restart)
         {
             int steps = Mathf.Clamp(Mathf.CeilToInt(seconds * StepsPerSecond), 1, MostSteps);
-            bool goes = unit.StaysBehind && _mover != null && FindWay(end, seconds, steps);
+            bool goes = unit.StaysBehind && _mover != null && FindWay(end, seconds, steps, EmitsByDistance(unit) ? 0 : Moved);
             if (!goes && unit.Fed == null)
             {
                 Simulate(unit, before + seconds, restart);
@@ -528,45 +528,60 @@ namespace ReplayViewer
                 from = back * (p - now);
                 turned = back * r;
             }
-            bool byDistance = goes && TakeRates(unit);
-            // The first step only puts it at the start of the way.
-            for (int i = restart || before > 0 ? 0 : 1; i <= steps; i++)
-            {
-                if (byDistance && i > 0)
-                    EmitOnTheWay(unit, i, age - seconds * (steps - i + 1) / steps, from, turned);
-                if (goes)
-                    _root.SetPositionAndRotation(_places[i] + _turns[i] * from, _turns[i] * turned);
-                Simulate(unit, i == 0 ? before : seconds / steps, i == 0 && restart);
-            }
+            bool byDistance = goes && EmitsByDistance(unit);
             if (byDistance)
-                EmitOnTheWay(unit, steps + 1, age, from, turned);
-            if (goes)
-                _root.SetPositionAndRotation(p, r);
-            if (!byDistance)
-                return;
-            // That is what leaves the last ones standing still, and from here on the way counts again.
-            Simulate(unit, 0, false);
-            GiveRatesBack(unit);
+                TakeRates(unit, restart);
+            try
+            {
+                // The first step only puts it at the start of the way.
+                for (int i = restart || before > 0 ? 0 : 1; i <= steps; i++)
+                {
+                    if (byDistance && i > 0)
+                        EmitOnTheWay(unit, i, age - seconds * (steps - i + 1) / steps, from, turned);
+                    if (goes)
+                        _root.SetPositionAndRotation(_places[i] + _turns[i] * from, _turns[i] * turned);
+                    Simulate(unit, i == 0 ? before : seconds / steps, i == 0 && restart);
+                }
+                if (byDistance)
+                    EmitOnTheWay(unit, steps + 1, age, from, turned);
+                if (goes)
+                    _root.SetPositionAndRotation(p, r);
+                // That is what leaves the last ones standing still.
+                if (byDistance)
+                    Simulate(unit, 0, false);
+            }
+            finally
+            {
+                // From here on the way counts again, also for what this model shows after something has failed.
+                if (byDistance)
+                    GiveRatesBack(unit);
+            }
         }
 
         // Some emit by how far they go. Unity only says that this is the way since its last update, not whether being taken
         // through time counts as one, so those are kept from it, and the particles are given to them one by one.
 
-        /// <summary>False when none of the unit emits by how far it goes.</summary>
-        private bool TakeRates(ParticleUnit unit)
+        private bool EmitsByDistance(ParticleUnit unit)
         {
-            bool any = false;
+            for (int i = unit.Top; i < unit.End; i++)
+                if (Kind.ByDistance[i] && !_quiet[i])
+                    return true;
+            return false;
+        }
+
+        /// <param name="restart">False when it goes on from where it was: then what is due of the next particle still is.</param>
+        private void TakeRates(ParticleUnit unit, bool restart)
+        {
             for (int i = unit.Top; i < unit.End; i++)
             {
                 if (!Kind.ByDistance[i] || _quiet[i])
                     continue;
-                any = true;
                 ParticleSystem.EmissionModule emission = _systems[i].emission;
                 _rates[i] = emission.rateOverDistance;
                 emission.rateOverDistance = 0;
-                _due[i] = 0;
+                if (restart)
+                    _due[i] = 0;
             }
-            return any;
         }
 
         private void GiveRatesBack(ParticleUnit unit)
@@ -610,8 +625,9 @@ namespace ReplayViewer
         private static float RateOf(in ParticleSystem.MinMaxCurve rate) =>
             rate.mode == ParticleSystemCurveMode.TwoConstants ? (rate.constantMin + rate.constantMax) / 2 : ParticleReader.Highest(rate);
 
-        /// <summary>Works out where the thing was in the middle of each step, and at the end. False when it hardly moved.</summary>
-        private bool FindWay(int end, float seconds, int steps)
+        /// <summary>Works out where the thing was in the middle of each step, and at the end.</summary>
+        /// <param name="least">False comes back when it moved no further than this, in metres.</param>
+        private bool FindWay(int end, float seconds, int steps, float least)
         {
             if (!_player.Hole.PlaceOf(_mover, _player.Time, out Vector3 now, out _))
                 return false;
@@ -621,7 +637,7 @@ namespace ReplayViewer
                 int time = end + _zero - Ticks.From(seconds * Mathf.Clamp(steps - i + .5f, 0, steps) / steps);
                 if (!_player.Hole.PlaceOf(_mover, time, out _places[i], out _turns[i]))
                     return false;
-                moved |= (_places[i] - now).sqrMagnitude > Moved * Moved;
+                moved |= (_places[i] - now).sqrMagnitude > least * least;
             }
             return moved;
         }
