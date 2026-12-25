@@ -105,8 +105,9 @@ namespace ReplayViewer
         internal bool IsOwn => Choice.IsOwn && !_glide.IsOn;
 
         /// <summary>Whose display goes with this view.</summary>
+        /// <remarks>While it isn't known where somebody looked, the camera isn't there yet either, even after a cut.</remarks>
         internal WhoseScreen Screen(Viewer viewer, RebuiltScreens others, int time) =>
-            new WhoseScreen(viewer, others, People.All[Choice.Watched], Choice.Watched == Watchables.Me, Choice.Kind, _glide.IsOn, time);
+            new WhoseScreen(viewer, others, People.All[Choice.Watched], Choice.Watched == Watchables.Me, Choice.Kind, _glide.IsOn || _waits, time);
 
         /// <summary>The player whom the view is of, or 0.</summary>
         internal int Of => Choice.Kind == ViewKind.Free ? 0 : People.All[Choice.Watched].Id;
