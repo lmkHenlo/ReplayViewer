@@ -66,6 +66,7 @@ namespace ReplayViewer.Dev
                 fresh.Looked(1000 * i);
             int last = 1000 * (PictureTurn.SoonLooks - 1);
             Check(!fresh.IsDue(last + PictureTurn.Rarely - 1) && fresh.IsDue(last + PictureTurn.Rarely), "one whose picture doesn't come is looked at less often, but never given up");
+            Check(known.IsBefore(fresh) && !fresh.IsBefore(known), "and no longer before those whose picture may have changed");
             fresh.Read = true;
             Check(!fresh.IsDue(int.MaxValue), "one that was read isn't looked at again in this hole");
 

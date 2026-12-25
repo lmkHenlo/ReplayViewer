@@ -16,9 +16,12 @@ namespace ReplayViewer
         /// <summary>The file says which one they have in this hole.</summary>
         internal bool Saved;
 
+        /// <summary>They have none yet, and one may well come soon.</summary>
+        private bool IsMissing => !Known && _looks < SoonLooks;
+
         internal bool IsDue(int now) => !Read && now >= _due;
 
-        internal bool IsBefore(PictureTurn other) => other == null || (Known != other.Known ? !Known : _looks < other._looks);
+        internal bool IsBefore(PictureTurn other) => other == null || (IsMissing != other.IsMissing ? IsMissing : _looks < other._looks);
 
         internal void Looked(int now)
         {
