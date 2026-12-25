@@ -6,27 +6,36 @@ namespace ReplayViewer
     /// <summary>Whose screen a replay shows: yours, or that of the player you watched.</summary>
     internal sealed class Viewer
     {
-        private readonly HoleTimeline _hole;
+        internal readonly HoleTimeline Hole;
         /// <summary>Null when the replay doesn't say who recorded it.</summary>
         private readonly EntityTrack _me;
-        private readonly bool _hasTeam;
+        private readonly bool _hasTeam, _hasTeams;
 
         internal Viewer(HoleTimeline hole)
         {
-            _hole = hole;
+            Hole = hole;
             PlayerRecord me = hole.Info.Players.Find(player => player.Me);
             _me = me == null ? null : hole.Entity(me.Id);
-            _hasTeam = me != null && !me.Spectator && hole.Info.Mode == HoleInfo.Teams;
+            _hasTeams = hole.Info.Mode == HoleInfo.Teams;
+            _hasTeam = me != null && !me.Spectator && _hasTeams;
         }
 
         /// <summary>The team whose colours your display has, by the game's number. 0 for none.</summary>
-        internal int TeamAt(int time) => _hasTeam ? ScreenTints.TeamOf(_me?.Step(StepKind.Team, 0)?.At(time) ?? 0) : 0;
+        internal int TeamAt(int time) => _hasTeam ? TeamOf(_me, time) : 0;
+
+        /// <summary>The same for the display of any player.</summary>
+        internal int TeamOf(EntityTrack player, int time) => _hasTeams ? ScreenTints.TeamOf(player?.Step(StepKind.Team, 0)?.At(time) ?? 0) : 0;
+
+        /// <summary>You were out of the hole and watched somebody, so your screen was about them.</summary>
+        internal bool Watches(int time) => Watched(time) != 0;
+
+        private int Watched(int time) => Hole.Screen.Has(time, ScreenSlots.Watched) ? Hole.Screen.Whole(time, ScreenSlots.Watched, 0, SegmentCodec.MaxNumber) : 0;
 
         /// <summary>The player that distances are measured from and whose items the slots show. Null when nobody is.</summary>
         internal EntityTrack PlayerAt(int time)
         {
-            int watched = _hole.Screen.Has(time, ScreenSlots.Watched) ? _hole.Screen.Whole(time, ScreenSlots.Watched, 0, SegmentCodec.MaxNumber) : 0;
-            EntityTrack player = watched == 0 ? null : _hole.Entity(watched);
+            int watched = Watched(time);
+            EntityTrack player = watched == 0 ? null : Hole.Entity(watched);
             return player != null && player.Kind == EntityKind.Player ? player : _me;
         }
     }
