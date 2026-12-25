@@ -32,6 +32,13 @@ namespace ReplayViewer
         internal static bool IsPooled(string name) =>
             name != null && (name.EndsWith(Pooled, System.StringComparison.Ordinal) || name.EndsWith(Copy, System.StringComparison.Ordinal));
 
+        /// <summary>
+        /// Whether it is what the game draws in place of the part above it, while its player is hidden by smoke or outlined for
+        /// their team (PlayerCosmeticsSwitcher). An item taken in hand by then has these, and no model does: a double gets its
+        /// own.
+        /// </summary>
+        internal static bool IsSmokeCopy(string name) => name == "Stealth renderer" || name == "Outline renderer";
+
         /// <summary>A name without the "(Clone)" that Unity adds to a copy.</summary>
         internal static string Plain(string name)
         {

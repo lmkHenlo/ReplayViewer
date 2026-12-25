@@ -449,6 +449,7 @@ namespace ReplayViewer.Dev
             stats.CountEffects("CharacterFootprint", 1200, 1);
             stats.CountEffects("WallHit", 0, 0);
             Check(stats.Effects() == "Effects: 2 kinds, 1,200 bursts, 4 others. They cost 0.000 ms a frame on average and 0.00 ms at worst after the first, at 0:00. CharacterFootprint 1,201, SwingSlash 3.", stats.Effects());
+            Check(NodePath.IsSmokeCopy("Stealth renderer") && NodePath.IsSmokeCopy("Outline renderer") && !NodePath.IsSmokeCopy("Bomb") && !NodePath.IsSmokeCopy(null), "what is drawn instead of a hidden item isn't a part of it");
             Check(NodePath.IsPooled("Dust (pooled)") && NodePath.IsPooled("Dust(Clone)") && !NodePath.IsPooled("Dust") && !NodePath.IsPooled(null), "effects from the pool are told by their name");
         }
 
