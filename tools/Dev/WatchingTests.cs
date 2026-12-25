@@ -13,6 +13,7 @@ namespace ReplayViewer.Dev
             LoadingParts();
             ShownAnimations();
             Reported();
+            ReportedViews();
         }
 
         private static void TimesInWords()
@@ -84,6 +85,21 @@ namespace ReplayViewer.Dev
             checks.Weight(7, 7, .75f, .755f, "");
             checks.Weight(7, 8, .75f, 1, "");
             Check(Text().Contains("1 wrong weight of an upper layer (worst 0.250)") && Text().Contains("asked weight at 00000007, shown 00000008, no name: 1"), "how much of the upper body shows: " + Text());
+        }
+
+        private static void ReportedViews()
+        {
+            var report = new WatchReport("a", "0.1.0", "1.5.1-868");
+            Check(report.Text().Contains("\nViews: none.\n"), "no view was watched");
+            report.Views.Pass(ViewKind.Player, true, 12);
+            report.Views.Pass(ViewKind.Player, false, 3.4);
+            report.Views.Pass(ViewKind.Ball, false, 60);
+            report.Camera(0);
+            Check(report.Text().Contains("\nViews: another player's view 3 s, the ball 60 s, your own view 12 s. The camera took 0.000 ms a frame on average, 0.00 ms at worst.\n"), "which views, for how long, and what they cost: " + report.Text());
+            WatchedHole hole = report.Begin(new HoleInfo { Number = 3, Name = "Seaside Cliff" });
+            Check(hole.RebuiltLine() == null && !report.Text().Contains("rebuilt"), "without your real camera nothing is compared");
+            hole.Rebuilt = new[] { new Accuracy { Seconds = 12, Yaw = .26f, YawWorstTenth = 5.2f, Pitch = 8, PitchWorstTenth = 17.7f }, null, null, new Accuracy { Seconds = 3 } };
+            Check(report.Text().Contains("  Your camera, rebuilt, is off by (median and worst tenth, in degrees): aiming a swing 0.3 and 5 around, 8.0 and 18 down (12 s); all else 0.0 and 0 around, 0.0 and 0 down (3 s).\n"), "how close it would be, for what there was: " + hole.RebuiltLine());
         }
 
         private static void Reported()

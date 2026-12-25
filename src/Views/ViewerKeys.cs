@@ -57,6 +57,7 @@ namespace ReplayViewer
             View.Cuts = mouse != null && IsCutting(mouse);
             if (keys != null && !elsewhere && !IsTyping())
                 ReadKeys(keys);
+            TellOfSpots();
             _pointer.Set(_panels.IsHidden && !elsewhere);
             // Also while it is a pointer, so that it is known when it can be trusted.
             Vector2 turned = _pointer.Turned();
@@ -177,17 +178,23 @@ namespace ReplayViewer
         /// <summary>Said once in a replay, when the mouse could turn the camera but is a pointer.</summary>
         private void Hint()
         {
-            Exception problem = _spots.Problem;
-            if (problem != _spotProblem && problem != null)
-            {
-                Plugin.Log.LogWarning($"The camera spots couldn't be saved ({problem.GetType().Name}: {problem.Message}).");
-                Say("The camera spots can't be saved for next time. Details are in the log.");
-            }
-            _spotProblem = problem;
             if (_hinted || _pointer.IsOn || !View.IsTurned || Settings.Panels.Keys.Length == 0)
                 return;
             _hinted = true;
             Notices.Show($"Press {Settings.Panels.Keys[0]} to hide the buttons and turn the camera with the mouse.");
+        }
+
+        /// <summary>Spots are written off the game's thread, so it is known a little later that it didn't work.</summary>
+        private void TellOfSpots()
+        {
+            Exception problem = _spots.Problem;
+            if (problem == _spotProblem)
+                return;
+            _spotProblem = problem;
+            if (problem == null)
+                return;
+            Plugin.Log.LogWarning($"The camera spots couldn't be saved ({problem.GetType().Name}: {problem.Message}).");
+            Say("The camera spots can't be saved for next time. Details are in the log.");
         }
 
         private static bool IsPressed(KeySetting setting)
