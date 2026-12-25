@@ -269,6 +269,8 @@ namespace ReplayViewer.Dev
             second.Screen.Add(new ScreenSample { Time = 7_000, Slot = ScreenSlots.Watched, Value = 50 });
             second.Calls.Add(new CallSample { Id = 2, Time = 3_000, Call = RigTables.LockedOn, X = 1, Y = 1 });
             second.Calls.Add(new CallSample { Id = 2, Time = 4_000, Call = RigTables.LockedOn });
+            second.Calls.Add(new CallSample { Id = 2, Time = 5_000, Call = RigTables.LockedOn, X = 1 });
+            second.Calls.Add(new CallSample { Id = 2, Time = 6_000, Call = RigTables.LockedOn, X = 1, A = new Vector3(0, 1, 0) });
             second.Calls.Add(new CallSample { Id = 1, Time = 3_500, Call = RigTables.LockedOn, X = 1, A = new Vector3(0, 1.5f, 0) });
             second.Calls.Add(new CallSample { Id = 1, Time = 8_000, Call = RigTables.LockedOn, X = 1, A = new Vector3(0, 1e30f, 0) });
             second.Entities.Add(new EntitySample { Id = 1, Time = 9_000, Kind = EntityKind.Player, Key = "" });
@@ -293,6 +295,7 @@ namespace ReplayViewer.Dev
             Check(!one.At(2_999, hole, out _, out _, out _) && one.At(3_000, hole, out bool chest, out Vector3 at, out float since) && chest && at == new Vector3(2, 0, 0) && since == 0 && !one.At(4_000, hole, out _, out _, out _), "from when it was until it wasn't any more");
             Check(other.At(4_500, hole, out chest, out at, out since) && !chest && at == new Vector3(1, 1.5f, 0) && Near(since, .1, 1e-5), "at the place that the game has for it");
             Check(other.At(8_500, hole, out _, out at, out since) && at.y <= 100 && Near(since, .5, 1e-5), "no file puts it out of the world, and a new place isn't a new target");
+            Check(one.At(19_000, hole, out _, out _, out since) && Near(since, 1.4, 1e-5), "however long it was locked on by then");
             Check(!other.At(9_500, hole, out _, out _, out _), "who has left isn't locked on");
         }
 
