@@ -48,12 +48,19 @@ namespace ReplayViewer
                 layer.Animator.Play(layer.State, layer.Index, PhaseOf(since, layer.Length, layer.Loops));
         }
 
-        /// <summary>Plays another state than the usual, for those that react to something.</summary>
-        internal static void Show(Animator animator, string state, int layer, float since, float length)
+        /// <summary>
+        /// Plays another state than the usual, for those that react to something. Some have it in a layer of its own, and some
+        /// beside the usual one.
+        /// </summary>
+        internal static void Show(Animator animator, string state, float since, float length)
         {
             int hash = Animator.StringToHash(state);
-            if (animator.HasState(layer, hash))
-                animator.Play(hash, layer, PhaseOf(since, length, false));
+            for (int i = 0; i < animator.layerCount; i++)
+                if (animator.HasState(i, hash))
+                {
+                    animator.Play(hash, i, PhaseOf(since, length, false));
+                    return;
+                }
         }
 
         /// <summary>To be called once all states are set: the parts have to be in place in this frame.</summary>
