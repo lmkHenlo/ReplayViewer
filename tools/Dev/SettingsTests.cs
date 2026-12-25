@@ -24,7 +24,7 @@ namespace ReplayViewer.Dev
             Settings.Bind(new ConfigFile(Sample.TempPath("cfg"), false));
             Check(Settings.RecordMatches.Value, "matches are recorded by default");
             Check(Settings.ReplaysToKeep.Value == 99, "99 replays are kept by default");
-            Check(Settings.FreeCameraSpeed.Value == 12f && Settings.LookSensitivity.Value == 1f, "free camera speed and look sensitivity");
+            Check(Settings.FreeCameraSpeed.Value == 12f && Settings.FreeCameraSoftness.Value == 0.8f && Settings.LookSensitivity.Value == 1f, "free camera speed and look sensitivity");
             Check(Settings.GlideSeconds.Value == 0.35f && Settings.ShowNames.Value, "glide and names");
             Check(Settings.EffectBudgetMs.Value == 4f && !Settings.Reports.Value, "advanced defaults");
             Settings.ReplaysToKeep.Value = 20000;

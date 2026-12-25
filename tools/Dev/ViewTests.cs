@@ -25,6 +25,7 @@ namespace ReplayViewer.Dev
             AimsInTheBackground();
             Gliding();
             Flying();
+            Floating();
             Zooming();
             Spots();
             BadSpots();
@@ -565,6 +566,7 @@ namespace ReplayViewer.Dev
 
             fly.Start(Pose(Vector3.zero));
             fly.Turn(370, 500);
+            fly.Move(Vector3.zero, .01f);
             Rotation.Angles(fly.Pose(60).R, out float yaw, out float pitch);
             Check(Math.Abs(yaw - 10) < .01 && Math.Abs(pitch - 88) < .1, "it turns all around, but not over its head");
 
@@ -577,6 +579,76 @@ namespace ReplayViewer.Dev
             fly.Start(new CameraPose { P = new Vector3(float.NaN, 0, 0), R = new Quaternion(0, float.PositiveInfinity, 0, 0) });
             CameraPose now = fly.Pose(60);
             Check(float.IsFinite(now.P.x) && Rotation.IsFinite(now.R), "and nothing that is no number gets in");
+        }
+
+        /// <summary>Flies for so many seconds, with this softness.</summary>
+        private static Vector3 Fly(FreeFly fly, Vector3 speed, float seconds, float softness = 1, int fps = 100)
+        {
+            for (int i = 0; i < Math.Round(seconds * fps); i++)
+                fly.Move(speed, 1f / fps, softness);
+            return fly.Pose(60).P;
+        }
+
+        private static void Floating()
+        {
+            Vector3 ahead = new Vector3(0, 0, 10);
+            var fly = new FreeFly(Vector3.zero);
+            fly.Start(Pose(Vector3.zero));
+            float first = Fly(fly, ahead, .1f).z, second = Fly(fly, ahead, .1f).z - first;
+            Check(first > 0 && first < .2 && second > 2 * first, "it gathers speed softly: " + first + " " + second);
+            float before = Fly(fly, ahead, 2).z, full = Fly(fly, ahead, 1).z - before;
+            Check(Math.Abs(full - 10) < .05, "up to all of it: " + full);
+            float let = fly.Pose(60).P.z, soon = Fly(fly, Vector3.zero, .1f).z - let, rest = Fly(fly, Vector3.zero, 3).z;
+            Check(soon > .8 && rest - let > 3 && rest - let < 7 && Fly(fly, Vector3.zero, 1).z - rest < .01, "and floats on for a while once the keys are let go: " + soon + " " + (rest - let));
+
+            fly.Start(Pose(Vector3.zero));
+            Fly(fly, ahead, 3);
+            Vector3 corner = fly.Pose(60).P;
+            fly.Turn(90, 0);
+            Vector3 after = Fly(fly, ahead, .1f) - corner;
+            Check(after.z > .8 && after.x > 0 && after.x < after.z / 2, "it goes on the way it went, and only then the way it is turned to: " + after.x + " " + after.z);
+
+            Vector3 Path(int fps)
+            {
+                var one = new FreeFly(Vector3.zero);
+                one.Start(Pose(Vector3.zero));
+                Fly(one, ahead, .5f, 1, fps);
+                return Fly(one, new Vector3(10, 0, 0), .5f, 1, fps);
+            }
+            Check((Path(30) - Path(240)).magnitude < .001, "the same at every frame rate");
+
+            fly.Start(Pose(Vector3.zero));
+            fly.Turn(60, 40);
+            float last = 0;
+            bool onward = true;
+            for (int i = 0; i < 300; i++)
+            {
+                fly.Move(Vector3.zero, .01f, 1);
+                Rotation.Angles(fly.Pose(60).R, out float now, out _);
+                onward &= now >= last - .001f && now <= 60.001f && now - last < 6;
+                last = now;
+            }
+            Rotation.Angles(fly.Pose(60).R, out float yaw, out float pitch);
+            Check(onward && Math.Abs(yaw - 60) < .01 && Math.Abs(pitch - 40) < .01, "it turns softly too, and exactly as far as the mouse: " + yaw + " " + pitch);
+            fly.Turn(0, 500);
+            Fly(fly, Vector3.zero, 3);
+            fly.Turn(0, -10);
+            Fly(fly, Vector3.zero, 3);
+            Rotation.Angles(fly.Pose(60).R, out _, out pitch);
+            Check(Math.Abs(pitch - 78) < .1, "what the mouse did beyond straight down isn't kept: " + pitch);
+
+            Fly(fly, ahead, 1);
+            fly.Turn(50, 0);
+            fly.Start(Pose(Vector3.one, 10, 5));
+            Check((Fly(fly, Vector3.zero, 1) - Vector3.one).magnitude == 0 && Rotation.Angle(fly.Pose(60).R, Rotation.FromAngles(10, 5)) < .01, "it begins at rest wherever it is put");
+
+            Fly(fly, ahead, 1);
+            Vector3 stop = Fly(fly, Vector3.zero, .1f, 0);
+            Check((Fly(fly, Vector3.zero, .5f, 0) - stop).magnitude == 0 && (Fly(fly, new Vector3(0, 10, 0), .1f, 0) - stop - Vector3.up).magnitude < .001, "with no softness it follows the keys exactly");
+            Fly(fly, new Vector3(float.NaN, 0, 0), .1f);
+            Fly(fly, ahead, 1, float.NaN);
+            Vector3 there = Fly(fly, ahead, 1);
+            Check(float.IsFinite(there.x) && (there - stop).magnitude > 5, "and it gets over what is no number");
         }
 
         private static void Zooming()
