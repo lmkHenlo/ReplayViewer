@@ -13,6 +13,8 @@ namespace ReplayViewer
         internal float StealthBlend, FlashBright, FlashDuplicate, FlashOffset;
         /// <summary>For how many seconds a camera's flash is on.</summary>
         internal float FlashSince;
+        /// <summary>How much of the game's display shows. A camera's flash hides it as far as it is bright.</summary>
+        internal float Display => Flash ? 1 - Mathf.Clamp01(FlashBright) : 1;
         internal Vector2 ImpactAt;
         /// <summary>The game's number of the team that the explosion was from. 0 when that isn't known.</summary>
         internal int ImpactTeam;

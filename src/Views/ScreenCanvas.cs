@@ -161,6 +161,13 @@ namespace ReplayViewer
             return made;
         }
 
+        /// <summary>What fades all of ours that is in a part of the game's display.</summary>
+        internal CanvasGroup Group(Transform original)
+        {
+            GameObject place = PlaceOf(original).gameObject;
+            return place.TryGetComponent(out CanvasGroup there) ? there : place.AddComponent<CanvasGroup>();
+        }
+
         /// <summary>A private field of one of the game's scripts.</summary>
         internal static T Part<T>(object script, string field)
         {
