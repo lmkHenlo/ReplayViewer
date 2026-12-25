@@ -62,7 +62,7 @@ namespace ReplayViewer
         /// <summary>What was on the player's screen. Null while no hole is shown.</summary>
         private ScreenView _screen;
         /// <summary>What the parts on the hole know of <see cref="View"/>.</summary>
-        private readonly ShownView _view = new ShownView();
+        private readonly ShownView _shownView = new ShownView();
         /// <summary>What it looks like under water. Null when this version of the game can't show it.</summary>
         private GuardedStep _surface;
         /// <summary>What happened in the hole that is shown.</summary>
@@ -168,7 +168,7 @@ namespace ReplayViewer
             Reporter = WatchReporter.Begin(_name);
             _onStage = new[]
             {
-                new OnStage { Feature = GameAccess.ShowPlayers, Failure = NoPlayers, Make = hole => new Cast(hole, _effects, _view, () => _flow.Stale, Reporter, _watched) },
+                new OnStage { Feature = GameAccess.ShowPlayers, Failure = NoPlayers, Make = hole => new Cast(hole, _effects, _shownView, () => _flow.Stale, Reporter, _watched) },
                 new OnStage { Feature = GameAccess.ShowObjects, Failure = NoThings, Make = hole => new Things(hole, _effects, () => _flow.Stale, Reporter, _watched) },
             };
             _controls = gameObject.AddComponent<SimpleControls>();
@@ -369,8 +369,8 @@ namespace ReplayViewer
         {
             _time = (int)Clock.Time;
             View.Follow(_time);
-            _view.IsOwn = View.IsOwn;
-            _view.Of = View.Of;
+            _shownView.IsOwn = View.IsOwn;
+            _shownView.Of = View.Of;
             long from = Now();
             _effects.Begin(Clock, _time, _played, passed);
             foreach (OnStage one in _onStage)
@@ -703,7 +703,7 @@ namespace ReplayViewer
 
         private void LetGo()
         {
-            Keys?.Rest();
+            Try("the pointer", GiveBackPointer);
             LetGoOfView();
             Hole = null;
             _events = null;
@@ -763,7 +763,7 @@ namespace ReplayViewer
 
         private void End()
         {
-            Keys?.Rest();
+            Try("the pointer", GiveBackPointer);
             LetGoOfFile();
             _flow.Gone();
             if (_controls != null)
@@ -776,6 +776,8 @@ namespace ReplayViewer
             if (_invited && !_leftMenu)
                 Try("joining from the invite", GamePatches.Join);
         }
+
+        private void GiveBackPointer() => Keys?.Rest();
 
         private void LetGoOfFile()
         {
