@@ -22,6 +22,8 @@ namespace ReplayViewer.Dev
             SwingsLetGoAndGivenUp();
             StrongSwings();
             SwingsOfBadFiles();
+            NoFileTakesLong();
+            OneThatFails();
             AimsOfOthers();
             ChargesOfOthers();
             OthersHoweverReached();
@@ -150,8 +152,9 @@ namespace ReplayViewer.Dev
         {
             var views = new ScreensOf(WithItems(Pair()).Make(10));
             ScreenTrack screen = views.Of(Other);
-            Check(Bars(screen, 1) == "Club, Railgun 2/3 grey, Coffee 1/1, Empty, None", "the club first, and then what they have: " + Bars(screen, 1));
-            Check(Bars(screen, 3) == "Club, Railgun 2/3 grey, Empty, Empty, None", "until it is used: " + Bars(screen, 3));
+            Check(Bars(screen, 1) == "Club, Railgun 2/3, Coffee 1/1, Empty, None", "the club first, and then what they have: " + Bars(screen, 1));
+            Check(Bars(screen, 3) == "Club, Railgun 2/3, Empty, Empty, None", "until it is used: " + Bars(screen, 3));
+            Check(!HotbarState.Slot(screen, Ticks.From(1), 1).IsGrey && ItemSlot.Of(views.Hole.Entity(Other).Step(StepKind.Slot, 1).At(0)).IsGrey, "at full strength, as they are there to be read, though it is saved that nobody else could use them");
             Check(Bar(screen, 1).IsThere && Bar(screen, 1).HasNames && Bar(screen, 1).Selected == 0 && Bar(screen, 2.5).Selected == 2 && Bar(screen, 4).Selected == 0, "what is in their hands");
             Check(Bar(screen, 1).AngleAlpha == 0 && Bar(screen, 1).SwingAlpha == 0 && HotbarState.SmallSlot(screen, Ticks.From(1), 0).Kind == SlotKind.None, "no angle, and no small slots");
             Check(HotbarState.Grown(screen, 0, 0) == 1 && HotbarState.Grown(screen, Ticks.From(2.2), 2) == 1 && HotbarState.Grown(screen, Ticks.From(2.05), 2) is > 0 and < 1, "it grows as yours do");
@@ -167,7 +170,7 @@ namespace ReplayViewer.Dev
                 Part(0, 0, d => { d.Comes(Other, 0, EntityKind.Player); Has(d, 0, StepKind.Slot, Holds(ItemType.Wall, 3, 3, true), 1); Has(d, 0, StepKind.Slot, NoItem, 2); Has(d, 0, StepKind.Selected, 1); }),
                 Part(0, 2, d => Has(d, 1, StepKind.Slot, Holds(ItemType.Wall, 2, 3, true), 1)), Part(2, 4, d => { Has(d, 3, StepKind.Slot, NoItem, 1); Has(d, 3, StepKind.Selected, 0); }));
             ScreenTrack screen = new RebuiltScreens(hole, Rules).Of(hole.Entity(Other));
-            Check(Bars(screen, .5) == "Club, Wall 3/3 grey, Empty, None, None" && Bars(screen, 2.5) == "Club, Wall 2/3 grey, Empty, None, None" && Bars(screen, 3.5) == "Club, Empty, Empty, None, None", "slots come back from a file as they were");
+            Check(Bars(screen, .5) == "Club, Wall 3/3, Empty, None, None" && Bars(screen, 2.5) == "Club, Wall 2/3, Empty, None, None" && Bars(screen, 3.5) == "Club, Empty, Empty, None, None", "slots come back from a file as they were");
             Check(Bar(screen, 2.5).Selected == 1 && Bar(screen, 3.5).Selected == 0, "and so does which one is selected");
             Check((int)StepKind.Animations == 13 && (int)StepKind.Slot == 14 && (int)StepKind.Selected == 15, "the numbers of these in the files");
         }
@@ -312,6 +315,54 @@ namespace ReplayViewer.Dev
             Check(new ScreensOf(endless.Make(200_000)).Of(Other).Slots.All(s => s.Count < 1000), "nor does one that never ends take much");
             var nothing = new ScreensOf(new HoleOf().Player(You, "Henlo", true).Player(Other, "Mossy").Here(Other, EntityKind.Player).Pose(Other, 0, AtThem).Make(5));
             Check(CrosshairState.At(nothing.Of(Other), false, 100).Type == 0 && MeterState.At(nothing.Of(Other), 100, Style).Alpha == 0, "somebody of whom nothing is known aims at nothing");
+        }
+
+        /// <summary>Files that were made up to keep the loading screen up. Each would take minutes if a step cost more than it holds.</summary>
+        private static void NoFileTakesLong()
+        {
+            void Quick(string what, int players, double seconds, Action<HoleOf, int> fill)
+            {
+                HoleOf hole = new HoleOf().Player(You, "Henlo", true);
+                for (int id = 10; id < 10 + players; id++)
+                {
+                    hole.Player(id, "Player " + id).Here(id, EntityKind.Player).Pose(id, 0, AtThem).Step(id, StepKind.Look, 0, Aims);
+                    fill(hole, id);
+                }
+                HoleTimeline made = hole.Make(seconds);
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                new RebuiltScreens(made, Rules).MakeAll();
+                Check(watch.ElapsedMilliseconds < 1000, $"{what} is worked out quickly: {watch.ElapsedMilliseconds} ms");
+            }
+
+            // The number that says how far it was comes at the very end.
+            Quick("a swing that is held for days", 200, 200_000, (hole, id) =>
+                hole.Step(id, StepKind.RightHand, 0, (int)EquipmentType.RocketDriver).Plays(id, 1, 0, Draws).Number(id, 16, 0, 0).Number(id, 16, 199_999, .5f));
+            Quick("arms that begin and end all the time beside a body that never rests", 1, 20, (hole, id) =>
+            {
+                hole.Number(id, 16, 0, 0);
+                for (int i = 0; i < 200_000; i++)
+                    hole.Plays(id, 1, i / 1e4, i % 2 == 0 ? Draws : Rests).Plays(id, 0, i / 1e4, Rests);
+            });
+            Quick("a crowd among many charges", 1000, 20, (hole, id) =>
+            {
+                for (int i = 0; i < 20; i++)
+                    hole.Here(id * 100 + i, EntityKind.Effect, 1 + i * .5, 1.2 + i * .5, key: "RailgunChargeUp").Pose(id * 100 + i, 1 + i * .5, Vector3.up, carrier: id);
+            });
+        }
+
+        /// <summary>What goes wrong with one player costs nobody else theirs.</summary>
+        private static void OneThatFails()
+        {
+            HoleTimeline hole = WithItems(Pair()).Make(10);
+            int asked = 0;
+            var others = new RebuiltScreens(hole, Rules, player =>
+            {
+                asked++;
+                return player.Id == Other ? throw new InvalidOperationException("made up") : Screen((ScreenSlots.Crosshair, 0, 5));
+            });
+            others.MakeAll();
+            Check(others.Of(hole.Entity(Other)).Slots.Count == 0 && others.Of(hole.Entity(You)).Slot(ScreenSlots.Crosshair) != null, "one whose display can't be worked out has none, and the others have theirs");
+            Check(asked == 2, "and it isn't tried again in every frame");
         }
 
         private static void AimsOfOthers()

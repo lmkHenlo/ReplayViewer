@@ -87,14 +87,28 @@ namespace ReplayViewer
             }
         }
 
-        /// <summary>How far a railgun is charged, and whether a fireball charges: the effects of both begin with it.</summary>
-        internal static void AddCharges(RebuiltScreen to, HoleTimeline hole, EntityTrack player, in ChargeRules rules)
+        /// <summary>The effects of all that charged in a hole, in order of time, by the player they were on.</summary>
+        internal static Dictionary<int, List<EntityTrack>> Charges(HoleTimeline hole)
         {
-            var charges = new List<EntityTrack>();
+            var all = new Dictionary<int, List<EntityTrack>>();
             foreach (EntityTrack thing in hole.Entities)
-                if (thing.Kind == EntityKind.Effect && (thing.Key == Railgun || thing.Key == Fireball) && IsOn(thing, player))
-                    charges.Add(thing);
-            charges.Sort((a, b) => a.Presence.Times[0].CompareTo(b.Presence.Times[0]));
+            {
+                if (thing.Kind != EntityKind.Effect || thing.Key != Railgun && thing.Key != Fireball || !thing.HasPlace)
+                    continue;
+                thing.Pose.At(thing.Presence.Times[0], out _, out _, out int player, out _);
+                if (!all.TryGetValue(player, out List<EntityTrack> theirs))
+                    all.Add(player, theirs = new List<EntityTrack>());
+                theirs.Add(thing);
+            }
+            foreach (List<EntityTrack> theirs in all.Values)
+                theirs.Sort((a, b) => a.Presence.Times[0].CompareTo(b.Presence.Times[0]));
+            return all;
+        }
+
+        /// <summary>How far a railgun is charged, and whether a fireball charges: the effects of both begin with it.</summary>
+        /// <param name="charges">Those of one player, from <see cref="Charges"/>.</param>
+        internal static void AddCharges(RebuiltScreen to, List<EntityTrack> charges, in ChargeRules rules)
+        {
             to.Set(ScreenSlots.RailgunCharge, 0, 0);
             to.Set(ScreenSlots.FireballCharging, 0, 0);
             foreach (EntityTrack charge in charges)
@@ -114,14 +128,6 @@ namespace ReplayViewer
                 if (gone != int.MaxValue)
                     to.Set(ScreenSlots.RailgunCharge, gone, 0);
             }
-        }
-
-        private static bool IsOn(EntityTrack effect, EntityTrack player)
-        {
-            if (!effect.HasPlace)
-                return false;
-            effect.Pose.At(effect.Presence.Times[0], out _, out _, out int carrier, out _);
-            return carrier == player.Id;
         }
     }
 }

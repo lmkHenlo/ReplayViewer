@@ -24,6 +24,7 @@ namespace ReplayViewer
             if (!(player.Anim(0, SwingStates.Arms) is AnimTrack arms) || !(player.Number(SwingStates.Charge) is NumberTrack charge))
                 return;
             to.Set(ScreenSlots.MeterPhase, arms.Times[0], MeterState.Idle);
+            int swung = 1;
             for (int i = 0; i < arms.Count; i++)
             {
                 if (!SwingStates.IsCharging(arms.Values[i]))
@@ -34,7 +35,7 @@ namespace ReplayViewer
                 bool ends = i < arms.Count;
                 AddSwing(to, player, charge, arms.Times[from], ends ? arms.Times[i] : int.MaxValue, rules);
                 if (ends)
-                    to.Set(ScreenSlots.MeterPhase, arms.Times[i], IsLetGo(player, arms.Times[from], arms.Times[i]) ? MeterState.Released : MeterState.Cancelled);
+                    to.Set(ScreenSlots.MeterPhase, arms.Times[i], IsLetGo(player, arms.Times[from], arms.Times[i], ref swung) ? MeterState.Released : MeterState.Cancelled);
             }
         }
 
@@ -85,8 +86,9 @@ namespace ReplayViewer
             for (int i = Math.Max(charge.Find(from), 0) + 1; i < charge.Count && charge.Times[i] <= end && charge.Values[i] < LastEased; i++)
                 if (charge.Values[i] > 0)
                     began = Eased.Seconds(charge.Times[i]) - rules.SecondsFor(1 - Mathf.Pow(1 - charge.Values[i], 1 / 8f));
+            // What comes before it began is nothing, however long that is.
             float last = 0;
-            for (long at = from; at <= end && last <= rules.SwingSeconds + rules.SwingRest; at += Stretch.CameraInterval)
+            for (long at = Math.Max(from, Ticks.From(began)); at <= end && last <= rules.SwingSeconds + rules.SwingRest; at += Stretch.CameraInterval)
             {
                 last = Eased.Seconds((int)at) - began;
                 Add(to, (int)at, rules.ChargeAfter(Mathf.Max(last, 0)), SwingKind.RocketDriver, rules);
@@ -101,12 +103,14 @@ namespace ReplayViewer
         }
 
         /// <summary>Whether a swing follows, or it was given up.</summary>
-        private static bool IsLetGo(EntityTrack player, int from, int to)
+        /// <param name="next">How far the body was looked through for the swings before. It only goes on, so each sample is looked at once.</param>
+        private static bool IsLetGo(EntityTrack player, int from, int to, ref int next)
         {
             if (!(player.Anim(0, SwingStates.Body) is AnimTrack body))
                 return false;
-            for (int i = Math.Max(body.Find(Math.Max(from, to - Apart)), 0) + 1; i < body.Count && body.Times[i] <= to + Apart; i++)
-                if (SwingStates.IsSwinging(body.Values[i]) && !SwingStates.IsSwinging(body.Values[i - 1]))
+            int first = Math.Max(from, to - Apart);
+            for (; next < body.Count && body.Times[next] <= to + Apart; next++)
+                if (body.Times[next] > first && SwingStates.IsSwinging(body.Values[next]) && !SwingStates.IsSwinging(body.Values[next - 1]))
                     return true;
             return false;
         }
