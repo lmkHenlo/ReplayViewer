@@ -2,9 +2,9 @@
 
 A BepInEx 5 mod for Super Battle Golf that records the matches you play and plays them back offline, forward or in reverse.
 
-It is in development: it records every match you play to `BepInEx/Replays`. F9 on the main menu opens the newest replay: players, balls, carts, tees, the flag, item boxes, hazards, traffic, ice and thrown and held items move as they did, forward or in reverse, seen through your own camera or any other (see [Views](#views)), with plain buttons at the bottom of the screen. What was on your screen is there in your own view: crosshairs and lock-on marks, the swing meter, item slots, wind, tints and flashes. The bar toward the hole with everyone's profile picture, distance markers and the line of a shot can be switched on in the settings. The texts that popped up over heads are there in the language you played in. Footprints, hits, explosions, smoke, fire and all other particles play in both directions too; trails are only drawn forward. Effects have their team's colours, swings look as strong as they were, and a player's own effect for holing out goes off at the hole. Comma and period go to the previous and the next event of a hole, 5 seconds before you see it whichever way the replay runs, and a line says what is coming: hits, knockouts, falls, deflected balls, finishes, and who joined or left. Older replays play with what they have: without events and texts over heads from before those were saved, without effects from before those were recorded, with every effect in its standard colours from before team colours were, without most of what was on your screen from before that was, and with coloured dots from before pictures were. Esc goes back.
+It is in development: it records every match you play to `BepInEx/Replays`. F9 on the main menu opens the newest replay: players, balls, carts, tees, the flag, item boxes, hazards, traffic, ice and thrown and held items move as they did, forward or in reverse, seen through your own camera or any other (see [Views](#views)), with plain buttons at the bottom of the screen. What was on your screen is there in your own view: crosshairs and lock-on marks, the swing meter, item slots, wind, tints and flashes. When you follow another player, you see their item slots, swing meter and crosshair (see [What is on the screen](#what-is-on-the-screen)). The bar toward the hole with everyone's profile picture, distance markers and the line of a shot can be switched on in the settings. The texts that popped up over heads are there in the language you played in. Footprints, hits, explosions, smoke, fire and all other particles play in both directions too; trails are only drawn forward. Effects have their team's colours, swings look as strong as they were, and a player's own effect for holing out goes off at the hole. Comma and period go to the previous and the next event of a hole, 5 seconds before you see it whichever way the replay runs, and a line says what is coming: hits, knockouts, falls, deflected balls, finishes, and who joined or left. Older replays play with what they have: without events and texts over heads from before those were saved, without effects from before those were recorded, with every effect in its standard colours from before team colours were, without most of what was on your screen from before that was, without the items of other players from before everyone's were, and with coloured dots from before pictures were. Esc goes back.
 
-A replay holds the names and the small profile pictures of everyone in the match, so whoever you give one to gets those as well. It also holds who did what to whom, and the quick chat messages you saw. What people type or say is never saved, and neither are account numbers.
+A replay holds the names and the small profile pictures of everyone in the match, so whoever you give one to gets those as well. It also holds who did what to whom, what everyone had in their item slots, and the quick chat messages you saw. What people type or say is never saved, and neither are account numbers.
 
 ## Views
 
@@ -18,12 +18,38 @@ A replay opens on what you saw. From there you can go to any other view while it
 | Ball | The same around their ball |
 | Free camera | A camera that floats anywhere, even through walls. `FreeCameraSoftness` sets how much it floats, and 0 makes it follow the keys and the mouse exactly |
 
+### What is on the screen
+
+| | Your view | Another player's | Third person and ball | Free camera |
+| --- | --- | --- | --- | --- |
+| Wind, texts over heads | Yes | Yes | Yes | Yes |
+| Item slots, swing meter | As you saw them | Theirs | Those of the player you follow | No |
+| Crosshair | As you saw it | Theirs, for what they aim | No | No |
+| Lock-on marks | As you saw them | No | Only yours | No |
+| Tints, flashes and the old television | As you saw them | No | No | No |
+| Bar toward the hole (`ShowProgressBar`) | Yes | Yes, with their strokes | Yes, with the strokes of the player you follow | Yes, without strokes |
+| Distance markers (`ShowDistanceMarkers`) | Flag and ball | Flag and their ball | Flag and ball; from the ball only the flag | Flag |
+| Line of a shot (`ShowShotPreview`) | As you saw it | No | Only yours | No |
+
+While you were out of a hole and watched somebody, your screen was about them. Your own view shows it like that; in third person you have your own items then, and no meter.
+
+### What replays don't show
+
+The game never sends some things about other players, so a replay can't have them:
+
+- On another player's swing meter, the flag and the marks of the ground ahead.
+- What they locked on to, and the line of their shots.
+- Whether a storm or a wall could go where they pointed: the crosshair always looks as if it could.
+- The scope of their railgun.
+
+### Mouse and keys
+
 While the buttons show, the mouse is a pointer. Press N to hide them, and it turns the camera, as far as in a match. A click on the match lets go of the player: the free camera starts exactly where the view was. If the player leaves, so it does by itself. While they are only hidden, such as before they come back on the course, the camera waits.
 
 | Key | What it does |
 | --- | --- |
 | Space | Between the player's view and third person |
-| B | Between the player and their ball |
+| V | Between the player and their ball |
 | F1 to F12 | Watch a player; F1 is you |
 | Z, X | The previous or next player, in the same kind of view |
 | Left or right click on the match | Let go of the player and fly |
