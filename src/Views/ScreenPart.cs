@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ReplayViewer
@@ -13,6 +14,8 @@ namespace ReplayViewer
         /// <summary>Gives the chest of a player's double, or null when they have none now.</summary>
         internal readonly System.Func<int, Transform> ChestOf;
         private ScreenCanvas _canvas;
+        /// <summary>What was made since the last <see cref="Begin"/>. It isn't known yet to the part that it is for.</summary>
+        private readonly List<GameObject> _made = new List<GameObject>();
 
         internal ScreenKit(HoleTimeline hole, Camera camera, Vector3 cup, System.Func<int, Transform> chestOf)
         {
@@ -24,7 +27,19 @@ namespace ReplayViewer
         }
 
         /// <summary>Made for the first part that needs it.</summary>
-        internal ScreenCanvas Canvas => _canvas ??= new ScreenCanvas();
+        internal ScreenCanvas Canvas => _canvas ??= new ScreenCanvas(_made);
+
+        /// <summary>A part is about to be made or shown.</summary>
+        internal void Begin() => _made.Clear();
+
+        /// <summary>That has failed: takes away what it had put on the display by then.</summary>
+        internal void Undo()
+        {
+            foreach (GameObject one in _made)
+                if (one != null)
+                    Object.Destroy(one);
+            _made.Clear();
+        }
 
         /// <summary>
         /// Where something is on the screen, in pixels, and how far ahead of the camera. The game's own answer, which goes by the

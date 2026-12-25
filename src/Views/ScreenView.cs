@@ -78,6 +78,7 @@ namespace ReplayViewer
                 Notices.ShowMissing(one.Feature);
                 return;
             }
+            _kit.Begin();
             try
             {
                 one.Now = one.Make(_kit);
@@ -103,6 +104,7 @@ namespace ReplayViewer
                     if (one.Now == null)
                         continue;
                 }
+                _kit.Begin();
                 try
                 {
                     one.Now.Show(time, Own && isShowing);
@@ -123,6 +125,7 @@ namespace ReplayViewer
             _report?.Off($"{one.Feature} ({cause})");
             Notices.ShowMissing(one.Feature);
             LetGo(one);
+            LetGo(one.Feature, _kit.Undo);
         }
 
         private static void LetGo(One one)
