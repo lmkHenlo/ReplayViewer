@@ -96,6 +96,29 @@ namespace ReplayViewer
             return Normalized(a.x * fromA + b.x * fromB, a.y * fromA + b.y * fromB, a.z * fromA + b.z * fromB, a.w * fromA + b.w * fromB);
         }
 
+        /// <summary>
+        /// The turn of a camera that looks this far around, from north clockwise, and this far down, in degrees. The same as
+        /// Unity's Euler(pitch, yaw, 0).
+        /// </summary>
+        internal static Quaternion FromAngles(float yaw, float pitch)
+        {
+            double y = yaw * (Math.PI / 360), x = pitch * (Math.PI / 360);
+            return Normalized(Math.Sin(x) * Math.Cos(y), Math.Cos(x) * Math.Sin(y), -Math.Sin(x) * Math.Sin(y), Math.Cos(x) * Math.Cos(y));
+        }
+
+        /// <summary>Which way something looks, in degrees: around from north clockwise, within 180 of it, and down.</summary>
+        internal static void Angles(Quaternion q, out float yaw, out float pitch)
+        {
+            // Where its own forward points.
+            double x = 2 * ((double)q.x * q.z + (double)q.w * q.y), y = 2 * ((double)q.y * q.z - (double)q.w * q.x);
+            double z = 1 - 2 * ((double)q.x * q.x + (double)q.y * q.y);
+            yaw = (float)(Math.Atan2(x, z) * (180 / Math.PI));
+            pitch = (float)(-Math.Atan2(y, Math.Sqrt(x * x + z * z)) * (180 / Math.PI));
+        }
+
+        /// <summary>How far it is from one angle to another the short way round, in degrees.</summary>
+        internal static float Between(float from, float to) => (float)Math.IEEERemainder((double)to - from, 360);
+
         /// <summary>The way back, for a rotation of length 1.</summary>
         internal static Quaternion Conjugate(Quaternion q) => new Quaternion(-q.x, -q.y, -q.z, q.w);
     }
