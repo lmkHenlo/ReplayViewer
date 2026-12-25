@@ -48,6 +48,7 @@ namespace ReplayViewer
 
         private const float CrossRate = 24, FillRate = 16;
         private const float Growing = .1f;
+        private const int MostChanges = 8;
         /// <summary>The ring around the angle is filled by three quarters at 60 degrees.</summary>
         private const float FullAngle = 60, FullFill = .75f;
 
@@ -86,13 +87,16 @@ namespace ReplayViewer
             int at = modes == null ? -1 : modes.Find(time);
             if (at < 0)
                 return 0;
-            bool isSwing = modes.Values[at] == Swing;
-            if (at == 0)
-                return isSwing ? 1 : 0;
-            // From one kind of slots to another there is nothing to cross.
-            bool was = modes.Values[at - 1] == Swing;
-            float left = was == isSwing ? 0 : (float)Math.Exp(-CrossRate * Eased.Seconds(time - modes.Times[at]));
-            return isSwing ? 1 - left : left;
+            // A swing can be aimed for a moment only, and then they go back from where they were. What was before a few of those
+            // shows no more.
+            int first = Math.Max(at - MostChanges, 0);
+            float now = modes.Values[first] == Swing ? 1 : 0;
+            for (int i = first + 1; i <= at; i++)
+            {
+                int goal = modes.Values[i] == Swing ? 1 : 0, until = i == at ? time : modes.Times[i + 1];
+                now = goal + (now - goal) * (float)Math.Exp(-CrossRate * Eased.Seconds(until - modes.Times[i]));
+            }
+            return now;
         }
 
         /// <summary>How far a slot has grown for being selected, from 0 to 1.</summary>
