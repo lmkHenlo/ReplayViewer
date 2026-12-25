@@ -15,6 +15,8 @@ namespace ReplayViewer
         internal PartLoads Parts = new PartLoads();
         internal ThingCounts Things = new ThingCounts();
         internal readonly EffectReport Effects = new EffectReport();
+        /// <summary>What there was to show of the player's own screen.</summary>
+        internal readonly List<string> OnScreen = new List<string>();
     }
 
     /// <summary>
@@ -114,6 +116,8 @@ namespace ReplayViewer
                     .Append(Text($"Outfit parts and ball skins: {hole.Parts.Asked}, {hole.Parts.Failed} failed, {hole.Parts.Late} late.\n"));
                 foreach (string line in hole.Things.Lines().Concat(hole.Effects.Lines()))
                     text.Append("  ").Append(line).Append('\n');
+                if (hole.OnScreen.Count > 0)
+                    text.Append("  Screen: ").Append(string.Join(", ", hole.OnScreen)).Append(".\n");
             }
             text.Append("\nAnimations: ").Append(string.Join("\n  ", Animations.Lines()));
             text.Append(Text($"\nPlaces: players at most {_worstPlayer:F4} m from where they were recorded, balls {_worstBall:F4} m, objects {_worstThing:F4} m; {_notDrawn} times a ball wasn't drawn.\n"));

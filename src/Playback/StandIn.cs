@@ -40,6 +40,9 @@ namespace ReplayViewer
 
         internal GameObject Body => _body;
 
+        /// <summary>Null while they aren't shown.</summary>
+        internal Transform Chest => _on ? _spine : null;
+
         /// <summary>
         /// For stepped work: makes a double at the first recorded place and starts loading the outfit. It takes a frame of
         /// its own, so that the loading screen keeps moving.

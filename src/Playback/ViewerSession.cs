@@ -58,6 +58,8 @@ namespace ReplayViewer
         private OnStage[] _onStage;
         /// <summary>What the particles of all of them share. Null while no hole is there.</summary>
         private EffectPlayer _effects;
+        /// <summary>What was on the player's screen. Null while no hole is shown.</summary>
+        private ScreenView _screen;
         /// <summary>Another hole was asked for before all of them were there.</summary>
         private bool _cutShort;
         private OpenReplay _replay;
@@ -233,19 +235,26 @@ namespace ReplayViewer
         /// </summary>
         private void LateUpdate()
         {
-            // Without its camera the scene is gone, and the game has put another in its place.
-            if (Hole == null || _cantFinish || _stage.Camera == null)
+            if (Hole == null || _cantFinish)
                 return;
+            // Without its camera the scene is gone, and the game has put another in its place.
+            if (_stage.Camera == null)
+            {
+                LetGoOfScreen();
+                return;
+            }
             long from = Now();
             try
             {
                 FinishAll();
                 MoveCamera();
                 _stage.MoveWind();
+                _screen?.Move(_time, _flow.State == State.Showing);
             }
             catch (Exception e)
             {
                 _cantFinish = true;
+                LetGoOfScreen();
                 // Closing goes on as it is.
                 if (_leaving)
                     Plugin.Log.LogError($"Failed while closing {_name} ({MessageTally.Causes(e)}).\n{e.StackTrace}");
@@ -358,6 +367,24 @@ namespace ReplayViewer
             StagePart part = one.Now;
             one.Now = null;
             part?.LetGo();
+        }
+
+        private Transform ChestOf(int player)
+        {
+            foreach (OnStage one in _onStage)
+            {
+                Transform chest = one.Now?.ChestOf(player);
+                if (chest != null)
+                    return chest;
+            }
+            return null;
+        }
+
+        private void LetGoOfScreen()
+        {
+            ScreenView screen = _screen;
+            _screen = null;
+            screen?.LetGo();
         }
 
         private void LetGoOfStage()
@@ -587,6 +614,11 @@ namespace ReplayViewer
             Clock.Length = hole.Length;
             Clock.Seek(time);
             MoveAll(0);
+            if (_screen?.Hole != hole)
+            {
+                LetGoOfScreen();
+                _screen = new ScreenView(hole, _stage.Camera, _stage.Cup, ChestOf, Reporter?.Report, _watched);
+            }
             HoleShown?.Invoke();
             if (hole.LostBlocks > 0)
                 Notices.Say(PartsLost);
@@ -603,6 +635,8 @@ namespace ReplayViewer
         {
             Hole = null;
             _cutShort = false;
+            // First: it hangs on the others, and the game has to have its own settings back whatever happens.
+            LetGoOfScreen();
             LetGoOfStage();
             _effects = null;
             _stage.Unload();

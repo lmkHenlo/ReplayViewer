@@ -90,6 +90,8 @@ namespace ReplayViewer
                 finish.Run();
         }
 
+        internal override Transform ChestOf(int player) => _players.TryGetValue(player, out StandIn standIn) ? standIn.Chest : null;
+
         internal override void LetGo()
         {
             foreach (StandIn player in _players.Values)

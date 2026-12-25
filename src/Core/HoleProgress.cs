@@ -14,13 +14,11 @@ namespace ReplayViewer
         }
 
         /// <summary>Whether a player is on the bar: here, playing, and not done with the hole.</summary>
-        internal static bool IsOn(HoleTimeline hole, EntityTrack player, int time)
-        {
-            if (!player.Here(time) || !player.HasPlace || (player.Step(StepKind.Result, 0)?.At(time) ?? 0) > 0)
-                return false;
-            PlayerRecord record = hole.Info.Players.Find(one => one.Id == player.Id);
-            return record == null || !record.Spectator;
-        }
+        /// <param name="watches">They are in the match only to watch.</param>
+        internal static bool IsOn(EntityTrack player, bool watches, int time) => !watches && player.Here(time) && player.HasPlace && !IsDone(player, time);
+
+        /// <summary>Whether a player has holed out or is out.</summary>
+        internal static bool IsDone(EntityTrack player, int time) => (player.Step(StepKind.Result, 0)?.At(time) ?? 0) > 0;
     }
 
     /// <summary>
