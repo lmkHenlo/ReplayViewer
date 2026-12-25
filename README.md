@@ -41,6 +41,7 @@ The game never sends some things about other players, so a replay can't have the
 - What they locked on to, and the line of their shots.
 - Whether a storm or a wall could go where they pointed: the crosshair always looks as if it could.
 - The scope of their railgun.
+- That their fireball charges, when an airhorn set it off: its crosshair stays as it is.
 
 ### Mouse and keys
 
