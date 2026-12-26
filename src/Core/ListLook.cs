@@ -31,90 +31,115 @@ namespace ReplayViewer
     {
         internal readonly Lettering Font;
         internal readonly float Size;
-        internal readonly Color Colour;
         internal readonly Side Side;
         /// <summary>The most lines it may take.</summary>
         internal readonly int Lines;
-        /// <summary>From the top of its place on, instead of in the middle.</summary>
-        internal readonly bool FromTop;
 
-        internal TextLook(Lettering font, float size, Color colour, Side side = Side.Left, int lines = 1, bool fromTop = false)
+        internal TextLook(Lettering font, float size, Side side = Side.Left, int lines = 1)
         {
             Font = font;
             Size = size;
-            Colour = colour;
             Side = side;
             Lines = lines;
-            FromTop = fromTop;
         }
-
-        internal TextLook In(Color colour) => new TextLook(Font, Size, colour, Side, Lines, FromTop);
     }
 
     /// <summary>
-    /// Every place, size and colour of the replay list. The numbers are for a screen of 1920 x 1080; what the menu makes of
-    /// other shapes is wider or higher, never less.
+    /// Every place and size of the replay list. The numbers are for a screen of 1920 x 1080; what the menu makes of other
+    /// shapes is wider or higher, never less. The colours are in <see cref="ListPalette"/>.
     /// </summary>
     internal static class ListLook
     {
-        internal static readonly Color Cream = Of(0xfcfadd), Navy = Of(0x2f3e57), LightGreen = Of(0x9ccb79), Green = Of(0x6f9657), Orange = Of(0xef6a2e),
-            Grey = Of(0x6d7890), Brown = Of(0x50302f), Rust = Of(0xa5431a), Peach = Of(0xffe3cf), Yellow = Of(0xffe65b), Rail = Of(0xd7c29b);
-        internal static readonly Color Selection = Of(0xffe65b, 0.7f);
-        internal static readonly Color PanelColour = Of(0xfcfadd, 0.95f), IdleFilter = Of(0xffffff, 0.55f);
-        /// <summary>What a replay that can't be watched is tinted with, and a button that does nothing now.</summary>
-        internal static readonly Color Faded = Of(0xe4e2d4), ButtonOff = Of(0x857066), ButtonOffText = Of(0xfcfadd, 0.45f);
+        // At the left: a plain part with an upright line at its edge, or the main menu's waves, which are where the menu has them.
+        internal static Place Sidebar(float height) => new Place(0, 0, 397, height);
 
-        // Behind it all: cream with two green stripes, all leaning the same way.
-        /// <summary>How far right the edge of each colour is at the top, the last one first.</summary>
-        internal static readonly (float At, Color Colour)[] Stripes = { (727.1f, Green), (654.4f, LightGreen), (557.4f, Cream) };
-        /// <summary>How far the edges lean to the right, in degrees, and how much further left they are for each unit down.</summary>
-        internal const float Lean = 25, LeanPerUnit = 0.4663f;
+        /// <summary>It goes on below the part at the left, so that nothing shows in between.</summary>
+        internal static Place Upright(float height) => new Place(0, 0, 402, height);
 
-        internal static readonly Place Title = new Place(60, 38, 380, 112), Kept = new Place(63, 138, 300, 110);
-        internal static readonly TextLook TitleText = new TextLook(Lettering.Heading, 86, Navy);
-        internal static readonly TextLook KeptText = new TextLook(Lettering.Medium, 24, Grey, lines: 4, fromTop: true);
+        /// <summary>The furthest first.</summary>
+        internal static Place Wave(int wave, float height) => new Place(-8.4f - 84 * wave, 0, 821, height);
 
-        private const float FilterTop = 264, FilterStep = 94.5f, FilterHeight = 81, OffScreen = 40;
+        internal static readonly Place Title = new Place(60, 38, 380, 112);
+        internal static readonly TextLook TitleText = new TextLook(Lettering.Heading, 86);
+
+        private const float FilterTop = 174, FilterStep = 94.5f, FilterHeight = 81, OffScreen = 40;
         internal const float FilterRadius = 21, FilterTextX = OffScreen + 60;
-        internal static readonly TextLook FilterText = new TextLook(Lettering.Heading, 38, Navy);
+        internal static readonly TextLook FilterText = new TextLook(Lettering.Heading, 38);
 
         /// <summary>One of the filters. Its left corners are off the screen.</summary>
         internal static Place Filter(ListFilter filter, bool isOn) =>
             new Place(-OffScreen, FilterTop + (int)filter * FilterStep, OffScreen + (isOn ? 354 : 300), FilterHeight);
 
-        // The panel, and in it what is seen of the list.
+        // The squares that pick the colours, at the bottom left.
+        private const float SquareX = 62, SquareStep = 62, SquareSize = 48, BelowSquares = 62, DotSize = 18;
+        /// <summary>How round a square is, and how wide its edge.</summary>
+        internal const float SquareRadius = 11, SquareLine = 2;
+        /// <summary>How far the ring around the one in use goes out, how wide it is, and how round.</summary>
+        internal const float SquareRing = 6, SquareRingWidth = 3, SquareRingRadius = 16;
+        /// <summary>How far the frame of a controller goes out. It covers the edge, and leaves the ring free.</summary>
+        internal const float SquareFocus = 2;
+
+        internal static Place Square(int square, float height) => new Place(SquareX + square * SquareStep, height - BelowSquares - SquareSize, SquareSize, SquareSize);
+
+        /// <summary>From the square's top left.</summary>
+        internal static readonly Place Dot = new Place((SquareSize - DotSize) / 2, (SquareSize - DotSize) / 2, DotSize, DotSize);
+
+        /// <summary>How wide the line around a button, a filter and a result is.</summary>
+        internal const float Outline = 3;
+
+        // The panel is a binder: a strip with rings at its left, and beside that a page with what is seen of the list.
         private const float PanelLeft = 450, Margin = 42, BelowPanel = 165;
-        internal const float PanelRadius = 24, RowMargin = 24;
+        internal const float PanelRadius = 24;
+        private const float RowLeft = 12, RowRight = 24;
 
         internal static Place Panel(float width, float height) =>
             new Place(PanelLeft, Margin, width - PanelLeft - Margin, height - Margin - BelowPanel);
+
+        private const float StripWidth = 62, RingX = -23, RingWidth = 83, RingHeight = 32, RingMargin = 34, RingStep = 96.6f;
+        /// <summary>How far the page goes on to the left below the strip, where its round corners aren't seen.</summary>
+        internal const float BelowStrip = 40;
+
+        /// <summary>From the panel's top left.</summary>
+        internal static Place Page(Place panel) => new Place(StripWidth, 0, panel.Width - StripWidth, panel.Height);
+
+        /// <summary>How many rings fit on a panel, always about as close to each other.</summary>
+        internal static int Rings(Place panel) => Mathf.Max(1, Mathf.RoundToInt(RingRoom(panel) / RingStep) + 1);
+
+        private static float RingRoom(Place panel) => panel.Height - 2 * RingMargin - RingHeight;
+
+        /// <summary>From the panel's top left. They stick out at its left.</summary>
+        internal static Place Ring(int ring, Place panel) =>
+            new Place(RingX, RingMargin + ring * RingRoom(panel) / Mathf.Max(1, Rings(panel) - 1), RingWidth, RingHeight);
 
         /// <summary>What is free above the first line and below the last.</summary>
         internal const float Edge = 16.5f;
         private const float ViewMargin = 10;
 
         /// <summary>From the panel's top left.</summary>
-        internal static Place View(Place panel) => new Place(0, ViewMargin, panel.Width, panel.Height - 2 * ViewMargin);
+        internal static Place View(Place panel) => new Place(StripWidth, ViewMargin, panel.Width - StripWidth, panel.Height - 2 * ViewMargin);
 
-        internal static readonly TextLook EmptyText = new TextLook(Lettering.Medium, 28, Grey, Side.Center, 2);
+        internal static readonly TextLook EmptyText = new TextLook(Lettering.Medium, 28, Side.Center, 2);
 
-        internal static Place Track(Place view) => new Place(view.Width - 17, 14, 10, view.Height - 28);
+        internal const float TrackRadius = 5, GripRadius = 7;
+
+        /// <summary>From the panel's top left.</summary>
+        internal static Place Track(Place view) => new Place(view.Right - 17, 14, 10, view.Height - 28);
 
         /// <summary>How long the handle is next to its track. A long list doesn't make it too small to grab.</summary>
         internal static float Handle(float room, float height) => height <= room ? 1 : Mathf.Max(room / height, 0.08f);
 
         // The lines.
         internal const float HeadingHeight = 56, RowHeight = 111, RowGap = 13.5f, RowStep = RowHeight + RowGap;
-        internal static readonly TextLook HeadingText = new TextLook(Lettering.Heading, 32, Navy);
+        internal static readonly TextLook HeadingText = new TextLook(Lettering.Heading, 32);
 
-        internal static Place Heading(float y, float width) => new Place(RowMargin + 6, y, width - 2 * RowMargin, HeadingHeight - 10);
+        /// <param name="width">What is seen of the list is so wide.</param>
+        internal static Place Heading(float y, float width) => new Place(RowLeft + 6, y, width - RowLeft - RowRight - 6, HeadingHeight - 10);
 
-        internal static Place Row(float y, float width) => new Place(RowMargin, y, width - 2 * RowMargin, RowHeight);
+        internal static Place Row(float y, float width) => new Place(RowLeft, y, width - RowLeft - RowRight, RowHeight);
 
         // In a row, from its top left. What is at its right goes by its width.
         internal const float RowRadius = 19.5f, Border = 4.5f, InnerRadius = RowRadius - Border;
         internal static readonly Place Tile = new Place(Border, Border, 195, RowHeight - 2 * Border);
-        internal static readonly Color TileColour = LightGreen;
 
         /// <summary>A picture that fills the tile without being squeezed, from the tile's top left. What is too much is cut off.</summary>
         /// <param name="shape">Its width next to its height.</param>
@@ -142,9 +167,10 @@ namespace ReplayViewer
 
         internal static Place Note(float width, bool overTag) => overTag ? new Place(NoteX, 20, NoteWidth(width), 34) : new Place(NoteX, 10, NoteWidth(width), RowHeight - 20);
 
+        /// <summary>A tag has no room for less than its text, so it may come closer to the date than a note.</summary>
         /// <param name="text">How wide its text is.</param>
         internal static Place Tag(float width, float text, bool underNote) =>
-            new Place(NoteX, underNote ? 59 : (RowHeight - TagHeight) / 2, Mathf.Min(text + 2 * TagPadding, NoteWidth(width)), TagHeight);
+            new Place(NoteX, underNote ? 59 : (RowHeight - TagHeight) / 2, Mathf.Min(text + 2 * TagPadding, DateX(width) - 8 - NoteX), TagHeight);
 
         /// <summary>Where a note is typed.</summary>
         internal static Place Field(float width) => new Place(NoteX - 14, (RowHeight - 54) / 2, NoteWidth(width) + 28, 54);
@@ -157,17 +183,17 @@ namespace ReplayViewer
 
         internal static Place Pill(float width) => new Place(PillX(width), 25, PillWidth, 61);
 
-        internal static readonly TextLook NameText = new TextLook(Lettering.Heading, 36, Navy), UnderText = new TextLook(Lettering.Medium, 21, Grey);
-        internal static readonly TextLook FileNameText = new TextLook(Lettering.Heavy, 25, Navy), ProblemText = new TextLook(Lettering.Medium, 22, Rust);
-        internal static readonly TextLook NoteText = new TextLook(Lettering.Medium, 23, Navy, lines: 3), TagText = new TextLook(Lettering.Heavy, 18.75f, Rust);
-        internal static readonly TextLook DateText = new TextLook(Lettering.Medium, 21.5f, Navy, Side.Right), LengthText = new TextLook(Lettering.Medium, 20, Grey, Side.Right);
-        internal static readonly TextLook PillText = new TextLook(Lettering.Heading, 29, Color.white, Side.Center);
+        internal static readonly TextLook NameText = new TextLook(Lettering.Heading, 36), UnderText = new TextLook(Lettering.Medium, 21);
+        internal static readonly TextLook FileNameText = new TextLook(Lettering.Heavy, 25), ProblemText = new TextLook(Lettering.Medium, 22);
+        internal static readonly TextLook NoteText = new TextLook(Lettering.Medium, 23, lines: 3), TagText = new TextLook(Lettering.Heavy, 18.75f);
+        internal static readonly TextLook DateText = new TextLook(Lettering.Medium, 21.5f, Side.Right), LengthText = new TextLook(Lettering.Medium, 20, Side.Right);
+        internal static readonly TextLook PillText = new TextLook(Lettering.Heading, 29, Side.Center);
 
         // The buttons under the panel.
         internal const float ButtonRadius = 19.5f;
         private const float ButtonHeight = 85.5f, ButtonGap = 15;
         private static readonly float[] Widths = { 210, 151, 205, 160, 246, 143 };
-        internal static readonly TextLook ButtonText = new TextLook(Lettering.Heading, 34, Navy, Side.Center);
+        internal static readonly TextLook ButtonText = new TextLook(Lettering.Heading, 34, Side.Center);
 
         /// <summary>The first four are at the left, one next to the other, and the last two at the right.</summary>
         internal static Place Button(ListButton button, float width, float height)
@@ -184,16 +210,15 @@ namespace ReplayViewer
             return new Place(x, height - 133.5f, Widths[at], ButtonHeight);
         }
 
-        /// <summary>One line for what went wrong, under the buttons.</summary>
-        internal static Place Line(float width, float height) => new Place(PanelLeft + 4, height - 42, width - PanelLeft - Margin - 8, 34);
+        /// <summary>One line for what went wrong, under the buttons, on a box of its own: what is behind it can have any colour.</summary>
+        /// <param name="text">How wide its text is.</param>
+        internal static Place Line(float text, float width, float height) =>
+            new Place(PanelLeft, height - 42, Mathf.Min(text + 2 * TagPadding, width - PanelLeft - Margin), 34);
 
-        internal static readonly TextLook LineText = new TextLook(Lettering.Medium, 23, Cream);
+        internal static readonly TextLook LineText = new TextLook(Lettering.Medium, 23);
 
         /// <summary>How far the frame around what a controller has selected goes out.</summary>
         internal const float Highlight = 6;
-
-        /// <param name="alpha">1 can't be seen through.</param>
-        private static Color Of(int rgb, float alpha = 1) => new Color((rgb >> 16) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, alpha);
     }
 
     /// <summary>The buttons under the list, from left to right.</summary>

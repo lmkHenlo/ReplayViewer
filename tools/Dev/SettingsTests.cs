@@ -46,9 +46,27 @@ namespace ReplayViewer.Dev
 
             Check(!Settings.ShowProgressBar.Value && !Settings.ShowDistanceMarkers.Value && !Settings.ShowShotPreview.Value, "the three extras are off by default");
 
+            Colours();
             BadNames();
             EmptyMeansNone();
             KeyOfTheBall();
+        }
+
+        /// <summary>The replay list's colours. What stands for none of them is Graphite.</summary>
+        private static void Colours()
+        {
+            Check(Settings.ReplayListColors.Value == ListPreset.Graphite && ListPalette.Count == 4 && System.Enum.GetNames(typeof(ListPreset)).SequenceEqual(new[] { "Graphite", "Cream", "Charcoal", "LightGray" }), "the list is Graphite by default, the first of four");
+            string path = Sample.TempPath("cfg");
+            foreach ((string text, ListPreset preset) in new[] { ("LightGray", ListPreset.LightGray), ("cream", ListPreset.Cream), ("Pink", ListPreset.Graphite), ("17", ListPreset.Graphite), ("-1", ListPreset.Graphite), ("", ListPreset.Graphite) })
+            {
+                File.WriteAllText(path, "[General]\nReplayListColors = " + text + "\n");
+                Settings.Bind(new ConfigFile(path, false));
+                Check(ReferenceEquals(ListPalette.Of(Settings.ReplayListColors.Value), ListPalette.Of(preset)), $"\"{text}\" in the file is {preset}");
+            }
+            var saved = new ConfigFile(path, true);
+            Settings.Bind(saved);
+            Settings.ReplayListColors.Value = ListPreset.Charcoal;
+            Check(File.ReadAllText(path).Contains("ReplayListColors = Charcoal"), "a change is saved");
         }
 
         /// <summary>B is kept free, also for somebody whose file is from when it was the ball's key.</summary>

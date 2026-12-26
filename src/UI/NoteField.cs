@@ -16,6 +16,7 @@ namespace ReplayViewer
 
         private readonly RectTransform _part;
         private readonly TMP_InputField _field;
+        private readonly Image _border, _inside;
         private readonly Transform _home;
         private ReplayRow _row;
         /// <summary>It can be typed in by now.</summary>
@@ -31,14 +32,23 @@ namespace ReplayViewer
             _home = home;
             _part = UiKit.Part("Note field", home, default);
             _part.gameObject.SetActive(false);
-            Image border = UiKit.Box("Border", _part, default, ListLook.ButtonRadius, ListLook.Orange);
-            UiKit.Fill(border.rectTransform);
-            Image inside = UiKit.Box("Inside", _part, default, ListLook.ButtonRadius - ListLook.FieldBorder, Color.white);
-            UiKit.Fill(inside.rectTransform, -ListLook.FieldBorder);
+            _border = UiKit.Box("Border", _part, default, ListLook.ButtonRadius);
+            UiKit.Fill(_border.rectTransform);
+            _inside = UiKit.Box("Inside", _part, default, ListLook.ButtonRadius - ListLook.FieldBorder);
+            UiKit.Fill(_inside.rectTransform, -ListLook.FieldBorder);
             _field = UiKit.Field("Field", _part, default, ListLook.FieldPadding, ListLook.NoteText, ReplayLimits.MaxNote);
             UiKit.Fill((RectTransform)_field.transform);
             _field.gameObject.SetActive(true);
             _field.onEndEdit.AddListener(_ => End());
+        }
+
+        /// <summary>What is typed stays as it is.</summary>
+        internal void Paint(ListPalette palette)
+        {
+            _border.color = palette.FieldLine;
+            _inside.color = palette.Field;
+            _field.textComponent.color = _field.caretColor = palette.Text;
+            _field.selectionColor = palette.Marked;
         }
 
         /// <summary>

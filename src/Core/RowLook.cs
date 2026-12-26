@@ -1,13 +1,12 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
 
 namespace ReplayViewer
 {
     /// <summary>What one row of the replay list says. What it has nothing for is empty.</summary>
     internal sealed class RowLook
     {
-        internal const string NotPlayable = "None of its holes are in this version of the game.";
+        internal const string NotPlayable = "None of its holes are in this game version.";
         internal const string NoHoles = "No hole was saved.";
         private const string NoName = "Unknown course";
 
@@ -18,7 +17,8 @@ namespace ReplayViewer
         /// <summary>Why the file can't be read. Null when it can.</summary>
         internal string Problem;
         internal bool CanWatch;
-        internal Color ResultColour;
+        /// <summary>The whole match is there, and can be watched. Otherwise its result stands back.</summary>
+        internal bool IsWhole;
         /// <summary>The first hole that this version of the game has: the picture is of that one. Null when there is none.</summary>
         internal string Hole;
 
@@ -38,7 +38,7 @@ namespace ReplayViewer
                 Date = RowText.Date(info.StartedUtc, now),
                 Length = RowText.Length(info.Seconds),
                 Result = info.Result ?? "",
-                ResultColour = info.Partial || hole == null ? ListLook.Grey : ListLook.Green,
+                IsWhole = !info.Partial && hole != null,
                 CanWatch = hole != null,
                 Hole = hole,
             };
@@ -54,10 +54,5 @@ namespace ReplayViewer
 
         /// <summary>What the mod asks before it deletes a replay: what it is, on a line of its own.</summary>
         internal string Deleting => Problem != null ? Name : Name + ", " + Date;
-
-        /// <summary>What it says under the list's title.</summary>
-        /// <param name="keep">How many replays are kept; 0 keeps all.</param>
-        internal static string Kept(int keep) =>
-            keep <= 0 ? "All replays are kept." : (keep == 1 ? "Only the newest is kept." : $"Newest {keep} are kept.") + " Pinned replays stay until you delete them.";
     }
 }
