@@ -11,7 +11,7 @@ A replay holds the names and the small profile pictures of everyone in the match
 The newest 99 are kept. When a match has been saved, the oldest replays over that number are deleted, along with any check reports about them. `ReplaysToKeep` sets the number, and 0 keeps all of them. Lowering it does nothing until the next match is saved.
 
 - Only replays that were recorded on this computer count, and only those are deleted. Partial ones are among them.
-- Pinned replays, and replays that somebody gave you, don't count and are never deleted. Neither are files that can't be read.
+- Pinned replays, and replays that somebody gave you, don't count and are never deleted. Neither are files that are damaged or can't be read.
 - The mod knows its own replays by their names and start times in `BepInEx/Replays/recorded-here.txt`. If you rename a replay, it counts as somebody else's and stays. Without that file nothing is deleted.
 - The log says which replays were deleted, and which couldn't be.
 
