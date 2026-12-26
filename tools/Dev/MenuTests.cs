@@ -1,0 +1,338 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using UnityEngine;
+
+namespace ReplayViewer.Dev
+{
+    /// <summary>The main menu's column with more buttons, and the replay list: what it shows, where and what it says.</summary>
+    internal static partial class Tests
+    {
+        /// <summary>The game's own column, build 1.5.1-868.</summary>
+        internal static MenuColumn GameColumn() => new MenuColumn(new[] { 700f, 592, 508, 462, 508, 592 }.Select((w, i) => new Slot(461.08f + i * 98, w)).ToArray(), 92, 6);
+
+        private static void MenuColumnTests()
+        {
+            MenuColumn game = GameColumn();
+            foreach (int count in new[] { 7, 8, 9, 12 })
+            {
+                MenuColumn more = game.With(count);
+                Slot first = more.Slots[0], last = more.Slots[count - 1];
+                Check(more.Slots.Count == count && first.Equals(game.Slots[0]) && Close(last.Y, game.Slots[5].Y, .01) && Close(last.Width, 592, .01), $"{count} buttons: first and last stay where they were");
+                float pitch = more.Height + more.Gap;
+                Check(Enumerable.Range(1, count - 1).All(i => Close(more.Slots[i].Y - more.Slots[i - 1].Y, pitch, .01)), $"{count} buttons: evenly spaced, and none covers another");
+                Check(more.Slots.All(s => OffTheCurve(s, game) < .01), $"{count} buttons: the curve is kept");
+                Check(more.Gap > 0 && Close(more.Height / more.Gap, 92 / 6f, .01) && Close(more.SizeNextTo(game), more.Height / 92, 1e-5), $"{count} buttons: heights and gaps shrink alike");
+
+                // What the game's layout makes of it: the logo, a spacer, and the buttons, in the middle of what the padding leaves.
+                Slot[] laid = Laid(game, more, 1080), before = Laid(game, game, 1080);
+                Check(Close(before[0].Y, 461.08, .01) && laid.Zip(more.Slots, (a, b) => Close(a.Y, b.Y, .3)).All(x => x), $"{count} buttons: the game's layout puts them there: {laid[0].Y} to {laid[count - 1].Y}");
+                Check(Close(Laid(game, more, 1200)[0].Y, Laid(game, game, 1200)[0].Y, .3), $"{count} buttons: on a higher screen as well");
+            }
+            Check(Close(game.With(7).Height + game.With(7).Gap, 490 / 6f, .01), "seven are 82 apart");
+            Check(game.With(6).Slots.SequenceEqual(game.Slots) && game.With(6).Height == 92 && game.With(6).Gap == 6, "with its own number it is the game's");
+            Check(game.With(5).Slots.SequenceEqual(game.Slots.Take(5)) && game.With(5).Height == 92, "fewer aren't blown up");
+            MenuColumn two = new MenuColumn(new[] { new Slot(100, 300) }, 92, 6).With(2);
+            Check(two.Slots.Count == 2 && two.Slots[1].Equals(new Slot(198, 300)) && two.Height == 92, "works with a single button: the next goes below it");
+            Check(new MenuColumn(new Slot[0], 92, 6).With(1).Slots.Count == 1, "and with none");
+        }
+
+        private static bool Close(double a, double b, double by) => Math.Abs(a - b) <= by;
+
+        private static double OffTheCurve(Slot s, MenuColumn game)
+        {
+            float at = Math.Min(Math.Max((s.Y - game.Slots[0].Y) / 98, 0), 4.9999f);
+            float a = game.Slots[(int)at].Width, b = game.Slots[(int)at + 1].Width;
+            return Math.Abs(s.Width - (a + (b - a) * (at - (int)at)));
+        }
+
+        /// <summary>The menu's VerticalLayoutGroup: 75 free at the bottom, a logo of 380.16, a spacer of 15, all in the middle.</summary>
+        private static Slot[] Laid(MenuColumn game, MenuColumn now, float screen)
+        {
+            float spacer = 15 + now.MoreAbove(game, 2), padding = 75 + (float)Math.Round(now.MoreBelow(game)), count = now.Slots.Count;
+            float all = 380.16f + now.Gap + spacer + now.Gap + count * now.Height + (count - 1) * now.Gap;
+            float top = (screen - padding - all) / 2 + 380.16f + now.Gap + spacer + now.Gap;
+            return now.Slots.Select((s, i) => new Slot(top + now.Height / 2 + i * (now.Height + now.Gap), s.Width)).ToArray();
+        }
+
+        private static void ReplayListTests()
+        {
+            Listing();
+            Selecting();
+            Scrolling();
+            LongLists();
+            Rows();
+            ListPlaces();
+            OnePressOneStep();
+            WorkOffTheGamesThread();
+        }
+
+        private static ReplayEntry Listed(string name, int day, bool pinned = false, bool host = true) =>
+            new ReplayEntry { Path = "/replays/" + name + ".sbgreplay", Info = new ReplayInfo { StartedUtc = Day(day), Pinned = pinned, WasHost = host, Course = name } };
+
+        private static ReplayEntry Unreadable(string name) => new ReplayEntry { Path = "/replays/" + name + ".sbgreplay", Problem = ReplayFormatException.Damaged, WrittenUtc = Day(3) };
+
+        private static ReplayList ListOf(params ReplayEntry[] all)
+        {
+            var list = new ReplayList { Room = 800 };
+            list.Fill(all.ToList());
+            return list;
+        }
+
+        private static string Shown(ReplayList list) => string.Join(", ", list.Lines.Select(l => l.Heading ?? l.Entry.Name.Replace(".sbgreplay", "")));
+
+        private static string SelectedIn(ReplayList list) => list.Selected?.Name.Replace(".sbgreplay", "");
+
+        private static void Listing()
+        {
+            ReplayList list = ListOf(Unreadable("x"), Listed("a", 1), Listed("b", 2, host: false), Listed("c", 3, pinned: true), Listed("d", 4));
+            Check(Shown(list) == "Pinned (1), c, Recent (3), d, b, a, Can't be read (1), x", "pinned first, then the newest, then what can't be read: " + Shown(list));
+            Check(Close(list.Lines[1].Y - list.Lines[0].Y, ListLook.HeadingHeight, .01) && Close(list.Lines[2].Y - list.Lines[1].Y, 124.5, .01) && Close(list.Lines[4].Y - list.Lines[3].Y, 124.5, .01), "each line has its place");
+            Check(Close(list.Height, list.Lines[7].Y + ListLook.RowHeight + ListLook.Edge, .01), "and all together a height");
+            list.Show(ListFilter.Hosted);
+            Check(Shown(list) == "Pinned (1), c, Recent (2), d, a", "only what you hosted: " + Shown(list));
+            list.Show(ListFilter.Joined);
+            Check(Shown(list) == "Recent (1), b" && SelectedIn(list) == "b", "only what you joined");
+            Check(ListOf().Empty == ReplayList.NoReplays && ListOf().Selected == null && ListOf().Height == 0 && list.Empty == null, "an empty list says so");
+            ReplayList hosted = ListOf(Listed("a", 1), Unreadable("x"));
+            hosted.Show(ListFilter.Joined);
+            Check(hosted.Empty == ReplayList.NoneJoined && hosted.Selected == null, "so does an empty filter");
+            hosted.Show(ListFilter.All);
+            Check(hosted.Empty == null && SelectedIn(hosted) == "a", "and back");
+            ReplayList joined = ListOf(Listed("a", 1, host: false));
+            joined.Show(ListFilter.Hosted);
+            Check(joined.Empty == ReplayList.NoneHosted, "for both of them");
+        }
+
+        private static void Selecting()
+        {
+            ReplayEntry a = Listed("a", 1), b = Listed("b", 2), c = Listed("c", 3), d = Listed("d", 4), p = Listed("p", 0, pinned: true);
+            ReplayList list = ListOf(a, b, c, d, p, Unreadable("x"));
+            Check(SelectedIn(list) == "d", "the newest is selected at first, not the first");
+            Check(SelectedIn(ListOf(Unreadable("x"), Unreadable("y"))) == "x", "or one that can't be read when there is nothing else");
+            list.Select(b);
+            list.Fill(new List<ReplayEntry> { Listed("a", 1), Listed("b", 2), Listed("c", 3), Listed("e", 5) });
+            Check(SelectedIn(list) == "b", "the same one stays selected when the folder was read again");
+            Check(!list.Has(b) && list.Has(list.Selected), "though it is another entry");
+
+            list = ListOf(a, b, c, d, p);
+            list.Select(c);
+            list.Remove(c);
+            Check(SelectedIn(list) == "b", "after deleting one, the one after it is selected");
+            list.Select(a);
+            list.Remove(a);
+            Check(SelectedIn(list) == "b", "after the last one, the one before it");
+            list.Select(p);
+            list.Remove(p);
+            Check(SelectedIn(list) == "d", "after the only pinned one, the first below");
+            list.Remove(d);
+            list.Remove(b);
+            Check(list.Selected == null && list.Empty == ReplayList.NoReplays, "until there are none");
+
+            list = ListOf(a, b, c, d);
+            list.Select(b);
+            b.Info.Pinned = true;
+            list.Changed();
+            Check(Shown(list) == "Pinned (1), b, Recent (3), d, c, a" && SelectedIn(list) == "b", "a pin moves the row up and keeps it selected");
+            b.Info.Pinned = false;
+            list.Changed();
+            Check(Shown(list) == "Recent (4), d, c, b, a" && SelectedIn(list) == "b", "and down again");
+            b.Info.WasHost = false;
+            list.Show(ListFilter.Hosted);
+            Check(SelectedIn(list) == "d", "what a filter hides isn't selected");
+        }
+
+        private static void Scrolling()
+        {
+            ReplayEntry[] many = Enumerable.Range(1, 30).Select(i => Listed("r" + i, i, pinned: i <= 3)).ToArray();
+            ReplayList list = ListOf(many);
+            Check(list.Scroll == 0 && Close(list.MostScroll, list.Height - 800, .01), "it begins at the top");
+            list.ScrollTo(1e9f);
+            Check(list.Scroll == list.MostScroll, "and ends at the end");
+            list.ScrollTo(-5);
+            list.ScrollTo(float.NaN);
+            Check(list.Scroll == 0, "never beyond");
+            Check(list.Seen().From == 0 && list.Lines[list.Seen().To - 2].Y < 800, "what is seen begins with the first line");
+
+            list.Select(many[0]);
+            list.Reveal();
+            Check(list.Scroll == 0, "a row that is seen isn't scrolled to");
+            list.Select(many[14]);
+            list.Reveal();
+            ListLine row = list.Lines[list.SelectedLine];
+            Check(Close(list.Scroll + 800, row.Y + ListLook.RowHeight + ListLook.Edge, .01), "one further down comes in at the bottom");
+            list.ScrollTo(list.MostScroll);
+            list.Reveal();
+            Check(Close(list.Scroll, row.Y - ListLook.Edge, .01), "one further up at the top");
+            list.Select(many[29]);
+            list.Reveal();
+            Check(Close(list.Scroll, list.Lines[list.SelectedLine - 1].Y - ListLook.Edge, .01), "with the heading right above it");
+
+            list.ScrollTo(0);
+            Check(!list.Step(1), "it stands still by itself");
+            list.Roll(300);
+            bool forward = true;
+            for (int i = 0; i < 5; i++)
+            {
+                float before = list.Scroll;
+                forward &= list.Step(1 / 60f) && list.Scroll > before && list.Scroll < 300;
+            }
+            list.Roll(200);
+            for (int i = 0; i < 200; i++)
+                list.Step(1 / 60f);
+            Check(forward && list.Scroll == 500 && !list.Step(1), "the wheel rolls it softly, and turns add up: " + list.Scroll);
+            list.Roll(-1e9f);
+            list.Step(100);
+            Check(list.Scroll == 0, "never beyond");
+            list.Roll(500);
+            list.ScrollTo(20);
+            Check(!list.Step(1) && list.Scroll == 20, "dragging the bar stops that");
+
+            many[4].Info.Pinned = true;
+            list.Select(many[4]);
+            list.ScrollTo(list.MostScroll);
+            list.Changed();
+            list.Reveal();
+            Check(list.Lines[list.SelectedLine].Y >= list.Scroll && SelectedIn(list) == "r5" && list.Scroll < 700, "a pinned row is followed to the top");
+            list.ScrollTo(list.MostScroll);
+            list.Fill(many.Take(4).ToList());
+            Check(list.Scroll <= list.MostScroll, "a list that got shorter is never scrolled beyond its end");
+            list.Room = 5000;
+            Check(list.Scroll == 0 && list.MostScroll == 0, "nor one that is seen whole");
+        }
+
+        private static void LongLists()
+        {
+            ReplayList list = ListOf(Enumerable.Range(0, 2000).Select(i => Listed("r" + i, i % 300, pinned: i % 7 == 0)).ToArray());
+            foreach (float room in new[] { 853f, 973, 1500 })
+            {
+                list.Room = room;
+                int most = 0;
+                bool all = true;
+                for (float at = 0; at <= list.MostScroll; at += 37.3f)
+                {
+                    list.ScrollTo(at);
+                    (int from, int to) = list.Seen();
+                    most = Math.Max(most, to - from);
+                    all &= (from == 0 || list.Lines[from].Y + list.Lines[from].Height <= at) && (to == list.Lines.Count || list.Lines[to - 1].Y >= at + room);
+                }
+                Check(all && most <= ReplayList.MostSeen(room), $"of 2,000 only what is seen is shown, and one more on each side: {most} of at most {ReplayList.MostSeen(room)}");
+            }
+        }
+
+        private static void Rows()
+        {
+            DateTime now = Day(20);
+            ReplayEntry e = Listed("Coast", 17);
+            ReplayInfo i = e.Info;
+            i.GameVersion = "SBG 1.5.1-868-steam";
+            i.CourseHoles = 2;
+            i.PlayerCount = 4;
+            i.Seconds = 1684;
+            i.Result = "2nd";
+            i.Note = "Mossy got me";
+            i.Holes = new List<HoleSummary> { new HoleSummary { Guid = "gone" }, new HoleSummary { Guid = "here" } };
+            RowLook Look(string version = "SBG 1.5.1-868-steam") => RowLook.Of(e, now, version, id => id == "here");
+            RowLook row = Look();
+            Check(row.Name == "Coast" && row.Under == "2 holes, 4 players" && row.Note == "Mossy got me" && row.Tag == "" && row.Length == "28:04" && row.Result == "2nd" && row.Date == RowText.Date(i.StartedUtc, now), "a row says what the replay is");
+            Check(row.CanWatch && row.Hole == "here" && row.ResultColour == ListLook.Green && row.Problem == null, "with the picture of the first hole that the game has");
+            Check(Look("SBG 1.6.0-900").Tag.StartsWith("Older game version"), "the tag of an older one");
+            i.Partial = true;
+            Check(Look().ResultColour == ListLook.Grey && Look().Tag == "Partial" && Look().CanWatch, "a partial one has a grey result");
+            row = RowLook.Of(e, now, "", _ => false);
+            Check(!row.CanWatch && row.Tag == RowLook.NotPlayable && row.Hole == null && row.Note == "Mossy got me", "without any of its holes it can't be watched, and says why");
+            i.Holes.Clear();
+            Check(!Look().CanWatch && Look().Tag == RowLook.NoHoles, "nor without holes");
+            i.Course = " ";
+            i.Result = i.Note = null;
+            i.Holes.Add(new HoleSummary { Guid = null });
+            Check(Look().Name == "Unknown course" && Look().Note == "" && Look().Result == "" && !Look().CanWatch, "what isn't there doesn't matter");
+            row = RowLook.Of(Unreadable("odd"), now, "", _ => true);
+            Check(row.Name == "odd.sbgreplay" && row.Problem == ReplayFormatException.Damaged && row.Date == RowText.Date(Day(3), now) && !row.CanWatch && row.Deleting == "odd.sbgreplay", "one that can't be read has the file's name and date, and the reason");
+            Check(RowLook.Of(Listed("Forest", 19), now, "", _ => true).Deleting == "Forest, " + RowText.Date(Day(19), now), "what is asked before deleting");
+            Check(RowLook.Kept(99) == "Newest 99 are kept. Pinned replays stay until you delete them." && RowLook.Kept(0) == "All replays are kept." && RowLook.Kept(1).StartsWith("Only the newest is kept."), "how many are kept");
+            Check(RowText.Length(0) == "0:00" && RowText.Length(1880) == "31:20" && RowText.Length(3723) == "1:02:03" && RowText.Length(-5) == "0:00" && RowText.Length(int.MaxValue).StartsWith("596523:"), "lengths");
+        }
+
+        /// <summary>The places against the approved picture, and on screens of other shapes.</summary>
+        private static void ListPlaces()
+        {
+            Place panel = ListLook.Panel(1920, 1080);
+            Check(panel.X == 450 && panel.Y == 42 && panel.Width == 1428 && panel.Height == 873, "the panel is where the picture has it");
+            ReplayList list = ListOf(Listed("f", 1, pinned: true), Listed("c", 5), Listed("d", 4));
+            float[] rows = list.Lines.Where(l => l.Entry != null).Select(l => panel.Y + ListLook.View(panel).Y + l.Y).ToArray();
+            Check(Close(rows[0], 124.5, 1) && Close(rows[1], 305, 1) && Close(rows[2], 429.5, 1), "and so are the rows: " + string.Join(", ", rows));
+            Place row = ListLook.Row(0, panel.Width);
+            Check(Close(panel.X + row.X, 474, .1) && Close(panel.X + row.Right, 1854, .1), "from edge to edge");
+            Place pill = ListLook.Pill(row.Width), date = ListLook.Date(row.Width);
+            Check(Close(474 + pill.X, 1675.5, .5) && Close(474 + date.Right, 1654.5, .5) && Close(474 + ListLook.Note(row.Width, false).X, 988.5, .5) && Close(474 + ListLook.Name.X, 694.5, .5), "with what is in them");
+
+            foreach ((float width, float height) in new[] { (1920f, 1080f), (1920f, 1200f), (2520f, 1080f), (3840f, 1080f), (1920f, 1440f) })
+            {
+                string on = $"{width} x {height}: ";
+                panel = ListLook.Panel(width, height);
+                Place[] buttons = Enum.GetValues(typeof(ListButton)).Cast<ListButton>().Select(b => ListLook.Button(b, width, height)).ToArray();
+                Check(buttons.All(b => b.Y > panel.Bottom && b.Bottom < height && b.X >= panel.X && b.Right <= panel.Right + .1f) && Enumerable.Range(1, 5).All(b => buttons[b].X > buttons[b - 1].Right), on + "the buttons are under the panel, next to each other");
+                Place line = ListLook.Line(width, height);
+                Check(line.Y >= buttons[0].Bottom && line.Bottom <= height, on + "the line is below them");
+                row = ListLook.Row(0, panel.Width);
+                Place note = ListLook.Note(row.Width, true), tag = ListLook.Tag(row.Width, 5000, true), length = ListLook.Length(row.Width);
+                Check(ListLook.Name.Right <= note.X && note.Right <= ListLook.Date(row.Width).X && tag.Right <= length.X && length.Right < ListLook.Pill(row.Width).X && ListLook.Pill(row.Width).Right < row.Width, on + "nothing in a row covers another");
+                Check(note.Bottom <= tag.Y && tag.Bottom < ListLook.RowHeight, on + "a tag fits under a note");
+                Check(ListLook.Track(ListLook.View(panel)).X > row.X + row.Width - 1, on + "the bar is beside the rows");
+                Check(ListLook.Filter(ListFilter.Joined, true).Right < panel.X && ListLook.Kept.Right < panel.X && ListLook.Kept.Bottom <= ListLook.Filter(ListFilter.All, true).Y, on + "the left side stays clear of it");
+            }
+            // The game's text needs so much height for a line; with less it shows nothing at all.
+            void Fits(TextLook look, Place place, string what) => Check(place.Height >= look.Size * (look.Font == Lettering.Heading ? 1.26f : 1.2f), "there is room for " + what);
+            row = ListLook.Row(0, 1428);
+            Fits(ListLook.TitleText, ListLook.Title, "the title");
+            Fits(ListLook.FilterText, ListLook.Filter(ListFilter.All, true), "the filters");
+            Fits(ListLook.HeadingText, ListLook.Heading(0, 1428), "headings");
+            Fits(ListLook.NameText, ListLook.Name, "names");
+            Fits(ListLook.UnderText, ListLook.Under, "what is under them");
+            Fits(ListLook.FileNameText, ListLook.FileName(row.Width), "file names");
+            Fits(ListLook.ProblemText, ListLook.Problem(row.Width), "problems");
+            Fits(ListLook.NoteText, ListLook.Note(row.Width, true), "notes");
+            Fits(ListLook.NoteText, ListLook.Field(row.Width).Inside(ListLook.FieldBorder), "typing them");
+            Fits(ListLook.TagText, ListLook.Tag(row.Width, 10, true), "tags");
+            Fits(ListLook.DateText, ListLook.Date(row.Width), "dates");
+            Fits(ListLook.LengthText, ListLook.Length(row.Width), "lengths");
+            Fits(ListLook.PillText, ListLook.Pill(row.Width).Inside(6), "results");
+            Fits(ListLook.ButtonText, ListLook.Button(ListButton.Pin, 1920, 1080), "the buttons");
+            Fits(ListLook.LineText, ListLook.Line(1920, 1080), "the line at the bottom");
+            Check(ListLook.Tag(1380, 100, false).Width == 124 && Close(ListLook.Tag(1380, 100, false).Y, 41.5, .01), "a tag is as wide as its text");
+            Check(Close(ListLook.Picture(16 / 9f).Width, 195, .01) && ListLook.Picture(16 / 9f).Height > 102 && ListLook.Picture(16 / 9f).Y < 0 && ListLook.Picture(4).Height == 102 && ListLook.Picture(0).Height == 102, "pictures fill their tile");
+            Check(ListLook.Handle(800, 700) == 1 && ListLook.Handle(800, 1600) == .5f && ListLook.Handle(800, 250000) == .08f, "the bar's handle stays big enough to grab");
+        }
+
+        private static void OnePressOneStep()
+        {
+            var steps = new BackSteps();
+            Check(steps.Take(0), "the first press goes back");
+            Check(!steps.Take(0) && !steps.Take(1), "whoever notices it too, then or a frame later, doesn't");
+            Check(steps.Take(10), "the next one does");
+            steps.Block(20);
+            Check(!steps.Take(20) && steps.Take(40), "a press for a message that is on top doesn't");
+            steps.Block(50);
+            Check(!steps.Take(51) && steps.Take(53), "nor when that has gone by then");
+        }
+
+        private static void WorkOffTheGamesThread()
+        {
+            var work = new LibraryWork();
+            int mine = Thread.CurrentThread.ManagedThreadId, there = 0, back = 0;
+            string order = "";
+            work.Do(() => { there = Thread.CurrentThread.ManagedThreadId; Thread.Sleep(30); order += "a"; return 5; }, (n, e) => { back = Thread.CurrentThread.ManagedThreadId; order += n; });
+            work.Do<int>(() => { order += "b"; throw new InvalidOperationException("odd"); }, (n, e) => order += e.Message + n);
+            work.Do(() => { order += "c"; return 1; }, (n, e) => order += e == null ? "fine" : "bad");
+            Check(order == "", "nobody waits for it");
+            Check(work.Flush(5000) && order == "abc", "one thing after the other, and a failure stops nothing");
+            Check(there != 0 && there != mine, "on another thread");
+            work.Look();
+            Check(order == "abc5odd0fine" && back == mine, "what came of it is handed over on this one: " + order);
+            work.Look();
+            Check(order.Length == 12, "once");
+        }
+    }
+}

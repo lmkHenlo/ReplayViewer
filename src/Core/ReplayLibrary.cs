@@ -18,6 +18,8 @@ namespace ReplayViewer
         /// <summary>Its newest description is damaged, so it may have been pinned: it isn't deleted to make room either.</summary>
         internal bool IsDoubtful;
         internal long Bytes;
+        /// <summary>When the file was last written: all that is known of one that can't be read.</summary>
+        internal DateTime WrittenUtc;
 
         internal string Name => System.IO.Path.GetFileName(Path);
     }
@@ -92,6 +94,7 @@ namespace ReplayViewer
             try
             {
                 entry.Bytes = file.Length;
+                entry.WrittenUtc = file.LastWriteTimeUtc;
                 if (HeldReplays.IsRecorded(entry.Path))
                     throw new ReplayFormatException(ReplayFormatException.StillSaved);
                 Read(entry);
@@ -108,7 +111,8 @@ namespace ReplayViewer
             return entry;
         }
 
-        private static int InOrder(ReplayEntry a, ReplayEntry b)
+        /// <summary>The order of <see cref="Scan()"/>.</summary>
+        internal static int InOrder(ReplayEntry a, ReplayEntry b)
         {
             int Group(ReplayEntry one) => one.Info == null ? 2 : one.Info.Pinned ? 0 : 1;
             int order = Group(a).CompareTo(Group(b));
