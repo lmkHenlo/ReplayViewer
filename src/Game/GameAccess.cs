@@ -347,9 +347,12 @@ namespace ReplayViewer
 
 
             new Need("MainMenu", null, Kind.Type, Playback),
+
             new Need("MainMenu", "Awake", Kind.Method, ReplaysButton),
             new Need("MainMenu", "startGameButton", Kind.Field, ReplaysButton),
             new Need("MainMenuButton", "OnLocaleChanged", Kind.Method, ReplaysButton),
+            new Need("MainMenuButton", "defaultWidth", Kind.Field, ReplaysButton),
+            new Need("MainMenuButton", "defaultFontSize", Kind.Field, ReplaysButton),
             new Need("LocalizationManager", "CurrentLanguage", Kind.Property, ReplaysButton),
 
             new Need("MenuNavigation", "IsAtTopOfStack", Kind.Method, ReplayList),
@@ -357,6 +360,7 @@ namespace ReplayViewer
             new Need("FullScreenMessage", "Show", Kind.Method, ReplayList),
             new Need("FullScreenMessage", "Hide", Kind.Method, ReplayList),
             new Need("FullScreenMessage", "IsDisplayingAnyMessage", Kind.Property, ReplayList),
+            new Need("FullScreenMessage", "Instance", Kind.Property, ReplayList),
             new Need("FullScreenMessage+MessageOptions", null, Kind.Type, ReplayList),
             new Need("FullScreenMessage+ButtonEntry", null, Kind.Type, ReplayList),
             new Need("GameManager", "RichTextNoParse", Kind.Method, ReplayList),
@@ -369,6 +373,7 @@ namespace ReplayViewer
             new Need("ControllerSelectable", "selectable", Kind.Field, ListPad),
             new Need("ControllerSelectable", "highlight", Kind.Field, ListPad),
             new Need("ControllerSelectable", "highlightColor", Kind.Field, ListPad),
+            new Need("ControllerSelectable", "Selectable", Kind.Property, ListPad),
             new Need("ControllerSelectable", "add_Selected", Kind.Method, ListPad),
             new Need("MenuNavigation", "defaultSelection", Kind.Field, ListPad),
             new Need("MenuNavigation", "Select", Kind.Method, ListPad),
@@ -1026,6 +1031,9 @@ namespace ReplayViewer
         {
             internal static readonly AccessTools.FieldRef<MainMenu, UnityEngine.UI.Button> StartGame =
                 AccessTools.FieldRefAccess<MainMenu, UnityEngine.UI.Button>("startGameButton");
+            /// <summary>How wide a button is, and how big its letters are, in no particular language. 0 until it has woken up.</summary>
+            internal static readonly AccessTools.FieldRef<MainMenuButton, float> OwnWidth = AccessTools.FieldRefAccess<MainMenuButton, float>("defaultWidth"),
+                OwnLetters = AccessTools.FieldRefAccess<MainMenuButton, float>("defaultFontSize");
             /// <summary>Gives a button the width and the size of letters that it has in the game's language.</summary>
             internal static readonly Action<MainMenuButton> FitToLanguage =
                 AccessTools.MethodDelegate<Action<MainMenuButton>>(Method(nameof(MainMenuButton), "OnLocaleChanged"));

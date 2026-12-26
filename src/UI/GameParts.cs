@@ -26,7 +26,9 @@ namespace ReplayViewer
         /// <summary>Where a controller begins on a screen.</summary>
         internal static void BeginAt(MenuNavigation menu, Selectable first) => Run(_pads, () => First(menu, first));
 
-        /// <summary>Takes a controller that is on one of these to another. Nothing happens without a controller.</summary>
+        /// <summary>
+        /// Takes a controller that is on one of these to another. Nothing happens without a controller, or without another.
+        /// </summary>
         internal static void Follow(MenuNavigation menu, Predicate<Selectable> isOne, Selectable to) => Run(_pads, () => GoTo(menu, isOne, to));
 
         private static void Run(GuardedStep step, Action body)
@@ -61,7 +63,7 @@ namespace ReplayViewer
         private static void GoTo(MenuNavigation menu, Predicate<Selectable> isOne, Selectable to)
         {
             ControllerSelectable now = menu.Selected;
-            if (!InputManager.UsingGamepad || now == null || now.Selectable == to || !isOne(now.Selectable) || !menu.IsAtTopOfStack())
+            if (to == null || !InputManager.UsingGamepad || now == null || now.Selectable == to || !isOne(now.Selectable) || !menu.IsAtTopOfStack())
                 return;
             if (to.TryGetComponent(out ControllerSelectable pad))
                 menu.Select(pad, true);

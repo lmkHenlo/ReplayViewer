@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ReplayViewer
@@ -21,6 +22,8 @@ namespace ReplayViewer
         private bool _hasBegun;
         private double _since;
         private Answer _answer;
+        /// <summary>What it held when it ended.</summary>
+        private string _typed = "";
 
         /// <param name="home">Where it is while nothing is typed.</param>
         internal NoteField(Transform home)
@@ -39,19 +42,21 @@ namespace ReplayViewer
         }
 
         /// <summary>
-        /// The field has stopped by itself. The same press of a key can still make it begin again, so from now on it doesn't
-        /// react any more.
+        /// The field has stopped by itself. The same press of a key can still make it begin again, so what it holds counts now.
         /// </summary>
         private void End()
         {
             if (_answer != Answer.Typing)
                 return;
             _answer = _field.wasCanceled ? Answer.Cancelled : Answer.Done;
-            _field.interactable = false;
+            _typed = _field.text;
+            // After a click elsewhere the event system is still selecting something, and this would ask it to do so again.
+            if (EventSystem.current == null || !EventSystem.current.alreadySelecting)
+                _field.interactable = false;
         }
 
-        /// <summary>What is typed now.</summary>
-        internal string Text => _field.text;
+        /// <summary>What was typed, once it has ended.</summary>
+        internal string Text => _typed;
 
         internal void Open(ReplayRow row, string note)
         {
@@ -85,6 +90,8 @@ namespace ReplayViewer
             _hasBegun |= _field.isFocused;
             if (_answer == Answer.Typing && !_hasBegun && Time.realtimeSinceStartupAsDouble - _since > LongestStart)
                 _answer = Answer.Cancelled;
+            if (_answer != Answer.Typing)
+                _field.interactable = false;
             return _answer;
         }
 

@@ -150,7 +150,7 @@ namespace ReplayViewer
                 return "";
             if ((input & InputMode.ForceDisabled) != 0 || LoadingScreen.IsVisible || LoadingScreen.IsFadingScreenIn || LoadingScreen.IsFadingScreenOut)
                 return NotNow;
-            if (GameManager.AllCourses == null || GameManager.AllCourses.allHoles.Count == 0)
+            if (!GameHoles.AreKnown)
                 return NotNow;
             // Without the menu's scene there would be no way back.
             if (NetworkManager.singleton == null || string.IsNullOrWhiteSpace(NetworkManager.singleton.offlineScene))

@@ -111,6 +111,13 @@ namespace ReplayViewer
 
         internal void Select(ReplayEntry entry) => Select(entry.Path);
 
+        /// <summary>Selects a replay by its path, if it is shown.</summary>
+        internal void SelectIfThere(string path)
+        {
+            if (LineOf(path) >= 0)
+                Select(path);
+        }
+
         private void Select(string path)
         {
             _selected = path;
