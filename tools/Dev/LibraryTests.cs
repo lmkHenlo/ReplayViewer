@@ -29,6 +29,7 @@ namespace ReplayViewer.Dev
             CleaningUpLeavesAlone();
             ChangedBeforeDeleting();
             ReplaysInUse();
+            CleaningUpBehindTheGame();
             CleaningUpAfterAMatch();
             RowTexts();
         }
@@ -507,6 +508,47 @@ namespace ReplayViewer.Dev
             }
             shelf.CleanUp(1);
             Check(shelf.Names() == "mine 3", "until it is closed: " + shelf.Names());
+        }
+
+        private static void CleaningUpBehindTheGame()
+        {
+            var shelf = new Shelf(30);
+            WriteProtected(shelf.PathOf("mine 1"));
+            var cleanup = new Cleanup(shelf.Folder);
+            List<string> lines = Logged(() =>
+            {
+                for (int i = 0; i < 20; i++)
+                    cleanup.Start(10);
+                Check(cleanup.Flush(20000) && _lines.Count == 0, "it says nothing from its own thread");
+                cleanup.Look();
+                Check(_lines.Count == 1, "one line in a frame");
+                for (int i = 0; i < 100; i++)
+                    cleanup.Look();
+            });
+            List<string> deleted = lines.Where(l => l.StartsWith("Info: Deleted ")).ToList();
+            Check(deleted.Distinct().Count() == deleted.Count && deleted.Count == 30 - shelf.Library.Scan().Count && deleted.Count >= 19 && shelf.Has("mine 21", "mine 30"), "each is deleted and told once, however often it is asked: " + deleted.Count);
+
+            shelf = new Shelf(3);
+            cleanup = new Cleanup(shelf.Folder);
+            lines = Logged(() =>
+            {
+                cleanup.Stop();
+                cleanup.Start(1);
+                cleanup.Flush(20000);
+                cleanup.Look();
+            });
+            Check(shelf.Library.Scan().Count == 3 && lines.Count == 0, "once the game quits it doesn't begin");
+
+            string inTheWay = Sample.TempPath("txt");
+            File.WriteAllText(inTheWay, "");
+            cleanup = new Cleanup(inTheWay);
+            lines = Logged(() =>
+            {
+                cleanup.Start(1);
+                cleanup.Flush(20000);
+                cleanup.Stop();
+            });
+            Check(lines.Count <= 1 && lines.All(l => l.StartsWith("Warning: ")), "a folder that can't be read costs a line at most, and stopping says what waits: " + string.Join(" | ", lines));
         }
 
         /// <summary>What the file of a match does for all this.</summary>

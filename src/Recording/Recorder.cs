@@ -30,7 +30,7 @@ namespace ReplayViewer
             typeof(LevelGroup), typeof(LevelShapes), typeof(ObjectCapture), typeof(ThrownCapture), typeof(PooledGroup), typeof(TakenThings), typeof(TeeCapture), typeof(IceCapture),
             typeof(HeldCapture), typeof(ExtrasCapture), typeof(EffectCapture), typeof(StormCapture), typeof(ParticleReader),
             typeof(CallLog), typeof(CelebrationCapture), typeof(ScreenCapture), typeof(ItemCapture), typeof(LockOnCapture), typeof(PictureCapture), typeof(PictureReader), typeof(PictureTurn), typeof(MeterLog), typeof(EventLog), typeof(EventCapture), typeof(FinishDetails), typeof(ItemSlot), typeof(GroundMark), typeof(SeenThing), typeof(EffectTraits), typeof(ParticleState), typeof(NodePath), typeof(HoleReader), typeof(HoleStats), typeof(MatchPhase),
-            typeof(MatchFile), typeof(ReplayNames),
+            typeof(MatchFile), typeof(ReplayNames), typeof(HeldReplays), typeof(Cleanup),
         };
 
         /// <summary>What the game has just announced, while that is dealt with.</summary>
@@ -79,6 +79,7 @@ namespace ReplayViewer
 
         private readonly string _folder = Folder;
         private readonly Reports _reports;
+        private readonly Cleanup _cleanup;
         /// <summary>The match being recorded, and earlier ones that are still being written.</summary>
         private MatchFile _match;
         private readonly List<MatchFile> _closing = new List<MatchFile>();
@@ -106,7 +107,8 @@ namespace ReplayViewer
         internal Recorder()
         {
             Current = this;
-            _reports = new Reports(Path.Combine(_folder, "reports"));
+            _reports = new Reports(Path.Combine(_folder, Reports.FolderName));
+            _cleanup = new Cleanup(_folder);
             _things = new RecordedThings(this);
             _players = new PlayerCapture(this);
             _animations = new AnimationCapture(this, _players);
@@ -183,6 +185,7 @@ namespace ReplayViewer
             if (_disposed)
                 return;
             _disposed = true;
+            _cleanup.Stop();
             Announce(Notice.Exit);
             Application.quitting -= Dispose;
             new GuardedStep("letting go of the game", LetGo).Run();
@@ -192,6 +195,8 @@ namespace ReplayViewer
                 file.Close(Remaining());
             _closing.Clear();
             _reports.Flush(Remaining());
+            // Once more, for the file it was at.
+            _cleanup.Stop();
             Current = null;
         }
 
@@ -663,8 +668,16 @@ namespace ReplayViewer
         {
             _match?.Look(OnScreen);
             for (int i = _closing.Count - 1; i >= 0; i--)
-                if (!_closing[i].Look(OnScreen))
-                    _closing.RemoveAt(i);
+            {
+                MatchFile file = _closing[i];
+                if (file.Look(OnScreen))
+                    continue;
+                _closing.RemoveAt(i);
+                // Not after recording itself failed either: then nobody knows what is worth keeping.
+                if (file.IsSaved && !_everything.Off)
+                    _cleanup.Start(Settings.ReplaysToKeep.Value);
+            }
+            _cleanup.Look();
             _reports.Look();
         }
 
