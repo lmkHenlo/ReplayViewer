@@ -34,6 +34,17 @@ namespace ReplayViewer
             return then.ToString(then.Year == now.Year ? "MMM d" : "MMM d, yyyy", CultureInfo.InvariantCulture);
         }
 
+        /// <summary>How long it is: "31:20", or "1:02:03" from an hour on.</summary>
+        internal static string Length(int seconds)
+        {
+            seconds = Math.Max(seconds, 0);
+            string rest = (seconds % 60).ToString("00", CultureInfo.InvariantCulture);
+            int minutes = seconds / 60;
+            return minutes < 60
+                ? minutes.ToString(CultureInfo.InvariantCulture) + ":" + rest
+                : (minutes / 60).ToString(CultureInfo.InvariantCulture) + ":" + (minutes % 60).ToString("00", CultureInfo.InvariantCulture) + ":" + rest;
+        }
+
         /// <summary>
         /// What is special about it: that it isn't whole, or else that it is from another version of the game. Empty when nothing
         /// is.
