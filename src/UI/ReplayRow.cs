@@ -16,6 +16,9 @@ namespace ReplayViewer
         /// <summary>It was clicked, or a controller's button was pressed on it.</summary>
         internal Action<ReplayRow> Clicked, Submitted;
 
+        /// <summary>More room than any text needs.</summary>
+        private const float Endless = 10000;
+
         private RectTransform _part, _tagPart;
         private Image _frame, _inner, _tile, _picture, _tag, _pill;
         private TextMeshProUGUI _name, _under, _fileName, _problem, _note, _tagText, _date, _length, _result;
@@ -145,7 +148,7 @@ namespace ReplayViewer
             _note.text = hasNote ? Look.Note : "";
             _tag.gameObject.SetActive(hasTag);
             if (hasTag)
-                UiKit.Put(_tagPart, ListLook.Tag(_width, _tagText.GetPreferredValues(Look.Tag, float.PositiveInfinity, float.PositiveInfinity).x, hasNote));
+                UiKit.Put(_tagPart, ListLook.Tag(_width, _tagText.GetPreferredValues(Look.Tag, Endless, Endless).x, hasNote));
             UiKit.Put(_date.rectTransform, ListLook.Date(_width));
             UiKit.Put(_length.rectTransform, ListLook.Length(_width));
             UiKit.Put(_pill.rectTransform, ListLook.Pill(_width));
