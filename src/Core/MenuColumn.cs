@@ -17,7 +17,8 @@ namespace ReplayViewer
 
     /// <summary>
     /// Fits more buttons into the main menu's column. Its first and its last stay where the game has them, those in between
-    /// are as far from each other as all others, and their widths follow the game's curve.
+    /// are as far from each other as all others, and their widths follow the game's curve. When there is more room above the
+    /// first, it goes up into it.
     /// </summary>
     internal sealed class MenuColumn
     {
@@ -35,17 +36,15 @@ namespace ReplayViewer
             Gap = gap;
         }
 
-        /// <summary>The same column with another number of buttons. It never gets longer, and no button higher than it was.</summary>
-        internal MenuColumn With(int count)
+        /// <summary>
+        /// The same column with another number of buttons. The last one stays where it is, and no button is higher than it was.
+        /// </summary>
+        /// <param name="room">How much more there is above the first button now. Less than nothing when there is less.</param>
+        internal MenuColumn With(int count, float room = 0)
         {
             int had = _slots.Length;
             float pitch = Height + Gap;
             var slots = new Slot[count];
-            if (count <= had)
-            {
-                Array.Copy(_slots, slots, count);
-                return new MenuColumn(slots, Height, Gap);
-            }
             // One alone has no curve and nothing to be squeezed into, so the others go below it.
             if (had < 2)
             {
@@ -53,28 +52,47 @@ namespace ReplayViewer
                     slots[i] = new Slot((had == 0 ? 0 : _slots[0].Y) + i * pitch, had == 0 ? 0 : _slots[0].Width);
                 return new MenuColumn(slots, Height, Gap);
             }
+            float first = _slots[0].Y, last = _slots[had - 1].Y, top = first - room;
+            if (count <= had && top <= first)
+            {
+                Array.Copy(_slots, slots, count);
+                return new MenuColumn(slots, Height, Gap);
+            }
+            float size = count < 2 ? 1 : Math.Min((last - top) / (count - 1) / pitch, 1);
+            if (count <= had)
+                last = top + (count - 1) * pitch * size;
             for (int i = 0; i < count; i++)
             {
-                float at = i * (had - 1f) / (count - 1);
-                int before = Math.Min((int)at, had - 2);
-                Slot a = _slots[before], b = _slots[before + 1];
-                float part = at - before;
-                slots[i] = new Slot(a.Y + (b.Y - a.Y) * part, a.Width + (b.Width - a.Width) * part);
+                float y = size < 1 ? top + (last - top) * i / (count - 1) : last - (count - 1 - i) * pitch;
+                slots[i] = new Slot(y, WidthAt(y));
             }
-            float size = (had - 1f) / (count - 1);
             return new MenuColumn(slots, Height * size, Gap * size);
+        }
+
+        /// <summary>On the curve, which goes on straight beyond its ends.</summary>
+        private float WidthAt(float y)
+        {
+            int before = 0;
+            while (before < _slots.Length - 2 && y >= _slots[before + 1].Y)
+                before++;
+            Slot a = _slots[before], b = _slots[before + 1];
+            return a.Width + (b.Width - a.Width) * (y - a.Y) / (b.Y - a.Y);
         }
 
         /// <summary>How big it all is next to the game's, from 0 to 1. The texts shrink with the buttons.</summary>
         internal float SizeNextTo(MenuColumn game) => Height / game.Height;
 
         /// <summary>
-        /// How much more has to be free above the first button, so that its middle stays where the game has it.
+        /// How much more has to be free right above the first button, so that all of them are where they should be. That goes for
+        /// a layout that puts everything below each other, in the middle of what its padding leaves.
         /// </summary>
         /// <param name="gaps">How many gaps there are above it that shrink as well.</param>
-        internal float MoreAbove(MenuColumn game, int gaps) => (game.Height - Height) / 2 + gaps * (game.Gap - Gap);
+        /// <param name="room">The same as in <see cref="With"/>.</param>
+        internal float MoreAbove(MenuColumn game, int gaps, float room) =>
+            _slots[0].Y - Height / 2 - (game._slots[0].Y - game.Height / 2) + room + gaps * (game.Gap - Gap);
 
-        /// <summary>The same for what is free below the last one.</summary>
-        internal float MoreBelow(MenuColumn game) => (game.Height - Height) / 2;
+        /// <summary>How much more has to be free below the last one, so that what is above the buttons stays where it is.</summary>
+        internal float MoreBelow(MenuColumn game) =>
+            game._slots[game._slots.Length - 1].Y + game.Height / 2 - (_slots[_slots.Length - 1].Y + Height / 2);
     }
 }

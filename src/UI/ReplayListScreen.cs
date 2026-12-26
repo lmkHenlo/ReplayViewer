@@ -209,6 +209,7 @@ namespace ReplayViewer
         private void Close()
         {
             bool asks = _question != null;
+            SaveTyped();
             Remove(gameObject);
             // Nobody is left to hear the answer. The game can have put a message of its own there.
             if (asks && FullScreenMessage.IsDisplayingAnyMessage && IsOurs())
@@ -221,7 +222,7 @@ namespace ReplayViewer
             Plugin.Log.LogError($"The replay list failed ({MessageTally.Causes(e)}).\n{e.StackTrace}");
             Notices.Show(Failed);
             if (IsOpen)
-                _open.Close();
+                Remove(_open.gameObject);
         }
 
         private void Update()
@@ -508,17 +509,26 @@ namespace ReplayViewer
                     StopTyping();
                     break;
                 case NoteField.Answer.Done:
-                    string typed = _note.Text;
-                    if (typed == (entry.Info.Note ?? ""))
+                    // The field stays until it is saved, so that the old note doesn't show again in between.
+                    if (!SaveTyped())
                         StopTyping();
-                    else
-                    {
-                        // The field stays until it is saved, so that the old note doesn't show again in between.
-                        _isSavingNote = true;
-                        Change(entry, library => library.SetNote(entry, typed), _list.Changed, isNote: true);
-                    }
                     break;
             }
+        }
+
+        /// <summary>Saves the note that is typed, also when that hasn't ended yet. False when there is nothing to save.</summary>
+        private bool SaveTyped()
+        {
+            ReplayEntry entry = _list.Selected;
+            if (_typing == null || _isSavingNote || entry?.Info == null || entry.Path != _typing)
+                return false;
+            _note.Stop();
+            string typed = _note.Text;
+            if (_note.Look() != NoteField.Answer.Done || typed == (entry.Info.Note ?? ""))
+                return false;
+            _isSavingNote = true;
+            Change(entry, library => library.SetNote(entry, typed), _list.Changed, isNote: true);
+            return true;
         }
 
         private void EndTyping()
@@ -566,7 +576,12 @@ namespace ReplayViewer
         {
             // A press of Esc is for the message, whoever has put it there.
             if (FullScreenMessage.IsDisplayingAnyMessage)
+            {
                 _steps.Block(Time.frameCount);
+                // The next keys are for the message, too.
+                if (_typing != null)
+                    _note.Stop();
+            }
             else
                 _question = null;
             Keyboard keys = Keyboard.current;
