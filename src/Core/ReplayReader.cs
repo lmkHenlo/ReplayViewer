@@ -36,11 +36,13 @@ namespace ReplayViewer
         private readonly FileStream _file;
 
         internal readonly ReplayInfo Info;
+        /// <summary>There was a newer description that is damaged: a pin or a note can be missing from this one.</summary>
+        internal readonly bool IsDoubtful;
 
-        private ReplayReader(FileStream file, ReplayInfo info)
+        private ReplayReader(FileStream file)
         {
             _file = file;
-            Info = info;
+            Info = InfoOf(file, out IsDoubtful);
         }
 
         /// <summary>Opens a replay and reads its description; the blocks are left where they are.</summary>
@@ -49,7 +51,7 @@ namespace ReplayViewer
             FileStream file = OpenFile(path, FileAccess.Read);
             try
             {
-                return new ReplayReader(file, InfoOf(file));
+                return new ReplayReader(file);
             }
             catch
             {
@@ -65,7 +67,7 @@ namespace ReplayViewer
         internal static void SaveInfo(string path, ReplayInfo info)
         {
             using FileStream file = OpenFile(path, FileAccess.ReadWrite);
-            InfoOf(file);
+            InfoOf(file, out _);
             ReplayWriter.WriteInfo(file, info);
         }
 
@@ -75,8 +77,14 @@ namespace ReplayViewer
         /// </summary>
         internal static FileStream Hold(string path) => OpenFile(path, FileAccess.Read, FileShare.Delete);
 
-        /// <summary>The description in a file that is open already.</summary>
-        internal static ReplayInfo InfoOf(FileStream file) => Guard(() => ReadFront(file, out _, out _)) ?? throw new ReplayFormatException();
+        /// <summary>The description in a file that is open already, and whether it is <see cref="IsDoubtful"/>.</summary>
+        internal static ReplayInfo InfoOf(FileStream file, out bool isDoubtful)
+        {
+            bool doubtful = false;
+            ReplayInfo info = Guard(() => ReadFront(file, out _, out _, out doubtful)) ?? throw new ReplayFormatException();
+            isDoubtful = doubtful;
+            return info;
+        }
 
         /// <summary>A failure in a sentence for the player: its own if it has one, or <paramref name="otherwise"/>.</summary>
         internal static ReplayFormatException InWords(Exception e, string otherwise) =>
@@ -103,7 +111,8 @@ namespace ReplayViewer
         /// Checks the header and gives the newest good description, or null when neither slot holds one.
         /// <paramref name="newest"/> is its slot and <paramref name="sequence"/> its number.
         /// </summary>
-        internal static ReplayInfo ReadFront(Stream stream, out int newest, out uint sequence)
+        /// <param name="isDoubtful">The other slot was written to and holds nothing good, so there may have been a newer one.</param>
+        internal static ReplayInfo ReadFront(Stream stream, out int newest, out uint sequence, out bool isDoubtful)
         {
             var front = new byte[ReplayLimits.FrontSize];
             stream.Position = 0;
@@ -125,17 +134,31 @@ namespace ReplayViewer
             ReplayInfo best = null;
             newest = 0;
             sequence = 0;
+            int good = 0;
             for (int slot = 0; slot < 2; slot++)
             {
                 ReplayInfo info = ReadSlot(front, ReplayLimits.HeaderSize + slot * ReplayLimits.SlotSize, out uint number);
+                if (info == null)
+                    continue;
+                good++;
                 // Compared by difference, so the count may wrap round.
-                if (info == null || (best != null && unchecked((int)(number - sequence)) <= 0))
+                if (best != null && unchecked((int)(number - sequence)) <= 0)
                     continue;
                 best = info;
                 newest = slot;
                 sequence = number;
             }
+            // Only the first of all descriptions is alone, and then the other slot is as it was made.
+            isDoubtful = good == 1 && (sequence != 1 || !IsBlank(front, ReplayLimits.HeaderSize + (1 - newest) * ReplayLimits.SlotSize));
             return best;
+        }
+
+        private static bool IsBlank(byte[] front, int at)
+        {
+            for (int i = at; i < at + ReplayLimits.SlotSize; i++)
+                if (front[i] != 0)
+                    return false;
+            return true;
         }
 
         private static ReplayInfo ReadSlot(byte[] front, int at, out uint sequence)

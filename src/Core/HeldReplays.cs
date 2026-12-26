@@ -10,16 +10,24 @@ namespace ReplayViewer
     /// </summary>
     internal static class HeldReplays
     {
-        // Also the lock.
-        private static readonly HashSet<string> _recording = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>With each one's turn. Also the lock.</summary>
+        private static readonly Dictionary<string, int> _recording = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         /// <summary>How many show each one: the next can begin before the last has let go.</summary>
         private static readonly Dictionary<string, int> _watched = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private static string _saved;
+        private static int _savedTurn, _turns;
 
-        internal static void Record(string path)
+        /// <summary>For a match that begins: files can be made and finished in another order than the matches were.</summary>
+        internal static int NextTurn()
         {
             lock (_recording)
-                _recording.Add(Full(path));
+                return ++_turns;
+        }
+
+        internal static void Record(string path, int turn)
+        {
+            lock (_recording)
+                _recording[Full(path)] = turn;
         }
 
         /// <summary>Its file is closed.</summary>
@@ -27,9 +35,13 @@ namespace ReplayViewer
         {
             lock (_recording)
             {
+                if (!_recording.TryGetValue(Full(path), out int turn))
+                    return;
                 _recording.Remove(Full(path));
-                if (saved)
-                    _saved = Full(path);
+                if (!saved || turn < _savedTurn)
+                    return;
+                _saved = Full(path);
+                _savedTurn = turn;
             }
         }
 
@@ -51,7 +63,7 @@ namespace ReplayViewer
         internal static bool IsRecorded(string path)
         {
             lock (_recording)
-                return _recording.Contains(Full(path));
+                return _recording.ContainsKey(Full(path));
         }
 
         internal static bool IsWatched(string path)

@@ -107,7 +107,7 @@ namespace ReplayViewer
         /// </summary>
         internal static void WriteInfo(Stream stream, ReplayInfo info)
         {
-            ReplayInfo current = ReplayReader.ReadFront(stream, out int newest, out uint sequence);
+            ReplayInfo current = ReplayReader.ReadFront(stream, out int newest, out uint sequence, out _);
             int slot = current == null ? 0 : 1 - newest;
 
             var payload = new ByteWriter(1024);

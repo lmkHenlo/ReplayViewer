@@ -15,6 +15,8 @@ namespace ReplayViewer
         internal string Problem;
         /// <summary>It was recorded on this computer, as far as is known: only then may it be deleted to make room.</summary>
         internal bool RecordedHere;
+        /// <summary>Its newest description is damaged, so it may have been pinned: it isn't deleted to make room either.</summary>
+        internal bool IsDoubtful;
         internal long Bytes;
 
         internal string Name => System.IO.Path.GetFileName(Path);
@@ -45,7 +47,7 @@ namespace ReplayViewer
 
         /// <summary>
         /// Every replay in the folder: pinned ones first, then the newest, and those that can't be read last. Reads only the
-        /// front of each. The list and what is in it are the caller's own.
+        /// front of each. Those that go meanwhile aren't in it. The list and what is in it are the caller's own.
         /// </summary>
         internal List<ReplayEntry> Scan() => Scan(RecordedHere.Read(_folder));
 
@@ -54,7 +56,15 @@ namespace ReplayViewer
             var all = new List<ReplayEntry>();
             foreach (FileInfo file in Files())
                 if (string.Equals(file.Extension, ReplayNames.Extension, StringComparison.OrdinalIgnoreCase))
-                    all.Add(EntryOf(file, list));
+                {
+                    ReplayEntry entry;
+                    // One at a time, so that nobody waits for the whole folder. On Windows the clean-up can't hold a file that is
+                    // read here, nor can one that it holds be read.
+                    lock (_files)
+                        entry = EntryOf(file, list);
+                    if (entry != null)
+                        all.Add(entry);
+                }
             all.Sort(InOrder);
             return all;
         }
@@ -75,6 +85,7 @@ namespace ReplayViewer
             }
         }
 
+        /// <summary>Null when the file is gone.</summary>
         private ReplayEntry EntryOf(FileInfo file, RecordedHere list)
         {
             var entry = new ReplayEntry { Path = Path.Combine(_folder, file.Name) };
@@ -83,12 +94,14 @@ namespace ReplayViewer
                 entry.Bytes = file.Length;
                 if (HeldReplays.IsRecorded(entry.Path))
                     throw new ReplayFormatException(ReplayFormatException.StillSaved);
-                entry.Info = Read(entry.Path);
+                Read(entry);
                 // What a link leads to can be anywhere, and anyone's.
                 entry.RecordedHere = (file.Attributes & FileAttributes.ReparsePoint) == 0 && list.Has(file.Name, entry.Info.StartedUtc);
             }
             catch (Exception e)
             {
+                if (!File.Exists(entry.Path))
+                    return null;
                 entry.Info = null;
                 entry.Problem = ReplayReader.InWords(e, ReplayFormatException.CantOpen).Message;
             }
@@ -106,6 +119,14 @@ namespace ReplayViewer
         {
             using ReplayReader reader = ReplayReader.Open(path);
             return reader.Info;
+        }
+
+        private static void Read(ReplayEntry e)
+        {
+            using ReplayReader reader = ReplayReader.Open(e.Path);
+            e.Info = reader.Info;
+            e.IsDoubtful = reader.IsDoubtful;
+            e.Problem = null;
         }
 
         /// <summary>Puts a note in the file, on one line and cut to what fits. The entry has it, too.</summary>
@@ -163,8 +184,7 @@ namespace ReplayViewer
         {
             try
             {
-                e.Info = Read(e.Path);
-                e.Problem = null;
+                Read(e);
             }
             catch (ReplayFormatException)
             {
@@ -173,7 +193,7 @@ namespace ReplayViewer
         }
 
         /// <summary>
-        /// Whether the file still is the replay that was listed. The start is saved to a ten millionth of a second. One that
+        /// Whether the file still is the replay that was listed: the start is saved to a ten millionth of a second. One that
         /// couldn't be read then is only known by its name.
         /// </summary>
         private static bool IsSame(ReplayEntry e, ReplayInfo now) => e.Info == null || now != null && now.StartedUtc == e.Info.StartedUtc;
@@ -181,25 +201,28 @@ namespace ReplayViewer
         private static bool Is(string path, FileAttributes what) => (File.GetAttributes(path) & what) != 0;
 
         /// <summary>
-        /// Deletes a replay because the player said so, whatever it is. One that is gone already is fine; another one that has
-        /// taken its place isn't touched.
+        /// Deletes a replay because the player said so, whatever it is. One that is gone already is fine. Another one that has
+        /// taken its place isn't touched, nor is one that couldn't be read when it was listed and can be now: the player hasn't
+        /// seen what it is.
         /// </summary>
         internal void Delete(ReplayEntry e)
         {
             lock (_files)
             {
-                if (HeldReplays.IsRecorded(e.Path))
-                    throw new ReplayFormatException(ReplayFormatException.StillSaved);
-                if (HeldReplays.IsWatched(e.Path))
-                    throw new ReplayFormatException(ReplayFormatException.InUse);
+                RefuseHeld(e.Path);
                 try
                 {
                     if (Is(e.Path, FileAttributes.ReadOnly))
                         throw new ReplayFormatException(ReplayFormatException.Protected);
                     using (FileStream held = HoldIfPossible(e))
                     {
-                        if (held != null && !IsSame(e, InfoOf(held)))
+                        ReplayInfo now = held == null ? null : InfoOf(held, out _);
+                        if (e.Info == null && now != null)
+                            throw new ReplayFormatException(ReplayFormatException.Readable);
+                        if (held != null && !IsSame(e, now))
                             throw new ReplayFormatException(ReplayFormatException.Replaced);
+                        // Watching it can have begun just before it was held.
+                        RefuseHeld(e.Path);
                         File.Delete(e.Path);
                     }
                 }
@@ -214,6 +237,14 @@ namespace ReplayViewer
                 _changes++;
                 DeleteReports(e.Name);
             }
+        }
+
+        private static void RefuseHeld(string path)
+        {
+            if (HeldReplays.IsRecorded(path))
+                throw new ReplayFormatException(ReplayFormatException.StillSaved);
+            if (HeldReplays.IsWatched(path))
+                throw new ReplayFormatException(ReplayFormatException.Watched);
         }
 
         /// <summary>
@@ -233,14 +264,15 @@ namespace ReplayViewer
         }
 
         /// <summary>Null when it isn't a sound replay.</summary>
-        private static ReplayInfo InfoOf(FileStream file)
+        private static ReplayInfo InfoOf(FileStream file, out bool isDoubtful)
         {
             try
             {
-                return ReplayReader.InfoOf(file);
+                return ReplayReader.InfoOf(file, out isDoubtful);
             }
             catch (ReplayFormatException)
             {
+                isDoubtful = true;
                 return null;
             }
         }
@@ -302,23 +334,35 @@ namespace ReplayViewer
         /// </summary>
         private Outcome DeleteOld(ReplayEntry e)
         {
-            if (HeldReplays.IsRecorded(e.Path) || HeldReplays.IsWatched(e.Path) || HeldReplays.IsSavedLast(e.Path))
-                return Outcome.Stays;
             if (!File.Exists(e.Path) || Is(e.Path, FileAttributes.ReparsePoint))
                 return Outcome.Changed;
-            // Windows wouldn't, and whoever protected it meant something by it.
-            if (Is(e.Path, FileAttributes.ReadOnly))
-                throw new ReplayFormatException(ReplayFormatException.Protected);
-            using (FileStream held = ReplayReader.Hold(e.Path))
+            FileStream held;
+            try
             {
-                ReplayInfo now = InfoOf(held);
-                if (now == null || now.Pinned || !IsSame(e, now))
+                held = ReplayReader.Hold(e.Path);
+            }
+            catch (ReplayFormatException) when (MustStay(e.Path))
+            {
+                return Outcome.Stays;
+            }
+            using (held)
+            {
+                // Asked only now: watching it could begin until it was held.
+                if (MustStay(e.Path))
+                    return Outcome.Stays;
+                // Windows wouldn't, and whoever protected it meant something by it.
+                if (Is(e.Path, FileAttributes.ReadOnly))
+                    throw new ReplayFormatException(ReplayFormatException.Protected);
+                ReplayInfo now = InfoOf(held, out bool isDoubtful);
+                if (now == null || isDoubtful || now.Pinned || !IsSame(e, now))
                     return Outcome.Changed;
                 File.Delete(e.Path);
             }
             DeleteReports(e.Name);
             return Outcome.Deleted;
         }
+
+        private static bool MustStay(string path) => HeldReplays.IsRecorded(path) || HeldReplays.IsWatched(path) || HeldReplays.IsSavedLast(path);
 
         /// <summary>The check reports about a replay that is gone.</summary>
         private void DeleteReports(string name)

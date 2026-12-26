@@ -38,8 +38,10 @@ namespace ReplayViewer
                 if (file.Length > LargestFile)
                     throw new IOException("the file is too big");
                 using var reader = new StreamReader(file);
-                for (string line = reader.ReadLine(); line != null; line = reader.ReadLine())
-                    list.Add(line);
+                string text = reader.ReadToEnd();
+                // A last line without its end was cut off, and what is missing could be the start.
+                foreach (string line in text.Substring(0, text.LastIndexOf('\n') + 1).Split('\n'))
+                    list.Add(line.TrimEnd('\r'));
             }
             catch (Exception e)
             {

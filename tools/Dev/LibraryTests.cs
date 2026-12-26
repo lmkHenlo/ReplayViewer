@@ -25,10 +25,14 @@ namespace ReplayViewer.Dev
             ManyReplays();
             NotesAndPins();
             DeletedByThePlayer();
+            DeletedAsListed();
             CleaningUp();
             CleaningUpLeavesAlone();
             ChangedBeforeDeleting();
+            DoubtfulDescriptions();
             ReplaysInUse();
+            SavedLast();
+            ScanningWhileDeleting();
             CleaningUpBehindTheGame();
             CleaningUpAfterAMatch();
             RowTexts();
@@ -135,6 +139,19 @@ namespace ReplayViewer.Dev
             Check(list.Has("twice.sbgreplay", Day(1)) && list.Has("twice.sbgreplay", Day(2)) && !list.Has("twice.sbgreplay", Day(3)), "a name can have been used twice");
             Check(!"abcdefgh".Any(c => list.Has(c + ".sbgreplay", Day(1))) && !list.Has("", Day(1)) && !list.Has("new.sbgreplay|" + start, Day(1)), "lines that make no sense count for nothing");
             Check(list.Has("last.sbgreplay", Day(3)) && list.Problem == null, "and don't cost the others");
+
+            // The computer went off while a line was written.
+            foreach (string cut in new[] { "cut.sbgreplay", RecordedHere.Line("cut.sbgreplay", Day(1)) })
+            {
+                string path = Path.Combine(shelf.Folder, RecordedHere.FileName);
+                string before = File.ReadAllText(path);
+                File.AppendAllText(path, cut);
+                list = RecordedHere.Read(shelf.Folder);
+                Check(!list.Has("cut.sbgreplay", Day(1)) && list.Has("last.sbgreplay", Day(3)), "a last line without its end counts for nothing: " + cut);
+                File.WriteAllText(path, before.Replace("\n", "\r\n"));
+                Check(RecordedHere.Read(shelf.Folder).Has("old.sbgreplay", Day(1)) && RecordedHere.Read(shelf.Folder).Has("last.sbgreplay", Day(3)), "either kind of line end will do");
+                File.WriteAllText(path, before);
+            }
 
             using (new FileStream(Path.Combine(shelf.Folder, RecordedHere.FileName), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
                 list = RecordedHere.Read(shelf.Folder);
@@ -326,6 +343,130 @@ namespace ReplayViewer.Dev
                 Check(Says(() => shelf.Library.Delete(e)) == ReplayFormatException.Protected && shelf.Has("protected"), "a write-protected one says so");
         }
 
+        /// <summary>A row that couldn't be read says nothing about what is there now.</summary>
+        private static void DeletedAsListed()
+        {
+            var shelf = new Shelf(2);
+            HeldReplays.Record(shelf.PathOf("mine 1"), HeldReplays.NextTurn());
+            ReplayEntry saving = shelf.Entry("mine 1"), locked;
+            HeldReplays.Close(shelf.PathOf("mine 1"), saved: true);
+            using (new FileStream(shelf.PathOf("mine 2"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                locked = shelf.Entry("mine 2");
+            Check(Says(() => shelf.Library.Delete(saving)) == ReplayFormatException.Readable && Says(() => shelf.Library.Delete(locked)) == ReplayFormatException.Readable && shelf.Has("mine 1", "mine 2"),
+                "one that can be read by now isn't deleted before it is seen: " + shelf.Names());
+            shelf.Library.Delete(shelf.Entry("mine 1"));
+            Check(shelf.Names() == "mine 2", "with a new list it is");
+        }
+
+        private static void DoubtfulDescriptions()
+        {
+            // The pin is in the newest description, and that is damaged: what is left says there is none.
+            var shelf = new Shelf(4);
+            shelf.Library.SetPinned(shelf.Entry("mine 1"), true);
+            Damage(shelf.PathOf("mine 1"), NewestSlot(shelf.PathOf("mine 1")));
+            ReplayEntry e = shelf.Entry("mine 1");
+            Check(e.Problem == null && !e.Info.Pinned && e.IsDoubtful && !shelf.Entry("mine 2").IsDoubtful, "one whose newest description is damaged is listed by the one before");
+            List<string> said = shelf.CleanUp(1);
+            Check(shelf.Names() == "mine 1, mine 4" && said.Count == 2, "and stays, as it could be pinned: " + shelf.Names());
+            shelf.Library.SetNote(e, "again");
+            Check(!e.IsDoubtful && !shelf.Entry("mine 1").IsDoubtful, "changing it writes over the damaged one");
+            shelf.CleanUp(1);
+            Check(shelf.Names() == "mine 4", "and then it is like any other: " + shelf.Names());
+
+            // Nor does it count, as a pinned one wouldn't.
+            shelf = new Shelf(3);
+            shelf.Library.SetPinned(shelf.Entry("mine 3"), true);
+            Damage(shelf.PathOf("mine 3"), NewestSlot(shelf.PathOf("mine 3")));
+            Check(shelf.CleanUp(2).Count == 0 && shelf.Library.Scan().Count == 3, "it takes nobody's place: " + shelf.Names());
+
+            // Damaged between the list and the delete.
+            shelf = new Shelf(2);
+            shelf.Library.SetNote(shelf.Entry("mine 1"), "x");
+            shelf.CleanUp(1, () => { Damage(shelf.PathOf("mine 1"), NewestSlot(shelf.PathOf("mine 1"))); return false; });
+            Check(shelf.Has("mine 1"), "nor does one go that was damaged since then: " + shelf.Names());
+
+            // Zeros where the newest should be: the number of the other says that there was one.
+            shelf = new Shelf(2);
+            ReplayEntry second = shelf.Entry("mine 1");
+            shelf.Library.SetNote(second, "x");
+            shelf.Library.SetNote(second, "y");
+            shelf.Library.SetPinned(second, true);
+            byte[] bytes = File.ReadAllBytes(shelf.PathOf("mine 1"));
+            Array.Clear(bytes, SlotStart + SlotBytes, SlotBytes);
+            File.WriteAllBytes(shelf.PathOf("mine 1"), bytes);
+            shelf.CleanUp(1);
+            Check(!shelf.Entry("mine 1").Info.Pinned && shelf.Has("mine 1"), "or one that was wiped: " + shelf.Names());
+
+            // What the recorder leaves: one description, both, or half of a block after them.
+            shelf = new Shelf(3);
+            shelf.Library.SetNote(shelf.Entry("mine 2"), "x");
+            File.AppendAllText(shelf.PathOf("mine 3"), "half a block");
+            Check(shelf.Library.Scan().All(one => one.Problem == null && !one.IsDoubtful) && shelf.CleanUp(1).Count == 2, "a replay with only one description is sound, and so is one that was cut off");
+        }
+
+        private static void SavedLast()
+        {
+            // Two matches finish in one frame, the newer one first. The clock was wrong for it.
+            var shelf = new Shelf(3);
+            shelf.Mine("newest", 0);
+            HeldReplays.Record(shelf.PathOf("mine 3"), HeldReplays.NextTurn());
+            HeldReplays.Record(shelf.PathOf("newest"), HeldReplays.NextTurn());
+            HeldReplays.Close(shelf.PathOf("newest"), saved: true);
+            HeldReplays.Close(shelf.PathOf("mine 3"), saved: true);
+            shelf.CleanUp(1);
+            Check(shelf.Names() == "mine 3, newest", "of two that finish together, the one that began last was saved last: " + shelf.Names());
+            HeldReplays.Record(shelf.PathOf("mine 3"), HeldReplays.NextTurn());
+            HeldReplays.Close(shelf.PathOf("mine 3"), saved: false);
+            Check(HeldReplays.IsSavedLast(shelf.PathOf("newest")), "one that failed wasn't saved");
+
+            string folder = NewFolder();
+            MatchFile first = null, last = null;
+            Logged(() =>
+            {
+                first = new MatchFile(folder, Coast(), null);
+                last = new MatchFile(folder, Coast(), null);
+                foreach (MatchFile file in new[] { last, first })
+                {
+                    OneHole(file, 1);
+                    file.Finish(null);
+                    file.Close(20000);
+                }
+            });
+            Check(first.IsSaved && last.IsSaved && HeldReplays.IsSavedLast(Path.Combine(folder, last.Name)), "a match's file knows its turn");
+        }
+
+        private static void ScanningWhileDeleting()
+        {
+            var shelf = new Shelf(300);
+            using var stop = new ManualResetEventSlim();
+            int odd = 0, scans = 0;
+            var scanning = new Thread(() =>
+            {
+                do
+                {
+                    odd += shelf.Library.Scan().Count(e => e.Problem != null);
+                    scans++;
+                }
+                while (!stop.IsSet);
+            });
+            scanning.Start();
+            List<string> said = shelf.CleanUp(5);
+            stop.Set();
+            scanning.Join();
+            Check(odd == 0 && said.Count == 295 && said.All(s => !s.StartsWith("!")), $"a list that is made while files go has none of those: {odd} in {scans}, {said.Count} said");
+
+            // On Windows a held file can't be read, and a file that is read can't be held.
+            object files = typeof(ReplayLibrary).GetField("_files", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null);
+            System.Threading.Tasks.Task<int> scan;
+            bool early;
+            lock (files)
+            {
+                scan = System.Threading.Tasks.Task.Run(() => shelf.Library.Scan().Count);
+                early = scan.Wait(200);
+            }
+            Check(!early && scan.Wait(20000) && scan.Result == 5, "nobody lists a file while it is being changed or deleted");
+        }
+
         private static void CleaningUp()
         {
             var shelf = new Shelf(5);
@@ -469,8 +610,8 @@ namespace ReplayViewer.Dev
         {
             // Being recorded: not counted, not deleted, not changed.
             var shelf = new Shelf(4);
-            HeldReplays.Record(shelf.PathOf("mine 4"));
-            HeldReplays.Record(shelf.PathOf("MINE 1"));
+            HeldReplays.Record(shelf.PathOf("mine 4"), HeldReplays.NextTurn());
+            HeldReplays.Record(shelf.PathOf("MINE 1"), HeldReplays.NextTurn());
             ReplayEntry e = shelf.Entry("mine 4");
             Check(e.Problem == ReplayFormatException.StillSaved && e.Info == null, "one that is being recorded says so: " + e.Problem);
             Check(Says(() => shelf.Library.SetPinned(e, true)) == ReplayFormatException.StillSaved && Says(() => shelf.Library.Delete(e)) == ReplayFormatException.StillSaved, "and can't be changed or deleted");
@@ -484,7 +625,7 @@ namespace ReplayViewer.Dev
             // The clock was wrong: what was just saved has the oldest date.
             shelf = new Shelf(3);
             shelf.Mine("now", 0);
-            HeldReplays.Record(shelf.PathOf("now"));
+            HeldReplays.Record(shelf.PathOf("now"), HeldReplays.NextTurn());
             HeldReplays.Close(shelf.PathOf("now"), saved: true);
             Check(shelf.CleanUp(3).Count == 0 && shelf.Library.Scan().Count == 4, "what was just saved stays, whatever its date, and nothing goes instead: " + shelf.Names());
             shelf.Library.SetPinned(shelf.Entry("now"), true);
@@ -497,7 +638,7 @@ namespace ReplayViewer.Dev
                 replay.Open().Wait();
                 Check(shelf.CleanUp(1).Count == 1 && shelf.Names() == "mine 1, mine 3", "one that is watched stays: " + shelf.Names());
                 e = shelf.Entry("mine 1");
-                Check(Says(() => shelf.Library.Delete(e)) == ReplayFormatException.InUse && shelf.Has("mine 1"), "for the player, too");
+                Check(Says(() => shelf.Library.Delete(e)) == "You are watching this replay." && shelf.Has("mine 1"), "for the player, too, who is told why");
                 shelf.Library.SetNote(e, "while watching");
                 Check(NoteOf(e.Path) == "while watching", "but it can have a note");
                 var again = new OpenReplay(shelf.PathOf("mine 1"));
