@@ -40,8 +40,9 @@ namespace ReplayViewer
             Report = reports == null ? null : new MatchReport();
             string wanted = ReplayNames.For(description.StartedUtc.ToLocalTime(), description.Course);
             ReplayInfo info = description.Make();
+            int turn = HeldReplays.NextTurn();
             long from = Stopwatch.GetTimestamp();
-            _pump = new SegmentPump(open ?? (() => Open(wanted, info.StartedUtc)), info);
+            _pump = new SegmentPump(open ?? (() => Open(wanted, info.StartedUtc, turn)), info);
             ThreadCost = Stopwatch.GetTimestamp() - from;
         }
 
@@ -231,10 +232,10 @@ namespace ReplayViewer
         private static string What(Exception e) => $"{e.GetType().Name}: {e.Message}";
 
         // On the writing thread.
-        private Stream Open(string wanted, DateTime startedUtc)
+        private Stream Open(string wanted, DateTime startedUtc, int turn)
         {
             FileStream stream = ReplayNames.Create(Folder, wanted, out string name);
-            HeldReplays.Record(Path.Combine(Folder, name));
+            HeldReplays.Record(Path.Combine(Folder, name), turn);
             _name = name;
             try
             {

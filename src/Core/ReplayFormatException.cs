@@ -16,6 +16,8 @@ namespace ReplayViewer
         internal const string Gone = "This file is no longer there.";
         internal const string StillSaved = "This replay is still being saved.";
         internal const string Replaced = "Another file has taken the place of this one.";
+        internal const string Readable = "This replay can be read now. Open the list again to see it.";
+        internal const string Watched = "You are watching this replay.";
         internal const string Protected = "This file is write-protected.";
         internal const string CantChange = "This file can't be changed.";
         internal const string CantDelete = "This file can't be deleted.";

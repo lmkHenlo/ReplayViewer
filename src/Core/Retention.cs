@@ -8,7 +8,7 @@ namespace ReplayViewer
     {
         /// <summary>
         /// Those that go, the oldest first. Only readable ones that were recorded here and aren't pinned are counted, and only
-        /// those can go.
+        /// those can go. One that may have been pinned is treated like one that is.
         /// </summary>
         /// <param name="keep">How many stay; 0 keeps all.</param>
         internal static List<ReplayEntry> Extra(IReadOnlyList<ReplayEntry> all, int keep)
@@ -17,7 +17,7 @@ namespace ReplayViewer
             if (keep <= 0)
                 return extra;
             foreach (ReplayEntry one in all)
-                if (one.RecordedHere && one.Problem == null && one.Info != null && !one.Info.Pinned)
+                if (one.RecordedHere && one.Problem == null && one.Info != null && !one.Info.Pinned && !one.IsDoubtful)
                     extra.Add(one);
             extra.Sort(NewestFirst);
             extra.RemoveRange(0, Math.Min(keep, extra.Count));
