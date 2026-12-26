@@ -37,12 +37,12 @@ namespace ReplayViewer
 
         internal readonly ReplayInfo Info;
         /// <summary>There was a newer description that is damaged: a pin or a note can be missing from this one.</summary>
-        internal readonly bool IsDoubtful;
+        internal bool IsDoubtful { get; private set; }
 
-        private ReplayReader(FileStream file)
+        private ReplayReader(FileStream file, ReplayInfo info)
         {
             _file = file;
-            Info = InfoOf(file, out IsDoubtful);
+            Info = info;
         }
 
         /// <summary>Opens a replay and reads its description; the blocks are left where they are.</summary>
@@ -51,7 +51,7 @@ namespace ReplayViewer
             FileStream file = OpenFile(path, FileAccess.Read);
             try
             {
-                return new ReplayReader(file);
+                return new ReplayReader(file, InfoOf(file, out bool isDoubtful)) { IsDoubtful = isDoubtful };
             }
             catch
             {
