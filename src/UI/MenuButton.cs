@@ -32,7 +32,6 @@ namespace ReplayViewer
         {
             Current = this;
             _adding = new GuardedStep(GameAccess.ReplaysButton, Add, GiveUp);
-            _fitting = new GuardedStep("fitting the main menu's buttons", () => _column.Fit(), () => _column?.PutBack());
             MenuPatches.Watch();
         }
 
@@ -65,6 +64,8 @@ namespace ReplayViewer
             if (!ReferenceEquals(_menu, SingletonBehaviour<MainMenu>.Instance))
             {
                 _menu = SingletonBehaviour<MainMenu>.Instance;
+                // Each menu is another one: what failed in the last doesn't have to in this.
+                _fitting = new GuardedStep("fitting the main menu's buttons", () => _column.Fit(), () => _column?.PutBack());
                 _adding.Run();
             }
             else if (now < _next)

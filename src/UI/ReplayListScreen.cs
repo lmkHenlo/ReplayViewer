@@ -35,6 +35,8 @@ namespace ReplayViewer
 
         /// <summary>Since when the folder is being read, and since when a file is being changed. Null when none is.</summary>
         private static double? _scanning, _changing;
+        /// <summary>What is to be done to files once the change that is under way is done.</summary>
+        private static readonly Queue<Action> _changes = new Queue<Action>();
         /// <summary>A replay was closed and the menu isn't ready yet. The line says why it was, if there is a reason.</summary>
         private static bool _isWaiting;
         private static string _waitingLine;
@@ -53,6 +55,11 @@ namespace ReplayViewer
         /// <summary>The path of the replay whose note is typed. Null when none is.</summary>
         private string _typing;
         private bool _isSavingNote;
+        /// <summary>The path of a row that was clicked while a note was typed. It is selected once that is done.</summary>
+        private string _next;
+        /// <summary>What the selected row says. Null when that has to be worked out again.</summary>
+        private RowLook _look;
+        private ReplayEntry _lookOf;
         /// <summary>The question that is being asked, as the game shows it.</summary>
         private string _question;
         private int _askedAt;
@@ -115,7 +122,7 @@ namespace ReplayViewer
                 return;
             bool isLost = InMatch || !SingletonBehaviour<MainMenu>.HasInstance;
             // While the loading screen goes away the list can be there already.
-            if (!isLost && (LoadingScreen.IsVisible || !MenuButton.IsMenuOnTop))
+            if (!isLost && (LoadingScreen.IsVisible || !MenuButton.IsMenuOnTop || !GameHoles.AreKnown))
                 return;
             _isWaiting = false;
             if (!isLost)
@@ -162,7 +169,8 @@ namespace ReplayViewer
         {
             _pictures = new GuardedStep(GameAccess.ListPictures, FindPicture);
             _holes = GameHoles.ById();
-            _gameVersion ??= GameVersionLabel.GetVersion();
+            if (_gameVersion == null)
+                new GuardedStep("reading the game's version", () => _gameVersion = GameVersionLabel.GetVersion()).Run();
             _view = new ReplayListView(transform, Filter, Press, row =>
             {
                 row.Clicked = Click;
@@ -198,7 +206,14 @@ namespace ReplayViewer
                 _open = null;
         }
 
-        private void Close() => Remove(gameObject);
+        private void Close()
+        {
+            bool asks = _question != null;
+            Remove(gameObject);
+            // Nobody is left to hear the answer. The game can have put a message of its own there.
+            if (asks && FullScreenMessage.IsDisplayingAnyMessage && IsOurs())
+                FullScreenMessage.Hide();
+        }
 
         /// <summary>The list goes, and can be opened again.</summary>
         private static void Fail(Exception e)
@@ -271,13 +286,20 @@ namespace ReplayViewer
         /// <param name="anew">What the replays say can have changed.</param>
         private void Show(bool anew)
         {
+            if (anew)
+                _look = null;
             _view.ShowLines(_list, LookOf, anew);
             _view.Empty = _list.Empty == null ? null : _hasList ? _list.Empty : _isSlow ? Looking : null;
             foreach (ListButton button in ButtonsInOrder)
                 _view.ShowButton(button, Works(button));
             _view.Buttons[(int)ListButton.Pin].Text = _list.Selected?.Info?.Pinned == true ? "Unpin" : "Pin";
-            if (_typing != null)
-                _note.MoveTo(_view.RowOf(_list.Selected));
+            if (_typing == null)
+                return;
+            ReplayRow row = _list.Selected?.Path == _typing ? _view.RowOf(_list.Selected) : null;
+            if (row == null)
+                EndTyping();
+            else
+                _note.MoveTo(row);
         }
 
         private static readonly ListButton[] ButtonsInOrder = (ListButton[])Enum.GetValues(typeof(ListButton));
@@ -290,6 +312,18 @@ namespace ReplayViewer
             if (_pictured != null && GameAccess.Works(GameAccess.ListPictures))
                 _pictures.Run();
             return (look, _picture);
+        }
+
+        /// <summary>Null when none is selected.</summary>
+        private RowLook LookOfSelected()
+        {
+            ReplayEntry selected = _list.Selected;
+            if (_look == null || !ReferenceEquals(_lookOf, selected))
+            {
+                _lookOf = selected;
+                _look = selected == null ? null : RowOf(selected);
+            }
+            return _look;
         }
 
         private RowLook RowOf(ReplayEntry entry) => RowLook.Of(entry, DateTime.UtcNow, _gameVersion, _holes.ContainsKey);
@@ -305,7 +339,7 @@ namespace ReplayViewer
             switch (button)
             {
                 case ListButton.Watch:
-                    return selected != null && !_isSlow && RowOf(selected).CanWatch;
+                    return !_isSlow && LookOfSelected()?.CanWatch == true;
                 case ListButton.Pin:
                 case ListButton.EditNote:
                     return selected?.Info != null && !_isSlow;
@@ -353,7 +387,7 @@ namespace ReplayViewer
             if (_typing == null)
                 Close();
             else if (!_isSavingNote)
-                EndTyping();
+                StopTyping();
         }
 
         private void Filter(ListFilter filter)
@@ -374,7 +408,8 @@ namespace ReplayViewer
             _clicked = isSecond ? null : row.Entry.Path;
             _clickedAt = now;
             Select(row.Entry);
-            if (isSecond)
+            // While a note is typed that one stays selected, and it isn't what was clicked.
+            if (isSecond && ReferenceEquals(row.Entry, _list.Selected))
                 Press(ListButton.Watch);
         }
 
@@ -390,7 +425,8 @@ namespace ReplayViewer
         /// <summary>A controller has come to it.</summary>
         private void Reach(ReplayRow row)
         {
-            if (IsWatching || row.Entry == null || ReferenceEquals(row.Entry, _list.Selected))
+            // It ends the note that is typed, which is for the row that is selected still.
+            if (IsWatching || _typing != null || row.Entry == null || ReferenceEquals(row.Entry, _list.Selected))
                 return;
             _list.Select(row.Entry);
             _list.Reveal();
@@ -402,7 +438,10 @@ namespace ReplayViewer
         private void Select(ReplayEntry entry)
         {
             if (_typing != null)
+            {
+                _next = entry.Path;
                 return;
+            }
             _list.Select(entry);
             Say(null);
             Show(false);
@@ -444,6 +483,9 @@ namespace ReplayViewer
                 return;
             _typing = entry.Path;
             _isSavingNote = false;
+            _next = null;
+            // Its row has to stay in view, also when the folder is read again meanwhile.
+            _isFollowing = true;
             _note.Open(row, entry.Info.Note ?? "");
         }
 
@@ -453,7 +495,7 @@ namespace ReplayViewer
             // It has gone from the folder meanwhile.
             if (entry?.Info == null || entry.Path != _typing)
             {
-                EndTyping();
+                StopTyping();
                 return;
             }
             if (_isSavingNote)
@@ -463,15 +505,18 @@ namespace ReplayViewer
                 case NoteField.Answer.Cancelled:
                     // The same press reaches the menu as well.
                     _steps.Block(Time.frameCount);
-                    EndTyping();
+                    StopTyping();
                     break;
                 case NoteField.Answer.Done:
                     string typed = _note.Text;
                     if (typed == (entry.Info.Note ?? ""))
-                        EndTyping();
+                        StopTyping();
                     else
+                    {
                         // The field stays until it is saved, so that the old note doesn't show again in between.
-                        _isSavingNote = Change(entry, library => library.SetNote(entry, typed), _list.Changed);
+                        _isSavingNote = true;
+                        Change(entry, library => library.SetNote(entry, typed), _list.Changed, isNote: true);
+                    }
                     break;
             }
         }
@@ -481,6 +526,15 @@ namespace ReplayViewer
             _typing = null;
             _isSavingNote = false;
             _note.Close();
+            if (_next != null)
+                _list.SelectIfThere(_next);
+            _next = null;
+        }
+
+        private void StopTyping()
+        {
+            EndTyping();
+            Show(false);
         }
 
         // ---- deleting ----
@@ -552,55 +606,73 @@ namespace ReplayViewer
                     return;
                 if (problem != null)
                     Tell(problem, ReplayFormatException.NoFolder);
+                bool isFirst = !_open._hasList;
                 _list.Fill(all ?? new List<ReplayEntry>());
                 _open._hasList = true;
-                Refresh();
+                Refresh(isFirst);
             });
         }
 
-        /// <summary>Changes a file, unless another is being changed still. What the list says of it comes from the file then.</summary>
-        private static bool Change(ReplayEntry entry, Action<ReplayLibrary> work, Action done)
+        /// <summary>
+        /// Changes a file, once the changes before it are done. What the list says of it comes from the file then.
+        /// </summary>
+        private static void Change(ReplayEntry entry, Action<ReplayLibrary> work, Action done, bool isNote = false)
         {
-            if (_changing != null)
-                return false;
-            _changing = Time.realtimeSinceStartupAsDouble;
-            _work.Do(() =>
+            _changes.Enqueue(() => _work.Do(() =>
             {
                 work(new ReplayLibrary(Recorder.Folder));
                 return true;
-            }, (_, problem) =>
+            }, (_, problem) => Changed(entry, done, isNote, problem)));
+            if (_changing == null)
+                ChangeNext();
+        }
+
+        private static void ChangeNext()
+        {
+            _changing = _changes.Count > 0 ? Time.realtimeSinceStartupAsDouble : (double?)null;
+            if (_changing != null)
+                _changes.Dequeue()();
+        }
+
+        private static void Changed(ReplayEntry entry, Action done, bool isNote, Exception problem)
+        {
+            if (problem == null)
+                Say(null);
+            else
+                Tell(problem, ReplayFormatException.CantChange);
+            // It went wrong because the folder isn't as it was, or it was read again meanwhile.
+            bool isOther = problem is ReplayFormatException known && (known.Message == ReplayFormatException.Readable || known.Message == ReplayFormatException.Replaced || known.Message == ReplayFormatException.Gone);
+            bool isListed = _list.Has(entry);
+            try
             {
-                _changing = null;
-                if (problem == null)
-                    Say(null);
-                else
-                    Tell(problem, ReplayFormatException.CantChange);
-                // It went wrong because the folder isn't as it was, or it was read again meanwhile.
-                bool isOther = problem is ReplayFormatException known && (known.Message == ReplayFormatException.Readable || known.Message == ReplayFormatException.Replaced || known.Message == ReplayFormatException.Gone);
-                bool isListed = _list.Has(entry);
                 if (problem == null)
                     done();
                 else
                     _list.Changed();
-                if (_open != null && _open._isSavingNote)
-                    _open.EndTyping();
-                if (IsOpen)
-                {
-                    _open._isFollowing = true;
-                    Refresh();
-                }
-                if (IsOpen && (isOther || !isListed))
-                    Scan();
-            });
-            return true;
+            }
+            finally
+            {
+                // Only now, as the list goes by what the entries say, and those are changed in the background.
+                ChangeNext();
+            }
+            if (!IsOpen)
+                return;
+            if (isNote && _open._isSavingNote)
+                _open.EndTyping();
+            _open._isFollowing = true;
+            Refresh();
+            if (isOther || !isListed)
+                Scan();
         }
 
-        private static void Refresh()
+        /// <param name="isFirst">There were no rows before, so a controller had to begin elsewhere.</param>
+        private static void Refresh(bool isFirst = false)
         {
+            ReplayListView view = _open._view;
             if (_open._isFollowing)
                 _list.Reveal();
             _open.Show(true);
-            GameParts.Follow(_open._menu, part => part is ReplayRow, _open._view.RowOf(_list.Selected));
+            GameParts.Follow(_open._menu, part => part is ReplayRow || isFirst && ReferenceEquals(part, view.Buttons[(int)ListButton.Back].Button), view.RowOf(_list.Selected));
             _open.BeginAtSelected();
         }
 

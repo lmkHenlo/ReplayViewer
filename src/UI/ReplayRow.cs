@@ -146,6 +146,7 @@ namespace ReplayViewer
             UiKit.Put(_problem.rectTransform, ListLook.Problem(_width));
             UiKit.Put(_note.rectTransform, ListLook.Note(_width, hasTag));
             _note.text = hasNote ? Look.Note : "";
+            _tagText.text = Look.Tag;
             _tag.gameObject.SetActive(hasTag);
             if (hasTag)
                 UiKit.Put(_tagPart, ListLook.Tag(_width, _tagText.GetPreferredValues(Look.Tag, Endless, Endless).x, hasNote));

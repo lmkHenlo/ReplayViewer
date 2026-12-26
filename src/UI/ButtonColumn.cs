@@ -47,10 +47,12 @@ namespace ReplayViewer
             for (int i = 0; i < slots.Length; i++)
             {
                 var button = (RectTransform)_now[i];
-                if (button.sizeDelta.y != height || !button.TryGetComponent(out MainMenuButton _))
+                if (button.sizeDelta.y != height || !button.TryGetComponent(out MainMenuButton own))
                     return;
-                slots[i] = new Slot(i * (height + _layout.spacing), button.sizeDelta.x);
-                _widths[button] = button.sizeDelta.x;
+                // A button that woke up before the menu did can have another width by now, for the game's language. It keeps its own.
+                float kept = GameAccess.MenuFields.OwnWidth(own), width = kept > 0 ? kept : button.sizeDelta.x;
+                slots[i] = new Slot(i * (height + _layout.spacing), width);
+                _widths[button] = width;
             }
             int first = _now[0].GetSiblingIndex();
             TMP_Text text = _now[0].GetComponentInChildren<TMP_Text>(true);
@@ -64,7 +66,8 @@ namespace ReplayViewer
                 if (_column.GetChild(i).gameObject.activeSelf)
                     _gaps++;
             _spacerHeight = _spacer.sizeDelta.y;
-            _letters = text.fontSize;
+            float letters = GameAccess.MenuFields.OwnLetters(_now[0].GetComponent<MainMenuButton>());
+            _letters = letters > 0 ? letters : text.fontSize;
             _above = _layout.padding.top;
             _below = _layout.padding.bottom;
             _game = new MenuColumn(slots, height, _layout.spacing);
@@ -135,6 +138,9 @@ namespace ReplayViewer
         internal void Fit()
         {
             if (_game == null || _column == null || _spacer == null)
+                return;
+            // Behind the game's intro its buttons may not have woken up yet, and can't be asked for their widths.
+            if (!_column.gameObject.activeInHierarchy)
                 return;
             Find(_now);
             string language = LocalizationManager.CurrentLanguage;

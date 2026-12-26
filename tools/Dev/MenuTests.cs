@@ -131,6 +131,10 @@ namespace ReplayViewer.Dev
             Check(list.Selected == null && list.Empty == ReplayList.NoReplays, "until there are none");
 
             list = ListOf(a, b, c, d);
+            list.SelectIfThere(c.Path);
+            Check(SelectedIn(list) == "c", "one can be selected by its path");
+            list.SelectIfThere(p.Path);
+            Check(SelectedIn(list) == "c", "but not one that isn't shown");
             list.Select(b);
             b.Info.Pinned = true;
             list.Changed();
