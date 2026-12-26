@@ -13,7 +13,7 @@ namespace ReplayViewer
         /// <summary>What BepInEx is told. It takes numbers only, and doesn't load a plugin with anything else in it.</summary>
         public const string Version = "0.1.0";
         /// <summary>The whole version, by semver.org: before a release it says which beta this is.</summary>
-        public const string Release = Version + "-beta.1";
+        public const string Release = Version + "-beta.2";
 
         internal static ManualLogSource Log;
         internal static Harmony Harmony;
