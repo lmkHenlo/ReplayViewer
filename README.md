@@ -12,6 +12,8 @@ A replay holds the names and the small profile pictures of everyone in the match
 
 Pinned replays come first, then the newest. **All**, **Hosted** and **Joined** at the left pick which ones you see. A click selects a replay, and a double click watches it. When you leave a replay, the list is as you left it.
 
+The four squares at the bottom left change the colors of the list: Graphite, Cream, Charcoal and Light gray. Cream shows the main menu's scenery behind it. `ReplayListColors` in the settings does the same, and a change there shows at once.
+
 | Button | What it does |
 | --- | --- |
 | Watch | Plays the replay |
@@ -21,7 +23,7 @@ Pinned replays come first, then the newest. **All**, **Hosted** and **Joined** a
 | Open folder | Opens `BepInEx/Replays` |
 | Back | Closes the list, as Esc does |
 
-A grey replay can't be watched, and its row says why: the file is damaged or from a newer version of the mod, or your version of the game has none of its holes. An orange tag says that a replay isn't whole, or was made with another version of the game. With a controller you can go through the list, watch, pin and delete, but typing a note takes a keyboard.
+A replay in duller colors can't be watched, and its row says why: the file is damaged or from a newer version of the mod, or your version of the game has none of its holes. A tag next to the name says that a replay isn't whole, or was made with another version of the game. With a controller you can go through the list, watch, pin, delete and change the colors, but typing a note takes a keyboard.
 
 ## How many replays are kept
 

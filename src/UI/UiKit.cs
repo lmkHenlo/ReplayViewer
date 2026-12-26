@@ -17,6 +17,9 @@ namespace ReplayViewer
         /// <summary>How round the corners of the first are in its own size.</summary>
         private const float RoundedRadius = 23;
 
+        /// <summary>The box's sprite is clear at its very edge. This is how much bigger a small box has to be to look as big as it should.</summary>
+        internal static float ClearEdge(float radius) => radius / RoundedRadius;
+
         /// <summary>More room than any text needs, for measuring it.</summary>
         internal const float Endless = 10000;
 
@@ -287,7 +290,8 @@ namespace ReplayViewer
             Image box = Layer("Box", -ListLook.SquareLine, ListLook.SquareRadius - ListLook.SquareLine);
             box.color = its.Square;
             box.raycastTarget = true;
-            UiKit.Box("Dot", Part, ListLook.Dot, ListLook.Dot.Width / 2).color = its.Dot;
+            float round = ListLook.Dot.Width / 2;
+            UiKit.Box("Dot", Part, ListLook.Dot.Inside(-UiKit.ClearEdge(round)), round).color = its.Dot;
             Button = Part.gameObject.AddComponent<Button>();
             Button.targetGraphic = box;
             Button.colors = UiKit.Tints(1);
@@ -298,7 +302,7 @@ namespace ReplayViewer
         private Image Layer(string name, float beyond, float radius)
         {
             Image layer = UiKit.Box(name, Part, default, radius);
-            UiKit.Fill(layer.rectTransform, beyond);
+            UiKit.Fill(layer.rectTransform, beyond + UiKit.ClearEdge(radius));
             return layer;
         }
 
