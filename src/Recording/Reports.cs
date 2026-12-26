@@ -11,6 +11,11 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class Reports
     {
+        /// <summary>Beside the replays.</summary>
+        internal const string FolderName = "reports";
+        /// <summary>What the names of the two reports about a replay have after its own.</summary>
+        internal const string Recorded = ".txt", Watched = ".watched.txt";
+
         private readonly string _folder;
         // Also the lock.
         private readonly Dictionary<string, string> _waiting = new Dictionary<string, string>();

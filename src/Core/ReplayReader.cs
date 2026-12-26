@@ -49,8 +49,7 @@ namespace ReplayViewer
             FileStream file = OpenFile(path, FileAccess.Read);
             try
             {
-                ReplayInfo info = Guard(() => ReadFront(file, out _, out _)) ?? throw new ReplayFormatException();
-                return new ReplayReader(file, info);
+                return new ReplayReader(file, InfoOf(file));
             }
             catch
             {
@@ -66,10 +65,22 @@ namespace ReplayViewer
         internal static void SaveInfo(string path, ReplayInfo info)
         {
             using FileStream file = OpenFile(path, FileAccess.ReadWrite);
-            if (Guard(() => ReadFront(file, out _, out _)) == null)
-                throw new ReplayFormatException();
+            InfoOf(file);
             ReplayWriter.WriteInfo(file, info);
         }
+
+        /// <summary>
+        /// Opens a file so that nobody else can open it until it is closed again. It can still be deleted. Fails when anyone
+        /// has it open.
+        /// </summary>
+        internal static FileStream Hold(string path) => OpenFile(path, FileAccess.Read, FileShare.Delete);
+
+        /// <summary>The description in a file that is open already.</summary>
+        internal static ReplayInfo InfoOf(FileStream file) => Guard(() => ReadFront(file, out _, out _)) ?? throw new ReplayFormatException();
+
+        /// <summary>A failure in a sentence for the player: its own if it has one, or <paramref name="otherwise"/>.</summary>
+        internal static ReplayFormatException InWords(Exception e, string otherwise) =>
+            e as ReplayFormatException ?? new ReplayFormatException(e is IOException io && IsBlocked(io) ? ReplayFormatException.InUse : otherwise, e);
 
         /// <summary>
         /// Lists the blocks by hole, reading their headers only. <paramref name="cutOff"/> means the file ends in a
@@ -256,12 +267,12 @@ namespace ReplayViewer
             return total;
         }
 
-        private static FileStream OpenFile(string path, FileAccess access)
+        /// <param name="share">Others may be writing the file, or deleting it, while it is open here.</param>
+        private static FileStream OpenFile(string path, FileAccess access, FileShare share = FileShare.ReadWrite | FileShare.Delete)
         {
             try
             {
-                // Others may be writing the file, or deleting it, while it is open here.
-                return new FileStream(path, FileMode.Open, access, FileShare.ReadWrite | FileShare.Delete);
+                return new FileStream(path, FileMode.Open, access, share);
             }
             catch (Exception e) when (e is FileNotFoundException || e is DirectoryNotFoundException || e is ArgumentException || e is NotSupportedException)
             {

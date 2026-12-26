@@ -24,7 +24,7 @@ namespace ReplayViewer
             var info = new HoleInfo { Number = number };
             // Each reads in a method of its own, so that a member an update removed fails inside the try.
             Try("the game's version", () => info.GameVersion = _version ??= GameVersionLabel.GetVersion());
-            Try("the game mode", () => info.Mode = MatchSetupMenu.CurrentGameMode == GameMode.Teams ? HoleInfo.Teams : "Free for all");
+            Try("the game mode", () => info.Mode = MatchSetupMenu.CurrentGameMode == GameMode.Teams ? HoleInfo.Teams : RowText.UsualMode);
             Try("the hole's scene", () => info.Guid = Hole().Scene.Guid);
             Try("the hole's par", () => info.Par = Hole().Par);
             Try("the hole's name", () => info.Name = Words(Hole().GetLocalizedName()));

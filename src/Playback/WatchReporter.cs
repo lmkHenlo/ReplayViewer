@@ -12,7 +12,6 @@ namespace ReplayViewer
     internal sealed class WatchReporter : MonoBehaviour
     {
         private const float Settled = 2;
-        private const string Ending = ".watched.txt";
 
         /// <summary>Every double, ball and other model that was made.</summary>
         private readonly List<GameObject> _made = new List<GameObject>();
@@ -31,8 +30,8 @@ namespace ReplayViewer
             if (!Settings.ReportsOn)
                 return null;
             var reporter = Plugin.Home.AddComponent<WatchReporter>();
-            reporter._to = new Reports(Path.Combine(Recorder.Folder, "reports"));
-            reporter._name = file + Ending;
+            reporter._to = new Reports(Path.Combine(Recorder.Folder, Reports.FolderName));
+            reporter._name = file + Reports.Watched;
             string game = "?";
             new GuardedStep("reading the game's version", () => game = GameVersionLabel.GetVersion()).Run();
             reporter.Report = new WatchReport(file, Plugin.Version, game);

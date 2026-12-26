@@ -14,6 +14,12 @@ namespace ReplayViewer
         internal const string HoleDamaged = "This hole is damaged.";
         internal const string HoleTooBig = "This hole is too big to open.";
         internal const string Gone = "This file is no longer there.";
+        internal const string StillSaved = "This replay is still being saved.";
+        internal const string Replaced = "Another file has taken the place of this one.";
+        internal const string Protected = "This file is write-protected.";
+        internal const string CantChange = "This file can't be changed.";
+        internal const string CantDelete = "This file can't be deleted.";
+        internal const string NoFolder = "The folder with the replays can't be opened.";
 
         internal ReplayFormatException(string message = Damaged, Exception inner = null) : base(message, inner) { }
     }
