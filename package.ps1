@@ -1,5 +1,5 @@
 <#
-  Builds the Thunderstore package: ReplayViewer-<version>.zip with manifest.json, icon.png, README.md,
+  Builds the package for r2modman, Thunderstore and GitHub: lmkHenlo-ReplayViewer-<version>.zip with manifest.json, icon.png, README.md,
   CHANGELOG.md, LICENSE and ReplayViewer.dll at the top level (r2modman puts the DLL in BepInEx/plugins/<package>/).
 
   Build the DLL first (pwsh ./build.ps1 ...), then:
@@ -12,8 +12,11 @@ $manifest = Get-Content (Join-Path $PSScriptRoot "thunderstore/manifest.json") -
 $plugin = Get-Content (Join-Path $PSScriptRoot "src/Integration/Plugin.cs") -Raw
 if ($plugin -notmatch 'Version = "([^"]+)"') { throw "Plugin.Version not found." }
 if ($Matches[1] -ne $manifest.version_number) { throw "Plugin.Version $($Matches[1]) and manifest version $($manifest.version_number) differ." }
+# The manifest and BepInEx take numbers only. The whole version, such as 0.1.0-beta.1, is in the zip's name and the changelog.
+$release = $manifest.version_number
+if ($plugin -match 'Release = Version \+ "([^"]*)"') { $release += $Matches[1] }
 $changelog = Get-Content (Join-Path $PSScriptRoot "CHANGELOG.md") -Raw
-if ($changelog -notmatch "## \[$([regex]::Escape($manifest.version_number))\]") { throw "CHANGELOG.md has no entry for $($manifest.version_number)." }
+if ($changelog -notmatch "## \[$([regex]::Escape($release))\]") { throw "CHANGELOG.md has no entry for $release." }
 
 $dll = Join-Path $PSScriptRoot "bin/ReplayViewer.dll"
 if (-not (Test-Path $dll)) { throw "Build the DLL first: $dll is missing." }
@@ -24,7 +27,7 @@ try {
     Copy-Item (Join-Path $PSScriptRoot "thunderstore/manifest.json"), (Join-Path $PSScriptRoot "thunderstore/icon.png"),
               (Join-Path $PSScriptRoot "README.md"), (Join-Path $PSScriptRoot "CHANGELOG.md"), (Join-Path $PSScriptRoot "LICENSE"), $dll -Destination $stage
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-    $zip = Join-Path $OutDir "ReplayViewer-$($manifest.version_number).zip"
+    $zip = Join-Path $OutDir "lmkHenlo-ReplayViewer-$release.zip"
     if (Test-Path $zip) { Remove-Item $zip }
     Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip
     Write-Host "Packaged $zip"

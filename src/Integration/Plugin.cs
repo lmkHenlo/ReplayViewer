@@ -10,8 +10,10 @@ namespace ReplayViewer
     {
         public const string Guid = "com.lmkhenlo.replayviewer";
         public const string Name = "Replay Viewer";
-        /// <summary>The only place the version is written; AssemblyInfo.cs uses it.</summary>
+        /// <summary>What BepInEx is told. It takes numbers only, and doesn't load a plugin with anything else in it.</summary>
         public const string Version = "0.1.0";
+        /// <summary>The whole version, by semver.org: before a release it says which beta this is.</summary>
+        public const string Release = Version + "-beta.1";
 
         internal static ManualLogSource Log;
         internal static Harmony Harmony;
@@ -52,7 +54,7 @@ namespace ReplayViewer
                 new GuardedStep(GameAccess.Overhead, EventLog.ListenToOverhead).Run();
             new GuardedStep(GameAccess.Matches, StartRecorder).Run();
             new GuardedStep(GameAccess.ReplaysButton, StartMenu).Run();
-            Log.LogInfo($"{Name} {Version} ready");
+            Log.LogInfo($"{Name} {Release} ready");
         }
 
         private void StartRecorder()

@@ -15,5 +15,5 @@ DEFINES=()
 if [ "${DEV:-}" = 1 ]; then DEFINES+=("-define:DEV_BUILD"); fi
 mkdir -p "$HERE/bin"
 dotnet "$CSC" -nologo -nostdlib -noconfig -target:library -optimize+ -deterministic -langversion:9 -nullable:disable \
-  -nowarn:CS1701,CS1702 -debug:embedded ${DEFINES[@]+"${DEFINES[@]}"} -out:"$HERE/bin/ReplayViewer.dll" "${REFS[@]}" $(find "$HERE/src" -name '*.cs')
+  -nowarn:CS1701,CS1702 -debug:embedded -pathmap:"$HERE"=. ${DEFINES[@]+"${DEFINES[@]}"} -out:"$HERE/bin/ReplayViewer.dll" "${REFS[@]}" $(find "$HERE/src" -name '*.cs')
 echo "Built $HERE/bin/ReplayViewer.dll"
