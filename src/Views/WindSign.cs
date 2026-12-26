@@ -85,7 +85,7 @@ namespace ReplayViewer
         }
     }
 
-    /// <summary>The wind at the top left, which is the same for everyone, so it shows in every view.</summary>
+    /// <summary>The wind at the top left, which is the same for everyone, so it shows in every view. It is only shown when the setting says so.</summary>
     internal sealed class WindDisplay : CopiedPart
     {
         private readonly Camera _camera;
@@ -109,6 +109,10 @@ namespace ReplayViewer
             kit.Canvas.Show(Shown, original.transform.parent, original.transform.GetSiblingIndex());
         }
 
-        internal override void Show(int time, in WhoseScreen whose) => _sign.Show(time, _camera);
+        internal override void Show(int time, in WhoseScreen whose)
+        {
+            if (Switch(Settings.ShowWind.Value))
+                _sign.Show(time, _camera);
+        }
     }
 }

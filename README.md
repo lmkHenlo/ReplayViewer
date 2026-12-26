@@ -6,7 +6,7 @@ A BepInEx 5 mod for Super Battle Golf that records the matches you play and play
 
 It records every match you play to `BepInEx/Replays`, whether you host or join. Only you need the mod, and nothing is sent to anyone. **Replays** in the main menu lists them (see [The list of replays](#the-list-of-replays)).
 
-In a replay, players, balls, carts, tees, the flag, item boxes, hazards, traffic, ice and items move as they did, forward or in reverse, from 0.25x to 4x. You see it through your own camera, any other player's, or one that you fly (see [Views](#views)). Your own view has what was on your screen: crosshairs and lock-on marks, the swing meter, item slots, wind, tints and flashes. When you follow another player, you see their item slots, swing meter and crosshair (see [What is on the screen](#what-is-on-the-screen)). Footprints, hits, explosions, smoke and fire play in both directions, and the texts over heads are there in the language you played in. You can jump from one event of a hole to the next: hits, knockouts, falls, deflected balls, finishes, and who joined or left. Esc goes back to the list.
+In a replay, players, balls, carts, tees, the flag, item boxes, hazards, traffic, ice and items move as they did, forward or in reverse, from 0.25x to 4x. You see it through your own camera, any other player's, or one that you fly (see [Views](#views)). Your own view has what was on your screen: crosshairs and lock-on marks, the swing meter, item slots, tints and flashes. When you follow another player, you see their item slots, swing meter and crosshair (see [What is on the screen](#what-is-on-the-screen)). Footprints, hits, explosions, smoke and fire play in both directions, and the texts over heads are there in the language you played in. You can jump from one event of a hole to the next: hits, knockouts, falls, deflected balls, finishes, and who joined or left. Esc goes back to the list.
 
 A replay holds the names and the small profile pictures of everyone in the match, so whoever you give one to gets those as well. It also holds who did what to whom, what everyone had in their item slots, and the quick chat messages you saw. What people type or say is never saved, and neither are account numbers.
 
@@ -75,14 +75,17 @@ A replay opens on what you saw. From there you can go to any other view while it
 
 | | Your view | Another player's | Third person and ball | Free camera |
 | --- | --- | --- | --- | --- |
-| Wind, texts over heads | Yes | Yes | Yes | Yes |
+| Texts over heads | Yes | Yes | Yes | Yes |
 | Item slots, swing meter | As you saw them | Theirs | Those of the player you follow | No |
 | Crosshair | As you saw it | Theirs, for what they aim | No | No |
 | Lock-on marks | As you saw them | No | Only yours | No |
 | Tints, flashes and the old television | As you saw them | No | No | No |
+| Wind at the top left (`ShowWind`) | Yes | Yes | Yes | Yes |
 | Bar toward the hole (`ShowProgressBar`) | Yes | Yes, with their strokes | Yes, with the strokes of the player you follow | Yes, without strokes |
 | Distance markers (`ShowDistanceMarkers`) | Flag and ball | Flag and their ball | Flag and ball; from the ball only the flag | Flag |
 | Line of a shot (`ShowShotPreview`) | As you saw it | No | Only yours | No |
+
+The last four are off until you turn on their setting. The swing meter always has its own wind.
 
 While you were out of a hole and watched somebody, your screen was about them. Your own view shows it like that; in third person you have your own items then, and no meter.
 
