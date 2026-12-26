@@ -12,9 +12,6 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class MatchFile
     {
-        /// <summary>Names the replays recorded on this computer: only those are ever deleted to make room.</summary>
-        internal const string ListName = "recorded-here.txt";
-
         internal readonly string Folder;
         internal readonly MatchDescription Description;
         /// <summary>Null when reports are off.</summary>
@@ -44,7 +41,7 @@ namespace ReplayViewer
             string wanted = ReplayNames.For(description.StartedUtc.ToLocalTime(), description.Course);
             ReplayInfo info = description.Make();
             long from = Stopwatch.GetTimestamp();
-            _pump = new SegmentPump(open ?? (() => Open(wanted)), info);
+            _pump = new SegmentPump(open ?? (() => Open(wanted, info.StartedUtc)), info);
             ThreadCost = Stopwatch.GetTimestamp() - from;
         }
 
@@ -100,6 +97,9 @@ namespace ReplayViewer
 
         internal bool Failed => _pump.Failed != null;
 
+        /// <summary>Everything is in the file, and it is closed.</summary>
+        internal bool IsSaved { get; private set; }
+
         internal SegmentData Rent() => _pump.Rent();
 
         /// <summary>What is passed in belongs to the writing thread from here on, as in <see cref="Send"/>.</summary>
@@ -151,12 +151,13 @@ namespace ReplayViewer
             if (_listProblem != null && !_toldList)
             {
                 _toldList = true;
-                Say(LogLevel.Warning, $"{_name} couldn't be added to {ListName}, so it is never deleted to make room ({What(_listProblem)}).");
+                Say(LogLevel.Warning, $"{_name} couldn't be added to {RecordedHere.FileName}, so it is never deleted to make room ({What(_listProblem)}).");
             }
             // Done first: what was written before it is there to be seen.
             bool done = _pump.Done;
             if (_pump.Failed != null)
             {
+                LetGo();
                 string cause = _pump.Cause == null ? "" : $" ({What(_pump.Cause)})";
                 End(LogLevel.Error, _pump.Failed + cause);
                 onFail?.Invoke(_pump.Failed);
@@ -174,6 +175,8 @@ namespace ReplayViewer
             }
             if (!_finished || !done)
                 return true;
+            IsSaved = true;
+            LetGo();
             End(LogLevel.Info, Saved());
             return false;
         }
@@ -183,6 +186,12 @@ namespace ReplayViewer
         {
             _pump.Dispose(milliseconds);
             Look();
+        }
+
+        private void LetGo()
+        {
+            if (_name != null)
+                HeldReplays.Close(Path.Combine(Folder, _name), IsSaved);
         }
 
         private enum LogLevel { Info, Warning, Error }
@@ -216,19 +225,20 @@ namespace ReplayViewer
         private void WriteReport()
         {
             if (Report != null && _name != null)
-                _reports.Write(_name + ".txt", Report.Text(Description));
+                _reports.Write(_name + Reports.Recorded, Report.Text(Description));
         }
 
         private static string What(Exception e) => $"{e.GetType().Name}: {e.Message}";
 
         // On the writing thread.
-        private Stream Open(string wanted)
+        private Stream Open(string wanted, DateTime startedUtc)
         {
             FileStream stream = ReplayNames.Create(Folder, wanted, out string name);
+            HeldReplays.Record(Path.Combine(Folder, name));
             _name = name;
             try
             {
-                File.AppendAllText(Path.Combine(Folder, ListName), name + Environment.NewLine);
+                File.AppendAllText(Path.Combine(Folder, RecordedHere.FileName), RecordedHere.Line(name, startedUtc) + Environment.NewLine);
             }
             catch (Exception e)
             {

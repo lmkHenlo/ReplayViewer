@@ -361,7 +361,7 @@ namespace ReplayViewer.Dev
                 Check(holes.All(h => HoleTimeline.Load(reader, h).LostBlocks == 0) && HoleTimeline.Load(reader, holes[1]).Info.Number == 2, "with nothing lost");
             }
             Check(InfoOf(Path.Combine(folder, partial.Name)).PartialReason == "left on hole 1", "the second says it is partial");
-            Check(File.ReadAllLines(Path.Combine(folder, MatchFile.ListName)).SequenceEqual(new[] { name, partial.Name }), "both are listed as recorded here");
+            Check(File.ReadAllLines(Path.Combine(folder, RecordedHere.FileName)).SequenceEqual(new[] { name, partial.Name }.Select(n => RecordedHere.Line(n, Coast().StartedUtc))), "both are listed as recorded here");
         }
 
         private static void FailedFile()
@@ -385,7 +385,7 @@ namespace ReplayViewer.Dev
 
             // The list can't be written, the replay can.
             string open = NewFolder();
-            Directory.CreateDirectory(Path.Combine(open, MatchFile.ListName));
+            Directory.CreateDirectory(Path.Combine(open, RecordedHere.FileName));
             lines = Logged(() =>
             {
                 var file = new MatchFile(open, Coast(), null);
@@ -393,7 +393,7 @@ namespace ReplayViewer.Dev
                 file.Finish(null);
                 file.Close();
             });
-            Check(lines.Count == 3 && lines.Any(l => l.StartsWith("Warning: ") && l.Contains(MatchFile.ListName)) && lines.Any(l => l.Contains("Replay saved")), "a list that can't be written costs a line, not the replay: " + string.Join(" | ", lines));
+            Check(lines.Count == 3 && lines.Any(l => l.StartsWith("Warning: ") && l.Contains(RecordedHere.FileName)) && lines.Any(l => l.Contains("Replay saved")), "a list that can't be written costs a line, not the replay: " + string.Join(" | ", lines));
 
             lines = Logged(() =>
             {

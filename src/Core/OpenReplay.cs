@@ -13,12 +13,16 @@ namespace ReplayViewer
     {
         private readonly string _path;
         private ReplayReader _reader;
-        private bool _cutOff;
+        private bool _cutOff, _letGo;
         private PictureBook _pictures;
         /// <summary>What was asked for last.</summary>
         private Task _last = Task.CompletedTask;
 
-        internal OpenReplay(string path) => _path = path;
+        internal OpenReplay(string path)
+        {
+            _path = path;
+            HeldReplays.Watch(path);
+        }
 
         /// <summary>Something is still being read.</summary>
         internal bool Busy => !_last.IsCompleted;
@@ -50,6 +54,9 @@ namespace ReplayViewer
         public void Dispose() => Next(() =>
         {
             _reader?.Dispose();
+            if (!_letGo)
+                HeldReplays.StopWatching(_path);
+            _letGo = true;
             return true;
         }, TaskContinuationOptions.ExecuteSynchronously);
 
