@@ -76,7 +76,7 @@ namespace ReplayViewer
         internal static ConfigEntry<float> LookSensitivity;
         internal static ConfigEntry<float> GlideSeconds;
         internal static ConfigEntry<bool> ShowNames;
-        internal static ConfigEntry<bool> ShowProgressBar, ShowDistanceMarkers, ShowShotPreview;
+        internal static ConfigEntry<bool> ShowWind, ShowProgressBar, ShowDistanceMarkers, ShowShotPreview;
 
         internal static KeySetting ThirdPerson, Ball, Players, PreviousPlayer, NextPlayer;
         internal static KeySetting FlyForward, FlyLeft, FlyBack, FlyRight, FlyDown, FlyUp, FlyFaster, FlySlower;
@@ -114,6 +114,7 @@ namespace ReplayViewer
             LookSensitivity = cfg.Bind("Viewer", "LookSensitivity", 1f, new ConfigDescription("How far the mouse turns the camera in a replay. 1 is as far as in a match, with the game's own mouse setting. Higher turns further.", new AcceptableValueRange<float>(0.1f, 5f)));
             GlideSeconds = cfg.Bind("Viewer", "GlideSeconds", 0.35f, new ConfigDescription("How many seconds the camera takes to glide from one view to the next. 0 cuts straight there.", new AcceptableValueRange<float>(0f, 2f)));
             ShowNames = cfg.Bind("Viewer", "ShowNames", true, "Show names above players in a replay. Not in this version yet, so it does nothing.");
+            ShowWind = cfg.Bind("Viewer", "ShowWind", false, "Show the wind at the top left. The swing meter keeps its own.");
             ShowProgressBar = cfg.Bind("Viewer", "ShowProgressBar", false, "Show the bar toward the hole at the top left, with everyone's picture, and the strokes of the player you follow.");
             ShowDistanceMarkers = cfg.Bind("Viewer", "ShowDistanceMarkers", false, "Show the markers over the flag and over the ball of the player you follow, with how far away they are. From the ball and the free camera only the flag has one.");
             ShowShotPreview = cfg.Bind("Viewer", "ShowShotPreview", false, "Show the line of a shot while the player who recorded the replay aims it. The game doesn't send where others aim.");

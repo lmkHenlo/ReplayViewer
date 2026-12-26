@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - A new icon: a video camera, from Font Awesome Free.
+- The wind at the top left of a replay is off by default. `ShowWind` turns it on, also while a replay is open.
 
 ## [0.1.0-beta.1] - 2026-12-26
 
