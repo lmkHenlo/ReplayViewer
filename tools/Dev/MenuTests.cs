@@ -443,14 +443,26 @@ namespace ReplayViewer.Dev
                 Reads("what is marked in it", ListLook.NoteText, p.Text, Over(p.Marked, p.Field));
                 Reads("Watch", ListLook.ButtonText, p.WatchText, p.Watch);
                 Reads("the other buttons", ListLook.ButtonText, p.ButtonText, p.Button);
+                // Under the mouse. The selected row doesn't change there.
+                Color Hovered(Color c) => p.Lift > 1 ? new Color(c.r * p.Lift, c.g * p.Lift, c.b * p.Lift) : new Color(c.r * .93f, c.g * .93f, c.b * .93f);
+                Seen("the small text in a row under the mouse", p.Dim, Hovered(p.Row), 3.7);
+                Seen("the text in a row under the mouse", p.Text, Hovered(p.Row), 4.5);
+                Seen("the text in a row that can't be watched, under the mouse", p.OffText, Hovered(p.RowOff), 3.9);
+                Seen("Watch under the mouse", p.WatchText, Hovered(p.Watch));
+                Seen("a button under the mouse", p.ButtonText, Hovered(p.Button));
+                Seen("a filter under the mouse", p.FilterText, Hovered(p.Filter));
+                Check(new[] { p.Row, p.RowOff, p.Watch, p.Button, p.Filter, p.FilterOn, p.ButtonOff }.All(c => Mathf.Max(c.r, Mathf.Max(c.g, c.b)) * p.Lift <= 1), $"{preset}: no box is lifted beyond white");
                 Check(Contrast(p.ButtonOffText, p.ButtonOff) >= 1.5, $"{preset}: a button that does nothing now can still be made out");
                 Check(approved.Keys.Where(k => k.StartsWith(preset + ":")).All(found.Contains), $"{preset}: nothing is let off that needn't be");
 
                 Seen("the frame of the selected row on the page", p.Selected, p.Panel, 2.2);
                 Check(Contrast(p.RowSelected, p.Row) > 1.01 && !p.RowSelected.Equals(p.Row), $"{preset}: and the row itself changes, too");
-                Seen("a controller's frame around a button", p.Focus, preset == ListPreset.Cream ? p.Button : p.Back);
-                Seen("and around a filter or a square", p.SideFocus, p.Side);
-                Check(!p.SideFocus.Equals(p.SquareRing), $"{preset}: a controller's frame isn't the ring around the square in use");
+                Seen("a controller's frame beside the line around Watch", p.FocusInside, p.WatchLine);
+                // Whatever is behind it, one half is told from that at least by the root of this.
+                Seen("one half of that frame on the other", p.Focus, p.FocusInside, 9);
+                Seen("the frame on a square beside it", p.SquareFocus, p.Side);
+                Seen("that frame beside the thin edge that it covers", p.SquareFocus, p.SquareLine, 1.4);
+                Check(!p.SquareFocus.Equals(p.SquareRing), $"{preset}: and it isn't the ring around the square in use");
                 Seen("the ring around the square in use", p.SquareRing, p.Side, 2.2);
                 Seen("the edge of the field for a note", p.FieldLine, p.RowSelected, 2.2);
                 Seen("the bar's handle on its track", p.Grip, p.Rail, 2.2);

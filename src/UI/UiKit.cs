@@ -108,16 +108,10 @@ namespace ReplayViewer
         }
 
         /// <summary>
-        /// Gives a box that can be pressed its colour. Under the mouse and when it is pressed it gets a little darker, as the
-        /// game's do, or lighter where dark on dark wouldn't be seen.
-        /// </summary>
-        /// <param name="lift">How many times brighter it gets, or 1.</param>
-        internal static void Tint(Image box, Color colour, float lift) => box.color = new Color(colour.r * lift, colour.g * lift, colour.b * lift, colour.a);
-
-        /// <summary>
-        /// For what has a box coloured by <see cref="Tint"/>. The game can only take light away from a colour: what gets lighter
+        /// For what has a <see cref="PressBox"/>. The game can only take light away from a colour: what gets lighter
         /// is too light to begin with, and made as dark as it should be for as long as nothing is on it.
         /// </summary>
+        /// <param name="lift">How many times brighter a box gets, or 1 for a little darker, as the game's do.</param>
         internal static ColorBlock Tints(float lift)
         {
             Color plain = lift > 1 ? Grey(1 / lift) : Color.white;
@@ -213,12 +207,43 @@ namespace ReplayViewer
         }
     }
 
+    /// <summary>
+    /// The inside of something that can be pressed. Under the mouse and when it is pressed it gets a little darker, or lighter
+    /// where dark on dark wouldn't be seen. There are two boxes: when the player changes to a controller, the game makes the
+    /// one that the mouse was left on clear, and then the same colour has to be behind it, not the line around it.
+    /// </summary>
+    internal sealed class PressBox
+    {
+        private readonly Image _plain, _tinted;
+
+        internal PressBox(Transform within, float beyond, float radius)
+        {
+            _plain = UiKit.Box("Inside", within, default, radius);
+            UiKit.Fill(_plain.rectTransform, beyond);
+            _tinted = UiKit.Box("Tinted inside", within, default, radius);
+            UiKit.Fill(_tinted.rectTransform, beyond);
+        }
+
+        /// <summary>What the engine tints.</summary>
+        internal Image Target => _tinted;
+
+        /// <param name="lift">What <see cref="UiKit.Tints"/> was given.</param>
+        /// <param name="reacts">Whether it changes under the mouse at all.</param>
+        internal void Paint(Color colour, float lift, bool reacts = true)
+        {
+            _plain.color = colour;
+            _tinted.color = new Color(colour.r * lift, colour.g * lift, colour.b * lift, colour.a);
+            _tinted.enabled = reacts;
+        }
+    }
+
     /// <summary>A button of ours: a box with a line around it, its text, and a frame around it while a controller is on it.</summary>
     internal sealed class TextButton
     {
         internal readonly RectTransform Part;
         internal readonly Button Button;
-        private readonly Image _frame, _line, _box;
+        private readonly Image _frame, _frameInside, _line;
+        private readonly PressBox _box;
         private readonly TextMeshProUGUI _text;
         private float _lift = 1;
 
@@ -227,18 +252,18 @@ namespace ReplayViewer
             Part = UiKit.Part(text, within, default);
             _frame = UiKit.Box("Highlight", Part, default, radius + ListLook.Highlight);
             UiKit.Fill(_frame.rectTransform, ListLook.Highlight);
+            _frameInside = UiKit.Box("Inner half", _frame.transform, default, radius + ListLook.Highlight / 2);
+            UiKit.Fill(_frameInside.rectTransform, -ListLook.Highlight / 2);
             CanvasGroup shown = _frame.gameObject.AddComponent<CanvasGroup>();
             shown.alpha = 0;
             _line = UiKit.Box("Line", Part, default, radius);
             UiKit.Fill(_line.rectTransform);
             _line.raycastTarget = true;
-            _box = UiKit.Box("Box", Part, default, radius - ListLook.Outline);
-            UiKit.Fill(_box.rectTransform, -ListLook.Outline);
-            _box.raycastTarget = true;
+            _box = new PressBox(Part, -ListLook.Outline, radius - ListLook.Outline);
             _text = UiKit.Label("Text", Part, default, look, text);
             UiKit.Fill(_text.rectTransform);
             Button = Part.gameObject.AddComponent<Button>();
-            Button.targetGraphic = _box;
+            Button.targetGraphic = _box.Target;
             Button.onClick.AddListener(() => pressed());
             GameParts.AddPad(Button, shown);
         }
@@ -252,19 +277,19 @@ namespace ReplayViewer
             _text.rectTransform.offsetMax = Vector2.zero;
         }
 
-        /// <param name="focus">Around it while a controller is on it.</param>
-        internal void Paint(Color focus, float lift)
+        internal void Paint(ListPalette palette)
         {
-            _frame.color = focus;
-            _lift = lift;
-            GameParts.Tint(Button, UiKit.Tints(lift));
+            _frame.color = palette.Focus;
+            _frameInside.color = palette.FocusInside;
+            _lift = palette.Lift;
+            GameParts.Tint(Button, UiKit.Tints(_lift));
         }
 
         /// <param name="works">Whether it can be pressed now.</param>
         internal void Show(bool works, Color box, Color line, Color text)
         {
             Button.interactable = works;
-            UiKit.Tint(_box, box, _lift);
+            _box.Paint(box, _lift);
             _line.color = line;
             _text.color = text;
         }
@@ -287,13 +312,13 @@ namespace ReplayViewer
             _frame = Layer("Highlight", ListLook.SquareFocus, ListLook.SquareRadius + ListLook.SquareFocus);
             CanvasGroup shown = _frame.gameObject.AddComponent<CanvasGroup>();
             shown.alpha = 0;
-            Image box = Layer("Box", -ListLook.SquareLine, ListLook.SquareRadius - ListLook.SquareLine);
-            box.color = its.Square;
-            box.raycastTarget = true;
+            float radius = ListLook.SquareRadius - ListLook.SquareLine;
+            var box = new PressBox(Part, UiKit.ClearEdge(radius) - ListLook.SquareLine, radius);
+            box.Paint(its.Square, 1);
             float round = ListLook.Dot.Width / 2;
             UiKit.Box("Dot", Part, ListLook.Dot.Inside(-UiKit.ClearEdge(round)), round).color = its.Dot;
             Button = Part.gameObject.AddComponent<Button>();
-            Button.targetGraphic = box;
+            Button.targetGraphic = box.Target;
             Button.colors = UiKit.Tints(1);
             Button.onClick.AddListener(() => pressed());
             GameParts.AddPad(Button, shown);
@@ -316,7 +341,7 @@ namespace ReplayViewer
             // What is around the square, seen between it and the ring.
             _gap.color = now.HasScenery && UiKit.Wave != null ? now.Waves[now.Waves.Length - 1] : now.Side;
             _line.color = now.SquareLine;
-            _frame.color = now.SideFocus;
+            _frame.color = now.SquareFocus;
         }
     }
 }

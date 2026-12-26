@@ -200,10 +200,13 @@ namespace ReplayViewer
             _menu.OnExitEvent += Back;
             // The button that opened it may still be pressed.
             _steps.Block(Time.frameCount);
+            // Before anything is awake: what wakes up has its colours at once, and doesn't fade to them.
+            Paint();
             gameObject.SetActive(true);
             _open = this;
 
-            Paint();
+            // From here on the menu is put back whatever happens.
+            LookBehind();
             Lay();
             if (!isBack)
                 _list.Reveal();
@@ -316,7 +319,6 @@ namespace ReplayViewer
             _palette = ListPalette.Of(_preset);
             _view.Paint(_palette);
             _note.Paint(_palette);
-            LookBehind();
         }
 
         private void ShowColours()
@@ -464,6 +466,7 @@ namespace ReplayViewer
                 Plugin.Log.LogWarning("The colors of the replay list couldn't be saved: " + MessageTally.Causes(e));
             }
             Paint();
+            LookBehind();
             ShowColours();
         }
 

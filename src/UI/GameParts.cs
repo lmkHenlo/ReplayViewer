@@ -18,9 +18,15 @@ namespace ReplayViewer
         /// <param name="frame">What shows while a controller is on it. It can be null.</param>
         internal static void AddPad(Selectable on, CanvasGroup frame) => Run(_pads, () => Pad(on, frame));
 
-        /// <summary>What a box is tinted with under the mouse. The game's script sets that anew each time that a controller is used or put away.</summary>
+        /// <summary>
+        /// What a box is tinted with, from now on and not in a while: its own colour changes at once, too. The game's script sets
+        /// the one for the mouse anew each time that a controller is used or put away.
+        /// </summary>
         internal static void Tint(Selectable on, ColorBlock tints)
         {
+            ColorBlock atOnce = tints;
+            atOnce.fadeDuration = 0;
+            on.colors = atOnce;
             on.colors = tints;
             Run(_pads, () => Hover(on));
         }

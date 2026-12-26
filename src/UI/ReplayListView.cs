@@ -126,9 +126,9 @@ namespace ReplayViewer
             for (int i = 0; i < Squares.Length; i++)
                 Squares[i].Paint(palette, ReferenceEquals(palette, ListPalette.Of((ListPreset)i)));
             foreach (TextButton filter in Filters)
-                filter.Paint(palette.SideFocus, palette.Lift);
+                filter.Paint(palette);
             foreach (TextButton button in Buttons)
-                button.Paint(palette.Focus, palette.Lift);
+                button.Paint(palette);
             foreach (ReplayRow row in _rows)
                 row.Paint(palette);
         }

@@ -13,7 +13,7 @@ namespace ReplayViewer
     {
         private readonly Transform _list;
         private readonly HashSet<CanvasGroup> _ours = new HashSet<CanvasGroup>();
-        /// <summary>What had such a script already and draws something itself, with what it was set to.</summary>
+        /// <summary>What had such a script already and draws something itself, with what its owner has set it to last.</summary>
         private readonly Dictionary<CanvasGroup, float> _theirs = new Dictionary<CanvasGroup, float>();
 
         internal HiddenMenu(Transform list) => _list = list;
@@ -40,8 +40,9 @@ namespace ReplayViewer
             {
                 if (part.TryGetComponent(out Graphic _))
                 {
-                    if (!_theirs.ContainsKey(group))
-                        _theirs.Add(group, group.alpha);
+                    // It was made clear here, so whatever else it is comes from its owner.
+                    if (group.alpha != 0)
+                        _theirs[group] = group.alpha;
                 }
                 else
                 {
