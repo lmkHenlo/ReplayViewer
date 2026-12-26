@@ -500,7 +500,7 @@ namespace ReplayViewer
 
         private void StartMatch(HoleInfo info)
         {
-            var description = new MatchDescription { ModVersion = Plugin.Version, StartedUtc = DateTime.UtcNow };
+            var description = new MatchDescription { ModVersion = Plugin.Release, StartedUtc = DateTime.UtcNow };
             _pictures.NewMatch();
             _reader.Describe(description, info);
             Spent(FirstFrame.Reading);

@@ -9,4 +9,4 @@ using ReplayViewer;
 [assembly: AssemblyCopyright("Copyright (c) 2026 lmkHenlo")]
 [assembly: AssemblyVersion(Plugin.Version + ".0")]
 [assembly: AssemblyFileVersion(Plugin.Version + ".0")]
-[assembly: AssemblyInformationalVersion(Plugin.Version)]
+[assembly: AssemblyInformationalVersion(Plugin.Release)]

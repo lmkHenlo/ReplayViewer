@@ -1,8 +1,12 @@
 # Changelog
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.1.0-beta.1] - 2026-12-26
+
+The first beta.
 
 ### Added
 
@@ -13,14 +17,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The list comes in four looks: Graphite, Cream, Charcoal and Light gray. The squares at its bottom left change them, and so does `ReplayListColors`.
 - Saved matches play back offline, forward or in reverse, through your own view: players in their outfits, balls, carts and their riders, tees, the flag, item boxes, hazards, traffic, ice and the items people hold or throw.
 - Effects play back in both directions: footprints, hits, splashes, explosions and their scorch marks, smoke, fire, storm clouds, and the particles on carts, items and players. Trails are drawn while a replay runs forward.
-- Effects look as they did for everyone: in their team's colours, with swings as strong as they were, stars over players who are knocked out, railgun shots in full length, and fire, lightning, shields and the steps of giants at the right size. Older replays have what the size of things tells: shots, tethers, shields, broken ice and giants, but not teams or swings.
+- Effects look as they did for everyone: in their team's colors, with swings as strong as they were, stars over players who are knocked out, railgun shots in full length, and fire, lightning, shields and the steps of giants at the right size.
 - The effects that players wear for holing out are recorded and play back at the hole.
-- In every other view the display follows the player you watch: their item slots, their swing meter and, in their own view, the crosshair of what they aim. Everyone's item slots are saved for that; older replays have only yours, and say so once.
-- Your own view has what was on your screen: the marks on what you locked on to, the crosshair of the item you aimed with the railgun's scope, the smoke bomb's tint, camera flashes with their sparkles and the flashes of explosions, the swing meter with the flag and the ground ahead, your item slots, the swing's angle, and the wind. Explosions only flash if the game's own setting for that is on. Older replays have the scope, the tints, the flashes and the wind.
-- What happens in a hole is saved: who hit, knocked out or eliminated whom and with what, falls, deflected balls, finishes, domination and revenge, the quick chat you saw, and who joined or left. Comma and period (`PreviousEvent`, `NextEvent`) go from one event to another, 5 seconds before you see it whichever way the replay runs, and a line says what is coming. Chat that people type is never saved. Older replays have no events.
+- In every other view the display follows the player you watch: their item slots, their swing meter and, in their own view, the crosshair of what they aim. Everyone's item slots are saved for that.
+- Your own view has what was on your screen: the marks on what you locked on to, the crosshair of the item you aimed with the railgun's scope, the smoke bomb's tint, camera flashes with their sparkles and the flashes of explosions, the swing meter with the flag and the ground ahead, your item slots, the swing's angle, and the wind. Explosions only flash if the game's own setting for that is on.
+- What happens in a hole is saved: who hit, knocked out or eliminated whom and with what, falls, deflected balls, finishes, domination and revenge, the quick chat you saw, and who joined or left. Comma and period (`PreviousEvent`, `NextEvent`) go from one event to another, 5 seconds before you see it whichever way the replay runs, and a line says what is coming. Chat that people type is never saved.
 - The texts that pop up over heads, such as points and penalties, show again in every view, in the language they were in.
 - A replay holds the small profile picture of each player, as the game shows it on that bar. Whoever you give a replay to gets the pictures with it, like the names. No account numbers are saved.
-- Three extras, off by default: the bar toward the hole with everyone's picture (`ShowProgressBar`; older replays have a dot for each player) and the markers over the flag and the ball with their distance (`ShowDistanceMarkers`), both in every view, and the line of your own shots (`ShowShotPreview`). The line needs a replay made with this version.
-- Views, all of which work on older replays too: your own, any other player's (rebuilt from how they moved and aimed), third person, the ball, and a free camera that floats through walls (`FreeCameraSoftness`). The camera glides from one to the next (`GlideSeconds`, or hold a `CutButtons` button to cut). A click on the match lets go of the player, and N hides the buttons so that the mouse turns the camera.
+- Three extras, off by default: the bar toward the hole with everyone's picture (`ShowProgressBar`) and the markers over the flag and the ball with their distance (`ShowDistanceMarkers`), both in every view, and the line of your own shots (`ShowShotPreview`).
+- Views: your own, any other player's (rebuilt from how they moved and aimed), third person, the ball, and a free camera that floats through walls (`FreeCameraSoftness`). The camera glides from one to the next (`GlideSeconds`, or hold a `CutButtons` button to cut). A click on the match lets go of the player, and N hides the buttons so that the mouse turns the camera.
 - Keys for all of it: players, views, flying, zoom, speed, skipping, pausing and reversing. Up to nine places for the camera can be saved for each hole, in `BepInEx/Replays/camera-spots.txt`.
 - Under water, lava and fog the picture looks as it does in a match, in every view.

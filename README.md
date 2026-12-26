@@ -2,9 +2,34 @@
 
 A BepInEx 5 mod for Super Battle Golf that records the matches you play and plays them back offline, forward or in reverse.
 
-It is in development: it records every match you play to `BepInEx/Replays`. **Replays** in the main menu lists them (see [The list of replays](#the-list-of-replays)). In a replay, players, balls, carts, tees, the flag, item boxes, hazards, traffic, ice and thrown and held items move as they did, forward or in reverse, seen through your own camera or any other (see [Views](#views)), with plain buttons at the bottom of the screen. What was on your screen is there in your own view: crosshairs and lock-on marks, the swing meter, item slots, wind, tints and flashes. When you follow another player, you see their item slots, swing meter and crosshair (see [What is on the screen](#what-is-on-the-screen)). The bar toward the hole with everyone's profile picture, distance markers and the line of a shot can be switched on in the settings. The texts that popped up over heads are there in the language you played in. Footprints, hits, explosions, smoke, fire and all other particles play in both directions too; trails are only drawn forward. Effects have their team's colours, swings look as strong as they were, and a player's own effect for holing out goes off at the hole. Comma and period go to the previous and the next event of a hole, 5 seconds before you see it whichever way the replay runs, and a line says what is coming: hits, knockouts, falls, deflected balls, finishes, and who joined or left. Older replays play with what they have: without events and texts over heads from before those were saved, without effects from before those were recorded, with every effect in its standard colours from before team colours were, without most of what was on your screen from before that was, without the items of other players from before everyone's were, and with coloured dots from before pictures were. Esc goes back to the list.
+> **This is a beta (0.1.0-beta.1).** Things can still go wrong or change, and a later version may not read replays made with this one. Made for game version 1.5.1-868.
+
+It records every match you play to `BepInEx/Replays`, whether you host or join. Only you need the mod, and nothing is sent to anyone. **Replays** in the main menu lists them (see [The list of replays](#the-list-of-replays)).
+
+In a replay, players, balls, carts, tees, the flag, item boxes, hazards, traffic, ice and items move as they did, forward or in reverse, from 0.25x to 4x. You see it through your own camera, any other player's, or one that you fly (see [Views](#views)). Your own view has what was on your screen: crosshairs and lock-on marks, the swing meter, item slots, wind, tints and flashes. When you follow another player, you see their item slots, swing meter and crosshair (see [What is on the screen](#what-is-on-the-screen)). Footprints, hits, explosions, smoke and fire play in both directions, and the texts over heads are there in the language you played in. You can jump from one event of a hole to the next: hits, knockouts, falls, deflected balls, finishes, and who joined or left. Esc goes back to the list.
 
 A replay holds the names and the small profile pictures of everyone in the match, so whoever you give one to gets those as well. It also holds who did what to whom, what everyone had in their item slots, and the quick chat messages you saw. What people type or say is never saved, and neither are account numbers.
+
+## Install
+
+You need [BepInExPack 5.4.2305](https://thunderstore.io/c/super-battle-golf/p/BepInEx/BepInExPack/) for Super Battle Golf.
+
+- **r2modman:** download `lmkHenlo-ReplayViewer-0.1.0-beta.1.zip` from the [releases](https://github.com/lmkHenlo/ReplayViewer/releases). In your profile, open Settings, pick **Import local mod** and choose the zip. r2modman shows it as 0.1.0, as it knows no betas.
+- **By hand:** put `ReplayViewer.dll` from the zip into `BepInEx/plugins`.
+
+The settings are in `BepInEx/config/com.lmkhenlo.replayviewer.cfg` once the game has run with the mod. Removing the mod leaves your replays in `BepInEx/Replays`.
+
+## What isn't in the beta yet
+
+- Sound. Replays are silent.
+- The finished viewer: a timeline to click on, a row of players and a list of events. For now there are plain buttons at the bottom of the screen, and keys.
+- A window to change options and keys in the game. They are in the settings file.
+- Names above players. `ShowNames` does nothing yet.
+- Trails while a replay runs in reverse.
+
+## If something goes wrong
+
+Open an [issue](https://github.com/lmkHenlo/ReplayViewer/issues) and say what you did and what you saw. `BepInEx/LogOutput.log` helps most. With `Reports` on, the mod also writes reports about each match and replay to `BepInEx/Replays/reports`. A replay file has everyone's names and pictures in it, so think before you post one.
 
 ## The list of replays
 
