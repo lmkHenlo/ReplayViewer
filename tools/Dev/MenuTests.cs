@@ -30,12 +30,40 @@ namespace ReplayViewer.Dev
                 Check(Close(before[0].Y, 461.08, .01) && laid.Zip(more.Slots, (a, b) => Close(a.Y, b.Y, .3)).All(x => x), $"{count} buttons: the game's layout puts them there: {laid[0].Y} to {laid[count - 1].Y}");
                 Check(Close(Laid(game, more, 1200)[0].Y, Laid(game, game, 1200)[0].Y, .3), $"{count} buttons: on a higher screen as well");
             }
+            RoomAbove(game);
             Check(Close(game.With(7).Height + game.With(7).Gap, 490 / 6f, .01), "seven are 82 apart");
             Check(game.With(6).Slots.SequenceEqual(game.Slots) && game.With(6).Height == 92 && game.With(6).Gap == 6, "with its own number it is the game's");
             Check(game.With(5).Slots.SequenceEqual(game.Slots.Take(5)) && game.With(5).Height == 92, "fewer aren't blown up");
             MenuColumn two = new MenuColumn(new[] { new Slot(100, 300) }, 92, 6).With(2);
             Check(two.Slots.Count == 2 && two.Slots[1].Equals(new Slot(198, 300)) && two.Height == 92, "works with a single button: the next goes below it");
             Check(new MenuColumn(new Slot[0], 92, 6).With(1).Slots.Count == 1, "and with none");
+        }
+
+        /// <summary>Another mod has made the logo smaller, so there is more room above the first button.</summary>
+        private static void RoomAbove(MenuColumn game)
+        {
+            const float room = 380.16f - 340;
+            foreach ((int count, float pitch) in new[] { (7, (490 + room) / 6), (8, (490 + room) / 7) })
+            {
+                MenuColumn more = game.With(count, room);
+                Slot first = more.Slots[0], last = more.Slots[count - 1];
+                Check(Close(first.Y, 461.08 - room, .01) && Close(last.Y, 951.08, .01) && Close(last.Width, 592, .01), $"{count} buttons under a smaller logo: they begin higher up, and the last stays");
+                Check(Close(more.Height + more.Gap, pitch, .01) && more.Height <= 92 && Enumerable.Range(1, count - 1).All(i => Close(more.Slots[i].Y - more.Slots[i - 1].Y, pitch, .01)), $"{count} buttons under a smaller logo: evenly spaced");
+                Check(Close(first.Width, 700 + room * 108 / 98, .01) && more.Slots.All(s => s.Y < game.Slots[0].Y || OffTheCurve(s, game) < .01), $"{count} buttons under a smaller logo: the curve goes on");
+                foreach (float screen in new[] { 1080f, 1200 })
+                {
+                    Slot[] laid = Laid(game, more, screen, room), before = Laid(game, game, screen);
+                    float moved = before[0].Y - game.Slots[0].Y;
+                    Check(laid.Zip(more.Slots, (a, b) => Close(a.Y, b.Y + moved, .3)).All(x => x), $"{count} buttons under a smaller logo: the game's layout puts them there on {screen}: {laid[0].Y} to {laid[count - 1].Y}");
+                }
+            }
+            MenuColumn six = game.With(6, room);
+            Check(six.Height == 92 && six.Slots.SequenceEqual(game.Slots) && Close(Laid(game, six, 1080, room)[0].Y, 461.08, .3), "the game's own number of buttons isn't blown up for it");
+            MenuColumn seven = game.With(7, 150);
+            Check(seven.Height == 92 && Close(seven.Slots[0].Y, 951.08 - 6 * 98, .01) && Close(Laid(game, seven, 1080, 150)[6].Y, 951.08, .3), "nor are more of them, when there is room for all");
+            MenuColumn tight = game.With(7, -40);
+            Check(Close(tight.Slots[0].Y, 501.08, .01) && Close(Laid(game, tight, 1080, -40)[0].Y, 501.08, .3), "a bigger logo pushes them down");
+            Check(Close(Laid(game, game.With(5), 1080)[0].Y, 461.08, .3), "fewer stay at the top");
         }
 
         private static bool Close(double a, double b, double by) => Math.Abs(a - b) <= by;
@@ -48,11 +76,11 @@ namespace ReplayViewer.Dev
         }
 
         /// <summary>The menu's VerticalLayoutGroup: 75 free at the bottom, a logo of 380.16, a spacer of 15, all in the middle.</summary>
-        private static Slot[] Laid(MenuColumn game, MenuColumn now, float screen)
+        private static Slot[] Laid(MenuColumn game, MenuColumn now, float screen, float room = 0)
         {
-            float spacer = 15 + now.MoreAbove(game, 2), padding = 75 + (float)Math.Round(now.MoreBelow(game)), count = now.Slots.Count;
-            float all = 380.16f + now.Gap + spacer + now.Gap + count * now.Height + (count - 1) * now.Gap;
-            float top = (screen - padding - all) / 2 + 380.16f + now.Gap + spacer + now.Gap;
+            float spacer = 15 + now.MoreAbove(game, 2, room), padding = 75 + (float)Math.Round(now.MoreBelow(game)), count = now.Slots.Count;
+            float logo = 380.16f - room, all = logo + now.Gap + spacer + now.Gap + count * now.Height + (count - 1) * now.Gap;
+            float top = (screen - padding - all) / 2 + logo + now.Gap + spacer + now.Gap;
             return now.Slots.Select((s, i) => new Slot(top + now.Height / 2 + i * (now.Height + now.Gap), s.Width)).ToArray();
         }
 

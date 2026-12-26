@@ -58,6 +58,16 @@ namespace ReplayViewer
         /// <summary>What was typed, once it has ended.</summary>
         internal string Text => _typed;
 
+        /// <summary>Ends it with what is typed so far, as a click elsewhere does.</summary>
+        internal void Stop()
+        {
+            if (_answer != Answer.Typing)
+                return;
+            _typed = _field.text;
+            _answer = Answer.Done;
+            _field.DeactivateInputField();
+        }
+
         internal void Open(ReplayRow row, string note)
         {
             _answer = Answer.Typing;
