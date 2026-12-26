@@ -250,6 +250,9 @@ namespace ReplayViewer
             if (((RectTransform)transform).rect.size != _size)
             {
                 Lay();
+                // The row whose note is typed stays in view.
+                if (_typing != null)
+                    _list.Reveal();
                 Show(true);
             }
             LookAtQuestion();
@@ -298,7 +301,7 @@ namespace ReplayViewer
                 return;
             ReplayRow row = _list.Selected?.Path == _typing ? _view.RowOf(_list.Selected) : null;
             if (row == null)
-                EndTyping();
+                StopTyping();
             else
                 _note.MoveTo(row);
         }
@@ -417,7 +420,8 @@ namespace ReplayViewer
         /// <summary>A controller's button was pressed on it.</summary>
         private void Watch(ReplayRow row)
         {
-            if (IsWatching || row.Entry == null)
+            // While a note is typed it is another row that would be watched.
+            if (IsWatching || _typing != null || row.Entry == null)
                 return;
             Select(row.Entry);
             Press(ListButton.Watch);
@@ -426,9 +430,14 @@ namespace ReplayViewer
         /// <summary>A controller has come to it.</summary>
         private void Reach(ReplayRow row)
         {
-            // It ends the note that is typed, which is for the row that is selected still.
-            if (IsWatching || _typing != null || row.Entry == null || ReferenceEquals(row.Entry, _list.Selected))
+            if (IsWatching || row.Entry == null || ReferenceEquals(row.Entry, _list.Selected))
                 return;
+            if (_typing != null)
+            {
+                // It ends the note, which is for the row that is still selected. This one is next.
+                Select(row.Entry);
+                return;
+            }
             _list.Select(row.Entry);
             _list.Reveal();
             _isFollowing = true;
