@@ -1,0 +1,100 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ReplayViewer
+{
+    /// <summary>The field that a note is typed in, right in its row. Enter or a click elsewhere ends it, and so does Esc.</summary>
+    internal sealed class NoteField
+    {
+        /// <summary>What has come of the typing.</summary>
+        internal enum Answer { Typing, Done, Cancelled }
+
+        /// <summary>How long it may take, in seconds, until it can be typed in.</summary>
+        private const float LongestStart = 1;
+
+        private readonly RectTransform _part;
+        private readonly TMP_InputField _field;
+        private readonly Transform _home;
+        private ReplayRow _row;
+        /// <summary>It can be typed in by now.</summary>
+        private bool _hasBegun;
+        private double _since;
+        private Answer _answer;
+
+        /// <param name="home">Where it is while nothing is typed.</param>
+        internal NoteField(Transform home)
+        {
+            _home = home;
+            _part = UiKit.Part("Note field", home, default);
+            _part.gameObject.SetActive(false);
+            Image border = UiKit.Box("Border", _part, default, ListLook.ButtonRadius, ListLook.Orange);
+            UiKit.Fill(border.rectTransform);
+            Image inside = UiKit.Box("Inside", _part, default, ListLook.ButtonRadius - ListLook.FieldBorder, Color.white);
+            UiKit.Fill(inside.rectTransform, -ListLook.FieldBorder);
+            _field = UiKit.Field("Field", _part, default, ListLook.FieldPadding, ListLook.NoteText, ReplayLimits.MaxNote);
+            UiKit.Fill((RectTransform)_field.transform);
+            _field.gameObject.SetActive(true);
+            _field.onEndEdit.AddListener(_ => End());
+        }
+
+        /// <summary>
+        /// The field has stopped by itself. The same press of a key can still make it begin again, so from now on it doesn't
+        /// react any more.
+        /// </summary>
+        private void End()
+        {
+            if (_answer != Answer.Typing)
+                return;
+            _answer = _field.wasCanceled ? Answer.Cancelled : Answer.Done;
+            _field.interactable = false;
+        }
+
+        /// <summary>What is typed now.</summary>
+        internal string Text => _field.text;
+
+        internal void Open(ReplayRow row, string note)
+        {
+            _answer = Answer.Typing;
+            _hasBegun = false;
+            _since = Time.realtimeSinceStartupAsDouble;
+            MoveTo(row);
+            _part.gameObject.SetActive(true);
+            _field.interactable = true;
+            _field.text = note;
+            _field.ActivateInputField();
+            _field.MoveTextEnd(false);
+        }
+
+        /// <summary>The list has moved its rows: the replay's is another now, or none.</summary>
+        internal void MoveTo(ReplayRow row)
+        {
+            if (!ReferenceEquals(_row, row) && _row != null)
+                _row.IsTyped = false;
+            _row = row;
+            if (row == null)
+                return;
+            row.IsTyped = true;
+            _part.SetParent(row.transform, false);
+            UiKit.Put(_part, ListLook.Field(((RectTransform)row.transform).sizeDelta.x));
+        }
+
+        /// <summary>To be asked every frame while it is open.</summary>
+        internal Answer Look()
+        {
+            _hasBegun |= _field.isFocused;
+            if (_answer == Answer.Typing && !_hasBegun && Time.realtimeSinceStartupAsDouble - _since > LongestStart)
+                _answer = Answer.Cancelled;
+            return _answer;
+        }
+
+        internal void Close()
+        {
+            // Going off ends it as well, and that means nothing any more.
+            _answer = Answer.Cancelled;
+            MoveTo(null);
+            _part.gameObject.SetActive(false);
+            _part.SetParent(_home, false);
+        }
+    }
+}

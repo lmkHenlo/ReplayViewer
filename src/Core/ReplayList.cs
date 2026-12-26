@@ -72,7 +72,7 @@ namespace ReplayViewer
         }
 
         /// <summary>Its line, or -1.</summary>
-        internal int SelectedLine => _selected == null ? -1 : LineOf(_selected);
+        internal int SelectedLine { get; private set; } = -1;
 
         /// <summary>What to say when no replay is shown. Null when there are some.</summary>
         internal string Empty => _lines.Count > 0 ? null : Filter == ListFilter.Hosted ? NoneHosted : Filter == ListFilter.Joined ? NoneJoined : NoReplays;
@@ -104,11 +104,18 @@ namespace ReplayViewer
             Scroll = 0;
             // Hidden by the filter, it isn't followed by anything: the newest is selected then.
             _lines.Clear();
+            SelectedLine = -1;
             Lay();
             Reveal();
         }
 
-        internal void Select(ReplayEntry entry) => _selected = entry.Path;
+        internal void Select(ReplayEntry entry) => Select(entry.Path);
+
+        private void Select(string path)
+        {
+            _selected = path;
+            SelectedLine = path == null ? -1 : LineOf(path);
+        }
 
         /// <summary>Scrolls as little as it takes to see all of the row that is selected, and the heading right above it.</summary>
         internal void Reveal()
@@ -193,8 +200,9 @@ namespace ReplayViewer
             y = Add("Can't be read", e => e.Info == null, y);
             Height = _lines.Count == 0 ? 0 : y - ListLook.RowGap + ListLook.Edge;
 
+            Select(_selected);
             if (SelectedLine < 0)
-                _selected = Next(before, was) ?? Newest();
+                Select(Next(before, was) ?? Newest());
             ScrollTo(Scroll);
         }
 

@@ -25,7 +25,7 @@ namespace ReplayViewer
 
         private const string NotHere = "Replays can't be played in this version of the game.";
         private const string InAMatch = "Leave the match first.";
-        private const string NotNow = "Try again in a moment.";
+        internal const string NotNow = "Try again in a moment.";
         private const string NoHoles = "None of this replay's holes are in this version of the game.";
         private const string NoSuchHole = "This hole isn't in this version of the game.";
         private const string PartsLost = "Parts of this hole are damaged and can't be shown.";
@@ -141,7 +141,7 @@ namespace ReplayViewer
         /// Why no replay can be opened now. Null when one can, and empty when the player sees why: this isn't the menu, or
         /// there is a message to answer first.
         /// </summary>
-        private static string Refusal()
+        internal static string Refusal()
         {
             if (InMatch)
                 return InAMatch;
@@ -736,9 +736,17 @@ namespace ReplayViewer
             if (_leftMenu)
                 yield return LoadMenu();
             LoadingScreen.Hide();
+            Try("going back to the list", ShowList);
             // When the menu joins a lobby right away, the loading screen can come back before it has gone.
             yield return Until(() => LoadingScreen.IsVisible || !LoadingScreen.IsFadingScreenOut, LongestFade);
             End();
+        }
+
+        /// <summary>The list of replays is there again when the loading screen goes, and says why the replay was closed.</summary>
+        private void ShowList()
+        {
+            if (!_invited && !InMatch && SingletonBehaviour<MainMenu>.HasInstance && ReplayListScreen.Return(_message))
+                _message = null;
         }
 
         private IEnumerator LoadMenu()

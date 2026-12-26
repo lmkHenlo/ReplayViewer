@@ -71,7 +71,7 @@ namespace ReplayViewer
         private readonly EffectCapture _effects;
         private readonly ThingGroup[] _groups;
 
-        private readonly GuardedStep _everything, _writing, _menu;
+        private readonly GuardedStep _everything, _writing;
         private readonly GuardedStep _who, _bodies, _slots, _scores, _outfits, _records, _icons, _happened, _ball, _view, _exitCause;
         /// <summary>What was on your screen, each kind of thing on its own.</summary>
         private readonly GuardedStep[] _screen;
@@ -123,7 +123,6 @@ namespace ReplayViewer
 
             _everything = new GuardedStep(GameAccess.Matches, Step, GiveUp);
             _writing = new GuardedStep("reporting on saved replays", LookAtFiles);
-            _menu = GameAccess.Works(GameAccess.MenuReport) ? new GuardedStep(GameAccess.MenuReport, new MenuReport(_reports).Step) : null;
             _who = Part(GameAccess.Players, _players.Follow);
             _bodies = Part(GameAccess.Animation, _animations.Save);
             _slots = Part(GameAccess.Items, _items.Save);
@@ -175,8 +174,6 @@ namespace ReplayViewer
             }
             _everything.Run();
             _writing.Run();
-            if (!_inMatch)
-                Run(_menu);
         }
 
         /// <summary>When the game quits or the plugin goes: ends the match as left and gives the disk 2 seconds in all.</summary>

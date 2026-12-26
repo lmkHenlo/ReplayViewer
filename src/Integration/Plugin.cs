@@ -51,7 +51,7 @@ namespace ReplayViewer
             if (GameAccess.Works(GameAccess.Overhead))
                 new GuardedStep(GameAccess.Overhead, EventLog.ListenToOverhead).Run();
             new GuardedStep(GameAccess.Matches, StartRecorder).Run();
-            Home.AddComponent<NewestReplay>();
+            new GuardedStep(GameAccess.ReplaysButton, StartMenu).Run();
             Log.LogInfo($"{Name} {Version} ready");
         }
 
@@ -63,6 +63,12 @@ namespace ReplayViewer
             // The game calls the last to register first. Registered before anything of the game's is, this one comes after
             // all of them, the camera included.
             BUpdate.RegisterCallback(_recorder);
+        }
+
+        private static void StartMenu()
+        {
+            if (GameAccess.Works(GameAccess.Playback) && GameAccess.Works(GameAccess.ReplaysButton) && GameAccess.Works(GameAccess.ReplayList))
+                Home.AddComponent<MenuButton>();
         }
 
         private void OnDestroy() => _recorder?.Dispose();
