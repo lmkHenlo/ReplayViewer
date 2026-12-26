@@ -2,9 +2,26 @@
 
 A BepInEx 5 mod for Super Battle Golf that records the matches you play and plays them back offline, forward or in reverse.
 
-It is in development: it records every match you play to `BepInEx/Replays`. F9 on the main menu opens the newest replay: players, balls, carts, tees, the flag, item boxes, hazards, traffic, ice and thrown and held items move as they did, forward or in reverse, seen through your own camera or any other (see [Views](#views)), with plain buttons at the bottom of the screen. What was on your screen is there in your own view: crosshairs and lock-on marks, the swing meter, item slots, wind, tints and flashes. When you follow another player, you see their item slots, swing meter and crosshair (see [What is on the screen](#what-is-on-the-screen)). The bar toward the hole with everyone's profile picture, distance markers and the line of a shot can be switched on in the settings. The texts that popped up over heads are there in the language you played in. Footprints, hits, explosions, smoke, fire and all other particles play in both directions too; trails are only drawn forward. Effects have their team's colours, swings look as strong as they were, and a player's own effect for holing out goes off at the hole. Comma and period go to the previous and the next event of a hole, 5 seconds before you see it whichever way the replay runs, and a line says what is coming: hits, knockouts, falls, deflected balls, finishes, and who joined or left. Older replays play with what they have: without events and texts over heads from before those were saved, without effects from before those were recorded, with every effect in its standard colours from before team colours were, without most of what was on your screen from before that was, without the items of other players from before everyone's were, and with coloured dots from before pictures were. Esc goes back.
+It is in development: it records every match you play to `BepInEx/Replays`. **Replays** in the main menu lists them (see [The list of replays](#the-list-of-replays)). In a replay, players, balls, carts, tees, the flag, item boxes, hazards, traffic, ice and thrown and held items move as they did, forward or in reverse, seen through your own camera or any other (see [Views](#views)), with plain buttons at the bottom of the screen. What was on your screen is there in your own view: crosshairs and lock-on marks, the swing meter, item slots, wind, tints and flashes. When you follow another player, you see their item slots, swing meter and crosshair (see [What is on the screen](#what-is-on-the-screen)). The bar toward the hole with everyone's profile picture, distance markers and the line of a shot can be switched on in the settings. The texts that popped up over heads are there in the language you played in. Footprints, hits, explosions, smoke, fire and all other particles play in both directions too; trails are only drawn forward. Effects have their team's colours, swings look as strong as they were, and a player's own effect for holing out goes off at the hole. Comma and period go to the previous and the next event of a hole, 5 seconds before you see it whichever way the replay runs, and a line says what is coming: hits, knockouts, falls, deflected balls, finishes, and who joined or left. Older replays play with what they have: without events and texts over heads from before those were saved, without effects from before those were recorded, with every effect in its standard colours from before team colours were, without most of what was on your screen from before that was, without the items of other players from before everyone's were, and with coloured dots from before pictures were. Esc goes back to the list.
 
 A replay holds the names and the small profile pictures of everyone in the match, so whoever you give one to gets those as well. It also holds who did what to whom, what everyone had in their item slots, and the quick chat messages you saw. What people type or say is never saved, and neither are account numbers.
+
+## The list of replays
+
+**Replays** is above Settings in the main menu. If another mod adds a button there too, all of them move closer together.
+
+Pinned replays come first, then the newest. **All**, **Hosted** and **Joined** at the left pick which ones you see. A click selects a replay, and a double click watches it. When you leave a replay, the list is as you left it.
+
+| Button | What it does |
+| --- | --- |
+| Watch | Plays the replay |
+| Pin, Unpin | Keeps it until you delete it, at the top of the list |
+| Edit note | Lets you type a note of up to 280 letters in the row. Enter or a click elsewhere saves it, and Esc doesn't |
+| Delete | Asks once, then deletes the file for good |
+| Open folder | Opens `BepInEx/Replays` |
+| Back | Closes the list, as Esc does |
+
+A grey replay can't be watched, and its row says why: the file is damaged or from a newer version of the mod, or your version of the game has none of its holes. An orange tag says that a replay isn't whole, or was made with another version of the game. With a controller you can go through the list, watch, pin and delete, but typing a note takes a keyboard.
 
 ## How many replays are kept
 
@@ -75,7 +92,7 @@ While the buttons show, the mouse is a pointer. Press N to hide them, and it tur
 | Comma, Period | The previous or next event |
 | N | Hide or show the buttons |
 | A side button of the mouse (hold) | Cut to the next view instead of gliding there |
-| Esc | Back to the menu |
+| Esc | Back to the list of replays |
 
 All but Esc can be changed in the mod's settings. The places you save are in `BepInEx/Replays/camera-spots.txt`, a line for each.
 
