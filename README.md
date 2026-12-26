@@ -2,7 +2,7 @@
 
 A BepInEx 5 mod for Super Battle Golf that records the matches you play and plays them back offline, forward or in reverse.
 
-> **This is a beta (0.1.0-beta.1).** Things can still go wrong or change, and a later version may not read replays made with this one. Made for game version 1.5.1-868.
+> **This is a beta (0.1.0-beta.2).** Things can still go wrong or change, and a later version may not read replays made with this one. Made for game version 1.5.1-868.
 
 It records every match you play to `BepInEx/Replays`, whether you host or join. Only you need the mod, and nothing is sent to anyone. **Replays** in the main menu lists them (see [The list of replays](#the-list-of-replays)).
 
@@ -14,7 +14,7 @@ A replay holds the names and the small profile pictures of everyone in the match
 
 You need [BepInExPack 5.4.2305](https://thunderstore.io/c/super-battle-golf/p/BepInEx/BepInExPack/) for Super Battle Golf.
 
-- **r2modman:** download `lmkHenlo-ReplayViewer-0.1.0-beta.1.zip` from the [releases](https://github.com/lmkHenlo/ReplayViewer/releases). In your profile, open Settings, pick **Import local mod** and choose the zip. r2modman shows it as 0.1.0, as it knows no betas.
+- **r2modman:** download `lmkHenlo-ReplayViewer-0.1.0-beta.2.zip` from the [releases](https://github.com/lmkHenlo/ReplayViewer/releases). In your profile, open Settings, pick **Import local mod** and choose the zip. r2modman shows it as 0.1.0, as it knows no betas.
 - **By hand:** put `ReplayViewer.dll` from the zip into `BepInEx/plugins`.
 
 The settings are in `BepInEx/config/com.lmkhenlo.replayviewer.cfg` once the game has run with the mod. Removing the mod leaves your replays in `BepInEx/Replays`.
