@@ -6,6 +6,15 @@ It is in development: it records every match you play to `BepInEx/Replays`. F9 o
 
 A replay holds the names and the small profile pictures of everyone in the match, so whoever you give one to gets those as well. It also holds who did what to whom, what everyone had in their item slots, and the quick chat messages you saw. What people type or say is never saved, and neither are account numbers.
 
+## How many replays are kept
+
+The newest 99 are kept. When a match has been saved, the oldest replays over that number are deleted, along with any check reports about them. `ReplaysToKeep` sets the number, and 0 keeps all of them. Lowering it does nothing until the next match is saved.
+
+- Only replays that were recorded on this computer count, and only those are deleted. Partial ones are among them.
+- Pinned replays, and replays that somebody gave you, don't count and are never deleted. Neither are files that can't be read.
+- The mod knows its own replays by their names and start times in `BepInEx/Replays/recorded-here.txt`. If you rename a replay, it counts as somebody else's and stays. Without that file nothing is deleted.
+- The log says which replays were deleted, and which couldn't be.
+
 ## Views
 
 A replay opens on what you saw. From there you can go to any other view while it plays, and the camera glides from one to the next.
