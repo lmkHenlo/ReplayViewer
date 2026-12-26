@@ -345,9 +345,7 @@ namespace ReplayViewer
             new Need("TerrainExplosionDecal", null, Kind.Type, Looks),
             new Need("KnockedOutStar", null, Kind.Type, Looks),
 
-
             new Need("MainMenu", null, Kind.Type, Playback),
-
             new Need("MainMenu", "Awake", Kind.Method, ReplaysButton),
             new Need("MainMenu", "startGameButton", Kind.Field, ReplaysButton),
             new Need("MainMenuButton", "OnLocaleChanged", Kind.Method, ReplaysButton),
