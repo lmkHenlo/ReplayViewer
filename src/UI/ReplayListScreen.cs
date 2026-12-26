@@ -49,6 +49,10 @@ namespace ReplayViewer
         private ReplayListView _view;
         private MenuNavigation _menu;
         private NoteField _note;
+        private ListPreset _preset;
+        private ListPalette _palette;
+        private HiddenMenu _menuBehind;
+        private GuardedStep _hiding;
         private Dictionary<string, HoleData> _holes;
         private Vector2 _size;
         private bool _hasList, _isSlow, _isFollowing;
@@ -158,11 +162,20 @@ namespace ReplayViewer
         /// <summary>Goes at once for everybody who looks, though the engine takes it away only later.</summary>
         private static void Remove(GameObject screen)
         {
-            _open = null;
+            LetGo();
             if (screen == null)
                 return;
             screen.SetActive(false);
             Destroy(screen);
+        }
+
+        /// <summary>The menu is as it was before the list came.</summary>
+        private static void LetGo()
+        {
+            // Its object may be gone already, and what it has changed isn't.
+            if (_open is object)
+                _open._menuBehind.PutBack();
+            _open = null;
         }
 
         private void Begin(string message, bool isBack)
@@ -171,7 +184,7 @@ namespace ReplayViewer
             _holes = GameHoles.ById();
             if (_gameVersion == null)
                 new GuardedStep("reading the game's version", () => _gameVersion = GameVersionLabel.GetVersion()).Run();
-            _view = new ReplayListView(transform, Filter, Press, row =>
+            _view = new ReplayListView(transform, ListPalette.Of(Settings.ReplayListColors.Value), Filter, Choose, Press, row =>
             {
                 row.Clicked = Click;
                 row.Submitted = Watch;
@@ -179,9 +192,10 @@ namespace ReplayViewer
             });
             _view.Bar.onValueChanged.AddListener(Drag);
             _view.Wheel.Turned = Turn;
-            _view.Kept = RowLook.Kept(Settings.ReplaysToKeep.Value);
             _view.Line = message;
             _note = new NoteField(transform);
+            _menuBehind = new HiddenMenu(transform);
+            _hiding = new GuardedStep("showing the main menu's scenery behind the replay list", _menuBehind.Look, _menuBehind.PutBack);
             _menu = gameObject.AddComponent<MenuNavigation>();
             _menu.OnExitEvent += Back;
             // The button that opened it may still be pressed.
@@ -189,6 +203,7 @@ namespace ReplayViewer
             gameObject.SetActive(true);
             _open = this;
 
+            Paint();
             Lay();
             if (!isBack)
                 _list.Reveal();
@@ -203,7 +218,7 @@ namespace ReplayViewer
         private void OnDestroy()
         {
             if (ReferenceEquals(_open, this))
-                _open = null;
+                LetGo();
         }
 
         private void Close()
@@ -255,6 +270,13 @@ namespace ReplayViewer
                     _list.Reveal();
                 Show(true);
             }
+            // Another mod can change it while the list is open, and so can its file when that is read again.
+            if (Settings.ReplayListColors.Value != _preset)
+            {
+                Paint();
+                ShowColours();
+            }
+            LookBehind();
             LookAtQuestion();
             if (_typing != null)
                 LookAtNote();
@@ -285,6 +307,30 @@ namespace ReplayViewer
             _size = ((RectTransform)transform).rect.size;
             _list.Room = _view.Lay(_size.x, _size.y);
             _view.ShowFilter(_list.Filter);
+        }
+
+        /// <summary>Gives everything the colours of the setting. The buttons and filters get them when they are shown next.</summary>
+        private void Paint()
+        {
+            _preset = Settings.ReplayListColors.Value;
+            _palette = ListPalette.Of(_preset);
+            _view.Paint(_palette);
+            _note.Paint(_palette);
+            LookBehind();
+        }
+
+        private void ShowColours()
+        {
+            _view.ShowFilter(_list.Filter);
+            Show(false);
+        }
+
+        /// <summary>Where the menu's scenery is seen, nothing else of the menu is. When that can't be done there is one colour instead.</summary>
+        private void LookBehind()
+        {
+            if (!_palette.HasScenery)
+                _menuBehind.PutBack();
+            _view.ShowsScenery = _palette.HasScenery && _hiding.Run();
         }
 
         /// <param name="anew">What the replays say can have changed.</param>
@@ -401,6 +447,24 @@ namespace ReplayViewer
             _list.Show(filter);
             _view.ShowFilter(filter);
             Show(false);
+        }
+
+        /// <summary>Other colours. All else stays as it is: what is selected, how far the list is scrolled and a note that is typed.</summary>
+        private void Choose(ListPreset preset)
+        {
+            if (IsWatching)
+                return;
+            try
+            {
+                Settings.ReplayListColors.Value = preset;
+            }
+            catch (Exception e)
+            {
+                // The setting has changed, and only its file hasn't.
+                Plugin.Log.LogWarning("The colors of the replay list couldn't be saved: " + MessageTally.Causes(e));
+            }
+            Paint();
+            ShowColours();
         }
 
         private void Click(ReplayRow row)

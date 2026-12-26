@@ -13,23 +13,23 @@ namespace ReplayViewer
     /// </summary>
     internal static class UiKit
     {
-        private const string Rounded = "UI_Gen_RSquare_92", Rail = "UI_Gen_Scrollbar_0", Grip = "UI_Gen_Scrollbar_1";
+        private const string Rounded = "UI_Gen_RSquare_92", RingName = "UI_General_NotebookBinder", WaveName = "UI_MainMenu_BG_0";
         /// <summary>How round the corners of the first are in its own size.</summary>
         private const float RoundedRadius = 23;
 
-        /// <summary>A box gets a little darker under the mouse and when it is pressed, as the game's do.</summary>
-        internal static readonly ColorBlock Tints = new ColorBlock
-        {
-            normalColor = Color.white, highlightedColor = new Color(0.93f, 0.93f, 0.93f), pressedColor = new Color(0.8f, 0.8f, 0.8f), selectedColor = Color.white, disabledColor = Color.white,
-            colorMultiplier = 1, fadeDuration = 0.1f,
-        };
+        /// <summary>More room than any text needs, for measuring it.</summary>
+        internal const float Endless = 10000;
 
-        private static readonly Dictionary<string, Sprite> _sprites = new Dictionary<string, Sprite> { [Rounded] = null, [Rail] = null, [Grip] = null };
+        private static readonly Dictionary<string, Sprite> _sprites = new Dictionary<string, Sprite> { [Rounded] = null, [RingName] = null, [WaveName] = null };
         private static readonly Dictionary<Lettering, string> FontNames = new Dictionary<Lettering, string>
         {
             [Lettering.Heading] = "RacingSansOne-Regular SDF", [Lettering.Heavy] = "Gabarito-ExtraBold SDF", [Lettering.Medium] = "Gabarito-Medium SDF",
         };
         private static readonly Dictionary<Lettering, TMP_FontAsset> _fonts = new Dictionary<Lettering, TMP_FontAsset>();
+
+        /// <summary>A ring of a binder, and the wave at the main menu's left. Null when the game doesn't have it any more.</summary>
+        internal static Sprite Ring => _sprites[RingName];
+        internal static Sprite Wave => _sprites[WaveName];
 
         /// <summary>Takes what isn't there yet, or not any more, from the main menu.</summary>
         internal static void Capture(MainMenu menu)
@@ -87,14 +87,45 @@ namespace ReplayViewer
         }
 
         /// <summary>A box with round corners, or a plain one for a radius of 0. The mouse doesn't notice it.</summary>
-        internal static Image Box(string name, Transform within, Place at, float radius, Color colour)
+        internal static Image Box(string name, Transform within, Place at, float radius)
         {
             Image box = Part(name, within, at).gameObject.AddComponent<Image>();
             Shape(box, radius > 0 ? _sprites[Rounded] : null, radius > 0 ? RoundedRadius / radius : 1);
-            box.color = colour;
             box.raycastTarget = false;
             return box;
         }
+
+        /// <summary>A sprite of the game, stretched as its edges allow. The mouse doesn't notice it.</summary>
+        internal static Image Picture(string name, Transform within, Place at, Sprite sprite)
+        {
+            Image picture = Part(name, within, at).gameObject.AddComponent<Image>();
+            Shape(picture, sprite);
+            picture.raycastTarget = false;
+            return picture;
+        }
+
+        /// <summary>
+        /// Gives a box that can be pressed its colour. Under the mouse and when it is pressed it gets a little darker, as the
+        /// game's do, or lighter where dark on dark wouldn't be seen.
+        /// </summary>
+        /// <param name="lift">How many times brighter it gets, or 1.</param>
+        internal static void Tint(Image box, Color colour, float lift) => box.color = new Color(colour.r * lift, colour.g * lift, colour.b * lift, colour.a);
+
+        /// <summary>
+        /// For what has a box coloured by <see cref="Tint"/>. The game can only take light away from a colour: what gets lighter
+        /// is too light to begin with, and made as dark as it should be for as long as nothing is on it.
+        /// </summary>
+        internal static ColorBlock Tints(float lift)
+        {
+            Color plain = lift > 1 ? Grey(1 / lift) : Color.white;
+            return new ColorBlock
+            {
+                normalColor = plain, highlightedColor = lift > 1 ? Color.white : Grey(0.93f), pressedColor = Grey(lift > 1 ? 0.65f : 0.8f), selectedColor = plain, disabledColor = plain,
+                colorMultiplier = 1, fadeDuration = 0.1f,
+            };
+        }
+
+        private static Color Grey(float light) => new Color(light, light, light);
 
         private static void Shape(Image image, Sprite sprite, float shrink = 1)
         {
@@ -112,9 +143,8 @@ namespace ReplayViewer
             label.richText = false;
             label.parseCtrlCharacters = false;
             label.fontSize = look.Size;
-            label.color = look.Colour;
             label.horizontalAlignment = look.Side == Side.Left ? HorizontalAlignmentOptions.Left : look.Side == Side.Right ? HorizontalAlignmentOptions.Right : HorizontalAlignmentOptions.Center;
-            label.verticalAlignment = look.FromTop ? VerticalAlignmentOptions.Top : VerticalAlignmentOptions.Middle;
+            label.verticalAlignment = VerticalAlignmentOptions.Middle;
             label.textWrappingMode = look.Lines > 1 ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
             label.overflowMode = TextOverflowModes.Ellipsis;
             label.raycastTarget = false;
@@ -123,22 +153,17 @@ namespace ReplayViewer
         }
 
         /// <summary>A button with a text on it.</summary>
-        internal static TextButton Button(string text, Transform within, float radius, in TextLook look, Color colour, Action pressed) =>
-            new TextButton(text, within, radius, look, colour, pressed);
+        internal static TextButton Button(string text, Transform within, float radius, in TextLook look, Action pressed) =>
+            new TextButton(text, within, radius, look, pressed);
 
         /// <summary>A bar to scroll with. Its top is 1.</summary>
         internal static Scrollbar Bar(Transform within, Place at)
         {
-            Image rail = Box("Bar", within, at, 0, Color.white);
-            Shape(rail, _sprites[Rail]);
-            if (rail.sprite == null)
-                rail.color = ListLook.Rail;
+            Image rail = Box("Bar", within, at, ListLook.TrackRadius);
             rail.raycastTarget = true;
             RectTransform area = Part("Sliding area", rail.transform, default);
             Fill(area);
-            Image grip = Box("Handle", area, default, 0, Color.white);
-            Shape(grip, _sprites[Grip]);
-            grip.color = ListLook.Green;
+            Image grip = Box("Handle", area, default, ListLook.GripRadius);
             grip.raycastTarget = true;
             var bar = rail.gameObject.AddComponent<Scrollbar>();
             bar.navigation = new Navigation { mode = Navigation.Mode.None };
@@ -180,39 +205,39 @@ namespace ReplayViewer
             field.onFocusSelectAll = false;
             field.restoreOriginalTextOnEscape = true;
             field.customCaretColor = true;
-            field.caretColor = look.Colour;
             field.caretWidth = 2;
-            field.selectionColor = ListLook.Selection;
             return field;
         }
     }
 
-    /// <summary>A button of ours: a box, its text, and a frame around it while a controller is on it.</summary>
+    /// <summary>A button of ours: a box with a line around it, its text, and a frame around it while a controller is on it.</summary>
     internal sealed class TextButton
     {
         internal readonly RectTransform Part;
         internal readonly Button Button;
-        private readonly CanvasGroup _frame;
-        private readonly Image _box;
+        private readonly Image _frame, _line, _box;
         private readonly TextMeshProUGUI _text;
+        private float _lift = 1;
 
-        internal TextButton(string text, Transform within, float radius, in TextLook look, Color colour, Action pressed)
+        internal TextButton(string text, Transform within, float radius, in TextLook look, Action pressed)
         {
             Part = UiKit.Part(text, within, default);
-            Image frame = UiKit.Box("Highlight", Part, default, radius + ListLook.Highlight, ListLook.Yellow);
-            UiKit.Fill(frame.rectTransform, ListLook.Highlight);
-            _frame = frame.gameObject.AddComponent<CanvasGroup>();
-            _frame.alpha = 0;
-            _box = UiKit.Box("Box", Part, default, radius, colour);
-            UiKit.Fill(_box.rectTransform);
+            _frame = UiKit.Box("Highlight", Part, default, radius + ListLook.Highlight);
+            UiKit.Fill(_frame.rectTransform, ListLook.Highlight);
+            CanvasGroup shown = _frame.gameObject.AddComponent<CanvasGroup>();
+            shown.alpha = 0;
+            _line = UiKit.Box("Line", Part, default, radius);
+            UiKit.Fill(_line.rectTransform);
+            _line.raycastTarget = true;
+            _box = UiKit.Box("Box", Part, default, radius - ListLook.Outline);
+            UiKit.Fill(_box.rectTransform, -ListLook.Outline);
             _box.raycastTarget = true;
             _text = UiKit.Label("Text", Part, default, look, text);
             UiKit.Fill(_text.rectTransform);
             Button = Part.gameObject.AddComponent<Button>();
             Button.targetGraphic = _box;
-            Button.colors = UiKit.Tints;
             Button.onClick.AddListener(() => pressed());
-            GameParts.AddPad(Button, _frame);
+            GameParts.AddPad(Button, shown);
         }
 
         internal string Text { set => _text.text = value; }
@@ -224,12 +249,70 @@ namespace ReplayViewer
             _text.rectTransform.offsetMax = Vector2.zero;
         }
 
+        /// <param name="focus">Around it while a controller is on it.</param>
+        internal void Paint(Color focus, float lift)
+        {
+            _frame.color = focus;
+            _lift = lift;
+            GameParts.Tint(Button, UiKit.Tints(lift));
+        }
+
         /// <param name="works">Whether it can be pressed now.</param>
-        internal void Show(bool works, Color box, Color text)
+        internal void Show(bool works, Color box, Color line, Color text)
         {
             Button.interactable = works;
-            _box.color = box;
+            UiKit.Tint(_box, box, _lift);
+            _line.color = line;
             _text.color = text;
+        }
+    }
+
+    /// <summary>A square that picks the list's colours, in two of them. One has a ring around it: those are in use.</summary>
+    internal sealed class ColourSquare
+    {
+        internal readonly RectTransform Part;
+        internal readonly Button Button;
+        private readonly Image _ring, _gap, _line, _frame;
+
+        internal ColourSquare(string name, Transform within, ListPalette its, Action pressed)
+        {
+            Part = UiKit.Part(name, within, default);
+            _ring = Layer("Ring", ListLook.SquareRing, ListLook.SquareRingRadius);
+            _gap = Layer("Gap", ListLook.SquareRing - ListLook.SquareRingWidth, ListLook.SquareRingRadius - ListLook.SquareRingWidth);
+            _line = Layer("Line", 0, ListLook.SquareRadius);
+            _line.raycastTarget = true;
+            _frame = Layer("Highlight", ListLook.SquareFocus, ListLook.SquareRadius + ListLook.SquareFocus);
+            CanvasGroup shown = _frame.gameObject.AddComponent<CanvasGroup>();
+            shown.alpha = 0;
+            Image box = Layer("Box", -ListLook.SquareLine, ListLook.SquareRadius - ListLook.SquareLine);
+            box.color = its.Square;
+            box.raycastTarget = true;
+            UiKit.Box("Dot", Part, ListLook.Dot, ListLook.Dot.Width / 2).color = its.Dot;
+            Button = Part.gameObject.AddComponent<Button>();
+            Button.targetGraphic = box;
+            Button.colors = UiKit.Tints(1);
+            Button.onClick.AddListener(() => pressed());
+            GameParts.AddPad(Button, shown);
+        }
+
+        private Image Layer(string name, float beyond, float radius)
+        {
+            Image layer = UiKit.Box(name, Part, default, radius);
+            UiKit.Fill(layer.rectTransform, beyond);
+            return layer;
+        }
+
+        /// <param name="now">The colours that are in use.</param>
+        /// <param name="isIts">They are this square's.</param>
+        internal void Paint(ListPalette now, bool isIts)
+        {
+            _ring.gameObject.SetActive(isIts);
+            _gap.gameObject.SetActive(isIts);
+            _ring.color = now.SquareRing;
+            // What is around the square, seen between it and the ring.
+            _gap.color = now.HasScenery && UiKit.Wave != null ? now.Waves[now.Waves.Length - 1] : now.Side;
+            _line.color = now.SquareLine;
+            _frame.color = now.SideFocus;
         }
     }
 }

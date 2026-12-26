@@ -18,6 +18,13 @@ namespace ReplayViewer
         /// <param name="frame">What shows while a controller is on it. It can be null.</param>
         internal static void AddPad(Selectable on, CanvasGroup frame) => Run(_pads, () => Pad(on, frame));
 
+        /// <summary>What a box is tinted with under the mouse. The game's script sets that anew each time that a controller is used or put away.</summary>
+        internal static void Tint(Selectable on, ColorBlock tints)
+        {
+            on.colors = tints;
+            Run(_pads, () => Hover(on));
+        }
+
         /// <summary>For when a controller comes to it.</summary>
         internal static void WhenReached(Selectable part, Action reached) => Run(_pads, () => Reached(part, reached));
 
@@ -45,7 +52,13 @@ namespace ReplayViewer
             var pad = on.gameObject.AddComponent<ControllerSelectable>();
             GameAccess.PadFields.Selectable(pad) = on;
             GameAccess.PadFields.Highlight(pad) = frame;
-            GameAccess.PadFields.HoverColour(pad) = UiKit.Tints.highlightedColor;
+            GameAccess.PadFields.HoverColour(pad) = on.colors.highlightedColor;
+        }
+
+        private static void Hover(Selectable on)
+        {
+            if (on.TryGetComponent(out ControllerSelectable pad))
+                GameAccess.PadFields.HoverColour(pad) = on.colors.highlightedColor;
         }
 
         private static void Reached(Selectable part, Action reached)
