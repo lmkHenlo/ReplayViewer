@@ -17,7 +17,8 @@ namespace ReplayViewer
         internal Action<ReplayRow> Clicked, Submitted;
 
         private RectTransform _part, _tagPart;
-        private Image _frame, _inner, _tile, _picture, _tag, _pill, _pillInner;
+        private Image _frame, _tile, _picture, _tag, _pill, _pillInner;
+        private PressBox _inner;
         private TextMeshProUGUI _name, _under, _fileName, _problem, _note, _tagText, _date, _length, _result;
         private float _width;
         private bool _isTyped, _isSelected;
@@ -42,9 +43,8 @@ namespace ReplayViewer
             _frame = UiKit.Box("Frame", _part, default, ListLook.RowRadius);
             UiKit.Fill(_frame.rectTransform);
             _frame.raycastTarget = true;
-            _inner = UiKit.Box("Inside", _part, default, ListLook.InnerRadius);
-            UiKit.Fill(_inner.rectTransform, -ListLook.Border);
-            targetGraphic = _inner;
+            _inner = new PressBox(_part, -ListLook.Border, ListLook.InnerRadius);
+            targetGraphic = _inner.Target;
 
             // Round where the row is, at its left. Its right corners are beyond the picture.
             Place tile = ListLook.Tile;
@@ -139,7 +139,8 @@ namespace ReplayViewer
             ListPalette p = _palette;
             bool isOff = !Look.CanWatch;
             Color row = isOff ? p.RowOff : _isSelected ? p.RowSelected : p.Row;
-            UiKit.Tint(_inner, row, p.Lift);
+            // The mouse is usually still on the one that was clicked, and its text is read best on its own colour.
+            _inner.Paint(row, p.Lift, !_isSelected);
             _frame.color = _isSelected ? p.Selected : row;
             _tile.color = isOff ? p.TileOff : p.Tile;
             _name.color = _note.color = _date.color = _fileName.color = isOff ? p.OffText : p.Text;
