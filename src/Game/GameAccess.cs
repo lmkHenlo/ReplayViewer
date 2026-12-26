@@ -52,7 +52,7 @@ namespace ReplayViewer
             Extras = "recording effects on players", Effects = "recording effects", Storms = "recording storm clouds",
             Teams = "recording the team colours of effects", Slashes = "recording how strong swings look", KnockoutColours = "recording the colours of knockouts",
             Fireballs = "recording how fireballs grow", Flames = "recording how flames grow", Lightning = "recording the size of lightning",
-            Celebrations = "recording effects for holing out", Looks = "recording every change in how objects look", MenuReport = "the check report of the main menu",
+            Celebrations = "recording effects for holing out", Looks = "recording every change in how objects look",
             ExitCause = "telling a lost connection from leaving",
             Playback = "playing replays", Colours = "showing the course's colours", Scenery = "showing mist and other scenery effects",
             Shuffled = "showing shuffled objects", Wind = "showing the wind", Invites = "joining from an invite while a replay is open",
@@ -70,7 +70,9 @@ namespace ReplayViewer
             ShowCharges = "showing how far others draw back a swing or charge an item", ShowSlots = "showing item slots", ShowLockOns = "showing what you locked on to", ShowCrosshairs = "showing crosshairs",
             ShowProgress = "showing the bar toward the hole", ShowMarkers = "showing distance markers", ShowPreview = "showing the line of a shot",
             ShowOverhead = "showing texts over heads", ShowSurface = "the look under water and lava",
-            Orbiting = "following others with the game's own camera", Pointer = "turning the camera with the mouse", MouseFeel = "the game's own mouse settings";
+            Orbiting = "following others with the game's own camera", Pointer = "turning the camera with the mouse", MouseFeel = "the game's own mouse settings",
+            ReplaysButton = "the Replays button in the main menu", ReplayList = "the list of replays", MenuHiding = "hiding the main menu behind the list of replays",
+            ListPictures = "pictures in the list of replays", ListSounds = "sounds in the list of replays", ListPad = "using the list of replays with a controller";
 
         /// <summary>The one script here that is a library's and not the game's own.</summary>
         internal const string Trail = "Ara.AraTrail";
@@ -343,9 +345,36 @@ namespace ReplayViewer
             new Need("TerrainExplosionDecal", null, Kind.Type, Looks),
             new Need("KnockedOutStar", null, Kind.Type, Looks),
 
-            new Need("MainMenu", "finishedIntro", Kind.Field, MenuReport),
 
             new Need("MainMenu", null, Kind.Type, Playback),
+            new Need("MainMenu", "Awake", Kind.Method, ReplaysButton),
+            new Need("MainMenu", "startGameButton", Kind.Field, ReplaysButton),
+            new Need("MainMenuButton", "OnLocaleChanged", Kind.Method, ReplaysButton),
+            new Need("LocalizationManager", "CurrentLanguage", Kind.Property, ReplaysButton),
+
+            new Need("MenuNavigation", "IsAtTopOfStack", Kind.Method, ReplayList),
+            new Need("MenuNavigation", "add_OnExitEvent", Kind.Method, ReplayList),
+            new Need("FullScreenMessage", "Show", Kind.Method, ReplayList),
+            new Need("FullScreenMessage", "Hide", Kind.Method, ReplayList),
+            new Need("FullScreenMessage", "IsDisplayingAnyMessage", Kind.Property, ReplayList),
+            new Need("FullScreenMessage+MessageOptions", null, Kind.Type, ReplayList),
+            new Need("FullScreenMessage+ButtonEntry", null, Kind.Type, ReplayList),
+            new Need("GameManager", "RichTextNoParse", Kind.Method, ReplayList),
+
+            new Need("MainMenu", "Update", Kind.Method, MenuHiding),
+            new Need("MainMenu", "animator", Kind.Field, MenuHiding),
+            new Need("HoleData", "ScreenshotsThumbnail", Kind.Property, ListPictures),
+            new Need("UiSfx", "type", Kind.Field, ListSounds),
+            new Need("UiSfx+Type", null, Kind.Type, ListSounds),
+            new Need("ControllerSelectable", "selectable", Kind.Field, ListPad),
+            new Need("ControllerSelectable", "highlight", Kind.Field, ListPad),
+            new Need("ControllerSelectable", "highlightColor", Kind.Field, ListPad),
+            new Need("ControllerSelectable", "add_Selected", Kind.Method, ListPad),
+            new Need("MenuNavigation", "defaultSelection", Kind.Field, ListPad),
+            new Need("MenuNavigation", "Select", Kind.Method, ListPad),
+            new Need("MenuNavigation", "Selected", Kind.Property, ListPad),
+            new Need("InputManager", "UsingGamepad", Kind.Property, ListPad),
+
             new Need("LoadingScreen", "Show", Kind.Method, Playback),
             new Need("LoadingScreen", "Hide", Kind.Method, Playback),
             new Need("LoadingScreen", "IsVisible", Kind.Property, Playback),
@@ -995,8 +1024,28 @@ namespace ReplayViewer
 
         internal static class MenuFields
         {
-            internal static readonly AccessTools.FieldRef<MainMenu, bool> IntroDone =
-                AccessTools.FieldRefAccess<MainMenu, bool>("finishedIntro");
+            internal static readonly AccessTools.FieldRef<MainMenu, UnityEngine.UI.Button> StartGame =
+                AccessTools.FieldRefAccess<MainMenu, UnityEngine.UI.Button>("startGameButton");
+            /// <summary>Gives a button the width and the size of letters that it has in the game's language.</summary>
+            internal static readonly Action<MainMenuButton> FitToLanguage =
+                AccessTools.MethodDelegate<Action<MainMenuButton>>(Method(nameof(MainMenuButton), "OnLocaleChanged"));
+        }
+
+        internal static class MenuHidingFields
+        {
+            internal static readonly AccessTools.FieldRef<MainMenu, Animator> Animator = AccessTools.FieldRefAccess<MainMenu, Animator>("animator");
+        }
+
+        internal static class PadFields
+        {
+            internal static readonly AccessTools.FieldRef<ControllerSelectable, UnityEngine.UI.Selectable> Selectable =
+                AccessTools.FieldRefAccess<ControllerSelectable, UnityEngine.UI.Selectable>("selectable");
+            /// <summary>What shows while a controller is on it.</summary>
+            internal static readonly AccessTools.FieldRef<ControllerSelectable, CanvasGroup> Highlight =
+                AccessTools.FieldRefAccess<ControllerSelectable, CanvasGroup>("highlight");
+            /// <summary>What it is tinted with while the mouse is on it.</summary>
+            internal static readonly AccessTools.FieldRef<ControllerSelectable, Color> HoverColour =
+                AccessTools.FieldRefAccess<ControllerSelectable, Color>("highlightColor");
         }
 
         internal static class OrbitFields
