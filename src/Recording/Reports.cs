@@ -29,7 +29,7 @@ namespace ReplayViewer
 
         internal void Write(string name, string text) => Write(name, () => Encoding.UTF8.GetBytes(text));
 
-        /// <param name="make">Makes what is in the file, on another thread. Null for no file.</param>
+        /// <param name="make">Makes what is in the file, on another thread. With null there is none, also not from an earlier time.</param>
         internal void Write(string name, Func<byte[]> make)
         {
             lock (_waiting)
@@ -83,10 +83,15 @@ namespace ReplayViewer
                 try
                 {
                     byte[] file = make();
+                    string path = Path.Combine(_folder, name);
                     if (file == null)
+                    {
+                        if (File.Exists(path))
+                            File.Delete(path);
                         continue;
+                    }
                     Directory.CreateDirectory(_folder);
-                    File.WriteAllBytes(Path.Combine(_folder, name), file);
+                    File.WriteAllBytes(path, file);
                 }
                 catch (Exception e)
                 {

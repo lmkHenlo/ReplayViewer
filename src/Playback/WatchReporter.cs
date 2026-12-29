@@ -114,13 +114,12 @@ namespace ReplayViewer
             _to.Write(_name + Reports.Watched, Report.Text());
         }
 
-        /// <summary>Once, as nothing comes to it any more.</summary>
+        /// <summary>Once, as nothing comes to it any more. Without a portrait, one from an earlier time goes, as it isn't of this report.</summary>
         private void WriteSheet()
         {
             PortraitSheet sheet = Report.Sheet;
             Report.Sheet = null;
-            if (sheet?.Count > 0)
-                _to.Write(_name + Reports.Portraits, sheet.Png);
+            _to.Write(_name + Reports.Portraits, () => sheet?.Png());
         }
 
         private void OnUnityMessage(string message, string stackTrace, LogType type)

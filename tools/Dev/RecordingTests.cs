@@ -448,6 +448,9 @@ namespace ReplayViewer.Dev
             for (int i = 0; i < 200; i++)
                 writer.Write("many.txt", "version " + i);
             Check(writer.Flush(20000) && File.ReadAllText(Path.Combine(reports, "many.txt")) == "version 199", "the last version of a report wins");
+            writer.Write("many.txt", () => null);
+            writer.Write("never.txt", () => null);
+            Check(writer.Flush(20000) && !File.Exists(Path.Combine(reports, "many.txt")) && !File.Exists(Path.Combine(reports, "never.txt")), "with nothing to say the one of an earlier time goes");
 
             string blocked = Sample.TempPath("txt");
             File.WriteAllText(blocked, "");
