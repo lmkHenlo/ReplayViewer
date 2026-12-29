@@ -17,11 +17,17 @@ namespace ReplayViewer
         internal readonly bool Held;
         /// <summary>It has the keys of several actions, by their numbers.</summary>
         internal readonly bool IsList;
+        /// <summary>
+        /// It is a list of any number of keys that all do the same, with the left and right mouse buttons among them if somebody
+        /// wants that. The keys that make the camera cut were that before they were like the others.
+        /// </summary>
+        internal readonly bool TakesAny;
 
         internal string Name => Entry.Definition.Key;
         /// <summary>
         /// The keys of each action: of the only one, or of the first player, the second and so on. An action without a key keeps
-        /// its place. Only an empty list has none.
+        /// its place. Only an empty list has none. With <see cref="TakesAny"/> the first are the two keys of the action, and what
+        /// comes after them is more of its keys.
         /// </summary>
         internal KeyPair[] Actions { get; private set; }
         /// <summary>One of its actions has a key.</summary>
@@ -31,11 +37,12 @@ namespace ReplayViewer
         /// <summary>False when the text names a key that doesn't exist, so <see cref="Actions"/> are the default ones.</summary>
         internal bool Parses { get; private set; }
 
-        internal KeySetting(ConfigEntry<string> entry, bool list, bool held)
+        internal KeySetting(ConfigEntry<string> entry, bool list, bool held, bool any)
         {
             Entry = entry;
             IsList = list;
             Held = held;
+            TakesAny = any;
             Read();
             entry.SettingChanged += (_, __) => Read();
         }
@@ -65,6 +72,8 @@ namespace ReplayViewer
 
         private bool TryRead(string text, out KeyPair[] keys, out string problem)
         {
+            if (TakesAny)
+                return TryReadAny(text, out keys, out problem);
             problem = null;
             string[] parts = !IsList ? new[] { text } : string.IsNullOrWhiteSpace(text) ? Array.Empty<string>() : text.Split(Between);
             keys = new KeyPair[parts.Length];
@@ -74,19 +83,61 @@ namespace ReplayViewer
             return true;
         }
 
+        /// <summary>Commas and bars are the same here. An empty first place is one, and after it there are no gaps.</summary>
+        private static bool TryReadAny(string text, out KeyPair[] keys, out string problem)
+        {
+            keys = null;
+            var read = new List<KeyChord>();
+            foreach (string part in text.Split(Between, KeyPair.Between))
+            {
+                KeyChord key = default;
+                if (!string.IsNullOrWhiteSpace(part) && !KeyChord.TryParse(part, out key))
+                {
+                    problem = KeyChord.Unknown(part);
+                    return false;
+                }
+                if (read.Count == 0 || !key.IsNone)
+                    read.Add(key);
+            }
+            keys = new KeyPair[(read.Count + 1) / 2];
+            for (int i = 0; i < read.Count; i++)
+                keys[i / 2] = keys[i / 2].With(i % 2 == 1, read[i]);
+            problem = null;
+            return true;
+        }
+
         /// <summary>The keys of one of its actions. None for one that the list doesn't get to.</summary>
         internal KeyPair Of(int number) => number < Actions.Length ? Actions[number] : default;
 
-        /// <summary>The text of the setting with other keys for one of its actions. What it says of the others stays as somebody wrote it.</summary>
-        internal string With(int number, KeyPair keys)
+        /// <summary>The text of the setting with other keys. What it says of actions whose keys stay is as somebody wrote it.</summary>
+        internal string With(KeyPair[] keys)
         {
+            if (TakesAny)
+                return Listed(keys);
             if (!IsList)
-                return keys.ToString();
+                return keys[0].ToString();
             var parts = new List<string>((Parses ? Entry.Value : (string)Entry.DefaultValue).Split(Between));
-            while (parts.Count <= number)
-                parts.Add(" ");
-            parts[number] = (number == 0 ? "" : " ") + keys;
+            for (int i = 0; i < keys.Length; i++)
+            {
+                if (keys[i].Is(Of(i)))
+                    continue;
+                while (parts.Count <= i)
+                    parts.Add(" ");
+                parts[i] = (i == 0 ? "" : " ") + keys[i];
+            }
             return string.Join(Between.ToString(), parts).TrimEnd();
+        }
+
+        /// <summary>Each of them once.</summary>
+        private static string Listed(KeyPair[] keys)
+        {
+            var all = new List<KeyChord>();
+            foreach (KeyPair pair in keys)
+                foreach (KeyChord key in new[] { pair.First, pair.Second })
+                    if (!key.IsNone && !all.Contains(key))
+                        all.Add(key);
+            string text = string.Join(Between + " ", all);
+            return keys[0].First.IsNone && all.Count > 0 ? Between + " " + text : text;
         }
     }
 }

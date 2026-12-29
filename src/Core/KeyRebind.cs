@@ -127,7 +127,7 @@ namespace ReplayViewer
         });
 
         /// <summary>Puts the usual keys of one action back. By now something else can have them.</summary>
-        internal Rebound PutBack(KeySetting setting, int number) => Change(keys =>
+        internal Rebound PutBack(KeySetting setting, int number) => !setting.IsList ? PutBack(setting) : Change(keys =>
         {
             KeyPair[] usual = setting.Defaults;
             KeyPair its = number < usual.Length ? usual[number] : default;
@@ -144,7 +144,7 @@ namespace ReplayViewer
             return new List<KeyPlace>(keys.PlacesOf(setting));
         });
 
-        /// <summary>Puts the usual keys of everything back, and the mouse buttons that cut to the next view.</summary>
+        /// <summary>Puts the usual keys of everything back.</summary>
         internal void PutAllBack()
         {
             Cancel();
@@ -152,7 +152,6 @@ namespace ReplayViewer
             {
                 foreach (KeySetting setting in Settings.AllKeys)
                     setting.Entry.Value = (string)setting.Entry.DefaultValue;
-                Settings.CutButtonNames.Value = (string)Settings.CutButtonNames.DefaultValue;
             });
         }
 

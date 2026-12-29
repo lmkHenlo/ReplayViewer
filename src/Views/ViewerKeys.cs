@@ -63,7 +63,7 @@ namespace ReplayViewer
             Flying = Vector3.zero;
             bool elsewhere = IsElsewhere;
             Mouse mouse = Mouse.current;
-            View.Cuts = mouse != null && IsCutting(mouse);
+            View.Cuts = IsHeld(Settings.CutButtons);
             if (!elsewhere && !IsTyping())
                 ReadKeys();
             TellOfSpots();
@@ -74,7 +74,7 @@ namespace ReplayViewer
                 return;
             View.Turn(turned);
             ReadWheel(mouse);
-            if (_pointer.IsSettled && IsClicked(mouse) && (_pointer.IsOn || !_panels.HasMouse))
+            if (_pointer.IsSettled && (IsClicked(MouseButton.Left) || IsClicked(MouseButton.Right)) && (_pointer.IsOn || !_panels.HasMouse))
                 View.LetGo();
             Hint();
         }
@@ -300,7 +300,14 @@ namespace ReplayViewer
         /// <summary>For a key that is held: what else is pressed with it doesn't matter.</summary>
         private static bool WasPressed(KeySetting setting) => IsDown(setting.Actions[0].First) || IsDown(setting.Actions[0].Second);
 
-        private static bool IsHeld(KeySetting setting) => IsHeld(setting.Actions[0].First) || IsHeld(setting.Actions[0].Second);
+        /// <summary>Not for one of a list.</summary>
+        private static bool IsHeld(KeySetting setting)
+        {
+            foreach (KeyPair keys in setting.Actions)
+                if (IsHeld(keys.First) || IsHeld(keys.Second))
+                    return true;
+            return false;
+        }
 
         private static bool IsHeld(KeyChord key) => IsHeld(key.Main) && (key.Modifier == Key.None || IsHeld(key.Modifier));
 
@@ -327,18 +334,16 @@ namespace ReplayViewer
             return chosen != null && (chosen.TryGetComponent(out TMP_InputField field) && field.isFocused || chosen.TryGetComponent(out InputField old) && old.isFocused);
         }
 
-        private static bool IsCutting(Mouse mouse)
-        {
-            foreach (MouseButton button in Settings.CutButtons)
-                if (ButtonOf(mouse, button).isPressed)
-                    return true;
-            return false;
-        }
-
         /// <summary>A button that makes the camera cut doesn't let go of the player as well.</summary>
-        private static bool IsClicked(Mouse mouse) =>
-            mouse.leftButton.wasPressedThisFrame && Array.IndexOf(Settings.CutButtons, MouseButton.Left) < 0
-            || mouse.rightButton.wasPressedThisFrame && Array.IndexOf(Settings.CutButtons, MouseButton.Right) < 0;
+        private static bool IsClicked(MouseButton button)
+        {
+            if (!WentDown(button))
+                return false;
+            foreach (KeyPair keys in Settings.CutButtons.Actions)
+                if (keys.First.Main == button && IsDown(keys.First) || keys.Second.Main == button && IsDown(keys.Second))
+                    return false;
+            return true;
+        }
 
         private static ButtonControl ButtonOf(Mouse mouse, MouseButton button)
         {

@@ -54,7 +54,7 @@ namespace ReplayViewer
     /// <summary>The two keys that one action can have, which do the same: "Space | Tab". Each can be none, or a mouse button.</summary>
     internal readonly struct KeyPair
     {
-        private const char Between = '|';
+        internal const char Between = '|';
 
         internal readonly KeyChord First, Second;
 
@@ -75,6 +75,8 @@ namespace ReplayViewer
         internal KeyPair With(bool second, KeyChord key) => second ? new KeyPair(First, key) : new KeyPair(key, Second);
 
         internal bool Has(KeyChord key) => !key.IsNone && (First == key || Second == key);
+
+        internal bool Is(KeyPair other) => First == other.First && Second == other.Second;
 
         /// <param name="problem">What is wrong with it, for the log. Null when nothing is.</param>
         internal static bool TryParse(string text, out KeyPair keys, out string problem)

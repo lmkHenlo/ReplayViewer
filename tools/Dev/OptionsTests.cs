@@ -22,6 +22,7 @@ namespace ReplayViewer.Dev
             HandedOn();
             UsualKeys();
             PressedButtons();
+            CuttingLikeTheRest();
             ChangedFromElsewhere();
             FileWrittenOnce();
         }
@@ -75,6 +76,8 @@ namespace ReplayViewer.Dev
 
             rebind = Rebind("Players = F1,F2 | Numpad2,, F4,F5,F6,F7,F8,F9,F10,F11,F12,  F13, Numpad7\n");
             Check(PressFor(rebind, FirstOf(Settings.Players, 2), Key.O) == Rebound.Changed && Settings.Players.Entry.Value == "F1,F2 | Numpad2, O, F4,F5,F6,F7,F8,F9,F10,F11,F12,  F13, Numpad7", "more keys than players that are listed stay, and so does what somebody wrote: " + Settings.Players.Entry.Value);
+            string before = File.ReadAllText(_optionsFile);
+            Check(rebind.Clear(FirstOf(Settings.Players, 20)) == Rebound.Changed && rebind.Clear(SecondOf(Settings.Players, 0)) == Rebound.Changed && File.ReadAllText(_optionsFile) == before, "clearing a place where nothing is leaves the file as it is");
         }
 
         /// <summary>Ctrl, Shift and Alt by themselves count when they go up, and only for what is held.</summary>
@@ -239,7 +242,7 @@ namespace ReplayViewer.Dev
             rebind = Rebind("Reverse = Bee\nZoom = X | Y\nNextPlayer = F3\nPlayers = Z\nSpots =\nCutButtons = MiddleButton\n[Viewer]\nLookSensitivity = 2\n");
             Check(rebind.PutBack(Settings.Reverse) == Rebound.Changed && Settings.Reverse.Parses && Settings.Reverse.Entry.Value == "R", "a setting that couldn't be read is put right");
             rebind.PutAllBack();
-            Check(Settings.AllKeys.All(k => k.Entry.Value == (string)k.Entry.DefaultValue) && Settings.CutButtons.Length == 2 && Settings.LookSensitivity.Value == 2 && AllClashes() == "" && InFile(_optionsFile)["Keys.Zoom"] == "H", "all keys at once, and nothing but keys");
+            Check(Settings.AllKeys.All(k => k.Entry.Value == (string)k.Entry.DefaultValue) && Says(Settings.CutButtons) == "BackButton | ForwardButton" && Settings.LookSensitivity.Value == 2 && AllClashes() == "" && InFile(_optionsFile)["Keys.Zoom"] == "H", "all keys at once, and nothing but keys");
         }
 
         /// <summary>Buttons of the mouse are taken as keys are, but for the two that click.</summary>
@@ -270,6 +273,38 @@ namespace ReplayViewer.Dev
             foreach (Key key in KeyChord.Modifiers)
                 Check(((KeyOrButton)key).IsModifier, key + " is held with others");
             Check(!((KeyOrButton)MouseButton.Middle).IsModifier && !default(KeyOrButton).IsModifier && !new KeyChord { Main = MouseButton.Middle }.IsModifierAlone, "a mouse button isn't");
+        }
+
+        /// <summary>The side buttons cut to the next view until something else needs one, and a key can do it as well.</summary>
+        private static void CuttingLikeTheRest()
+        {
+            KeyRebind rebind = Rebind();
+            Check(PressFor(rebind, SecondOf(Settings.PlayPause), MouseButton.Back) == Rebound.Clash && Clashing(rebind) == "CutButtons[0]" && Settings.CutButtons.HasKey, "a side button is for cutting: " + Clashing(rebind));
+            rebind.UseHere();
+            Check(Says(Settings.PlayPause) == "LeftCtrl+P | BackButton" && Settings.CutButtons.Entry.Value == ", ForwardButton" && AllClashes() == "", "until it is used for something else: " + Settings.CutButtons.Entry.Value);
+            Check(PressFor(rebind, FirstOf(Settings.Zoom), MouseButton.Forward) == Rebound.Clash && Clashing(rebind) == "CutButtons[0] second", "so is the other one");
+            rebind.UseHere();
+            Check(Only(Settings.Zoom) == MouseButton.Forward && Says(Settings.CutButtons) == "| H" && AllClashes() == "", "and that gets a key for it: " + Says(Settings.CutButtons));
+            Check(PressFor(rebind, FirstOf(Settings.CutButtons), Key.K) == Rebound.Changed && Settings.CutButtons.Entry.Value == "K, H" && PressFor(rebind, FirstOf(Settings.CutButtons), Key.H) == Rebound.Nothing, "keys can cut, but none twice: " + Settings.CutButtons.Entry.Value);
+            rebind.Wait(FirstOf(Settings.CutButtons));
+            rebind.Press(Key.RightAlt, Key.RightAlt);
+            Check(rebind.LetGo(Key.RightAlt) == Rebound.Changed && Settings.CutButtons.Entry.Value == "RightAlt, H", "Alt alone, too, as it is held");
+            Check(rebind.PutBack(Settings.CutButtons, 0) == Rebound.Clash && Clashing(rebind) == "PlayPause[0] second", "the usual ones can be in use by now: " + Clashing(rebind));
+            rebind.UseHere();
+            Check(Settings.CutButtons.Entry.Value == "BackButton, ForwardButton" && !Settings.PlayPause.Of(0).Second.IsNone && AllClashes() == "", "and come back as they were written: " + Says(Settings.PlayPause) + AllClashes());
+
+            // Somebody can have more of them in the file than there is room for in a row.
+            rebind = Rebind("CutButtons = LeftButton, BackButton, MiddleButton, RightButton\n");
+            Check(AllClashes() == "" && PressFor(rebind, FirstOf(Settings.Reverse), MouseButton.Middle) == Rebound.Clash && Clashing(rebind) == "CutButtons[1]", "those that have no room are in the way as well: " + Clashing(rebind));
+            rebind.UseHere();
+            Check(Only(Settings.Reverse) == MouseButton.Middle && Settings.CutButtons.Entry.Value == "LeftButton, BackButton, R, RightButton" && AllClashes() == "", "and change places as well: " + Settings.CutButtons.Entry.Value);
+            Check(PressFor(rebind, SecondOf(Settings.CutButtons), Key.R) == Rebound.Changed && Settings.CutButtons.Entry.Value == "LeftButton, R, RightButton", "one of them is only moved when it is pressed for a place: " + Settings.CutButtons.Entry.Value);
+            PressFor(rebind, FirstOf(Settings.CutButtons), MouseButton.Middle);
+            Check(Clashing(rebind) == "Reverse[0]", "taking one back is asked: " + Clashing(rebind));
+            rebind.UseHere();
+            Check(!Settings.Reverse.HasKey && Settings.CutButtons.Entry.Value == "MiddleButton, R, RightButton", "but the left button is given to nothing else: " + Says(Settings.Reverse));
+            Check(rebind.Clear(SecondOf(Settings.CutButtons)) == Rebound.Changed && Settings.CutButtons.Entry.Value == "MiddleButton, RightButton" && rebind.Clear(FirstOf(Settings.CutButtons)) == Rebound.Changed && Settings.CutButtons.Entry.Value == ", RightButton", "cleared, they go one by one: " + Settings.CutButtons.Entry.Value);
+            Check(rebind.PutBack(Settings.CutButtons, 0) == Rebound.Changed && Settings.CutButtons.Entry.Value == "BackButton, ForwardButton", "the usual ones are all that there is then");
         }
 
         /// <summary>The settings can change while something is asked.</summary>

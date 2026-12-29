@@ -19,9 +19,10 @@ namespace ReplayViewer
             IsSecond = isSecond;
         }
 
-        internal bool IsOf(KeySetting setting, int number) => Setting == setting && Number == number;
+        /// <summary>A key here and one there do the same.</summary>
+        internal bool IsForTheSame(KeyPlace other) => Setting == other.Setting && (Number == other.Number || Setting.TakesAny);
 
-        internal bool Is(KeyPlace other) => other.IsOf(Setting, Number) && other.IsSecond == IsSecond;
+        internal bool Is(KeyPlace other) => Setting == other.Setting && Number == other.Number && IsSecond == other.IsSecond;
 
         public override string ToString() => $"{Setting?.Name}[{Number}]{(IsSecond ? " second" : "")}";
     }
@@ -77,7 +78,7 @@ namespace ReplayViewer
             var found = new List<KeyPlace>();
             foreach (KeySetting setting in Settings.AllKeys)
                 foreach (KeyPlace other in PlacesOf(setting))
-                    if (!other.IsOf(at.Setting, at.Number) && Clash(at, other))
+                    if (!other.IsForTheSame(at) && Clash(at, other))
                         found.Add(other);
             return found;
         }
@@ -123,7 +124,7 @@ namespace ReplayViewer
 
         /// <summary>Whether a key can be in a place at all, whoever else has it.</summary>
         internal bool Fits(KeyPlace at, KeyChord key) =>
-            (at.Setting.Held || !key.IsModifierAlone) && !Of(at.Setting, at.Number).Has(key) && !(at.Setting == Settings.Spots && IsForSaving(key.Modifier));
+            (at.Setting.Held || !key.IsModifierAlone) && (at.Setting.TakesAny || !key.Main.IsClick) && !Of(at.Setting, at.Number).Has(key) && !(at.Setting == Settings.Spots && IsForSaving(key.Modifier));
 
         /// <summary>Puts what has changed into the settings.</summary>
         internal void Write()
@@ -131,12 +132,10 @@ namespace ReplayViewer
             foreach (KeySetting setting in _changed)
             {
                 KeyPair[] now = _all[setting];
-                if (Array.Exists(now, one => one.HasKey) && AreSame(now, setting.Defaults))
-                    setting.Entry.Value = (string)setting.Entry.DefaultValue;
-                else
-                    for (int i = 0; i < now.Length; i++)
-                        if (!setting.Parses || !AreSame(now[i], setting.Of(i)))
-                            setting.Entry.Value = setting.With(i, now[i]);
+                if (setting.Parses && AreSame(now, setting.Actions))
+                    continue;
+                bool isUsual = Array.Exists(now, one => one.HasKey) && AreSame(now, setting.Defaults);
+                setting.Entry.Value = isUsual ? (string)setting.Entry.DefaultValue : setting.With(now);
             }
         }
 
@@ -145,11 +144,9 @@ namespace ReplayViewer
             if (some.Length != others.Length)
                 return false;
             for (int i = 0; i < some.Length; i++)
-                if (!AreSame(some[i], others[i]))
+                if (!some[i].Is(others[i]))
                     return false;
             return true;
         }
-
-        private static bool AreSame(KeyPair one, KeyPair other) => one.First == other.First && one.Second == other.Second;
     }
 }

@@ -30,9 +30,9 @@ namespace ReplayViewer.Dev
             Settings.ReplaysToKeep.Value = 20000;
             Check(Settings.ReplaysToKeep.Value == 10000, "replays kept is clamped to 10000");
 
-            Check(Settings.AllKeys.Count == 31, "every key setting is listed");
+            Check(Settings.AllKeys.Count == 32, "every key setting is listed");
             Check(Settings.AllKeys.All(k => k.Parses), "every default key exists");
-            Check(Settings.AllKeys.Where(k => k.Held).Select(k => k.Name).SequenceEqual(new[] { "FlyFaster", "FlySlower", "SaveSpot", "Zoom", "SkipFurther" }), "the held keys, which Ctrl, Shift or Alt can be by themselves");
+            Check(Settings.AllKeys.Where(k => k.Held).Select(k => k.Name).SequenceEqual(new[] { "FlyFaster", "FlySlower", "SaveSpot", "Zoom", "SkipFurther", "CutButtons" }), "the held keys, which Ctrl, Shift or Alt can be by themselves");
             Check(Settings.Players.Actions.Select(k => k.First.Main.Key).SequenceEqual(Enumerable.Range(0, 12).Select(i => Key.F1 + i)), "F1 to F12 watch players, in order");
             Check(Settings.Spots.Actions.Select(k => k.First.Main.Key).SequenceEqual(Enumerable.Range(0, 9).Select(i => Key.Digit1 + i)), "1 to 9 are the camera spots, in order");
             Check(Only(Settings.FlyForward) == Key.W && Only(Settings.FlyLeft) == Key.A && Only(Settings.FlyBack) == Key.S && Only(Settings.FlyRight) == Key.D, "flying is on WASD");
@@ -41,11 +41,7 @@ namespace ReplayViewer.Dev
             Check(Only(Settings.EventList) == Key.L && Settings.AllKeys.Where(k => k != Settings.EventList).All(k => !Uses(k, Key.L)), "the list of events is on L, and nothing else is, with a modifier or without");
             Check(Settings.Panels.Hint == "N" && Settings.Back.Hint == "Esc" && Settings.PlayPause.Hint == "Ctrl+P" && ReferenceEquals(Settings.Players.Hint, Settings.Players.Hint), "each says what its key is called on a keyboard");
             Check(!Settings.ShowNames.Description.Description.Contains("panels") && !Settings.Panels.Entry.Description.Description.Contains("names"), "names above players stay when the panels are hidden, and nothing says otherwise");
-            Check(Settings.CutButtons.SequenceEqual(new[] { MouseButton.Back, MouseButton.Forward }), "the side buttons cut by default");
-
-            Check(Settings.TryParseButtons(" leftbutton, RIGHTBUTTON ,MiddleButton", out MouseButton[] buttons)
-                  && buttons.SequenceEqual(new[] { MouseButton.Left, MouseButton.Right, MouseButton.Middle }), "mouse button names, any case");
-            Check(!Settings.TryParseButtons("BackButton, SideButton", out _) && !Settings.TryParseButtons("3", out _), "unknown mouse button names are refused");
+            Check(Says(Settings.CutButtons) == "BackButton | ForwardButton" && Settings.CutButtons.Entry.Value == "BackButton, ForwardButton" && Settings.CutButtons.Hint == "Mouse 4", "the side buttons cut by default: " + Says(Settings.CutButtons));
 
             Check(!Settings.ShowProgressBar.Value && !Settings.ShowDistanceMarkers.Value && !Settings.ShowShotPreview.Value && !Settings.ShowWind.Value, "the wind and the three extras are off by default");
 
@@ -60,6 +56,7 @@ namespace ReplayViewer.Dev
             BadNames();
             SecondKeys();
             MouseButtons();
+            KeysThatCut();
             EmptyMeansNone();
             KeyOfTheBall();
             FileOfBeta2();
@@ -173,7 +170,7 @@ ShowShotPreview = false
             Settings.ViewerColors.Value = ListPreset.Cream;
             Settings.Reverse.Entry.Value = "R | G";
             Settings.Panels.Entry.Value = "";
-            Settings.CutButtonNames.Value = "MiddleButton";
+            Settings.CutButtons.Entry.Value = "MiddleButton";
             string[] wanted = { "Viewer.ViewerColors = Cream", "Viewer.ShowTime = true", "Viewer.LookSensitivity = 1.5", "Keys.Reverse = R | G", "Keys.Panels = ", "Keys.CutButtons = MiddleButton" };
             Check(Settings.Changed().OrderBy(line => line).SequenceEqual(wanted.OrderBy(line => line)), "then those that are, of every kind: " + string.Join(", ", Settings.Changed()));
             var watched = new WatchReport("a", "b", "c") { Settings = Settings.Changed };
@@ -232,9 +229,7 @@ ShowShotPreview = false
                 Check(Settings.Reverse.Parses && !Settings.Reverse.HasKey, "so does one of only spaces");
                 Check(Settings.Spots.Parses && Settings.Spots.Actions.Length == 0 && !Settings.Spots.HasKey && Settings.Spots.Hint == "", "and an empty list");
                 Check(Settings.Players.Parses && Settings.Players.Actions.Select(k => k.First.Main.Key).SequenceEqual(new[] { Key.F1, Key.None, Key.F3 }), "an empty entry keeps its place");
-                Check(Settings.CutButtons.Length == 0, "empty cut buttons mean none");
-                Check(Settings.TryParseButtons("  ", out MouseButton[] none) && none.Length == 0, "spaces name no mouse button");
-                Check(Settings.TryParseButtons("BackButton, ,", out MouseButton[] one) && one.SequenceEqual(new[] { MouseButton.Back }), "empty mouse button entries are skipped");
+                Check(Settings.CutButtons.Parses && !Settings.CutButtons.HasKey && Settings.CutButtons.Actions.Length == 1, "nothing cuts when that is empty");
                 Check(lines.Count == 0, "nothing is logged for empty settings");
 
                 Settings.Players.Entry.Value = "F1,,Bee";
@@ -280,11 +275,6 @@ ShowShotPreview = false
             Check(Says(Settings.Reverse) == "Y | T" && Settings.LongSkipSeconds.Value == 35, "so does one in the file, once that is read again: " + Says(Settings.Reverse));
             Settings.Bind(new ConfigFile(path, true));
 
-            string With(KeySetting setting, int number, string keys)
-            {
-                Check(KeyPair.TryParse(keys, out KeyPair pair, out _), $"\"{keys}\" is a pair");
-                return setting.With(number, pair);
-            }
             Check(With(Settings.Players, 2, "Q") == "F1 | Numpad1, F2, Q, | Numpad4 ,F5", "a change of one entry leaves the text of the others: " + With(Settings.Players, 2, "Q"));
             Check(With(Settings.Players, 3, "") == "F1 | Numpad1, F2,, ,F5" && With(Settings.Players, 6, "| Q") == "F1 | Numpad1, F2,, | Numpad4 ,F5, , | Q", "also when it is cleared, or further on than the list goes: " + With(Settings.Players, 3, "") + " and " + With(Settings.Players, 6, "| Q"));
             Check(With(Settings.Reverse, 0, "LeftShift+R | T") == "LeftShift+R | T" && With(Settings.Reverse, 0, "") == "", "a setting for one thing is written anew");
@@ -295,6 +285,49 @@ ShowShotPreview = false
                 if (key != Key.None && !(KeyPair.TryParse(both.ToString(), out KeyPair again, out _) && again.First == both.First && again.Second == both.Second))
                     Check(false, key + " can't be written and read again");
             }
+        }
+
+        /// <summary>The text of a setting with other keys for one of its actions.</summary>
+        private static string With(KeySetting setting, int number, string keys)
+        {
+            Check(KeyPair.TryParse(keys, out KeyPair pair, out _), $"\"{keys}\" is a pair");
+            KeyPair[] all = setting.Actions.ToArray();
+            System.Array.Resize(ref all, System.Math.Max(all.Length, number + 1));
+            all[number] = pair;
+            return setting.With(all);
+        }
+
+        /// <summary>
+        /// What makes the camera cut was a list of mouse buttons before it was like the other keys, and is still read and written
+        /// as that: the first two are its two keys, and more of them work, too.
+        /// </summary>
+        private static void KeysThatCut()
+        {
+            string path = Sample.TempPath("cfg");
+            foreach ((string text, string keys) in new[]
+                     {
+                         ("BackButton, ForwardButton", "BackButton | ForwardButton"), ("MiddleButton", "MiddleButton"), (" leftbutton, RIGHTBUTTON ,MiddleButton", "LeftButton | RightButton, MiddleButton"),
+                         ("ForwardButton,BackButton,LeftButton,RightButton,MiddleButton", "ForwardButton | BackButton, LeftButton | RightButton, MiddleButton"), ("BackButton, ,", "BackButton"), ("BackButton, , ForwardButton", "BackButton | ForwardButton"),
+                         (", BackButton", "| BackButton"), (",, BackButton", "| BackButton"), ("", ""), (" , ", ""),
+                         // Written as the other settings are, which nobody could before.
+                         ("K | BackButton", "K | BackButton"), ("| LeftCtrl+K", "| LeftCtrl+K"), ("LeftAlt", "LeftAlt"), ("K | BackButton, LeftShift+LeftButton", "K | BackButton, LeftShift+LeftButton"), ("|", ""),
+                     })
+            {
+                File.WriteAllText(path, "[Keys]\nCutButtons = " + text + "\n");
+                List<string> lines = Logged(() => Settings.Bind(new ConfigFile(path, true)));
+                Check(Settings.CutButtons.Parses && lines.Count == 0 && Says(Settings.CutButtons) == keys && InFile(path)["Keys.CutButtons"] == text.Trim(), $"\"{text}\" is {keys}, and stays as it is: {Says(Settings.CutButtons)}");
+            }
+            File.WriteAllText(path, "[Keys]\nCutButtons = BackButton, 3\n");
+            Settings.Bind(new ConfigFile(path, false));
+            Check(!Settings.CutButtons.Parses && Says(Settings.CutButtons) == "BackButton | ForwardButton", "a number is no name");
+
+            Settings.CutButtons.Entry.Value = "backbutton,  RightButton, MiddleButton, LeftButton";
+            Check(With(Settings.CutButtons, 0, "K | BackButton") == "K, BackButton, MiddleButton, LeftButton", "a change is written as a list, with all that come after: " + With(Settings.CutButtons, 0, "K | BackButton"));
+            Check(With(Settings.CutButtons, 0, "BackButton | MiddleButton") == "BackButton, MiddleButton, LeftButton", "and nothing is in it twice: " + With(Settings.CutButtons, 0, "BackButton | MiddleButton"));
+            Check(With(Settings.CutButtons, 0, "| BackButton") == ", BackButton, MiddleButton, LeftButton", "an empty first place stays: " + With(Settings.CutButtons, 0, "| BackButton"));
+            Check(With(Settings.CutButtons, 0, "BackButton") == "BackButton, MiddleButton, LeftButton", "into an empty second one the next moves up: " + With(Settings.CutButtons, 0, "BackButton"));
+            Settings.CutButtons.Entry.Value = "BackButton";
+            Check(With(Settings.CutButtons, 0, "") == "", "and it can have none");
         }
 
         /// <summary>The middle and the two side buttons of the mouse stand wherever a key can. The other two are for clicking.</summary>
@@ -339,7 +372,7 @@ ShowShotPreview = false
                 Check(lines.Count == 3, "one line for each bad setting");
                 Check(lines.Any(l => l.Contains("BallView") && l.Contains("\"Bee\"") && l.EndsWith("default: V.")), "it names the setting, the text and the default");
                 Check(lines.Any(l => l.Contains("Spots") && l.Contains("\"Nine\"")) && !Settings.Spots.Parses && Settings.Spots.Actions.Length == 9, "one bad entry drops a list to its default");
-                Check(lines.Any(l => l.Contains("CutButtons") && l.Contains("\"Thumb\"")) && Settings.CutButtons.Length == 2, "mouse buttons fall back too");
+                Check(lines.Any(l => l.Contains("CutButtons") && l.Contains("\"Thumb\"")) && !Settings.CutButtons.Parses && Says(Settings.CutButtons) == "BackButton | ForwardButton", "mouse buttons fall back too");
 
                 lines.Clear();
                 Settings.Ball.Entry.Value = "G";
