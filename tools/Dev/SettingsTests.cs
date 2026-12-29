@@ -52,6 +52,8 @@ namespace ReplayViewer.Dev
             Check(Settings.ShowPlayerRow.Value && Settings.ShowHoleSign.Value && Settings.StartWithEventList.Value && !Settings.ShowTime.Value, "all panels are there by default, and the time only with them");
             Check(Settings.LongSkipSeconds.Value == 20 && !Settings.FinerSpeeds.Value, "the long skip is 20 seconds, and there are the usual speeds");
             Check(InRange(Settings.LongSkipSeconds, 10, 60), "it can be from 10 to 60");
+            Check(Settings.ZoomStep.Value == 1 && Settings.ZoomSmoothness.Value == 0 && Settings.WidestFreeCamera.Value == Zoom.Widest, "the zoom is as it was before it had settings");
+            Check(InRange(Settings.ZoomStep, .25f, 3) && InRange(Settings.ZoomSmoothness, 0, 2) && InRange(Settings.WidestFreeCamera, 60, 170) && Settings.WidestFreeCamera.Value < Zoom.Most, "and has its limits, within what a camera can see");
             Check(new[] { Settings.ShowNames, Settings.ShowTexts, Settings.ShowCrosshairs, Settings.ShowSwingMeter, Settings.ShowItemSlots, Settings.ShowScreenEffects }.All(shows => shows.Value && shows.Definition.Section == "Viewer"), "all else that was on the display is there by default");
 
             Colours();
@@ -155,7 +157,7 @@ ShowShotPreview = false
             string lost = string.Join(", ", before.Where(old => !after.TryGetValue(old.Key, out string value) || value != old.Value).Select(old => old.Key));
             Check(before.Count == 43 && lost == "", "the file keeps every value: " + lost);
             string gained = string.Join(", ", after.Where(entry => !before.ContainsKey(entry.Key)).Select(entry => entry.Key + " = " + entry.Value).OrderBy(line => line, System.StringComparer.Ordinal));
-            Check(gained == "Keys.CleanView = C, Keys.EventList = L, Keys.Options = B, Viewer.FinerSpeeds = false, Viewer.LongSkipSeconds = 20, Viewer.ShowCrosshairs = true, Viewer.ShowHoleSign = true, Viewer.ShowItemSlots = true, Viewer.ShowPlayerRow = true, Viewer.ShowScreenEffects = true, Viewer.ShowSwingMeter = true, Viewer.ShowTexts = true, Viewer.ShowTime = false, Viewer.StartWithEventList = true, Viewer.ViewerColors = Graphite", "and gains only the new ones: " + gained);
+            Check(gained == "Keys.CleanView = C, Keys.EventList = L, Keys.Options = B, Viewer.FinerSpeeds = false, Viewer.LongSkipSeconds = 20, Viewer.ShowCrosshairs = true, Viewer.ShowHoleSign = true, Viewer.ShowItemSlots = true, Viewer.ShowPlayerRow = true, Viewer.ShowScreenEffects = true, Viewer.ShowSwingMeter = true, Viewer.ShowTexts = true, Viewer.ShowTime = false, Viewer.StartWithEventList = true, Viewer.ViewerColors = Graphite, Viewer.WidestFreeCamera = 100, Viewer.ZoomSmoothness = 0, Viewer.ZoomStep = 1", "and gains only the new ones: " + gained);
         }
 
         /// <summary>The list's colours and the viewer's are read apart, also when one of them is wrong.</summary>

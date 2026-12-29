@@ -27,6 +27,7 @@ namespace ReplayViewer.Dev
             Flying();
             Floating();
             Zooming();
+            SmoothZooming();
             Spots();
             BadSpots();
             SpotsOfTwoGames();
@@ -676,30 +677,107 @@ namespace ReplayViewer.Dev
         private static void Zooming()
         {
             var zoom = new Zoom();
+            // As in the viewer, where a frame passes before anything is seen.
+            bool Twice(double at)
+            {
+                bool twice = zoom.Tap(at, 60);
+                zoom.Pass(.01f, 0);
+                return twice && zoom.Of(60) == 60 && !zoom.IsOn;
+            }
+            void Scroll(float notches, float widest = Zoom.Widest)
+            {
+                zoom.Scroll(notches, zoom.Of(60), widest);
+                zoom.Pass(.01f, 0);
+            }
             Check(zoom.Of(60) == 60 && !zoom.IsOn, "at first it is the view's own");
-            zoom.Scroll(1, 60);
+            Scroll(1);
             float once = zoom.Of(60);
             Check(once < 60 && once > 50 && zoom.IsOn && zoom.Of(70) == once, "the wheel goes closer, and stays there");
-            zoom.Scroll(-1, 60);
+            Scroll(-1);
             Check(Math.Abs(zoom.Of(60) - 60) < .01, "and back");
-            zoom.Scroll(100, 60);
+            Scroll(100);
             Check(zoom.Of(60) == 10, "down to 10 degrees");
-            zoom.Scroll(-100, 60);
+            Scroll(-100);
             Check(zoom.Of(60) == 100, "and up to 100");
-            Check(!zoom.Tap(5) && zoom.Of(60) == 100 && zoom.Tap(5.25) && zoom.Of(60) == 60, "two taps go back to the view's own");
-            zoom.Scroll(1, 60);
-            Check(!zoom.Tap(5.4) && zoom.IsOn, "a third tap begins anew");
-            Check(!zoom.Tap(5.75) && zoom.Tap(6), "taps that are further apart than 0.3 seconds are single ones");
+            Check(!zoom.Tap(5, 60) && zoom.Of(60) == 100 && Twice(5.25), "two taps go back to the view's own");
+            Scroll(1);
+            Check(!zoom.Tap(5.4, 60) && zoom.IsOn, "a third tap begins anew");
+            Check(!zoom.Tap(5.75, 60) && zoom.Tap(6, 60), "taps that are further apart than 0.3 seconds are single ones");
             zoom.Keep(33);
             Check(zoom.Of(60) == 33, "letting go keeps the zoom there was");
             zoom.Keep(120);
             Check(zoom.Of(60) == 120, "also one that the wheel wouldn't go to");
-            zoom.Scroll(-1, 60);
+            Scroll(-1);
             Check(zoom.Of(60) == 100, "which it leaves for its own limit");
-            zoom.Scroll(float.NaN, 60);
+            Scroll(float.NaN);
             Check(zoom.Of(60) == 100, "and nothing that is no number");
             zoom.Reset();
             Check(zoom.Of(60) == 60, "a change of view ends it");
+
+            Scroll(-100, 150);
+            Check(zoom.Of(60) == 150, "it can be told to go further out");
+            zoom.Limit(170);
+            zoom.Limit(120);
+            zoom.Pass(.01f, 0);
+            Check(zoom.Of(60) == 120, "and comes in when that is less than before");
+            zoom.Reset();
+            zoom.Limit(50);
+            Check(zoom.Of(60) == 60 && !zoom.IsOn, "but the view's own is what it is");
+            Scroll(2);
+            float two = zoom.Of(60);
+            zoom.Reset();
+            Scroll(1);
+            Scroll(1);
+            Check(Math.Abs(zoom.Of(60) - two) < .001, "a step of 2 is as far as two of 1");
+        }
+
+        /// <summary>With some softness it takes a while, the same at every frame rate.</summary>
+        private static void SmoothZooming()
+        {
+            float After(float seconds, int frames, float smoothness)
+            {
+                var one = new Zoom();
+                one.Scroll(5, 60);
+                for (int i = 0; i < frames; i++)
+                    one.Pass(seconds / frames, smoothness);
+                return one.Of(60);
+            }
+            var zoom = new Zoom();
+            zoom.Scroll(5, 60);
+            float to = After(1, 1, 0);
+            Check(Math.Abs(to - 60 * Math.Pow(.9, 5)) < .001 && Math.Abs(zoom.Of(60) - 60) < .001, "it begins at what is seen, and without softness is there in one frame");
+            Check(After(.1f, 1, 1) < 60 && After(.3f, 3, 1) < After(.1f, 1, 1) && After(1, 60, 1) < to + .6 && After(1, 60, 1) > to && After(3, 60, 1) == to, "in about a second it is nearly there, and in the end exactly");
+            Check(Math.Abs(After(.5f, 5, 1) - After(.5f, 500, 1)) < .001, "at any frame rate");
+            zoom.Pass(.2f, 1);
+            float on = zoom.Of(60);
+            zoom.Scroll(-5, on);
+            Check(Math.Abs(zoom.Of(60) - on) < .001, "turned the other way meanwhile it goes on from there");
+            for (int i = 0; i < 300; i++)
+                zoom.Pass(.01f, 1);
+            Check(Math.Abs(zoom.Of(60) - 60) < .001, "to where all notches together lead");
+            zoom.Scroll(5, 60);
+            zoom.Pass(5, 1);
+            zoom.Tap(1, 70);
+            Check(zoom.Tap(1.1, 70) && Math.Abs(zoom.Of(70) - to) < .001 && !zoom.IsOn, "two taps lead back from what is seen");
+            zoom.Pass(.3f, 1);
+            Check(zoom.Of(70) > to + 5 && zoom.Of(70) < 70, "softly");
+            zoom.Scroll(1, zoom.Of(70));
+            Check(zoom.IsOn && zoom.Of(70) > to + 5 && zoom.Of(70) < 70, "the wheel can stop that");
+            zoom.Pass(0, 0);
+            zoom.Tap(2, 70);
+            zoom.Tap(2.1, 70);
+            zoom.Pass(5, 1);
+            Check(zoom.Of(70) == 70 && zoom.Of(80) == 80, "then it is the view's own, whatever that is by then");
+            zoom.Scroll(5, 60);
+            zoom.Keep(45);
+            Check(zoom.Of(60) == 45, "letting go of the player stops it where it is");
+            zoom.Scroll(5, 45);
+            zoom.Reset();
+            Check(zoom.Of(60) == 60, "and another view begins without it");
+            zoom.Scroll(5, 60);
+            zoom.Pass(float.NaN, 1);
+            zoom.Pass(.1f, float.NaN);
+            Check(float.IsFinite(zoom.Of(60)), "nothing that is no number gets in");
         }
 
         private const string Cliff = "a0000000000000000000000000000001", Bridge = "b0000000000000000000000000000002";

@@ -33,6 +33,10 @@ namespace ReplayViewer
         private readonly Zoom _zoom = new Zoom();
         private readonly FreeFly _fly;
         private readonly float _usualFov, _restingPitch = Orbit.UsualPitch;
+        /// <summary>What the view would show without the zoom.</summary>
+        private float _ownFov;
+        /// <summary>How far the free camera zoomed out at most in the last frame.</summary>
+        private float _widest;
         /// <summary>Where all the others looked.</summary>
         private readonly RebuiltAims _aims;
         /// <summary>That isn't known yet for the one who is to be watched. Until it is, the camera stays where it is.</summary>
@@ -68,7 +72,7 @@ namespace ReplayViewer
                 new GuardedStep("reading how far down the camera looks", () => pitch = GameOrbit.ReadRestingPitch()).Try();
             if (float.IsFinite(pitch))
                 _restingPitch = pitch;
-            _usualFov = Mathf.Clamp(fov, Zoom.Least, Zoom.Most);
+            _ownFov = _usualFov = Mathf.Clamp(fov, Zoom.Least, Zoom.Most);
             if (!Recorded(out _shown))
                 _shown = new CameraPose { P = _at.position, R = _at.rotation, Fov = fov };
             _fly = new FreeFly(cup);
@@ -224,14 +228,14 @@ namespace ReplayViewer
         internal void ZoomBy(float notches)
         {
             if (!Choice.IsOwn)
-                _zoom.Scroll(notches, _shown.Fov);
+                _zoom.Scroll(notches * Settings.ZoomStep.Value, _shown.Fov, Choice.Kind == ViewKind.Free ? Settings.WidestFreeCamera.Value : Zoom.Widest);
         }
 
         /// <summary>The zoom key goes down.</summary>
         internal void TapZoom(double now)
         {
             if (!Choice.IsOwn)
-                _zoom.Tap(now);
+                _zoom.Tap(now, _ownFov);
         }
 
         /// <summary>To be called at the start of every frame, before anybody can choose another view.</summary>
@@ -260,6 +264,12 @@ namespace ReplayViewer
         internal void Move(Vector3 flying, float speed, float realSeconds)
         {
             _waits = false;
+            float widest = Settings.WidestFreeCamera.Value;
+            // Only when it is set to less: a view that was wider when the camera was let go of stays as it is.
+            if (widest < _widest && Choice.Kind == ViewKind.Free)
+                _zoom.Limit(widest);
+            _widest = widest;
+            _zoom.Pass(realSeconds, Settings.ZoomSmoothness.Value);
             if (Choice.Kind == ViewKind.Free)
                 _fly.Move(flying, realSeconds, Settings.FreeCameraSoftness.Value);
             // Without anything to follow it stays where it is.
@@ -278,7 +288,7 @@ namespace ReplayViewer
                 return Recorded(out view);
             if (Choice.Kind == ViewKind.Free)
             {
-                view = _fly.Pose(_zoom.Of(_usualFov));
+                view = _fly.Pose(_zoom.Of(_ownFov = _usualFov));
                 return true;
             }
             view = default;
@@ -305,7 +315,8 @@ namespace ReplayViewer
                 _orbit = Plain(e);
                 view = _orbit.Move(now, yaw, pitch, aims, cut, rounds, realSeconds);
             }
-            view.Fov = _zoom.Of(view.Fov);
+            _ownFov = view.Fov;
+            view.Fov = _zoom.Of(_ownFov);
             return true;
         }
 

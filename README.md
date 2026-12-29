@@ -67,7 +67,9 @@ A replay opens on what you saw. From there you can go to any other view while it
 | Another player's | Their camera, rebuilt from how they moved and aimed, as the game never sends it. While they aim it looks where they looked. When they run it looks where they run, which is off when they run to the side. Standing still it is a guess. The scope of a railgun doesn't show |
 | Third person | The same player, with a camera that you turn around them |
 | Ball | The same around their ball |
-| Free camera | A camera that floats anywhere, even through walls. `FreeCameraSoftness` sets how much it floats, and 0 makes it follow the keys and the mouse exactly |
+| Free camera | A camera that floats anywhere, even through walls. `FreeCameraSoftness` sets how much it floats, and 0 makes it follow the keys and the mouse exactly. `WidestFreeCamera` (100 degrees) is how far it zooms out |
+
+Hold H and turn the wheel to zoom, in all views but your own. `ZoomStep` sets how far each notch goes, and `ZoomSmoothness` in about how many seconds the camera gets there (0 is at once).
 
 ### The panels
 
