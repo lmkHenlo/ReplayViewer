@@ -246,19 +246,20 @@ namespace ReplayViewer
         {
             Tell(player, FormattableString.Invariant($"{what}, {_taken.Elapsed.TotalMilliseconds:F1} ms"));
             if (studio != null)
-                TellOnce(studio);
+                TellHow(studio);
         }
 
         private void Tell(int player, string what) => _watched?.Portraits.Add($"player {player}: {what}");
 
-        /// <summary>Once for each hole.</summary>
-        private void TellOnce(PortraitStudio studio)
+        /// <summary>One line for each hole. It is written anew after everyone, as anyone can need another camera than those before.</summary>
+        private void TellHow(PortraitStudio studio)
         {
             const string Begin = "taken ";
-            if (_watched == null || _watched.Portraits.Exists(line => line.StartsWith(Begin)))
+            if (_watched == null)
                 return;
-            string facts = "";
+            string facts = "in a way that can't be told";
             new GuardedStep("saying how portraits are taken", () => facts = studio.Facts()).Run();
+            _watched.Portraits.RemoveAll(line => line.StartsWith(Begin));
             _watched.Portraits.Insert(0, Begin + facts);
         }
 

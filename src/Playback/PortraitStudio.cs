@@ -131,6 +131,8 @@ namespace ReplayViewer
             _camera.allowHDR = false;
             _camera.allowMSAA = false;
             _camera.allowDynamicResolution = false;
+            // URP reads these only for the mask's camera, which is like the game's own. One of reflections has them as they are
+            // from the start, which is the same but for the shadows, and the lamp throws none.
             UniversalAdditionalCameraData more = _camera.GetUniversalAdditionalCameraData();
             more.renderPostProcessing = false;
             more.renderShadows = false;
@@ -138,7 +140,8 @@ namespace ReplayViewer
             more.dithering = false;
             more.stopNaN = false;
             more.allowXRRendering = false;
-            // The game's own effects go by them, and would be set up anew for one that is somewhere else.
+            // By these the game's own effects are set up, and would be anew for one that is somewhere else. For one of reflections
+            // only the game's fog reads them.
             if (game.TryGetComponent(out UniversalAdditionalCameraData its))
             {
                 more.volumeLayerMask = its.volumeLayerMask;
@@ -450,7 +453,7 @@ namespace ReplayViewer
             var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             string engine = asset == null ? "not URP"
                 : FormattableString.Invariant($"{_camera.GetUniversalAdditionalCameraData().scriptableRenderer?.GetType().Name}, scale {asset.renderScale:F2}, GPU resident drawer {asset.gpuResidentDrawerMode}, light probes {asset.lightProbeSystem}, main light {asset.mainLightRenderingMode}");
-            return $"on layer {_layer}, {(_isLinear ? "linear" : "gamma")} colors, {engine}, {_lightsOff} lights off, the hole's light around {FormattableString.Invariant($"{_around:F2}")}, {Drawn()}, camera {string.Join(" and ", _cameras)}, {Effects()}{(_hasTag ? "" : ", the grass has no tag")}";
+            return $"on layer {_layer}, {(_isLinear ? "linear" : "gamma")} colors, {engine}, {_lightsOff} lights off, the hole's light around {FormattableString.Invariant($"{_around:F2}")}, {Drawn()}, camera {(_cameras.Count > 0 ? string.Join(" and ", _cameras) : "never used")}, {Effects()}{(_hasTag ? "" : ", the grass has no tag")}";
         }
 
         private string Drawn() => _drawn.HasValue ? $"layers drawn {_drawn.Value.Opaque:X8} and {_drawn.Value.Transparent:X8}" : "it can't be told which layers are drawn";
