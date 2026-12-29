@@ -82,7 +82,7 @@ namespace ReplayViewer
         internal static KeySetting FlyForward, FlyLeft, FlyBack, FlyRight, FlyDown, FlyUp, FlyFaster, FlySlower;
         internal static KeySetting GoToHole, Spots, SaveSpot, Zoom;
         internal static KeySetting PlayPause, Reverse, Faster, Slower, SkipBack, SkipForward, SkipFurther;
-        internal static KeySetting PreviousEvent, NextEvent, Panels, Back;
+        internal static KeySetting PreviousEvent, NextEvent, Panels, CleanView, Back;
 
         internal static ConfigEntry<float> EffectBudgetMs;
         internal static ConfigEntry<bool> Reports;
@@ -114,7 +114,7 @@ namespace ReplayViewer
             FreeCameraSoftness = cfg.Bind("Viewer", "FreeCameraSoftness", 0.8f, new ConfigDescription("How softly the free camera starts, stops and turns: about how many seconds it takes to reach its speed. Higher floats more. 0 follows the keys and the mouse exactly.", new AcceptableValueRange<float>(0f, 3f)));
             LookSensitivity = cfg.Bind("Viewer", "LookSensitivity", 1f, new ConfigDescription("How far the mouse turns the camera in a replay. 1 is as far as in a match, with the game's own mouse setting. Higher turns further.", new AcceptableValueRange<float>(0.1f, 5f)));
             GlideSeconds = cfg.Bind("Viewer", "GlideSeconds", 0.35f, new ConfigDescription("How many seconds the camera takes to glide from one view to the next. 0 cuts straight there.", new AcceptableValueRange<float>(0f, 2f)));
-            ShowNames = cfg.Bind("Viewer", "ShowNames", true, "Show names above players in a replay, in their team's color in a team match.");
+            ShowNames = cfg.Bind("Viewer", "ShowNames", true, "Show names above players in a replay, in their team's color in a team match. They go with the panels when you hide those.");
             ShowWind = cfg.Bind("Viewer", "ShowWind", false, "Show the wind at the top left. The swing meter keeps its own.");
             ShowProgressBar = cfg.Bind("Viewer", "ShowProgressBar", false, "Show the bar toward the hole at the top left, with everyone's picture, and the strokes of the player you follow.");
             ShowDistanceMarkers = cfg.Bind("Viewer", "ShowDistanceMarkers", false, "Show the markers over the flag and over the ball of the player you follow, with how far away they are. From the ball and the free camera only the flag has one.");
@@ -149,7 +149,8 @@ namespace ReplayViewer
             PreviousEvent = Key(cfg, "PreviousEvent", "Comma", "Go to the previous event.");
             NextEvent = Key(cfg, "NextEvent", "Period", "Go to the next event.");
             Panels = Key(cfg, "Panels", "N", "Hide or show the panels. While they are hidden, the mouse turns the camera.");
-            Back = Key(cfg, "Back", "Escape", "Go back to the replay list.");
+            CleanView = Key(cfg, "CleanView", "C", "Take everything off the picture so you can record it: panels, names, the display, messages and the mouse pointer. Press it again, or the Back key, to bring everything back.");
+            Back = Key(cfg, "Back", "Escape", "Go back to the replay list. An open menu closes first, and the clean recording view ends first.");
 
             ConfigEntry<string> cut = cfg.Bind("Keys", "CutButtons", "BackButton, ForwardButton", "Mouse buttons to hold so the camera cuts straight to the next view: BackButton, ForwardButton, LeftButton, RightButton or MiddleButton, separated by commas. Empty means none.");
             ReadCutButtons(cut);

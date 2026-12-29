@@ -30,7 +30,7 @@ namespace ReplayViewer.Dev
             Settings.ReplaysToKeep.Value = 20000;
             Check(Settings.ReplaysToKeep.Value == 10000, "replays kept is clamped to 10000");
 
-            Check(Settings.AllKeys.Count == 28, "every key setting is listed");
+            Check(Settings.AllKeys.Count == 29, "every key setting is listed");
             Check(Settings.AllKeys.All(k => k.Parses), "every default key exists");
             Check(!Settings.AllKeys.Where(k => !k.Held).HasDuplicates(), "no two actions share a default key");
             Check(Settings.AllKeys.Where(k => k.Held).Select(k => k.Name).SequenceEqual(new[] { "SaveSpot", "Zoom", "SkipFurther" }), "the held keys");
@@ -38,6 +38,7 @@ namespace ReplayViewer.Dev
             Check(Settings.Spots.Keys.Select(k => k.Main).SequenceEqual(Enumerable.Range(0, 9).Select(i => Key.Digit1 + i)), "1 to 9 are the camera spots, in order");
             Check(Only(Settings.FlyForward) == Key.W && Only(Settings.FlyLeft) == Key.A && Only(Settings.FlyBack) == Key.S && Only(Settings.FlyRight) == Key.D, "flying is on WASD");
             Check(Settings.PlayPause.Keys.Length == 1 && Settings.PlayPause.Keys[0].Modifier == Key.LeftCtrl && Settings.PlayPause.Keys[0].Main == Key.P, "play or pause is Ctrl+P");
+            Check(Only(Settings.CleanView) == Key.C && Only(Settings.Panels) == Key.N && Only(Settings.Back) == Key.Escape, "the clean view is C, beside N and Esc");
             Check(!Settings.ShowNames.Description.Description.Contains("version"), "nothing says any more that names don't work yet");
             Check(Settings.CutButtons.SequenceEqual(new[] { MouseButton.Back, MouseButton.Forward }), "the side buttons cut by default");
 

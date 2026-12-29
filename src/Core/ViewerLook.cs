@@ -230,7 +230,15 @@ namespace ReplayViewer
         internal static readonly Place PlayArrow = new Place(34, 18, 27, 30), PauseLeft = new Place(32, 20, 9, 26), PauseRight = new Place(49, 20, 9, 26);
         internal const float PauseRadius = 2.5f;
         internal static readonly Place SpeedWords = new Place(20, 0, 76, ButtonHeight), SpeedArrow = Arrow(new Vector2(101, 33), 7, Symbol.Up);
-        internal static readonly Place RecordRing = Around(38, 36), RecordInside = Around(38, 30), RecordDot = Around(38, 19), RecordKey = new Place(66, 17, 36, 32);
+        internal static readonly Place RecordRing = Around(38, 36), RecordInside = Around(38, 30), RecordDot = Around(38, 19);
+
+        /// <summary>The key beside that symbol.</summary>
+        /// <param name="keyText">How wide its name is.</param>
+        internal static Place RecordKey(float keyText) => new Place(66, 17, KeyWidth(keyText, 32), 32);
+
+        /// <summary>How wide the recording button is. It is the last one, so no other goes by that.</summary>
+        /// <param name="keyText">0 without a key. Then the symbol is in the middle.</param>
+        internal static float RecordWidth(float keyText) => keyText > 0 ? RecordKey(keyText).Right + 15 : 2 * 38;
 
         private static Place Around(float x, float size) => new Place(x - size / 2, (ButtonHeight - size) / 2, size, size);
 

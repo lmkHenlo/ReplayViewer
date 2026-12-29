@@ -30,6 +30,9 @@ namespace ReplayViewer.Dev
             ReadingFails();
             LongMenus();
             HeldLines();
+            CleanRecording();
+            OnePressInTheCleanView();
+            RecordButton();
             NamesOverHeads();
             NamesFarAway();
             KeyHints();
@@ -703,6 +706,69 @@ namespace ReplayViewer.Dev
             list.Release(500);
             list.Add("y", 500);
             Check(Now(505) == "y" && Now(506.1) == "", "letting go of nothing changes nothing");
+        }
+
+        // ---- the clean recording view ----
+
+        /// <summary>All that is on the display, but for the names, by the features' names.</summary>
+        private static readonly string[] OnDisplay =
+        {
+            GameAccess.ShowFade, GameAccess.ShowWindSign, GameAccess.ShowMeter, GameAccess.ShowSlots, GameAccess.ShowLockOns, GameAccess.ShowCrosshairs, GameAccess.ShowOverhead,
+            GameAccess.ShowProgress, GameAccess.ShowMarkers, GameAccess.ShowPreview,
+        };
+        private static readonly string[] InThePicture = { GameAccess.ShowScreenEffects, GameAccess.ShowSparkles };
+
+        private static void CleanRecording()
+        {
+            foreach (bool hidden in new[] { false, true })
+            {
+                string from = hidden ? ", from panels that are hidden" : ", from panels that show";
+                var shows = new WhatShows();
+                if (hidden)
+                    shows.TogglePanels();
+                void IsAsBefore(string when) => Check(!shows.IsClean && shows.HasPanels == !hidden && shows.IsHidden == hidden && shows.Has(GameAccess.ShowNames) == !hidden && OnDisplay.All(shows.Has) && InThePicture.All(shows.Has), when + from);
+                IsAsBefore("the display always shows, and the names go with the panels");
+                Check(shows.ToggleClean(10) && shows.IsClean, "it begins" + from);
+                foreach (string part in OnDisplay.Append(GameAccess.ShowNames))
+                    Check(!shows.Has(part), part + " goes" + from);
+                Check(!shows.HasPanels && InThePicture.All(shows.Has), "so do the panels, and what is a part of the picture stays" + from);
+                shows.TogglePanels();
+                Check(shows.IsHidden == hidden && !shows.HasPanels, "the key for the panels does nothing there" + from);
+                Check(shows.ToggleClean(20), "its key ends it" + from);
+                IsAsBefore("and all is as it was");
+
+                shows.ToggleClean(30);
+                Check(shows.Back(false, 40) == BackStep.CleanView, "the key that leads back ends it" + from);
+                IsAsBefore("with all as it was");
+                Check(shows.Back(false, 50) == BackStep.Replay, "and only the next press leaves the replay" + from);
+
+                shows.ToggleClean(60);
+                shows.End();
+                IsAsBefore("it ends with the replay");
+            }
+        }
+
+        private static void OnePressInTheCleanView()
+        {
+            var shows = new WhatShows();
+            Check(shows.Back(true, 5) == BackStep.Menu && shows.Back(false, 9) == BackStep.Replay, "an open menu goes first");
+            shows.ToggleClean(20);
+            Check(shows.Back(true, 30) == BackStep.CleanView, "in the clean view there is none, whatever was open before");
+            // Both can be on the same key.
+            Check(!shows.ToggleClean(30) && !shows.IsClean, "a press that ended it doesn't begin it again");
+            Check(shows.ToggleClean(40) && shows.Back(false, 40) == BackStep.None && shows.IsClean, "nor the other way round");
+            Check(shows.Back(false, 41) == BackStep.None && shows.Back(false, 50) == BackStep.CleanView, "nor a frame later");
+        }
+
+        private static void RecordButton()
+        {
+            Place at = ViewerLook.BarButtonAt(new[] { BarButton.Record }, 0, 1080);
+            // A C is 17 wide there, and the key has a least width.
+            Check(Near(ViewerLook.RecordWidth(17), 118, .01) && Near(ViewerLook.RecordKey(17).X, 66, .01) && Near(ViewerLook.RecordKey(17).Width, 37, .01) && Near(at.Width, 118, .01), "the recording button of the picture");
+            Place ring = ViewerLook.RecordRing;
+            Check(Near(ring.X, ViewerLook.RecordWidth(0) - ring.Right, .01), "without a key the symbol is in its middle: " + Say(ring) + " " + ViewerLook.RecordWidth(0));
+            foreach (float key in new[] { 5f, 17, 60, 140 })
+                Check(Near(ViewerLook.RecordWidth(key) - ViewerLook.RecordKey(key).Right, 15, .01) && ViewerLook.RecordKey(key).Width >= key + 18, "a longer name of a key fits: " + key);
         }
 
         // ---- names above players ----

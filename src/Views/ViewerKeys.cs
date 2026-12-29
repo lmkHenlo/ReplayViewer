@@ -61,7 +61,7 @@ namespace ReplayViewer
             if (keys != null && !elsewhere && !IsTyping())
                 ReadKeys(keys);
             TellOfSpots();
-            _pointer.Set(_panels.IsHidden && !elsewhere);
+            _pointer.Set(!_session.Shows.HasPanels && !elsewhere);
             // Also while it is a pointer, so that it is known when it can be trusted.
             Vector2 turned = _pointer.Turned();
             if (mouse == null || elsewhere)
@@ -105,7 +105,9 @@ namespace ReplayViewer
         {
             Transport clock = _session.Clock;
             if (IsPressed(Settings.Panels))
-                _panels.IsHidden = !_panels.IsHidden;
+                _session.Shows.TogglePanels();
+            if (IsPressed(Settings.CleanView))
+                _session.ToggleClean();
 
             if (IsPressed(Settings.ThirdPerson))
                 Try(View.ThirdPerson(), false);

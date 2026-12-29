@@ -113,12 +113,13 @@ namespace ReplayViewer
         /// <summary>The row of buttons from the left.</summary>
         private readonly List<BarButton> _row = new List<BarButton>
         {
-            BarButton.Back20, BarButton.Back5, BarButton.Reverse, BarButton.Play, BarButton.On5, BarButton.On20, BarButton.Speed, BarButton.PreviousEvent, BarButton.NextEvent,
+            BarButton.Back20, BarButton.Back5, BarButton.Reverse, BarButton.Play, BarButton.On5, BarButton.On20, BarButton.Speed, BarButton.PreviousEvent, BarButton.NextEvent, BarButton.Record,
         };
         private readonly List<BarControl> _buttons = new List<BarControl>();
-        private readonly Action _record;
         private Image _play, _pauseLeft, _pauseRight, _recordInside, _recordDot;
         private KeyCap _recordKey;
+        /// <summary>The keys of the clean view, of which the first is on its button.</summary>
+        private KeyChord[] _recordKeys;
         private readonly TextMeshProUGUI _now, _length;
         private readonly KeyHint _backKey, _panelsKey;
         private float _width, _height;
@@ -133,11 +134,9 @@ namespace ReplayViewer
         /// <summary>The mouse holds the time line, and so the clock.</summary>
         internal bool IsHeld { get; private set; }
 
-        /// <param name="record">What the recording button does. Without it there is no such button.</param>
-        internal TimelineBar(PanelKit kit, ViewerSession session, ViewerMenu menus, Action record) : base("Bar", kit, session)
+        internal TimelineBar(PanelKit kit, ViewerSession session, ViewerMenu menus) : base("Bar", kit, session)
         {
             _menus = menus;
-            _record = record;
             _edge = UiKit.Box("Edge", Part, default, 0);
             _back = UiKit.Box("Background", Part, default, 0);
             _markersIn = UiKit.Part("Markers", Part, default);
@@ -150,8 +149,6 @@ namespace ReplayViewer
             _done = UiKit.Box("Done", moving, default, ViewerLook.RailRadius);
             for (int i = 0; i < _knob.Length; i++)
                 _knob[i] = kit.Shape("Knob", moving, default, Symbol.Dot);
-            if (record != null)
-                _row.Add(BarButton.Record);
             foreach (BarButton one in _row)
                 _buttons.Add(Make(one));
             _length = UiKit.Label("Length", Part, default, ViewerLook.LengthText);
@@ -195,7 +192,6 @@ namespace ReplayViewer
                     _recordInside = Kit.Shape("Inside", made.Box.Part, ViewerLook.RecordInside, Symbol.Dot);
                     _recordDot = Kit.Shape("Dot", made.Box.Part, ViewerLook.RecordDot, Symbol.Dot);
                     _recordKey = new KeyCap(made.Box.Part, ViewerLook.RecordKeyText);
-                    _recordKey.Put(ViewerLook.RecordKey, "C");
                     return made;
                 default:
                     return new BarControl(one, new PanelBox(name, Part, ViewerLook.ButtonRadius, ViewerLook.ButtonText, WordsOf(one)));
@@ -234,7 +230,21 @@ namespace ReplayViewer
             _shownTime = _shownLength = -1;
             _events = null;
             PutHints();
+            PutRecord();
             Repaint();
+        }
+
+        /// <summary>The recording button is as wide as the name of its key makes it.</summary>
+        private void PutRecord()
+        {
+            _recordKeys = Settings.CleanView.Keys;
+            string key = _recordKeys.Length == 0 ? "" : _recordKeys[0].Hint;
+            float text = Kit.WidthOf(ViewerLook.RecordKeyText, key);
+            _recordKey.IsOn = text > 0;
+            if (text > 0)
+                _recordKey.Put(ViewerLook.RecordKey(text), key);
+            BarControl button = _buttons[_row.IndexOf(BarButton.Record)];
+            button.Box.Put(button.At = new Place(button.At.X, button.At.Y, ViewerLook.RecordWidth(text), button.At.Height));
         }
 
         private void PutHints()
@@ -248,6 +258,8 @@ namespace ReplayViewer
             Transport clock = Session.Clock;
             if (_backKey.Shown != Settings.Back.Keys || _panelsKey.Shown != Settings.Panels.Keys)
                 PutHints();
+            if (_recordKeys != Settings.CleanView.Keys)
+                PutRecord();
             if (!ReferenceEquals(_events, Session.Events))
                 PutMarkers();
             // The clock can have been moved since this frame's time was taken.
@@ -416,7 +428,7 @@ namespace ReplayViewer
                     Session.GoToEvent(one == BarButton.PreviousEvent);
                     break;
                 case BarButton.Record:
-                    _record();
+                    Session.ToggleClean();
                     break;
             }
         }

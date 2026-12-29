@@ -1,0 +1,71 @@
+namespace ReplayViewer
+{
+    /// <summary>What a press of the key that leads back is for.</summary>
+    internal enum BackStep { None, Menu, CleanView, Replay }
+
+    /// <summary>
+    /// What of the viewer is on the screen: the panels can be put away, and the clean recording view takes everything off the
+    /// picture. It goes on from hole to hole and is gone with the replay.
+    /// </summary>
+    internal sealed class WhatShows
+    {
+        private readonly BackSteps _steps = new BackSteps();
+
+        /// <summary>The player has put the panels away. In the clean view this is what comes back after it.</summary>
+        internal bool IsHidden { get; private set; }
+
+        /// <summary>Only the match is seen: no panels, no display, no lines of the mod's and no pointer.</summary>
+        internal bool IsClean { get; private set; }
+
+        /// <summary>The panels are there, and the mouse is a pointer. Without them it turns the camera.</summary>
+        internal bool HasPanels => !IsHidden && !IsClean;
+
+        /// <param name="feature">A part of the display, by its feature's name.</param>
+        internal bool Has(string feature)
+        {
+            switch (feature)
+            {
+                // Flashes and the smoke's tint are a part of the picture.
+                case GameAccess.ShowScreenEffects:
+                case GameAccess.ShowSparkles:
+                    return true;
+                case GameAccess.ShowNames:
+                    return HasPanels;
+                default:
+                    return !IsClean;
+            }
+        }
+
+        /// <summary>The key for it was pressed. In the clean view it does nothing.</summary>
+        internal void TogglePanels()
+        {
+            if (!IsClean)
+                IsHidden = !IsHidden;
+        }
+
+        /// <summary>Its key or its button was pressed.</summary>
+        /// <returns>False when the same press has done something already.</returns>
+        internal bool ToggleClean(int frame)
+        {
+            if (!_steps.Take(frame))
+                return false;
+            IsClean = !IsClean;
+            return true;
+        }
+
+        /// <summary>The key that leads back was pressed: one step for each press.</summary>
+        /// <param name="hasMenu">One of the panels' menus is open.</param>
+        internal BackStep Back(bool hasMenu, int frame)
+        {
+            if (!_steps.Take(frame))
+                return BackStep.None;
+            if (!IsClean)
+                return hasMenu ? BackStep.Menu : BackStep.Replay;
+            IsClean = false;
+            return BackStep.CleanView;
+        }
+
+        /// <summary>The replay is over.</summary>
+        internal void End() => IsClean = false;
+    }
+}

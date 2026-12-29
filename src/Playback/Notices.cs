@@ -57,6 +57,20 @@ namespace ReplayViewer
         }
 
         private static readonly string[] None = { };
+
+        /// <summary>Nothing is written on the screen until <see cref="Release"/>. What there is to say waits.</summary>
+        internal static void Hold()
+        {
+            if (Board is object)
+                Board.Hold();
+        }
+
+        /// <summary>What was held back shows, for as long as it would have.</summary>
+        internal static void Release()
+        {
+            if (Board is object)
+                Board.Release();
+        }
     }
 
     /// <summary>The lines to show now, the newest last.</summary>
@@ -147,6 +161,15 @@ namespace ReplayViewer
         internal void Show(string line, string instead)
         {
             _list.Add(line, Time.realtimeSinceStartupAsDouble, instead);
+            enabled = true;
+        }
+
+        internal void Hold() => _list.Hold(Time.realtimeSinceStartupAsDouble);
+
+        internal void Release()
+        {
+            _list.Release(Time.realtimeSinceStartupAsDouble);
+            // With nothing to draw it has switched itself off meanwhile.
             enabled = true;
         }
 

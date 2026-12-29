@@ -107,6 +107,9 @@ namespace ReplayViewer
 
         internal ViewerKeys Keys { get; private set; }
 
+        /// <summary>One for all holes, like the clock.</summary>
+        internal readonly WhatShows Shows = new WhatShows();
+
         /// <summary>The replay's number of that hole, from 0.</summary>
         internal int HoleNumber { get; private set; }
 
@@ -267,8 +270,8 @@ namespace ReplayViewer
             long from = Now();
             try
             {
-                if (!_leaving && ViewerKeys.IsBackPressed() && !_panels.StepBack())
-                    Close();
+                if (!_leaving && ViewerKeys.IsBackPressed())
+                    StepBack();
                 _work ??= NextWork();
                 if (_work != null)
                 {
@@ -288,6 +291,40 @@ namespace ReplayViewer
                 Fail(e);
             }
             _all = Now() - from;
+        }
+
+        private void StepBack()
+        {
+            switch (Shows.Back(_panels.HasMenu, Time.frameCount))
+            {
+                case BackStep.Menu:
+                    _panels.CloseMenu();
+                    break;
+                case BackStep.CleanView:
+                    Notices.Release();
+                    break;
+                case BackStep.Replay:
+                    Close();
+                    break;
+            }
+        }
+
+        /// <summary>Begins the clean recording view or ends it. Lines that come up during it wait for its end.</summary>
+        internal void ToggleClean()
+        {
+            if (!Shows.ToggleClean(Time.frameCount))
+                return;
+            if (Shows.IsClean)
+                Notices.Hold();
+            else
+                Notices.Release();
+        }
+
+        /// <summary>The replay is over, however it came to that. What was held back can be read in the menu.</summary>
+        private void EndClean()
+        {
+            Shows.End();
+            Notices.Release();
         }
 
         /// <summary>
@@ -315,7 +352,7 @@ namespace ReplayViewer
                 _stage.MoveWind();
                 if (IsShowing)
                     _panels.Show();
-                _screen?.Move(_time, _flow.State == State.Showing ? View : null, _panels.IsShown);
+                _screen?.Move(_time, _flow.State == State.Showing ? View : null, Shows, _panels.IsShown);
             }
             catch (Exception e)
             {
@@ -338,6 +375,7 @@ namespace ReplayViewer
             _work?.Dispose();
             // The game holds on to some of it, and goes on without the plugin.
             Try("letting go of the hole", LetGo);
+            EndClean();
             LetGoOfFile();
         }
 
@@ -809,6 +847,7 @@ namespace ReplayViewer
         {
             Try("the pointer", GiveBackPointer);
             Try("the panels", LetGoOfPanels);
+            EndClean();
             LetGoOfFile();
             _flow.Gone();
             Destroy(this);

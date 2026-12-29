@@ -50,14 +50,11 @@ namespace ReplayViewer
 
         internal ViewerPanels(ViewerSession session) => _session = session;
 
-        /// <summary>The player has put them away with the key for it. Then the mouse turns the camera.</summary>
-        internal bool IsHidden;
-
         /// <summary>They are on the screen now, and what would be under them has to be somewhere else.</summary>
         internal bool IsShown { get; private set; }
 
-        /// <summary>What the recording button does. Without it the bar has no such button. To be set before a hole is shown.</summary>
-        internal Action Record { private get; set; }
+        /// <summary>One of their menus is open.</summary>
+        internal bool HasMenu => IsShown && _menu.IsOpen;
 
         /// <summary>A hole is there to be watched: makes the panels for it. The loading screen is still in front.</summary>
         internal void Begin()
@@ -104,7 +101,7 @@ namespace ReplayViewer
                 Make("the mod's lines on the panels", () => new SaidLines(_kit, _session)),
                 Make("the view buttons", () => new ViewButtons(_kit, _session)),
                 Make("the list of events", () => new EventPanel(_kit, _session, _lines, _menu)),
-                Make("the bar at the bottom", () => _bar = new TimelineBar(_kit, _session, _menu, Record)),
+                Make("the bar at the bottom", () => _bar = new TimelineBar(_kit, _session, _menu)),
                 new One("the menus of the panels", _menu),
             };
             _menu.Part.SetAsLastSibling();
@@ -278,7 +275,7 @@ namespace ReplayViewer
         }
 
         /// <summary>Whether the mouse is theirs now: it is on one of them, a menu is open, or it holds the time line.</summary>
-        internal bool HasMouse => IsShown && (_took || _under != null || _menu.IsOpen || _bar?.IsHeld == true);
+        internal bool HasMouse => IsShown && (_took || _under != null || HasMenu || _bar?.IsHeld == true);
 
         /// <summary>The wheel was turned with the mouse on them. One that can't be scrolled does nothing with it.</summary>
         internal void Wheel(float notches)
@@ -296,21 +293,14 @@ namespace ReplayViewer
             }
         }
 
-        /// <summary>One step back, if there is one here: an open menu closes.</summary>
-        internal bool StepBack()
-        {
-            if (!IsShown || !_menu.IsOpen)
-                return false;
-            _menu.Close();
-            return true;
-        }
+        internal void CloseMenu() => _menu?.Close();
 
         // ---- what is seen ----
 
         /// <summary>To be called at the end of every frame while a hole is there to be watched.</summary>
         internal void Show()
         {
-            if (IsHidden || _root == null)
+            if (!_session.Shows.HasPanels || _root == null)
             {
                 Rest();
                 return;
