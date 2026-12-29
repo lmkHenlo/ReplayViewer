@@ -18,6 +18,7 @@ namespace ReplayViewer.Dev
             NamesInTheBoxes();
             PartsOfARow();
             WaitingAndPressing();
+            RefusedAtTheFoot();
             AskedAtTheFoot();
             SeveralAskedAtOnce();
             AskedAgain();
@@ -122,6 +123,59 @@ namespace ReplayViewer.Dev
             Check(Boxes(tab, "Forward or reverse") == "R|Mouse 3", "a button of the mouse goes as well");
             ClickAndPress(tab, "Forward or reverse", KeyRow.Alternative, Key.R);
             Check(!tab.IsWaiting && !tab.IsAsking && tab.Says == null && Boxes(tab, "Forward or reverse") == "R|Mouse 3", "a key that the row has already is refused quietly");
+        }
+
+        /// <summary>Somebody whose key isn't taken could think that the box doesn't work.</summary>
+        private static void RefusedAtTheFoot()
+        {
+            KeyTab tab = Controls();
+            tab.Press(RowOf<KeyListRow>(tab, "Camera spots 1 to 9"), KeyListRow.Itself);
+            var row = RowOf<KeyRow>(tab, "Spot 4");
+            void Spot(Key key, Key modifier)
+            {
+                Click(tab, "Spot 4", KeyRow.Alternative);
+                tab.PressKey(modifier, modifier);
+                Check(tab.Says == "Press a key for Spot 4. Esc cancels.", $"{modifier} can still be with another key: {tab.Says}");
+                tab.PressKey(key, modifier);
+            }
+            Spot(Key.G, Key.LeftCtrl);
+            string why = tab.Says;
+            Check(why == "Camera spots can't use Ctrl. Holding it saves a spot." && tab.IsWaiting && row.StateOf(true) == KeyBoxState.Waits && Boxes(tab, "Spot 4") == "4|", "a spot can't be on the key for saving, and the box goes on waiting: " + why);
+            tab.LetGoOfKey(Key.G);
+            tab.LetGoOfKey(Key.LeftCtrl);
+            tab.Follow(1);
+            tab.Follow(1000);
+            Check(tab.Says == why && tab.IsWaiting, "that stays until something else is done: " + tab.Says);
+            tab.PressKey(Key.G, Key.None);
+            Check(tab.Says == null && Boxes(tab, "Spot 4") == "4|G", "such as pressing another");
+            Settings.SaveSpot.Entry.Value = "RightAlt | J";
+            Spot(Key.K, Key.RightAlt);
+            Check(tab.Says == "Camera spots can't use Alt. Holding it saves a spot." && tab.IsWaiting, "it names the key that is set: " + tab.Says);
+            tab.Cancel();
+            Check(tab.Says == null && !tab.IsWaiting, "Esc ends that as well");
+            Spot(Key.K, Key.LeftCtrl);
+            Check(tab.Says == null && Boxes(tab, "Spot 4") == "4|Ctrl+K", "what isn't for saving can be with a spot's key");
+            Click(tab, "Spot 4", KeyRow.Key);
+            tab.PressKey(Key.K, Key.LeftCtrl);
+            Check(!tab.IsWaiting && tab.Says == null, "one that the row has already is still refused quietly");
+
+            foreach ((Key key, string says) in new[] { (Key.LeftCtrl, "Ctrl"), (Key.RightShift, "Shift"), (Key.LeftAlt, "Alt") })
+            {
+                Click(tab, "Next event", KeyRow.Alternative);
+                tab.PressKey(key, key);
+                Check(tab.Says == "Press a key for Next event. Esc cancels.", "it can still be with another");
+                tab.LetGoOfKey(key);
+                Check(tab.Says == says + " alone only works for actions that you hold." && tab.IsWaiting, "let go of, it is said why not: " + tab.Says);
+            }
+            tab.PressKey(Key.LeftShift, Key.LeftShift);
+            Check(tab.Says == "Press a key for Next event. Esc cancels.", "the next press is a new try: " + tab.Says);
+            tab.PressKey(Key.LeftAlt, Key.LeftShift);
+            tab.LetGoOfKey(Key.LeftAlt);
+            tab.LetGoOfKey(Key.LeftShift);
+            Check(tab.Says == "Press a key for Next event. Esc cancels.", "two of them at once are nothing to speak of");
+            tab.PressKey(Key.LeftShift, Key.LeftShift);
+            tab.PressKey(Key.Y, Key.LeftShift);
+            Check(tab.Says == null && Boxes(tab, "Next event") == "Period|Shift+Y", "with another key it is taken");
         }
 
         private static void AskedAtTheFoot()

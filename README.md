@@ -89,7 +89,7 @@ N hides them all. Names above players stay. `ShowTime` shows the time at the top
 B, or **Options** at the bottom right, opens a window with two tabs. The replay goes on meanwhile, and what you change shows at once and is saved. B, Esc or the cross closes it.
 
 - **Viewer** has everything about the panels, what is shown over the match, the speeds and the camera. The window also opens while the panels are hidden, so that you can see what shows then.
-- **Controls** has the keys. Each action has two boxes, **Key** and **Alternative**, and both keys do the same. Click a box and press a key, with Ctrl, Shift or Alt if you like, or the middle or a side button of the mouse. Esc or a click elsewhere leaves it as it was.
+- **Controls** has the keys. Each action has two boxes, **Key** and **Alternative**, and both keys do the same. Click a box and press a key, with Ctrl, Shift or Alt if you like, or the middle or a side button of the mouse. Ctrl, Shift or Alt alone only works for actions that you hold. Esc or a click elsewhere leaves it as it was.
   - If something else has that key, the window says what. **Use it here** takes it from there, and the other action gets the key that was in your box, if there was one and it can have it.
   - With the mouse on a row, the x in a box clears that key, and **Default** puts the row back.
   - The keys for the players and the camera spots are one row each. Click it for a key for each of them.

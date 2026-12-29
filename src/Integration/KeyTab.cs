@@ -190,10 +190,19 @@ namespace ReplayViewer
         {
             _newsUntil = 0;
             Wanted = _keys.Wanted.Name;
-            _says = IsWaiting ? $"Press a key for {NameOf(Box)}. Esc cancels." : IsAsking ? Question() : _keys.Keyless.Count > 0 ? News() : null;
+            _says = IsWaiting ? Waiting() : IsAsking ? Question() : _keys.Keyless.Count > 0 ? News() : null;
         }
 
         // ---- what it says ----
+
+        private string Waiting()
+        {
+            KeyChord refused = _keys.Refused;
+            // Only what is held can be Ctrl, Shift or Alt alone, and only a spot can't be with one of those.
+            return refused.IsNone ? $"Press a key for {NameOf(Box)}. Esc cancels."
+                : refused.IsModifierAlone ? $"{refused.Name} alone only works for actions that you hold."
+                : $"Camera spots can't use {((KeyOrButton)refused.Modifier).Name}. Holding it saves a spot.";
+        }
 
         private string Question()
         {

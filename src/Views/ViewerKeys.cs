@@ -44,8 +44,11 @@ namespace ReplayViewer
         /// <summary>What was said when the panels were hidden, if there was something to say.</summary>
         private string _howBack;
         private bool _hinted;
-        /// <summary>All that can be pressed for an action, but for the two buttons that click. Some keys have several names.</summary>
-        private static readonly KeyOrButton[] All = Enum.GetValues(typeof(Key)).Cast<Key>().Where(KeyOrButton.IsKey).Distinct().Select(key => (KeyOrButton)key)
+        /// <summary>
+        /// All that can be pressed for an action, but for the two buttons that click. Some keys have several names. Ctrl, Shift and
+        /// Alt come first, so that they don't count as alone when another key goes down in the same frame.
+        /// </summary>
+        private static readonly KeyOrButton[] All = Enum.GetValues(typeof(Key)).Cast<Key>().Where(KeyOrButton.IsKey).Distinct().Select(key => (KeyOrButton)key).OrderBy(key => !key.IsModifier)
             .Concat(new KeyOrButton[] { MouseButton.Middle, MouseButton.Back, MouseButton.Forward }).ToArray();
         /// <summary>What was pressed while the options waited for a key. It does nothing else until it is up, whatever came of it.</summary>
         private static readonly List<KeyOrButton> Used = new List<KeyOrButton>();

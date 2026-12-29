@@ -134,7 +134,8 @@ namespace ReplayViewer.Dev
             }
             var other = new KeyRebind();
             Check(PressFor(other, FirstOf(Settings.Reverse), Key.LeftCtrl, Key.LeftCtrl) == Rebound.Waits && other.LetGo(Key.LeftCtrl) == Rebound.Waits && other.IsWaiting && Only(Settings.Reverse) == Key.R, "for a key that is only pressed, Ctrl alone is nothing yet");
-            Check(other.Press(Key.LeftCtrl, Key.LeftCtrl) == Rebound.Waits && other.Press(Key.K, Key.LeftCtrl) == Rebound.Changed && Says(Settings.Reverse) == "LeftCtrl+K", "and then it is with the next one");
+            Check(other.Refused == new KeyChord { Main = Key.LeftCtrl }, "which can be told");
+            Check(other.Press(Key.LeftCtrl, Key.LeftCtrl) == Rebound.Waits && other.Refused.IsNone && other.Press(Key.K, Key.LeftCtrl) == Rebound.Changed && Says(Settings.Reverse) == "LeftCtrl+K", "and then it is with the next one");
             other.Wait(SecondOf(Settings.Zoom));
             other.Press(Key.LeftShift, Key.LeftShift);
             other.Press(Key.LeftCtrl, Key.LeftCtrl);
@@ -170,7 +171,10 @@ namespace ReplayViewer.Dev
             KeyRebind rebind = Rebind("ThirdPerson = Space | Tab\n");
             foreach ((KeyPlace at, Key key) in new[] { (FirstOf(Settings.ThirdPerson), Key.Tab), (SecondOf(Settings.ThirdPerson), Key.Space), (FirstOf(Settings.ThirdPerson), Key.Space) })
                 Check(PressFor(rebind, at, key) == Rebound.Nothing && !rebind.IsWaiting && rebind.Clashes.Count == 0 && Says(Settings.ThirdPerson) == "Space | Tab", $"{key} twice in one row is refused, and nobody is asked");
-            Check(PressFor(rebind, SecondOf(Settings.Spots, 4), Key.Digit5, Key.LeftCtrl) == Rebound.Nothing && PressFor(rebind, SecondOf(Settings.Spots, 4), Key.G, Key.LeftCtrl) == Rebound.Nothing && Settings.Spots.Of(4).Second.IsNone, "so is a key for a spot together with the one for saving, which would only save it");
+            foreach (Key key in new[] { Key.Digit5, Key.G })
+                Check(PressFor(rebind, SecondOf(Settings.Spots, 4), key, Key.LeftCtrl) == Rebound.Waits && rebind.IsWaiting && rebind.Refused == new KeyChord { Modifier = Key.LeftCtrl, Main = key } && Settings.Spots.Of(4).Second.IsNone, "a key for a spot together with the one for saving would only save it, so it waits for another");
+            Check(rebind.LetGo(Key.G) == Rebound.Waits && rebind.LetGo(Key.LeftCtrl) == Rebound.Waits && rebind.Refused.Main == Key.G, "letting go of them is nothing new");
+            Check(rebind.Press(Key.G, Key.None) == Rebound.Changed && rebind.Refused.IsNone && Settings.Spots.Of(4).Second.Main == Key.G, "and the next one can be it");
         }
 
         private static void WhatClashes()

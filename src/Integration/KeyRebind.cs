@@ -48,6 +48,9 @@ namespace ReplayViewer
         /// <summary>The actions that the last <see cref="UseHere"/> has left without any key, each by its first place, until something else is done.</summary>
         internal IReadOnlyList<KeyPlace> Keyless { get; private set; } = None;
 
+        /// <summary>What was pressed last, if this place can never have it. It goes on waiting for another then. None otherwise.</summary>
+        internal KeyChord Refused { get; private set; }
+
         /// <summary>The next key that is pressed is for this place.</summary>
         internal void Wait(KeyPlace at)
         {
@@ -61,6 +64,7 @@ namespace ReplayViewer
         {
             IsWaiting = false;
             _alone = Key.None;
+            Refused = default;
             _change = null;
             Clashes = Keyless = None;
         }
@@ -98,19 +102,15 @@ namespace ReplayViewer
                 Cancel();
                 return Rebound.Nothing;
             }
+            Refused = default;
             if (key.IsModifier)
             {
                 // Two of them are none.
                 _alone = _alone == Key.None && (modifier == Key.None || modifier == key.Key) ? key.Key : Key.None;
                 return Rebound.Waits;
             }
-            if (IsForTheSystem(key, modifier))
-            {
-                // Alt that goes up after it isn't Alt alone.
-                _alone = Key.None;
-                return Rebound.Waits;
-            }
-            return key.IsUsable ? Take(new KeyChord { Modifier = modifier, Main = key }) : Rebound.Waits;
+            _alone = Key.None;
+            return key.IsUsable && !IsForTheSystem(key, modifier) ? Take(new KeyChord { Modifier = modifier, Main = key }) : Rebound.Waits;
         }
 
         /// <summary>A key or a mouse button goes up. Ctrl, Shift or Alt counts by itself only then, as another key could have come.</summary>
@@ -118,7 +118,7 @@ namespace ReplayViewer
         {
             if (!IsWaiting)
                 return Rebound.Nothing;
-            bool counts = _alone != Key.None && key == _alone && At.Setting.Held;
+            bool counts = _alone != Key.None && key == _alone;
             _alone = Key.None;
             return counts ? Take(new KeyChord { Main = key }) : Rebound.Waits;
         }
@@ -126,11 +126,16 @@ namespace ReplayViewer
         private Rebound Take(KeyChord key)
         {
             KeyPlace at = At;
-            // It has that key already, or could never have it.
-            if (!new KeyTable().Fits(at, key))
+            var now = new KeyTable();
+            if (now.Of(at.Setting, at.Number).Has(key))
             {
                 Cancel();
                 return Rebound.Nothing;
+            }
+            if (!now.Fits(at, key))
+            {
+                Refused = key;
+                return Rebound.Waits;
             }
             return Change(keys =>
             {
