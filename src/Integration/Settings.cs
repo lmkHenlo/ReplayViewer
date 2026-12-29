@@ -79,7 +79,7 @@ namespace ReplayViewer
             ShowShotPreview = cfg.Bind("Viewer", "ShowShotPreview", false, "Show the line of a shot while the player who recorded the replay aims it. The game doesn't send where others aim.");
 
             _allKeys.Clear();
-            ThirdPerson = Key(cfg, "ThirdPerson", "Space", "Switches between the player's view and third person. Clear a key setting to turn that key off. Any of them can have a second key that does the same, after a bar: Space | Tab.");
+            ThirdPerson = Key(cfg, "ThirdPerson", "Space", "Switches between the player's view and third person. Clear a key setting to turn that key off. Any of them can have a second key that does the same, after a bar: Space | Tab. MiddleButton, BackButton and ForwardButton are the middle and side buttons of the mouse, for any of them.");
             // Not "Ball" in the file: early builds saved B as that, which is for something else.
             Ball = Key(cfg, "BallView", "V", "Switches between the player and their ball.");
             Players = Keys(cfg, "Players", "F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12", "Watch a player, one key each in the order along the top, separated by commas. Each can have a second key: F1 | Numpad1, F2 | Numpad2.");
@@ -112,7 +112,7 @@ namespace ReplayViewer
             CleanView = Key(cfg, "CleanView", "C", "Take everything off the picture so you can record it: panels, names, the display, messages and the mouse pointer. Press it again, or the Back key, to bring everything back.");
             Back = Key(cfg, "Back", "Escape", "Go back to the replay list. An open menu closes first, and the clean recording view ends first. Panels that you have hidden come back first if they have no key of their own.");
 
-            CutButtons = Add(cfg, "CutButtons", "BackButton, ForwardButton", "Hold so the camera cuts straight to the next view. Keys and mouse buttons, separated by commas, as many as you like. Here LeftButton and RightButton work, too. Empty means none.", false, true, true);
+            CutButtons = Add(cfg, "CutButtons", "BackButton, ForwardButton", "Hold so the camera cuts straight to the next view: any number of mouse buttons and keys, separated by commas. LeftButton and RightButton work only here. Empty means none.", false, true, true);
 
             EffectBudgetMs = cfg.Bind("Advanced", "EffectBudgetMs", 4f, new ConfigDescription("The most milliseconds a frame spends on playing effects backwards. When it doesn't fit, the oldest effects are hidden.", new AcceptableValueRange<float>(1f, 16f)));
             Reports = cfg.Bind("Advanced", "Reports", false, "Write check reports to BepInEx/Replays/reports, for troubleshooting.");

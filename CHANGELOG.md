@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - `ShowTime` for the time at the top right while the panels are hidden, off by default.
   - `LongSkipSeconds` for how far the long skip goes, 10 to 60 seconds, and `FinerSpeeds` for 1.25x and 1.75x.
   - `ZoomStep` and `ZoomSmoothness` for the zoom, and `WidestFreeCamera` for how far the free camera zooms out.
+- The middle and side buttons of the mouse can be set for everything that a key can (`MiddleButton`, `BackButton`, `ForwardButton`), and `CutButtons` takes keys as well.
 - The check reports name the settings that you have changed.
 
 ### Changed

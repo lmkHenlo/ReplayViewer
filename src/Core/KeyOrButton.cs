@@ -27,7 +27,7 @@ namespace ReplayViewer
 
         internal bool IsNone => Key == Key.None && Button == null;
 
-        /// <summary>It presses what is on the screen and lets go of the player, so it can't be for an action as well.</summary>
+        /// <summary>It presses what is on the screen and lets go of the player. Only what cuts to the next view can have it, from the file.</summary>
         internal bool IsClick => Button == MouseButton.Left || Button == MouseButton.Right;
 
         /// <summary>Ctrl, Shift or Alt.</summary>

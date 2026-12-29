@@ -235,6 +235,7 @@ ShowShotPreview = false
                 Settings.Players.Entry.Value = "F1,,Bee";
                 Check(!Settings.Players.Parses && Settings.Players.Actions.Length == 12 && lines.Count == 1, "a bad name beside an empty entry still falls back");
                 Check(Settings.ThirdPerson.Entry.Description.Description.Contains("Clear a key setting to turn that key off"), "players are told that clearing a key turns it off");
+                Check(new[] { "MiddleButton", "BackButton", "ForwardButton" }.All(Settings.ThirdPerson.Entry.Description.Description.Contains), "and which buttons of the mouse there are");
             }
             finally
             {
