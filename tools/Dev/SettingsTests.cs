@@ -52,6 +52,8 @@ namespace ReplayViewer.Dev
             BadNames();
             EmptyMeansNone();
             KeyOfTheBall();
+            FileOfBeta2();
+            OneWrongColour();
         }
 
         /// <summary>The replay list's colours. What stands for none of them is Graphite.</summary>
@@ -78,6 +80,105 @@ namespace ReplayViewer.Dev
             File.WriteAllText(path, "[Keys]\nBall = B\n");
             Settings.Bind(new ConfigFile(path, false));
             Check(Only(Settings.Ball) == Key.V && Settings.AllKeys.All(k => k.Keys.All(key => key.Main != Key.B)), "V is for the ball, and nothing is on B");
+        }
+
+        /// <summary>What the second beta wrote with some settings changed, but for its comments, which nobody reads back.</summary>
+        private const string Beta2 = @"
+[Advanced]
+EffectBudgetMs = 4
+Reports = false
+[General]
+RecordMatches = false
+ReplaysToKeep = 25
+ReplayListColors = Cream
+[Keys]
+ThirdPerson = Space
+BallView = G
+Players = F1, F2,, F4
+PreviousPlayer = Z
+NextPlayer = X
+FlyForward = W
+FlyLeft = A
+FlyBack = S
+FlyRight = D
+FlyDown = Q
+FlyUp = E
+FlyFaster = LeftShift
+FlySlower = LeftCtrl
+GoToHole = Digit0
+Spots = Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9
+SaveSpot = LeftCtrl
+Zoom = 
+PlayPause = LeftCtrl+P
+Reverse = R
+Faster = UpArrow
+Slower = DownArrow
+SkipBack = LeftArrow
+SkipForward = RightArrow
+SkipFurther = LeftShift
+PreviousEvent = Comma
+NextEvent = Period
+Panels = LeftCtrl+N
+Back = Backspace
+CutButtons = BackButton, ForwardButton
+[Viewer]
+FreeCameraSpeed = 12
+FreeCameraSoftness = 0.8
+LookSensitivity = 1.75
+GlideSeconds = 0.35
+ShowNames = false
+ShowWind = true
+ShowProgressBar = false
+ShowDistanceMarkers = false
+ShowShotPreview = false
+";
+
+        /// <summary>An update keeps everything that somebody has set. The settings that are new since then are named here.</summary>
+        private static void FileOfBeta2()
+        {
+            string path = Sample.TempPath("cfg");
+            File.WriteAllText(path, Beta2);
+            Dictionary<string, string> before = InFile(path);
+            Settings.Bind(new ConfigFile(path, true));
+            Check(!Settings.RecordMatches.Value && Settings.ReplaysToKeep.Value == 25 && Settings.ReplayListColors.Value == ListPreset.Cream, "what was set in beta 2 still counts");
+            Check(Settings.LookSensitivity.Value == 1.75f && !Settings.ShowNames.Value && Settings.ShowWind.Value, "in the viewer too");
+            Check(Only(Settings.Ball) == Key.G && Settings.Players.Keys.Length == 4 && Settings.Zoom.Keys.Length == 0 && Only(Settings.Back) == Key.Backspace, "and so do the keys");
+            Check(Settings.Panels.Keys[0].Modifier == Key.LeftCtrl && Settings.Panels.Keys[0].Main == Key.N, "with their modifiers");
+            Dictionary<string, string> after = InFile(path);
+            string lost = string.Join(", ", before.Where(old => !after.TryGetValue(old.Key, out string value) || value != old.Value).Select(old => old.Key));
+            Check(before.Count == 43 && lost == "", "the file keeps every value: " + lost);
+            string gained = string.Join(", ", after.Where(entry => !before.ContainsKey(entry.Key)).Select(entry => entry.Key + " = " + entry.Value).OrderBy(line => line, System.StringComparer.Ordinal));
+            Check(gained == "Keys.CleanView = C, Viewer.ViewerColors = Graphite", "and gains only the new ones: " + gained);
+        }
+
+        /// <summary>The list's colours and the viewer's are read apart, also when one of them is wrong.</summary>
+        private static void OneWrongColour()
+        {
+            foreach (bool viewer in new[] { true, false })
+            {
+                string path = Sample.TempPath("cfg");
+                File.WriteAllText(path, $"[General]\nReplayListColors = {(viewer ? "Cream" : "Pink")}\n[Viewer]\nViewerColors = {(viewer ? "Pink" : "Cream")}\n");
+                Settings.Bind(new ConfigFile(path, true));
+                ConfigEntry<ListPreset> wrong = viewer ? Settings.ViewerColors : Settings.ReplayListColors, right = viewer ? Settings.ReplayListColors : Settings.ViewerColors;
+                Check(wrong.Value == ListPreset.Graphite && right.Value == ListPreset.Cream, $"a wrong {wrong.Definition.Key} is the default, and {right.Definition.Key} stays");
+                Dictionary<string, string> saved = InFile(path);
+                Check(saved["General.ReplayListColors"] == Settings.ReplayListColors.Value.ToString() && saved["Viewer.ViewerColors"] == Settings.ViewerColors.Value.ToString(), "in the file as well");
+            }
+        }
+
+        /// <summary>Every value in a settings file, by section and name.</summary>
+        private static Dictionary<string, string> InFile(string path)
+        {
+            var found = new Dictionary<string, string>();
+            string section = null;
+            foreach (string line in File.ReadAllLines(path).Select(line => line.Trim()).Where(line => line != "" && line[0] != '#'))
+            {
+                if (line[0] == '[')
+                    section = line.Trim('[', ']');
+                else
+                    found.Add(section + "." + line.Substring(0, line.IndexOf('=')).Trim(), line.Substring(line.IndexOf('=') + 1).Trim());
+            }
+            return found;
         }
 
         /// <summary>A setting left empty turns its key off; an empty list entry keeps its place.</summary>
