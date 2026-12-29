@@ -28,6 +28,9 @@ namespace ReplayViewer
         /// <summary>The two are null when reports are off.</summary>
         private readonly WatchReporter _reporter;
         private readonly WatchedHole _watched;
+        /// <summary>Makes their portraits. Null when nobody wants any.</summary>
+        private readonly GolferPictures _golfers;
+        private readonly Func<Camera> _camera;
         private readonly PartLoads _loads = new PartLoads();
         private readonly CastKit _kit;
         private readonly Dictionary<int, StandIn> _players = new Dictionary<int, StandIn>();
@@ -39,13 +42,16 @@ namespace ReplayViewer
 
         /// <param name="view">What is shown from now on, by the time everyone is moved.</param>
         /// <param name="stop">Says that the hole isn't wanted any more.</param>
-        internal Cast(HoleTimeline hole, EffectPlayer effects, ShownView view, Func<bool> stop, WatchReporter reporter, WatchedHole watched)
+        /// <param name="camera">Gives the hole's own.</param>
+        internal Cast(HoleTimeline hole, EffectPlayer effects, ShownView view, Func<bool> stop, WatchReporter reporter, WatchedHole watched, GolferPictures golfers = null, Func<Camera> camera = null)
         {
             _hole = hole;
             _view = view;
             _stop = stop;
             _reporter = reporter;
             _watched = watched;
+            _golfers = golfers;
+            _camera = camera;
             if (watched != null)
                 watched.Parts = _loads;
             _kit = new CastKit(hole, effects, _loads, new Gaps(reporter?.Report), watched);
@@ -73,6 +79,9 @@ namespace ReplayViewer
                 _watched.Outfits = Since(ref from);
             if (_loads.Line != null)
                 Notices.Say(_loads.Line);
+            // Now they are dressed, and nothing of the hole has been shown of them.
+            if (_golfers != null)
+                yield return SteppedWork.Apart(_golfers.Make(_players, _camera(), _kit.Gaps, _watched, _stop), e => _kit.Gaps.Add($"The players' portraits weren't finished ({MessageTally.Causes(e)})."));
             IsBuilt = true;
         }
 

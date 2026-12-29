@@ -107,6 +107,9 @@ namespace ReplayViewer
 
         internal ViewerKeys Keys { get; private set; }
 
+        /// <summary>The players' portraits. One for all holes, so that the next doesn't make them again.</summary>
+        internal GolferPictures Golfers { get; private set; }
+
         /// <summary>One for all holes, like the clock.</summary>
         internal readonly WhatShows Shows = new WhatShows();
 
@@ -184,9 +187,10 @@ namespace ReplayViewer
             _menuScene = NetworkManager.singleton.offlineScene;
             Notices.NewReplay();
             Reporter = WatchReporter.Begin(_name);
+            Golfers = new GolferPictures(Reporter?.Report);
             _onStage = new[]
             {
-                new OnStage { Feature = GameAccess.ShowPlayers, Failure = NoPlayers, Make = hole => new Cast(hole, _effects, _shownView, () => _flow.Stale, Reporter, _watched) },
+                new OnStage { Feature = GameAccess.ShowPlayers, Failure = NoPlayers, Make = hole => new Cast(hole, _effects, _shownView, () => _flow.Stale, Reporter, _watched, Golfers, () => _stage.Camera) },
                 new OnStage { Feature = GameAccess.ShowObjects, Failure = NoThings, Make = hole => new Things(hole, _effects, () => _flow.Stale, Reporter, _watched) },
             };
             _panels = new ViewerPanels(this);
@@ -383,6 +387,7 @@ namespace ReplayViewer
             _work?.Dispose();
             // The game holds on to some of it, and goes on without the plugin.
             Try("letting go of the hole", LetGo);
+            Try("the portraits", LetGoOfGolfers);
             EndClean();
             LetGoOfFile();
         }
@@ -855,6 +860,7 @@ namespace ReplayViewer
         {
             Try("the pointer", GiveBackPointer);
             Try("the panels", LetGoOfPanels);
+            Try("the portraits", LetGoOfGolfers);
             EndClean();
             LetGoOfFile();
             _flow.Gone();
@@ -870,6 +876,9 @@ namespace ReplayViewer
         private void GiveBackPointer() => Keys?.Rest();
 
         private void LetGoOfPanels() => _panels?.LetGo();
+
+        /// <summary>The cards that showed them have to be gone by then.</summary>
+        private void LetGoOfGolfers() => Golfers?.LetGo();
 
         private void LetGoOfFile()
         {

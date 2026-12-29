@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Threading;
 
 namespace ReplayViewer
@@ -15,20 +16,25 @@ namespace ReplayViewer
         internal const string FolderName = "reports";
         /// <summary>What the names of the two reports about a replay have after its own.</summary>
         internal const string Recorded = ".txt", Watched = ".watched.txt";
+        /// <summary>And what the picture beside the second one has.</summary>
+        internal const string Portraits = ".portraits.png";
 
         private readonly string _folder;
         // Also the lock.
-        private readonly Dictionary<string, string> _waiting = new Dictionary<string, string>();
+        private readonly Dictionary<string, Func<byte[]>> _waiting = new Dictionary<string, Func<byte[]>>();
         private bool _writing, _told;
         private volatile Exception _problem;
 
         internal Reports(string folder) => _folder = folder;
 
-        internal void Write(string name, string text)
+        internal void Write(string name, string text) => Write(name, () => Encoding.UTF8.GetBytes(text));
+
+        /// <param name="make">Makes what is in the file, on another thread. Null for no file.</param>
+        internal void Write(string name, Func<byte[]> make)
         {
             lock (_waiting)
             {
-                _waiting[name] = text;
+                _waiting[name] = make;
                 if (_writing)
                     return;
                 _writing = true;
@@ -56,13 +62,14 @@ namespace ReplayViewer
         {
             while (true)
             {
-                string name = null, text = null;
+                string name = null;
+                Func<byte[]> make = null;
                 lock (_waiting)
                 {
-                    foreach (KeyValuePair<string, string> one in _waiting)
+                    foreach (KeyValuePair<string, Func<byte[]>> one in _waiting)
                     {
                         name = one.Key;
-                        text = one.Value;
+                        make = one.Value;
                         break;
                     }
                     if (name == null)
@@ -75,8 +82,11 @@ namespace ReplayViewer
                 }
                 try
                 {
+                    byte[] file = make();
+                    if (file == null)
+                        continue;
                     Directory.CreateDirectory(_folder);
-                    File.WriteAllText(Path.Combine(_folder, name), text);
+                    File.WriteAllBytes(Path.Combine(_folder, name), file);
                 }
                 catch (Exception e)
                 {

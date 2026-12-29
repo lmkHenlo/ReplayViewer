@@ -19,6 +19,8 @@ namespace ReplayViewer
         private readonly GameObject _shoes, _springBoots;
         private PlayerCosmetics.Loadout _loadout;
         private bool _faint, _knockedOut, _blinded, _inSpringBoots, _arrived, _gone;
+        /// <summary>How many parts, without the ball, still load.</summary>
+        private int _loading;
 
         /// <summary>To be made before the body wakes up, as it asks for its team then.</summary>
         private Clothes(PlayerCosmeticsSwitcher switcher, Outfit outfit, Team team, PartLoads loads, Gaps gaps)
@@ -61,6 +63,12 @@ namespace ReplayViewer
             if (Key(OutfitParts.GolfBall).HasValidKey() && ball.TryGetComponent(out PlayerCosmeticsObjectSwitcher model))
                 LoadSkin(model).Forget();
         }
+
+        /// <summary>Whether all parts that are worn have arrived, or won't.</summary>
+        internal bool AreOn => _loading == 0;
+
+        /// <summary>Whether something is in a hand, and not worn.</summary>
+        internal bool IsHeld(Transform part) => part.IsChildOf(_switcher.rightHand.transform) || part.IsChildOf(_switcher.leftHand.transform);
 
         /// <summary>Whether parts have arrived since the last time.</summary>
         internal bool TakeArrived()
@@ -114,6 +122,7 @@ namespace ReplayViewer
         private async UniTaskVoid LoadPart(int part)
         {
             _loads.Begin();
+            _loading++;
             string problem = null;
             try
             {
@@ -128,6 +137,7 @@ namespace ReplayViewer
                 problem = MessageTally.Causes(e);
             }
             _arrived = true;
+            _loading--;
             Ended(part, problem);
         }
 

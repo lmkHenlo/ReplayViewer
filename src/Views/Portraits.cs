@@ -26,6 +26,28 @@ namespace ReplayViewer
         void LetGo();
     }
 
+    /// <summary>The players' golfers, and something else for those who have no portrait.</summary>
+    internal sealed class GolferPortraits : IPortraits
+    {
+        private readonly GolferPictures _golfers;
+        private readonly IPortraits _others;
+
+        internal GolferPortraits(GolferPictures golfers, IPortraits others)
+        {
+            _golfers = golfers;
+            _others = others;
+        }
+
+        public Portrait Of(int player)
+        {
+            Sprite golfer = _golfers.Of(player);
+            return golfer != null ? new Portrait(golfer, true) : _others.Of(player);
+        }
+
+        /// <summary>The golfers stay for the next hole.</summary>
+        public void LetGo() => _others.LetGo();
+    }
+
     /// <summary>The profile pictures that the replay has.</summary>
     internal sealed class ProfilePictures : IPortraits
     {

@@ -25,6 +25,7 @@ namespace ReplayViewer
         // without, so they are only touched in methods of their own.
         private Clothes _clothes;
         private HeldItems _hands;
+        private string _looks;
         private int _fade = -1;
         private bool _on, _out, _marked;
 
@@ -42,6 +43,12 @@ namespace ReplayViewer
 
         /// <summary>Null while they aren't shown.</summary>
         internal Transform Chest => _on ? _spine : null;
+
+        /// <summary>What their portrait shows: two with the same have the same portrait. Null for one without an outfit.</summary>
+        internal string Looks => _looks;
+
+        /// <summary>All of the outfit is on that will be.</summary>
+        internal bool IsDressed => _clothes != null && AreClothesOn();
 
         /// <summary>
         /// For stepped work: makes a double at the first recorded place and starts loading the outfit. It takes a frame of
@@ -68,6 +75,30 @@ namespace ReplayViewer
         {
             if (_clothes != null)
                 LoadBall(ball);
+        }
+
+        /// <summary>
+        /// Sits for their portrait: stands at ease, without anything that was recorded. To be called before anything of the hole is
+        /// shown, as nobody is faint, giant or knocked out by then.
+        /// </summary>
+        internal Sitter Sit()
+        {
+            _animation.StandAtEase();
+            var sitter = new Sitter { Root = _root, Head = Bone("Chest/Neck/Head"), LeftShoulder = Bone("Chest/L_Clav/L_Shoulder"), RightShoulder = Bone("Chest/R_Clav/R_Shoulder") };
+            // Particles come and go.
+            foreach (Renderer part in _body.GetComponentsInChildren<Renderer>())
+                if (part.enabled && (part is SkinnedMeshRenderer || part is MeshRenderer) && !IsHeld(part))
+                    sitter.Parts.Add(part);
+            return sitter;
+        }
+
+        /// <summary>The portrait is taken.</summary>
+        internal void GetUp() => _animation.Forget();
+
+        private Transform Bone(string path)
+        {
+            Transform bone = _root.Find("Bones/Root/Spine1/Spine2/" + path);
+            return bone != null ? bone : throw new InvalidOperationException($"The game's player model has no \"{path}\".");
         }
 
         /// <summary>To be called before the animations run.</summary>
@@ -203,8 +234,10 @@ namespace ReplayViewer
                 MakeHands(player);
             if (_kit.Fade != null)
                 _fade = _kit.Fade.Add();
-            if (_clothes != null)
-                LoadClothes();
+            if (_clothes == null)
+                return;
+            _looks = PortraitBook<Sprite>.KeyOf(player.Outfit ?? new Outfit(), (int)_kit.TeamOf(player));
+            LoadClothes();
         }
 
         private void Switch(bool on)
@@ -232,6 +265,10 @@ namespace ReplayViewer
             _clothes.Show(look, added || arrived);
             return arrived;
         }
+
+        private bool AreClothesOn() => _clothes.AreOn;
+
+        private bool IsHeld(Renderer part) => _clothes.IsHeld(part.transform);
 
         private void LetGoOfClothes() => _clothes.LetGo();
 

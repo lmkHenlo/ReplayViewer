@@ -371,7 +371,7 @@ namespace ReplayViewer
         /// <summary>The check reports about a replay that is gone.</summary>
         private void DeleteReports(string name)
         {
-            foreach (string ending in new[] { Reports.Recorded, Reports.Watched })
+            foreach (string ending in new[] { Reports.Recorded, Reports.Watched, Reports.Portraits })
                 try
                 {
                     File.Delete(Path.Combine(_folder, Reports.FolderName, name + ending));

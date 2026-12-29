@@ -70,6 +70,7 @@ namespace ReplayViewer
             ShowCharges = "showing how far others draw back a swing or charge an item", ShowSlots = "showing item slots", ShowLockOns = "showing what you locked on to", ShowCrosshairs = "showing crosshairs",
             ShowProgress = "showing the bar toward the hole", ShowMarkers = "showing distance markers", ShowPreview = "showing the line of a shot",
             ShowOverhead = "showing texts over heads", ShowNames = "names above players", ShowSurface = "the look under water and lava",
+            ShowGolfers = "golfer portraits",
             Orbiting = "following others with the game's own camera", Pointer = "turning the camera with the mouse", MouseFeel = "the game's own mouse settings",
             ReplaysButton = "the Replays button in the main menu", ReplayList = "the list of replays", MenuHiding = "hiding the main menu behind the list of replays",
             ListPictures = "pictures in the list of replays", ListSounds = "sounds in the list of replays", ListPad = "using the list of replays with a controller";
@@ -77,6 +78,8 @@ namespace ReplayViewer
         /// <summary>The one script here that is a library's and not the game's own.</summary>
         internal const string Trail = "Ara.AraTrail";
         private const string TrailLibrary = "AraTrail";
+        /// <summary>How the types of the engine's renderer begin, which is a library, too.</summary>
+        private const string Renderer = "UnityEngine.Rendering.Universal.", RendererLibrary = "Unity.RenderPipelines.Universal.Runtime";
 
         internal static readonly Need[] Needs =
         {
@@ -501,6 +504,13 @@ namespace ReplayViewer
             new Need("PlayerCosmetics+Loadout", "Apply", Kind.Method, ShowOutfits),
             new Need("PlayerCosmetics+Loadout", "Get", Kind.Method, ShowOutfits),
             new Need("PlayerCosmeticsObjectSwitcher", "OverrideModel", Kind.Method, ShowOutfits),
+
+            new Need("PlayerCosmeticsSwitcher", "rightHand", Kind.Field, ShowGolfers),
+            new Need("PlayerCosmeticsSwitcher", "leftHand", Kind.Field, ShowGolfers),
+            new Need("UnityEngine.Rendering.Universal.CameraExtensions", "GetUniversalAdditionalCameraData", Kind.Method, ShowGolfers),
+            new Need("UnityEngine.Rendering.Universal.LightExtensions", "GetUniversalAdditionalLightData", Kind.Method, ShowGolfers),
+            new Need("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData", "volumeLayerMask", Kind.Property, ShowGolfers),
+            new Need("UnityEngine.Rendering.Universal.UniversalAdditionalLightData", "renderingLayers", Kind.Property, ShowGolfers),
 
             new Need("PlayerCosmeticsSwitcher", "rightHand", Kind.Field, ShowItems),
             new Need("PlayerCosmeticsSwitcher", "leftHand", Kind.Field, ShowItems),
@@ -1160,6 +1170,8 @@ namespace ReplayViewer
                 // name alone, and would seem to be gone.
                 if (name == Trail)
                     type = Type.GetType(name + ", " + TrailLibrary);
+                else if (name.StartsWith(Renderer, StringComparison.Ordinal))
+                    type = Type.GetType(name + ", " + RendererLibrary);
                 _types[name] = type ??= AccessTools.TypeByName(name);
             }
             return type;

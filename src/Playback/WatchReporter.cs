@@ -16,6 +16,7 @@ namespace ReplayViewer
         /// <summary>Every double, ball and other model that was made.</summary>
         private readonly List<GameObject> _made = new List<GameObject>();
         private Reports _to;
+        /// <summary>Of the replay's file. Those of the reports begin with it.</summary>
         private string _name;
         private bool _closed;
         /// <summary>The menu was there without a loading screen. One that comes up after that isn't the replay's.</summary>
@@ -31,7 +32,7 @@ namespace ReplayViewer
                 return null;
             var reporter = Plugin.Home.AddComponent<WatchReporter>();
             reporter._to = new Reports(Path.Combine(Recorder.Folder, Reports.FolderName));
-            reporter._name = file + Reports.Watched;
+            reporter._name = file;
             string game = "?";
             new GuardedStep("reading the game's version", () => game = GameVersionLabel.GetVersion()).Run();
             reporter.Report = new WatchReport(file, Plugin.Release, game);
@@ -47,6 +48,7 @@ namespace ReplayViewer
         internal void Close(bool joining)
         {
             _closed = true;
+            WriteSheet();
             if (joining)
                 End("Closed to join a lobby.");
             else
@@ -109,7 +111,16 @@ namespace ReplayViewer
         private void Write(string line)
         {
             Report.End = line;
-            _to.Write(_name, Report.Text());
+            _to.Write(_name + Reports.Watched, Report.Text());
+        }
+
+        /// <summary>Once, as nothing comes to it any more.</summary>
+        private void WriteSheet()
+        {
+            PortraitSheet sheet = Report.Sheet;
+            Report.Sheet = null;
+            if (sheet?.Count > 0)
+                _to.Write(_name + Reports.Portraits, sheet.Png);
         }
 
         private void OnUnityMessage(string message, string stackTrace, LogType type)

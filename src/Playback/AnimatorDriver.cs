@@ -9,6 +9,9 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class AnimatorDriver
     {
+        /// <summary>Standing, walking and running are one state, by numbers that are 0 for somebody who stands.</summary>
+        private static readonly int Standing = Animator.StringToHash("Base Layer.Grounded.Ground movement");
+
         private readonly Animator _animator;
         private readonly AnimationSets _sets;
         private readonly LayerDriver _layers;
@@ -38,6 +41,22 @@ namespace ReplayViewer
 
         /// <summary>To be called when the animator was switched off: it has lost all it was told.</summary>
         internal void Forget() => _current = false;
+
+        /// <summary>
+        /// Stands upright and calm at once, as the game's wardrobe shows everyone, whatever was recorded. What is shown next is told
+        /// anew.
+        /// </summary>
+        internal void StandAtEase()
+        {
+            _current = false;
+            _layers.MakeReady();
+            _hold.Forget();
+            _hold.Set(_animator, Standing, 0);
+            // Where it begins if the game has it no more.
+            if (_animator.HasState(0, Standing))
+                _animator.Play(Standing, 0, 0);
+            _animator.Update(0);
+        }
 
         /// <param name="set">The name of the set of animations.</param>
         internal void Show(int time, string set)

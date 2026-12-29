@@ -101,7 +101,7 @@ namespace ReplayViewer
             _root.SetActive(true);
             _preset = Settings.ViewerColors.Value;
             _kit = new PanelKit((RectTransform)_root.transform) { Palette = Colours() };
-            _portraits = new ProfilePictures(_session.Hole);
+            _portraits = new GolferPortraits(_session.Golfers, new ProfilePictures(_session.Hole));
             // Made first, as others open it. It is on top of all.
             _menu = new ViewerMenu(_kit, _session);
             _all = new[]

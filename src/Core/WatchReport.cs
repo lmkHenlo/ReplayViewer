@@ -46,6 +46,8 @@ namespace ReplayViewer
         internal readonly MessageTally Errors = new MessageTally();
         internal readonly AnimatorChecks Animations = new AnimatorChecks();
         internal readonly ViewTimes Views = new ViewTimes();
+        /// <summary>The players' portraits, for a file beside the report. Null when nobody makes any.</summary>
+        internal PortraitSheet Sheet;
         /// <summary>How closing went.</summary>
         internal string End = "Still open.";
 
