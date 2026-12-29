@@ -128,6 +128,14 @@ namespace ReplayViewer
             Reports = cfg.Bind("Advanced", "Reports", false, "Write check reports to BepInEx/Replays/reports, for troubleshooting.");
         }
 
+        /// <summary>Every setting that isn't what it is by default, for the reports: "Viewer.ShowWind = true".</summary>
+        internal static IEnumerable<string> Changed()
+        {
+            foreach (KeyValuePair<ConfigDefinition, ConfigEntryBase> one in _file)
+                if (!Equals(one.Value.BoxedValue, one.Value.DefaultValue))
+                    yield return $"{one.Key.Section}.{one.Key.Key} = {one.Value.GetSerializedValue()}";
+        }
+
         /// <summary>
         /// Changes some settings and writes the file once, after all of it. When that fails they count all the same, until the
         /// game closes; BepInEx by itself would tell nobody of the change then.

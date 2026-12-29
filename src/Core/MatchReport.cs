@@ -11,6 +11,10 @@ namespace ReplayViewer
         internal readonly MessageTally Errors = new MessageTally();
         /// <summary>Names the parts of recording that are turned off.</summary>
         internal Func<IEnumerable<string>> TurnedOff = Array.Empty<string>;
+        /// <summary>Names the settings that somebody has changed.</summary>
+        internal Func<IEnumerable<string>> Settings = Array.Empty<string>;
+
+        internal const string SettingsTitle = "Settings that were changed";
 
         private readonly StringBuilder _holes = new StringBuilder();
         private readonly List<string> _notes = new List<string>();
@@ -40,6 +44,7 @@ namespace ReplayViewer
             text.Append(_holes).Append('\n').Append(_end).Append("\n\n");
             string off = string.Join(", ", TurnedOff());
             text.Append("Turned off: ").Append(off == "" ? "nothing" : off).Append('\n');
+            List(text, SettingsTitle, Settings());
             List(text, "Notes", _notes);
             List(text, "Unity errors", Errors.Lines());
             return text.ToString();

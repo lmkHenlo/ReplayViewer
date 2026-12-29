@@ -35,7 +35,7 @@ namespace ReplayViewer
             reporter._name = file;
             string game = "?";
             new GuardedStep("reading the game's version", () => game = GameVersionLabel.GetVersion()).Run();
-            reporter.Report = new WatchReport(file, Plugin.Build, game);
+            reporter.Report = new WatchReport(file, Plugin.Build, game) { Settings = Settings.Changed };
             foreach (string feature in GameAccess.BrokenFeatures)
                 reporter.Report.Off(feature + " (not in this version of the game)");
             return reporter;

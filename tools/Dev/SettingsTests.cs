@@ -62,6 +62,7 @@ namespace ReplayViewer.Dev
             EmptyMeansNone();
             KeyOfTheBall();
             FileOfBeta2();
+            ChangedOnes();
             OneWrongColour();
         }
 
@@ -160,6 +161,30 @@ ShowShotPreview = false
             Check(gained == "Keys.CleanView = C, Keys.EventList = L, Keys.Options = B, Viewer.FinerSpeeds = false, Viewer.LongSkipSeconds = 20, Viewer.ShowCrosshairs = true, Viewer.ShowHoleSign = true, Viewer.ShowItemSlots = true, Viewer.ShowPlayerRow = true, Viewer.ShowScreenEffects = true, Viewer.ShowSwingMeter = true, Viewer.ShowTexts = true, Viewer.ShowTime = false, Viewer.StartWithEventList = true, Viewer.ViewerColors = Graphite, Viewer.WidestFreeCamera = 100, Viewer.ZoomSmoothness = 0, Viewer.ZoomStep = 1", "and gains only the new ones: " + gained);
         }
 
+        /// <summary>The reports name every setting that somebody has changed, with what it is now.</summary>
+        private static void ChangedOnes()
+        {
+            var file = new ConfigFile(Sample.TempPath("cfg"), false);
+            Settings.Bind(file);
+            Check(!Settings.Changed().Any(), "at first nothing is changed");
+            Settings.ShowTime.Value = true;
+            Settings.LookSensitivity.Value = 1.5f;
+            Settings.ViewerColors.Value = ListPreset.Cream;
+            Settings.Reverse.Entry.Value = "R | G";
+            Settings.Panels.Entry.Value = "";
+            Settings.CutButtonNames.Value = "MiddleButton";
+            string[] wanted = { "Viewer.ViewerColors = Cream", "Viewer.ShowTime = true", "Viewer.LookSensitivity = 1.5", "Keys.Reverse = R | G", "Keys.Panels = ", "Keys.CutButtons = MiddleButton" };
+            Check(Settings.Changed().OrderBy(line => line).SequenceEqual(wanted.OrderBy(line => line)), "then those that are, of every kind: " + string.Join(", ", Settings.Changed()));
+            var watched = new WatchReport("a", "b", "c") { Settings = Settings.Changed };
+            var recorded = new MatchReport { Settings = Settings.Changed };
+            Check(watched.Text().Contains("\nSettings that were changed:\n  Viewer.") && recorded.Text(Coast()).Contains("\n  Keys.CutButtons = MiddleButton\n"), "in both reports");
+            Settings.ShowTime.Value = false;
+            Check(!watched.Text().Contains("ShowTime"), "as they are when the report is written");
+            foreach (KeyValuePair<ConfigDefinition, ConfigEntryBase> one in file)
+                one.Value.BoxedValue = one.Value.DefaultValue;
+            Check(watched.Text().Contains("\nSettings that were changed: none\n"), "and none when all are put back");
+        }
+
         /// <summary>The list's colours and the viewer's are read apart, also when one of them is wrong.</summary>
         private static void OneWrongColour()
         {
@@ -244,6 +269,15 @@ ShowShotPreview = false
             Check(before.All(old => after[old.Key] == old.Value), "and the file keeps every one as it was written");
             Settings.ThirdPerson.Entry.Value = "G | Numpad0";
             Check(Says(Settings.ThirdPerson) == "G | Numpad0" && Settings.ThirdPerson.Hint == "G", "an edit takes effect at once");
+
+            string edited = Sample.TempPath("cfg");
+            File.WriteAllText(edited, "[Keys]\nReverse = R\n");
+            var file = new ConfigFile(edited, true);
+            Settings.Bind(file);
+            File.WriteAllText(edited, File.ReadAllText(edited).Replace("Reverse = R", "Reverse = Y | T").Replace("LongSkipSeconds = 20", "LongSkipSeconds = 35"));
+            file.Reload();
+            Check(Says(Settings.Reverse) == "Y | T" && Settings.LongSkipSeconds.Value == 35, "so does one in the file, once that is read again: " + Says(Settings.Reverse));
+            Settings.Bind(new ConfigFile(path, true));
 
             string With(KeySetting setting, int number, string keys)
             {

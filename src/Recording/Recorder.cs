@@ -512,6 +512,7 @@ namespace ReplayViewer
             if (_match.Report == null)
                 return;
             _match.Report.TurnedOff = TurnedOff;
+            _match.Report.Settings = Settings.Changed;
             foreach (string line in _practices)
                 _match.Report.Say(line);
             _practices.Clear();
