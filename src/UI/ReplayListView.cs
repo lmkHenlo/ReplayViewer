@@ -102,9 +102,7 @@ namespace ReplayViewer
             _lineBox = UiKit.Box("Line", root, default, ListLook.TagRadius);
             _lineBox.gameObject.SetActive(false);
             _line = UiKit.Label("Text", _lineBox.transform, default, ListLook.LineText);
-            UiKit.FillText(_line);
-            _line.rectTransform.offsetMin = new Vector2(ListLook.TagPadding, 0);
-            _line.rectTransform.offsetMax = new Vector2(1 - ListLook.TagPadding, 0);
+            UiKit.FillText(_line, ListLook.TagPadding, ListLook.TagPadding - 1);
         }
 
         private ColourSquare[] RowOf(ColourChoice of) => of == ColourChoice.List ? Squares : ViewerSquares;

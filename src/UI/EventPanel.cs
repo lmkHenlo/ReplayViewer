@@ -82,7 +82,7 @@ namespace ReplayViewer
                     _choices[i] = new PanelBox(kit, "Watch", _part, ViewerLook.SmallRadius);
                     _choicesInside[i] = new PanelBox(kit, "Inside", _choices[i].Part, 1, ViewerLook.ChoiceText);
                     UiKit.Fill(_choicesInside[i].Part, -1);
-                    UiKit.FillText(_choicesInside[i].Label, 1 - ViewerLook.ChoicePadding);
+                    UiKit.FillText(_choicesInside[i].Label, ViewerLook.ChoicePadding - 1, ViewerLook.ChoicePadding - 1);
                 }
             }
 
@@ -130,7 +130,7 @@ namespace ReplayViewer
                 }
                 if (isBelow && panel._wayLines > 0)
                 {
-                    UiKit.PutText(_way, ViewerLook.Way(panel._wayLines));
+                    UiKit.PutText(_way, ViewerLook.Way(panel._wayLines), panel._wayLines);
                     _way.text = panel._way;
                     _way.color = palette.Dim;
                 }

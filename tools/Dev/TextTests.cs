@@ -100,17 +100,26 @@ namespace ReplayViewer.Dev
                     foreach ((string where, float height) in (uses ?? new (string, float)[0][]).SelectMany(use => use))
                         Check(text.LineHeight <= height, FormattableString.Invariant($"{name} fits in its place ({where}): {text.LineHeight} into {height}"));
                 }
+            // Letters of other scripts come from fonts whose lines are higher than the game's: 1.45 of the size for the highest that is known.
+            foreach (int lines in new[] { 1, 2, 3 })
+                Check(LineHeights.Room(lines) >= 1.45f * lines && LineHeights.Room(lines) < LineHeights.Of(Lettering.Medium) * (lines + 1) - .1f, $"what is the least for {lines} lines has room for any script, and for no line more: {LineHeights.Room(lines)}");
+            Check(Sources().All(file => !Regex.IsMatch(File.ReadAllText(file), @"\.offsetM(in|ax)\b")), "nobody sets the edges of a text that has its height already");
             Check(Near(new TextLook(Lettering.Heading, 100).LineHeight, 126, .01) && Near(new TextLook(Lettering.Medium, 10, lines: 3).LineHeight, 12, .01) && Near(new TextLook(Lettering.Heavy, 10).LineHeight, 12, .01), "how high a line of each font is");
         }
 
-        /// <summary>How many texts the code makes with each look. Only asking for its font, or how wide a text is, makes none.</summary>
-        private static Dictionary<string, int> TextsInTheCode([CallerFilePath] string here = null)
+        private static string[] Sources([CallerFilePath] string here = null)
         {
-            var found = new Dictionary<string, int>();
             string root = Path.GetDirectoryName(here);
             while (!Directory.Exists(Path.Combine(root, "src", "UI")))
                 root = Path.GetDirectoryName(root);
-            foreach (string file in Directory.GetFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories))
+            return Directory.GetFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories);
+        }
+
+        /// <summary>How many texts the code makes with each look. Only asking for its font, or how wide a text is, makes none.</summary>
+        private static Dictionary<string, int> TextsInTheCode()
+        {
+            var found = new Dictionary<string, int>();
+            foreach (string file in Sources())
                 foreach (Match match in Regex.Matches(File.ReadAllText(file), @"(?<!(?:WidthOf|Shorten)\()\b(?:ViewerLook|ListLook)\.\w+Text\b(?!\.)"))
                     found[match.Value] = found.TryGetValue(match.Value, out int count) ? count + 1 : 1;
             return found;

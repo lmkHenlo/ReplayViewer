@@ -61,17 +61,15 @@ namespace ReplayViewer
             _tag = UiKit.Box("Tag", _part, default, ListLook.TagRadius);
             _tagPart = _tag.rectTransform;
             _tagText = UiKit.Label("Text", _tagPart, default, ListLook.TagText);
-            UiKit.FillText(_tagText);
-            _tagText.rectTransform.offsetMin = new Vector2(ListLook.TagPadding, 0);
-            // A little less than at the left: a text that just fits mustn't be cut.
-            _tagText.rectTransform.offsetMax = new Vector2(1 - ListLook.TagPadding, 0);
+            // A little less at the right: a text that just fits mustn't be cut.
+            UiKit.FillText(_tagText, ListLook.TagPadding, ListLook.TagPadding - 1);
             _date = UiKit.Label("Date", _part, default, ListLook.DateText);
             _length = UiKit.Label("Length", _part, default, ListLook.LengthText);
             _pill = UiKit.Box("Result", _part, default, ListLook.PillRadius);
             _pillInner = UiKit.Box("Inside", _pill.transform, default, ListLook.PillRadius - ListLook.Outline);
             UiKit.Fill(_pillInner.rectTransform, -ListLook.Outline);
             _result = UiKit.Label("Text", _pill.transform, default, ListLook.PillText);
-            UiKit.FillText(_result, -6);
+            UiKit.FillText(_result, 6, 6);
         }
 
         /// <summary>Puts it where its line is, and comes on.</summary>

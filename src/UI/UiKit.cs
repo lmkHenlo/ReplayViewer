@@ -111,36 +111,39 @@ namespace ReplayViewer
         /// Puts a text at a place. It stands in the middle of its height. One that is higher than its place isn't drawn at all, so
         /// a place that is too low gets more, above and below.
         /// </summary>
-        internal static void PutText(TextMeshProUGUI label, Place at)
+        /// <param name="lines">How many lines it takes there.</param>
+        internal static void PutText(TextMeshProUGUI label, Place at, int lines = 1)
         {
-            float more = Mathf.Max(HeightFor(label) - at.Height, 0);
+            float more = Mathf.Max(HeightFor(label, lines) - at.Height, 0);
             Put(label.rectTransform, new Place(at.X, at.Y - more / 2, at.Width, at.Height + more));
         }
 
-        /// <summary>The same for a text of one line in all of what it is in, whatever height that has.</summary>
-        internal static void FillText(TextMeshProUGUI label, float beyond = 0)
+        /// <summary>
+        /// The same for a text of one line in all of what it is in, whatever height that has. Nothing else may set its edges: the
+        /// height hangs on them.
+        /// </summary>
+        /// <param name="left">What is free beside it.</param>
+        internal static void FillText(TextMeshProUGUI label, float left = 0, float right = 0)
         {
             RectTransform part = label.rectTransform;
             part.anchorMin = new Vector2(0, 0.5f);
             part.anchorMax = new Vector2(1, 0.5f);
             part.pivot = new Vector2(0.5f, 0.5f);
-            part.anchoredPosition = Vector2.zero;
-            part.sizeDelta = new Vector2(2 * beyond, HeightFor(label));
+            part.anchoredPosition = new Vector2((left - right) / 2, 0);
+            part.sizeDelta = new Vector2(-left - right, HeightFor(label, 1));
         }
 
         /// <summary>
-        /// How high the place of a text is at least: a line as the font itself has it, which an update of the game can change. What
-        /// only ever is one line gets more, as letters of other scripts come from other fonts, whose lines are higher.
+        /// How high the place of a text is at least: its lines with letters of any script, or as the font itself has them, which an
+        /// update of the game can change.
         /// </summary>
-        private static float HeightFor(TextMeshProUGUI label)
+        private static float HeightFor(TextMeshProUGUI label, int lines)
         {
-            float line = LineHeights.Of(Lettering.Heading);
+            float line = 0;
             if (label.font is object && label.font.faceInfo is FaceInfo face && face.pointSize > 0)
-                line = Mathf.Max(line, (face.ascentLine - face.descentLine) / face.pointSize * face.scale);
-            return label.fontSize * (label.textWrappingMode == TextWrappingModes.NoWrap ? Mathf.Max(line, OneLine) : line) + 1;
+                line = (face.ascentLine - face.descentLine) / face.pointSize * face.scale;
+            return label.fontSize * Mathf.Max(line * lines, LineHeights.Room(lines)) + 1;
         }
-
-        private const float OneLine = 2;
 
         /// <summary>A box with round corners, or a plain one for a radius of 0. The mouse doesn't notice it.</summary>
         internal static Image Box(string name, Transform within, Place at, float radius)
@@ -244,7 +247,9 @@ namespace ReplayViewer
             Image back = part.gameObject.AddComponent<Image>();
             back.color = Color.clear;
             RectTransform seen = Part("Text area", part, default);
-            Fill(seen, -padding);
+            Fill(seen);
+            // Nothing of the letters is cut off above or below.
+            seen.sizeDelta = new Vector2(-2 * padding, 0);
             seen.gameObject.AddComponent<RectMask2D>();
             TextMeshProUGUI text = Label("Text", seen, default, look);
             Fill(text.rectTransform);
@@ -333,12 +338,7 @@ namespace ReplayViewer
         internal string Text { set => _text.text = value; }
 
         /// <summary>Moves the text to the right, for a button that begins off the screen.</summary>
-        internal void Indent(float by)
-        {
-            RectTransform part = _text.rectTransform;
-            part.offsetMin = new Vector2(by, part.offsetMin.y);
-            part.offsetMax = new Vector2(0, part.offsetMax.y);
-        }
+        internal void Indent(float by) => UiKit.FillText(_text, by);
 
         internal void Paint(ListPalette palette)
         {

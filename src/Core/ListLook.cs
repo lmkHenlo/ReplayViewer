@@ -33,6 +33,12 @@ namespace ReplayViewer
         /// whose place is lower isn't drawn at all, not even cut off.
         /// </summary>
         internal static float Of(Lettering letters) => letters == Lettering.Heading ? 1.26f : 1.2f;
+
+        /// <summary>
+        /// How high the place of a text has to be, next to its size, whatever script it is in: letters that the game's fonts don't
+        /// have come from others, whose lines are higher. There is never room for a line more, which would be over what is below.
+        /// </summary>
+        internal static float Room(int lines) => lines == 1 ? 2 : 1.5f * lines;
     }
 
     internal enum Side { Left, Center, Right }
