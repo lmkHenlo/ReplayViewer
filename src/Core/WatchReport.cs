@@ -46,6 +46,7 @@ namespace ReplayViewer
         internal readonly MessageTally Errors = new MessageTally();
         internal readonly AnimatorChecks Animations = new AnimatorChecks();
         internal readonly ViewTimes Views = new ViewTimes();
+        internal readonly EyesReport Eyes = new EyesReport();
         /// <summary>The players' portraits, for a file beside the report. Null when nobody makes any.</summary>
         internal PortraitSheet Sheet;
         /// <summary>Names the settings that somebody has changed.</summary>
@@ -170,6 +171,9 @@ namespace ReplayViewer
             if (_aims > 0)
                 text.Append(Text($". Rebuilding {HoleStats.Many(_aims, "camera")} took {_aiming:F0} ms beside the game"));
             text.Append(".\n");
+            string[] eyes = Eyes.Lines().ToArray();
+            if (eyes.Length > 0)
+                text.Append("First person: ").Append(string.Join("\n  ", eyes)).Append('\n');
             MatchReport.List(text, "Turned off", _off);
             MatchReport.List(text, MatchReport.SettingsTitle, ChangedSettings());
             MatchReport.List(text, "Unity errors", Errors.Lines());

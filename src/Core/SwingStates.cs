@@ -20,7 +20,7 @@ namespace ReplayViewer
             "Regular swing.25% swing", "Regular swing.50% swing", "Regular swing.75% swing", "Regular swing.100% swing", "Putt.25% swing", "Putt.50% swing", "Putt.75% swing", "Putt.100% swing");
 
         /// <summary>What the engine knows states by.</summary>
-        private static int[] Of(string group, params string[] names) => names.Select(name =>
+        internal static int[] Of(string group, params string[] names) => names.Select(name =>
         {
             byte[] text = Encoding.ASCII.GetBytes(group + name);
             return unchecked((int)Crc32.Of(text, 0, text.Length));
@@ -37,9 +37,18 @@ namespace ReplayViewer
 
         internal static bool IsCharging(in AnimSample arms) => Is(Charging, arms.State, arms.Next);
 
+        /// <summary>Whether a swing was let go and the body still follows it.</summary>
+        internal static bool IsSwinging(EntityTrack player, int time)
+        {
+            if (!(player.Anim(0, Body) is AnimTrack body))
+                return false;
+            body.At(time, out AnimPose pose);
+            return Is(Swinging, pose.State, pose.Next);
+        }
+
         internal static bool IsSwinging(in AnimSample body) => Is(Swinging, body.State, body.Next);
 
         /// <param name="next">What it is changing to, or 0. That counts then.</param>
-        private static bool Is(int[] states, int state, int next) => Array.IndexOf(states, next != 0 ? next : state) >= 0;
+        internal static bool Is(int[] states, int state, int next) => Array.IndexOf(states, next != 0 ? next : state) >= 0;
     }
 }
