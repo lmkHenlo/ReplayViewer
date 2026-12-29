@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.TextCore;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
@@ -106,6 +107,41 @@ namespace ReplayViewer
             part.sizeDelta = new Vector2(2 * beyond, 2 * beyond);
         }
 
+        /// <summary>
+        /// Puts a text at a place. It stands in the middle of its height. One that is higher than its place isn't drawn at all, so
+        /// a place that is too low gets more, above and below.
+        /// </summary>
+        internal static void PutText(TextMeshProUGUI label, Place at)
+        {
+            float more = Mathf.Max(HeightFor(label) - at.Height, 0);
+            Put(label.rectTransform, new Place(at.X, at.Y - more / 2, at.Width, at.Height + more));
+        }
+
+        /// <summary>The same for a text of one line in all of what it is in, whatever height that has.</summary>
+        internal static void FillText(TextMeshProUGUI label, float beyond = 0)
+        {
+            RectTransform part = label.rectTransform;
+            part.anchorMin = new Vector2(0, 0.5f);
+            part.anchorMax = new Vector2(1, 0.5f);
+            part.pivot = new Vector2(0.5f, 0.5f);
+            part.anchoredPosition = Vector2.zero;
+            part.sizeDelta = new Vector2(2 * beyond, HeightFor(label));
+        }
+
+        /// <summary>
+        /// How high the place of a text is at least: a line as the font itself has it, which an update of the game can change. What
+        /// only ever is one line gets more, as letters of other scripts come from other fonts, whose lines are higher.
+        /// </summary>
+        private static float HeightFor(TextMeshProUGUI label)
+        {
+            float line = LineHeights.Of(Lettering.Heading);
+            if (label.font is object && label.font.faceInfo is FaceInfo face && face.pointSize > 0)
+                line = Mathf.Max(line, (face.ascentLine - face.descentLine) / face.pointSize * face.scale);
+            return label.fontSize * (label.textWrappingMode == TextWrappingModes.NoWrap ? Mathf.Max(line, OneLine) : line) + 1;
+        }
+
+        private const float OneLine = 2;
+
         /// <summary>A box with round corners, or a plain one for a radius of 0. The mouse doesn't notice it.</summary>
         internal static Image Box(string name, Transform within, Place at, float radius)
         {
@@ -154,7 +190,7 @@ namespace ReplayViewer
         /// <summary>A text. It shows what it is given as it is: nothing in it is taken for formatting.</summary>
         internal static TextMeshProUGUI Label(string name, Transform within, Place at, in TextLook look, string text = "")
         {
-            TextMeshProUGUI label = Part(name, within, at).gameObject.AddComponent<TextMeshProUGUI>();
+            TextMeshProUGUI label = Part(name, within, default).gameObject.AddComponent<TextMeshProUGUI>();
             SetFont(label, look.Font);
             label.richText = false;
             label.parseCtrlCharacters = false;
@@ -165,6 +201,7 @@ namespace ReplayViewer
             label.overflowMode = TextOverflowModes.Ellipsis;
             label.raycastTarget = false;
             label.text = text;
+            PutText(label, at);
             return label;
         }
 
@@ -286,7 +323,7 @@ namespace ReplayViewer
             _line.raycastTarget = true;
             _box = new PressBox(Part, -ListLook.Outline, radius - ListLook.Outline);
             _text = UiKit.Label("Text", Part, default, look, text);
-            UiKit.Fill(_text.rectTransform);
+            UiKit.FillText(_text);
             Button = Part.gameObject.AddComponent<Button>();
             Button.targetGraphic = _box.Target;
             Button.onClick.AddListener(() => pressed());
@@ -298,8 +335,9 @@ namespace ReplayViewer
         /// <summary>Moves the text to the right, for a button that begins off the screen.</summary>
         internal void Indent(float by)
         {
-            _text.rectTransform.offsetMin = new Vector2(by, 0);
-            _text.rectTransform.offsetMax = Vector2.zero;
+            RectTransform part = _text.rectTransform;
+            part.offsetMin = new Vector2(by, part.offsetMin.y);
+            part.offsetMax = new Vector2(0, part.offsetMax.y);
         }
 
         internal void Paint(ListPalette palette)

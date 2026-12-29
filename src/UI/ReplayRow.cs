@@ -61,7 +61,7 @@ namespace ReplayViewer
             _tag = UiKit.Box("Tag", _part, default, ListLook.TagRadius);
             _tagPart = _tag.rectTransform;
             _tagText = UiKit.Label("Text", _tagPart, default, ListLook.TagText);
-            UiKit.Fill(_tagText.rectTransform);
+            UiKit.FillText(_tagText);
             _tagText.rectTransform.offsetMin = new Vector2(ListLook.TagPadding, 0);
             // A little less than at the left: a text that just fits mustn't be cut.
             _tagText.rectTransform.offsetMax = new Vector2(1 - ListLook.TagPadding, 0);
@@ -71,7 +71,7 @@ namespace ReplayViewer
             _pillInner = UiKit.Box("Inside", _pill.transform, default, ListLook.PillRadius - ListLook.Outline);
             UiKit.Fill(_pillInner.rectTransform, -ListLook.Outline);
             _result = UiKit.Label("Text", _pill.transform, default, ListLook.PillText);
-            UiKit.Fill(_result.rectTransform, -6);
+            UiKit.FillText(_result, -6);
         }
 
         /// <summary>Puts it where its line is, and comes on.</summary>
@@ -174,16 +174,16 @@ namespace ReplayViewer
             if (Look == null || _width <= 0)
                 return;
             bool hasTag = Look.Tag.Length > 0 && !_isTyped, hasNote = Look.Note.Length > 0 && !_isTyped;
-            UiKit.Put(_fileName.rectTransform, ListLook.FileName(_width));
-            UiKit.Put(_problem.rectTransform, ListLook.Problem(_width));
-            UiKit.Put(_note.rectTransform, ListLook.Note(_width, hasTag));
+            UiKit.PutText(_fileName, ListLook.FileName(_width));
+            UiKit.PutText(_problem, ListLook.Problem(_width));
+            UiKit.PutText(_note, ListLook.Note(_width, hasTag));
             _note.text = hasNote ? Look.Note : "";
             _tagText.text = Look.Tag;
             _tag.gameObject.SetActive(hasTag);
             if (hasTag)
                 UiKit.Put(_tagPart, ListLook.Tag(_width, _tagText.GetPreferredValues(Look.Tag, UiKit.Endless, UiKit.Endless).x, hasNote));
-            UiKit.Put(_date.rectTransform, ListLook.Date(_width));
-            UiKit.Put(_length.rectTransform, ListLook.Length(_width));
+            UiKit.PutText(_date, ListLook.Date(_width));
+            UiKit.PutText(_length, ListLook.Length(_width));
             UiKit.Put(_pill.rectTransform, ListLook.Pill(_width));
         }
 

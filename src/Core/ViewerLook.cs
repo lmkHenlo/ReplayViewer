@@ -265,7 +265,7 @@ namespace ReplayViewer
         internal static Place Length(float width, float height) => new Place(width - RailMargin - 200, height - 108, 200, 42);
 
         /// <param name="length">How wide the text of the length is.</param>
-        internal static Place Now(float length, float width, float height) => new Place(width - RailMargin - length - 9 - 220, height - 112, 220, 42);
+        internal static Place Now(float length, float width, float height) => new Place(width - RailMargin - length - 9 - 220, height - 114, 220, 46);
 
         internal const float KeyRadius = 8;
         private const float KeyHeight = 31;

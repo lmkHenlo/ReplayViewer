@@ -102,7 +102,7 @@ namespace ReplayViewer
             _lineBox = UiKit.Box("Line", root, default, ListLook.TagRadius);
             _lineBox.gameObject.SetActive(false);
             _line = UiKit.Label("Text", _lineBox.transform, default, ListLook.LineText);
-            UiKit.Fill(_line.rectTransform);
+            UiKit.FillText(_line);
             _line.rectTransform.offsetMin = new Vector2(ListLook.TagPadding, 0);
             _line.rectTransform.offsetMax = new Vector2(1 - ListLook.TagPadding, 0);
         }
@@ -186,7 +186,7 @@ namespace ReplayViewer
             for (int row = 0; row < _squareLabels.Length; row++)
             {
                 var of = (ColourChoice)row;
-                UiKit.Put(_squareLabels[row].rectTransform, ListLook.SquareLabel(of, height));
+                UiKit.PutText(_squareLabels[row], ListLook.SquareLabel(of, height));
                 for (int i = 0; i < ListPalette.Count; i++)
                     UiKit.Put(RowOf(of)[i].Part, ListLook.Square(of, i, height));
             }
@@ -266,7 +266,7 @@ namespace ReplayViewer
                     if (i < to && heading < _headings.Length)
                     {
                         _headings[heading].text = list.Lines[i].Heading;
-                        UiKit.Put(_headings[heading++].rectTransform, ListLook.Heading(list.Lines[i].Y - list.Scroll, _width));
+                        UiKit.PutText(_headings[heading++], ListLook.Heading(list.Lines[i].Y - list.Scroll, _width));
                     }
                     continue;
                 }

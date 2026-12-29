@@ -373,7 +373,7 @@ namespace ReplayViewer.Dev
                 Check(viewer.Select((s, i) => s.X == 62 + 62 * i && s.Y == height - 110 && s.Bottom == height - 62 && s.Width == 48).All(x => x), $"{height} high: the viewer's squares are at the bottom left");
                 Check(list.Select((s, i) => s.X == viewer[i].X && s.Y == viewer[i].Y - 108 && s.Width == 48 && s.Height == 48).All(x => x), "and the list's 108 above them");
                 Place overList = ListLook.SquareLabel(ColourChoice.List, height), overViewer = ListLook.SquareLabel(ColourChoice.Viewer, height);
-                Check(overList.X == 61 && overViewer.X == 61 && overList.Y == height - 258 && overViewer.Y == height - 150 && overList.Height == 34, "each with its name above it");
+                Check(overList.X == 61 && overViewer.X == 61 && overList.Y == height - 259 && overViewer.Y == height - 151 && overList.Height == 35, "each with its name above it");
                 Check(overList.Bottom <= list[0].Y - ListLook.SquareRing && overViewer.Bottom <= viewer[0].Y - ListLook.SquareRing && list[0].Bottom + ListLook.SquareRing < overViewer.Y, "which no ring touches");
                 Check(list.Concat(viewer).All(s => s.Right + ListLook.SquareRing < ListLook.Sidebar(height).Width) && overList.Right < ListLook.Sidebar(height).Width && overList.Y > ListLook.Filter(ListFilter.Joined, true).Bottom + 60, "beside and below everything else there");
                 Check(list[1].X - ListLook.SquareRing > list[0].Right + ListLook.SquareFocus, "a ring and a frame next to each other don't touch");

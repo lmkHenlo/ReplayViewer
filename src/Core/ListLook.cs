@@ -26,6 +26,15 @@ namespace ReplayViewer
 
     internal enum Lettering { Heading, Heavy, Medium }
 
+    internal static class LineHeights
+    {
+        /// <summary>
+        /// How high a line of these letters is, next to their size: from the top to the bottom that the game's fonts have. A text
+        /// whose place is lower isn't drawn at all, not even cut off.
+        /// </summary>
+        internal static float Of(Lettering letters) => letters == Lettering.Heading ? 1.26f : 1.2f;
+    }
+
     internal enum Side { Left, Center, Right }
 
     /// <summary>What a text looks like. Where there is no room for all of it, it ends in "...".</summary>
@@ -44,6 +53,9 @@ namespace ReplayViewer
             Side = side;
             Lines = lines;
         }
+
+        /// <summary>How high one of its lines is. No place may be lower.</summary>
+        internal float LineHeight => Size * LineHeights.Of(Font);
     }
 
     /// <summary>
@@ -86,7 +98,7 @@ namespace ReplayViewer
         internal static Place Square(ColourChoice of, int square, float height) => new Place(SquareX + square * SquareStep, SquareTop(of, height), SquareSize, SquareSize);
 
         /// <summary>What a row of them is for, above it.</summary>
-        internal static Place SquareLabel(ColourChoice of, float height) => new Place(SquareX - 1, SquareTop(of, height) - 40, 300, 34);
+        internal static Place SquareLabel(ColourChoice of, float height) => new Place(SquareX - 1, SquareTop(of, height) - 41, 300, 35);
 
         internal static readonly TextLook SquareText = new TextLook(Lettering.Heading, 27);
 

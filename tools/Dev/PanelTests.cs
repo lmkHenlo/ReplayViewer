@@ -12,6 +12,7 @@ namespace ReplayViewer.Dev
     {
         private static void PanelTests()
         {
+            TextsHaveRoom();
             TimeLine();
             ManyMarkers();
             MarkerColours();
