@@ -17,12 +17,11 @@ You need [BepInExPack 5.4.2305](https://thunderstore.io/c/super-battle-golf/p/Be
 - **r2modman:** download `lmkHenlo-ReplayViewer-0.1.0-beta.2.zip` from the [releases](https://github.com/lmkHenlo/ReplayViewer/releases). In your profile, open Settings, pick **Import local mod** and choose the zip. r2modman shows it as 0.1.0, as it knows no betas.
 - **By hand:** put `ReplayViewer.dll` from the zip into `BepInEx/plugins`.
 
-The settings are in `BepInEx/config/com.lmkhenlo.replayviewer.cfg` once the game has run with the mod. Removing the mod leaves your replays in `BepInEx/Replays`.
+You can change the viewer and its keys while you watch a replay ([the options](#the-options)). All settings are in `BepInEx/config/com.lmkhenlo.replayviewer.cfg` once the game has run with the mod. Removing the mod leaves your replays in `BepInEx/Replays`.
 
 ## What isn't in the beta yet
 
 - Sound. Replays are silent.
-- A window to change options and keys in the game. They are in the settings file.
 - Trails while a replay runs in reverse.
 
 ## If something goes wrong
@@ -79,11 +78,23 @@ Hold H and turn the wheel to zoom, in all views but your own. `ZoomStep` sets ho
 | Hole, at the top right (`ShowHoleSign`) | Its number, its name and its par |
 | Events, at the left | What happened in each hole of the replay: who hit whom, and with what. Click a hole to open or close it, and an event to go to 5 seconds before it, or 5 seconds after it in reverse. Under the event you clicked it says more, with buttons to watch it from the players in it. The two menus on top pick a player, and hits, knockouts, scores or quick chat. The wheel scrolls the list. L or the arrow at its edge hides it until you close the replay, and a small tab at the edge of the screen brings it back. With `StartWithEventList` off, a replay opens without the list |
 | Timeline, at the bottom | Click or drag it to go to another time. Its marks are the events: red for hits and knockouts, green flags for finishes, purple for the rest. The tall ones are those that the menus of the list pick, and the others are short and gray |
-| Buttons under it | Skip 5 seconds back or ahead, or 20 (`LongSkipSeconds`, 10 to 60), reverse, play or pause, pick the speed (`FinerSpeeds` adds 1.25x and 1.75x), and go to the previous or next event. In the middle are the views: the player's own, third person, their ball, or the free camera. At the right you start the clean recording view, hide the panels or go back to the list of replays |
+| Buttons under it | Skip 5 seconds back or ahead, or 20 (`LongSkipSeconds`, 10 to 60), reverse, play or pause, pick the speed (`FinerSpeeds` adds 1.25x and 1.75x), and go to the previous or next event. In the middle are the views: the player's own, third person, their ball, or the free camera. At the right you open the options, start the clean recording view, hide the panels or go back to the list of replays |
 
 Keep the mouse on a button to see what it does and which key does the same, or on a player to see a name that is cut short.
 
 N hides them all. Names above players stay. `ShowTime` shows the time at the top right while they are hidden. `ShowPlayerRow` and `ShowHoleSign` turn off just that panel.
+
+### The options
+
+B, or **Options** at the bottom right, opens a window with two tabs. The replay goes on meanwhile, and what you change shows at once and is saved. B, Esc or the cross closes it.
+
+- **Viewer** has everything about the panels, what is shown over the match, the speeds and the camera. The window also opens while the panels are hidden, so that you can see what shows then.
+- **Controls** has the keys. Each action has two boxes, **Key** and **Alternative**, and both keys do the same. Click a box and press a key, with Ctrl, Shift or Alt if you like, or the middle or a side button of the mouse. Esc or a click elsewhere leaves it as it was.
+  - If something else has that key, the window says what. **Use it here** takes it from there, and the other action gets the key that was in your box, if there was one and it can have it.
+  - With the mouse on a row, the x in a box clears that key, and **Default** puts the row back.
+  - The keys for the players and the camera spots are one row each. Click it for a key for each of them.
+
+The button at the top right puts everything in the open tab back to how it was at first.
 
 ### The clean recording view
 
@@ -153,12 +164,15 @@ While the panels show, the mouse is a pointer. Press N to hide them, and it turn
 | N | Hide or show the panels |
 | L | Hide or show the list of events |
 | C | Begin or end the clean recording view |
+| B | Open or close the options |
 | A side button of the mouse (hold) | Cut to the next view instead of gliding there |
-| Esc | Back to the list of replays. It closes an open menu first, and ends the clean recording view first |
+| Esc | Back to the list of replays. It closes an open menu or the options first, and ends the clean recording view first |
 
-All keys can be changed in the mod's settings, and so can the side button. The clicks on the match and turning the wheel can't. Without a key for going back, Esc does it. Without a key for the panels, you can still click Hide, and then the key for going back shows them again first. The places you save are in `BepInEx/Replays/camera-spots.txt`, a line for each.
+All keys can be changed in [the options](#the-options), and so can the side button. The clicks on the match and turning the wheel can't. Without a key for going back, Esc does it. Without a key for the panels, you can still click Hide, and then the key for going back shows them again first. The places you save are in `BepInEx/Replays/camera-spots.txt`, a line for each.
 
-The middle button (`MiddleButton`) and the side buttons (`BackButton`, `ForwardButton`) of the mouse can be set for everything that a key can, also with Ctrl, Shift or Alt: `PlayPause = LeftCtrl+P | BackButton`. The viewer calls them Mouse 3, 4 and 5. Both side buttons are in `CutButtons` at first, so take one out there when you use it for something else, also with Ctrl, Shift or Alt. `CutButtons` takes keys as well.
+The middle button and the side buttons of the mouse can be set for everything that a key can, also with Ctrl, Shift or Alt. The viewer calls them Mouse 3, 4 and 5. Both side buttons cut to the next view at first. When you use one for something else with Ctrl, Shift or Alt, the window doesn't ask, so clear it under **Cut to the next view**, or it does both.
+
+In the settings file a second key stands after a bar, and the buttons are `MiddleButton`, `BackButton` and `ForwardButton`: `PlayPause = LeftCtrl+P | BackButton`. The keys for the players and the spots are lists: `Players = F1 | Numpad1, F2, F3`. `CutButtons` can have more than two, separated by commas.
 
 ## Building
 

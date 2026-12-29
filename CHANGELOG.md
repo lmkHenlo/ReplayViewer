@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The panels come in the same four looks as the list of replays, with a choice of their own: a second row of squares at the bottom left of the list, or `ViewerColors`.
 - Names above players, in the colors of the teams in a team match. They stay when the panels are hidden, aren't drawn behind them, and `ShowNames` turns them off.
 - A clean recording view: C (`CleanView`) or the button with the red dot takes everything off the picture but the match, for recording a video. C or Esc brings it all back.
+- A window for the options: B (`Options`) or its button in the bar opens it while the replay goes on. One tab has all settings of the viewer, with switches and sliders that show what they do at once. The other has the keys: click a box and press a key. If something else has that key, it says what, and can take it from there.
+- Each action can have a second key that does the same. In the settings file it stands after a bar: `Space | Tab`.
 - More settings for the viewer. A change counts at once, also in a replay that is open:
   - `ShowPlayerRow` and `ShowHoleSign` for the panels, and `StartWithEventList` for whether a replay opens with the list of events.
   - `ShowTexts`, `ShowCrosshairs`, `ShowSwingMeter`, `ShowItemSlots` and `ShowScreenEffects` for what is over the match.
