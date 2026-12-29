@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 
@@ -69,6 +70,23 @@ namespace ReplayViewer
 
         /// <summary>Whether something is in a hand, and not worn.</summary>
         internal bool IsHeld(Transform part) => part.IsChildOf(_switcher.rightHand.transform) || part.IsChildOf(_switcher.leftHand.transform);
+
+        /// <summary>
+        /// Adds all that is drawn of the head: the head itself, the face, and what is worn on it. False when this body has no such
+        /// parts.
+        /// </summary>
+        internal bool AddHead(List<Renderer> to)
+        {
+            if (_switcher.headRoot == null || _switcher.headRenderer == null || _switcher.mouthRenderer == null)
+                return false;
+            // The mouth hangs on the root, too, but nothing says that it always will.
+            foreach (Renderer one in _switcher.headRoot.GetComponentsInChildren<Renderer>(true))
+                to.Add(one);
+            foreach (Renderer one in new[] { _switcher.headRenderer, _switcher.mouthRenderer })
+                if (!to.Contains(one))
+                    to.Add(one);
+            return true;
+        }
 
         /// <summary>Whether parts have arrived since the last time.</summary>
         internal bool TakeArrived()

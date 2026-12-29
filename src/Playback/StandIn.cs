@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -25,6 +26,12 @@ namespace ReplayViewer
         // without, so they are only touched in methods of their own.
         private Clothes _clothes;
         private HeldItems _hands;
+        private OwnBody _own;
+        private GuardedStep _hide;
+        /// <summary>For that: the camera is at these eyes, and something new hangs on the body.</summary>
+        private bool _isLooking, _added;
+        /// <summary>The body fades when the camera is near it.</summary>
+        private bool _fades = true;
         private string _looks;
         private int _fade = -1;
         private bool _on, _out, _marked;
@@ -104,7 +111,8 @@ namespace ReplayViewer
         /// <summary>To be called before the animations run.</summary>
         /// <param name="firstPerson">The view is through the recording player's own eyes.</param>
         /// <param name="followed">The camera is with this one.</param>
-        internal void Move(int time, bool firstPerson, bool followed)
+        /// <param name="isLooking">It is at the eyes of this one.</param>
+        internal void Move(int time, bool firstPerson, bool followed, bool isLooking)
         {
             if (_out)
                 return;
@@ -123,11 +131,30 @@ namespace ReplayViewer
                 added |= Hold(time, look);
             if (_clothes != null)
                 added |= Wear(look, added);
+            _isLooking = isLooking;
+            _added = added;
+            bool isHidden = _hide.Run() && isLooking;
             if (_kit.Fade == null)
                 return;
             _kit.Fade.Put(_fade, place, followed);
-            if (added)
-                _kit.Fade.Mark(_fade, _body);
+            if (added || isHidden == _fades)
+                _kit.Fade.Mark(_fade, _body, _fades = !isHidden);
+        }
+
+        /// <summary>What of the body would be in front of its own eyes is only a shadow. In every other view all of it is as it was.</summary>
+        private void HideOwn()
+        {
+            if (_isLooking)
+                _own.Hide(!EyeTrial.Now.HasBody, _added);
+            else if (_own.IsOn)
+                _own.Show();
+        }
+
+        /// <summary>All of the body fades then, as it does near every other camera.</summary>
+        private void HidingFailed()
+        {
+            Notices.ShowMissing(GameAccess.HeadParts);
+            _own.Show();
         }
 
         /// <summary>To be called every frame once the animations have run, which move these parts too.</summary>
@@ -162,6 +189,8 @@ namespace ReplayViewer
             if (_hands != null)
                 CheckHands(report);
             _kit.Hole.PlaceOf(_track, time, out Vector3 place, out _);
+            if (_own.IsOn)
+                report.Eyes.Parts(_own.HasHead, _own.Count);
             report.Place(Vector3.Distance((_bones != null ? _bones : _root).position, place), EntityKind.Player);
         }
 
@@ -228,6 +257,8 @@ namespace ReplayViewer
                 throw new InvalidOperationException("The game's player model has no animator.");
             _kit.Sets ??= AnimationSets.Collect(animator.runtimeAnimatorController, _kit.Gaps);
             _animation = new AnimatorDriver(animator, _track, _kit.Sets);
+            _own = new OwnBody(_body, _clothes != null && GameAccess.Works(GameAccess.HeadParts) ? AddHead : (Func<List<Renderer>, bool>)null, _kit.Gaps);
+            _hide = new GuardedStep("hiding a player's own head from them", HideOwn, HidingFailed);
             _bones = _root.Find("Bones");
             _spine = _root.Find("Bones/Root/Spine1");
             if (GameAccess.Works(GameAccess.ShowItems))
@@ -265,6 +296,8 @@ namespace ReplayViewer
             _clothes.Show(look, added || arrived);
             return arrived;
         }
+
+        private bool AddHead(List<Renderer> to) => _clothes.AddHead(to);
 
         private bool AreClothesOn() => _clothes.AreOn;
 

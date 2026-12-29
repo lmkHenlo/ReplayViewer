@@ -15,6 +15,11 @@ namespace ReplayViewer
             FarId = Shader.PropertyToID("_CameraFadeFarDistance");
         // As in the game's PlayerShaderDataHelper and PlayerShaderDataManager. The body that the camera is with fades from further away.
         private const float Near = 1.5f, Far = 2.5f, Followed = 1.5f, Others = 1;
+        /// <summary>
+        /// For somebody who isn't to fade. What the shader does with these isn't known, so both ways are taken: the index is the
+        /// game's own for nobody, and nothing is ever as near as the distances.
+        /// </summary>
+        private const float Nobody = -1, NeverNear = -20, NeverFar = -10;
         private static readonly Vector3 Middle = new Vector3(0, .5f, 0);
 
         /// <summary>The game's own list.</summary>
@@ -58,16 +63,17 @@ namespace ReplayViewer
         internal void Send() => Shader.SetGlobalVectorArray(PlacesId, _places);
 
         /// <summary>Tells all materials of a body, and of what hangs on it, whose they are.</summary>
-        internal void Mark(int index, GameObject body)
+        /// <param name="fades">Not for the one through whose eyes the view is, who is always near.</param>
+        internal void Mark(int index, GameObject body, bool fades = true)
         {
             if (index < 0)
                 return;
             foreach (Renderer part in body.GetComponentsInChildren<Renderer>(true))
                 foreach (Material material in part.materials)
                 {
-                    material.SetFloat(IndexId, index);
-                    material.SetFloat(NearId, Near);
-                    material.SetFloat(FarId, Far);
+                    material.SetFloat(IndexId, fades ? index : Nobody);
+                    material.SetFloat(NearId, fades ? Near : NeverNear);
+                    material.SetFloat(FarId, fades ? Far : NeverFar);
                 }
         }
 

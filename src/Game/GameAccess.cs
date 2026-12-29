@@ -71,7 +71,7 @@ namespace ReplayViewer
             ShowProgress = "showing the bar toward the hole", ShowMarkers = "showing distance markers", ShowPreview = "showing the line of a shot",
             ShowOverhead = "showing texts over heads", ShowNames = "names above players", ShowSurface = "the look under water and lava",
             ShowGolfers = "golfer portraits",
-            CrosshairSpots = "looking at what is aimed at in first person",
+            HeadParts = "hiding only the head in first person", CrosshairSpots = "looking at what is aimed at in first person",
             Orbiting = "following others with the game's own camera", Pointer = "turning the camera with the mouse", MouseFeel = "the game's own mouse settings",
             ReplaysButton = "the Replays button in the main menu", ReplayList = "the list of replays", MenuHiding = "hiding the main menu behind the list of replays",
             ListPictures = "pictures in the list of replays", ListSounds = "sounds in the list of replays", ListPad = "using the list of replays with a controller";
@@ -402,6 +402,9 @@ namespace ReplayViewer
             new Need("Mirror.NetworkManager", "singleton", Kind.Property, Playback),
             new Need("Mirror.NetworkManager", "offlineScene", Kind.Field, Playback),
 
+            new Need("PlayerCosmeticsSwitcher", "headRoot", Kind.Field, HeadParts),
+            new Need("PlayerCosmeticsSwitcher", "headRenderer", Kind.Field, HeadParts),
+            new Need("PlayerCosmeticsSwitcher", "mouthRenderer", Kind.Field, HeadParts),
             new Need("GameManager", "LayerSettings", Kind.Property, CrosshairSpots),
             new Need("LayerSettings", "CameraCollidablesMask", Kind.Property, CrosshairSpots),
 

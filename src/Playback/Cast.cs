@@ -185,11 +185,11 @@ namespace ReplayViewer
         {
             _players.Add(id, player);
             if (_reporter == null)
-                Add(name, NoPlayer, () => player.Move(_time, _firstPerson, id == _view.Of), () => player.Finish(_time), player.Leave);
+                Add(name, NoPlayer, () => player.Move(_time, _firstPerson, id == _view.Of, id == _view.EyesOf), () => player.Finish(_time), player.Leave);
             else
             {
                 _reporter.Made(player.Body);
-                Add(name, NoPlayer, () => player.Move(_time, _firstPerson, id == _view.Of), () =>
+                Add(name, NoPlayer, () => player.Move(_time, _firstPerson, id == _view.Of, id == _view.EyesOf), () =>
                 {
                     player.Finish(_time);
                     player.Check(_time, _reporter.Report);
