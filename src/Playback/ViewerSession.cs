@@ -891,6 +891,8 @@ namespace ReplayViewer
         private void Fail(Exception e)
         {
             Plugin.Log.LogError($"{_name} was closed because of an error ({MessageTally.Causes(e)}).\n{e.StackTrace}");
+            // What it had for a while only is let go of.
+            Try("the work that was left", () => _work?.Dispose());
             _work = null;
             _message ??= Failed;
             Try("the pointer", GiveBackPointer);
