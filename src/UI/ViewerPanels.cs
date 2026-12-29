@@ -111,9 +111,10 @@ namespace ReplayViewer
             _root.SetActive(false);
         }
 
-        private static One Make(string name, Func<ViewerPanel> make)
+        private One Make(string name, Func<ViewerPanel> make)
         {
             var one = new One(name, null);
+            int before = _root.transform.childCount;
             try
             {
                 one.Now = make();
@@ -121,6 +122,9 @@ namespace ReplayViewer
             catch (Exception e)
             {
                 Tell(name, e);
+                // What it had by then is on the canvas already, and nobody else knows of it.
+                for (int i = _root.transform.childCount - 1; i >= before; i--)
+                    Object.Destroy(_root.transform.GetChild(i).gameObject);
             }
             return one;
         }
@@ -208,21 +212,19 @@ namespace ReplayViewer
                 return;
             Vector2 here = at / _scale;
             bool hadMenu = _menu.IsOpen;
-            _under = Find(here, down, out int part);
+            _under = Find(here, pressed, down, out int part);
             if (pressed)
             {
+                // It can have been let go of and pressed again since the last frame.
+                _bar?.LetGo();
                 _took = _under != null || hadMenu;
                 if (hadMenu && !(_under?.Now is ViewerMenu))
                     _menu.Close();
                 else if (_under != null)
                     Press(_under, part);
             }
-            if (_bar == null)
-                return;
-            if (!down)
-                _bar.LetGo();
-            else if (_bar.IsHeld)
-            {
+            // It goes to where it is pressed, also when the button is up again in the same frame.
+            if (_bar?.IsHeld == true && (pressed || down))
                 try
                 {
                     _bar.Drag(here);
@@ -231,11 +233,12 @@ namespace ReplayViewer
                 {
                     Drop(Array.Find(_all, one => one.Now == _bar), e);
                 }
-            }
+            if (!down)
+                _bar?.LetGo();
         }
 
         /// <summary>What is on top at a place, and which part of it. With a menu open, only that is there for the mouse.</summary>
-        private One Find(Vector2 at, bool isDown, out int part)
+        private One Find(Vector2 at, bool pressed, bool down, out int part)
         {
             One found = null;
             part = ViewerPanel.Nothing;
@@ -252,7 +255,7 @@ namespace ReplayViewer
                         found = one;
                         part = its;
                     }
-                    one.Now.Touched(its, isDown);
+                    one.Now.Touched(its, pressed, down);
                 }
                 catch (Exception e)
                 {
@@ -392,7 +395,7 @@ namespace ReplayViewer
             {
                 if (one.Now == null)
                     continue;
-                one.Now.Touched(ViewerPanel.Nothing, false);
+                one.Now.Touched(ViewerPanel.Nothing, false, false);
                 try
                 {
                     one.Now.Rest();

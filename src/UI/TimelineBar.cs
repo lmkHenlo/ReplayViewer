@@ -143,9 +143,13 @@ namespace ReplayViewer
             _markersIn = UiKit.Part("Markers", Part, default);
             UiKit.Fill(_markersIn);
             _rail = UiKit.Box("Rail", Part, default, ViewerLook.RailRadius);
-            _done = UiKit.Box("Done", Part, default, ViewerLook.RailRadius);
+            // While it plays these change in every frame. On a canvas of their own only they are drawn up anew, and not all the panels.
+            RectTransform moving = UiKit.Part("Moving", Part, default);
+            UiKit.Fill(moving);
+            moving.gameObject.AddComponent<Canvas>();
+            _done = UiKit.Box("Done", moving, default, ViewerLook.RailRadius);
             for (int i = 0; i < _knob.Length; i++)
-                _knob[i] = kit.Shape("Knob", Part, default, Symbol.Dot);
+                _knob[i] = kit.Shape("Knob", moving, default, Symbol.Dot);
             if (record != null)
                 _row.Add(BarButton.Record);
             foreach (BarButton one in _row)

@@ -15,11 +15,17 @@ namespace ReplayViewer
         private readonly Dictionary<Symbol, Sprite> _symbols = new Dictionary<Symbol, Sprite>();
         /// <summary>A text that is never seen for each kind of letters, to measure with.</summary>
         private readonly Dictionary<(Lettering, float), TextMeshProUGUI> _rulers = new Dictionary<(Lettering, float), TextMeshProUGUI>();
+        private readonly RectTransform _rulersIn;
         private Sprite _shadow;
 
         internal ListPalette Palette;
 
-        internal PanelKit(RectTransform root) => Root = root;
+        internal PanelKit(RectTransform root)
+        {
+            Root = root;
+            // Apart from the panels, as one that fails takes only its own along.
+            _rulersIn = UiKit.Part("Rulers", root, default);
+        }
 
         /// <summary>How wide a text is in one line. To be asked only when it changes.</summary>
         internal float WidthOf(in TextLook look, string text)
@@ -28,7 +34,7 @@ namespace ReplayViewer
                 return 0;
             if (!_rulers.TryGetValue((look.Font, look.Size), out TextMeshProUGUI ruler))
             {
-                ruler = UiKit.Label("Ruler", Root, default, new TextLook(look.Font, look.Size));
+                ruler = UiKit.Label("Ruler", _rulersIn, default, new TextLook(look.Font, look.Size));
                 _rulers.Add((look.Font, look.Size), ruler);
             }
             // A little more, as rounding could make the last letter go.
@@ -190,25 +196,29 @@ namespace ReplayViewer
 
         private protected ListPalette Palette => Kit.Palette;
 
-        /// <summary>The part that the mouse is on, and whether it is held down there.</summary>
-        private int _over = Nothing;
-        private bool _isDown;
+        /// <summary>The part that the mouse is on, and the one that it was pressed on and is still held down.</summary>
+        private int _over = Nothing, _held = Nothing;
 
         /// <summary>Something looks different, so everything is to be painted again.</summary>
         private protected bool IsStale { get; private set; } = true;
 
         internal void Repaint() => IsStale = true;
 
-        internal void Touched(int over, bool isDown)
+        /// <param name="over">The part that the mouse is on.</param>
+        /// <param name="pressed">Its button went down in this frame.</param>
+        /// <param name="down">It is held down.</param>
+        internal void Touched(int over, bool pressed, bool down)
         {
-            if (over == _over && isDown == _isDown)
+            int held = pressed ? over : down ? _held : Nothing;
+            if (over == _over && held == _held)
                 return;
             _over = over;
-            _isDown = isDown;
+            _held = held;
             IsStale = true;
         }
 
-        private protected Touch TouchOf(int part) => part != _over ? Touch.None : _isDown ? Touch.Pressed : Touch.Over;
+        /// <summary>What the mouse is only dragged over doesn't look pressed.</summary>
+        private protected Touch TouchOf(int part) => part != _over ? Touch.None : part == _held ? Touch.Pressed : Touch.Over;
 
         /// <summary>To be called every frame while it shows.</summary>
         internal void Show()
