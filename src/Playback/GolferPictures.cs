@@ -17,14 +17,14 @@ namespace ReplayViewer
         private const int MostKept = 200;
         /// <summary>How long a hole waits for all of them, in seconds. After that the rest go without, until the next hole.</summary>
         private const float LongestAll = 4;
-        /// <summary>How much of a frame they take, in milliseconds. A single one can take longer.</summary>
-        private const double LongestFrame = 8;
         /// <summary>So many that fail one after another, before the first that works, are enough to know that none will.</summary>
         private const int MostFailures = 3;
 
         private readonly PortraitBook<Sprite> _book = new PortraitBook<Sprite>(MostKept, LetGo);
         /// <summary>By their id in the hole that is loaded.</summary>
         private readonly Dictionary<int, Sprite> _now = new Dictionary<int, Sprite>();
+        /// <summary>What the one who is pictured now takes, without the frame in between.</summary>
+        private readonly Stopwatch _taken = new Stopwatch();
         /// <summary>Both are null when reports are off.</summary>
         private readonly WatchReport _report;
         private WatchedHole _watched;
@@ -42,7 +42,10 @@ namespace ReplayViewer
         /// <summary>Null for a player of the hole without one.</summary>
         internal Sprite Of(int player) => _now.TryGetValue(player, out Sprite portrait) ? portrait : null;
 
-        /// <summary>For stepped work: makes those that a hole needs and that aren't there yet.</summary>
+        /// <summary>
+        /// For stepped work: makes those that a hole needs and that aren't there yet, one in each frame. In the frame in which one is
+        /// pictured, the next is made ready.
+        /// </summary>
         /// <param name="players">The doubles by their id, before anything of the hole has been shown of them.</param>
         /// <param name="camera">The hole's.</param>
         /// <param name="stop">Says that the hole isn't wanted any more.</param>
@@ -54,7 +57,7 @@ namespace ReplayViewer
             _watched = watched;
             if (_isOff || !GameAccess.Works(GameAccess.ShowGolfers) || !GameAccess.Works(GameAccess.ShowOutfits))
                 yield break;
-            long begin = Stopwatch.GetTimestamp(), frame = begin;
+            long begin = Stopwatch.GetTimestamp();
             double end = Time.realtimeSinceStartupAsDouble + LongestAll;
             PortraitStudio studio = null;
             try
@@ -75,66 +78,84 @@ namespace ReplayViewer
                         Tell(one.Key, "none, the outfit is late");
                     else if (Time.realtimeSinceStartupAsDouble > end)
                         Tell(one.Key, "none, there was no time left");
-                    else
+                    else if (Ready(one.Key, one.Value, camera, ref studio))
                     {
-                        Make(one.Key, looks, one.Value, camera, ref studio);
-                        if (WatchReport.Milliseconds(Stopwatch.GetTimestamp() - frame) < LongestFrame)
-                            continue;
                         yield return null;
-                        frame = Stopwatch.GetTimestamp();
+                        if (stop())
+                            yield break;
+                        Make(one.Key, looks, studio);
                     }
                 }
             }
             finally
             {
-                LetGo(studio);
+                studio?.LetGo();
+                Check(studio);
                 if (watched != null)
                     watched.PortraitTime = WatchReport.Milliseconds(Stopwatch.GetTimestamp() - begin);
             }
         }
 
-        private void Make(int player, string looks, StandIn who, Camera camera, ref PortraitStudio studio)
+        /// <summary>Whether somebody waits for their picture now.</summary>
+        private bool Ready(int player, StandIn who, Camera camera, ref PortraitStudio studio)
         {
-            long from = Stopwatch.GetTimestamp();
-            PortraitPicture picture = null;
-            string problem;
+            _taken.Restart();
             try
             {
                 studio ??= new PortraitStudio(camera);
-                picture = studio.Take(who);
-                problem = picture.Problem;
+                studio.Ready(who);
+                _taken.Stop();
+                return true;
             }
             catch (Exception e)
             {
-                problem = MessageTally.Causes(e);
+                string problem = MessageTally.Causes(e);
                 Fail(problem, studio == null);
+                Check(studio);
+                Tell(player, problem, null, studio);
+                return false;
             }
-            double taken = WatchReport.Milliseconds(Stopwatch.GetTimestamp() - from);
+        }
+
+        private void Make(int player, string looks, PortraitStudio studio)
+        {
+            _taken.Start();
+            PortraitPicture picture = null;
             Sprite portrait = null;
-            if (problem == null)
-                try
+            string problem;
+            try
+            {
+                picture = studio.Take();
+                problem = picture.Problem;
+                if (problem == null)
                 {
                     portrait = Print(picture);
                     _hasWorked = true;
                     _failures = 0;
                 }
-                catch (Exception e)
-                {
-                    problem = MessageTally.Causes(e);
-                    Fail(problem, false);
-                }
+            }
+            catch (Exception e)
+            {
+                problem = MessageTally.Causes(e);
+                Fail(problem, false);
+            }
+            _taken.Stop();
             if (picture?.Problem != null)
                 _gaps.Add(One(problem));
-            if (_book.Keep(looks, portrait))
+            // What went wrong otherwise may go well in the next hole.
+            if ((portrait != null || picture?.Problem != null) && _book.Keep(looks, portrait))
                 _now[player] = portrait;
-            if (studio?.NotPutBack != null)
-                _gaps.Add($"After a player's portrait something of the hole isn't as it was: {studio.NotPutBack}.");
-            if (_report == null)
+            Check(studio);
+            Tell(player, problem, picture, studio);
+        }
+
+        /// <summary>Whatever isn't put back would be so again with the next one.</summary>
+        private void Check(PortraitStudio studio)
+        {
+            if (studio?.NotPutBack == null)
                 return;
-            string place = picture != null && _report.Sheet.Add(picture, studio.OnBlack, studio.OnWhite) ? $"number {_report.Sheet.Count} on the sheet, " : "";
-            Tell(player, FormattableString.Invariant($"{(problem == null ? "made" : "none, " + problem)}: {place}{picture?.Words()}, {taken:F1} ms"));
-            if (picture != null)
-                TellOnce(studio);
+            _isOff = true;
+            _gaps.Add($"After a player's portrait something isn't as it was ({studio.NotPutBack}), so no more are taken.");
         }
 
         /// <param name="all">There is no way to take any.</param>
@@ -166,6 +187,20 @@ namespace ReplayViewer
             }
         }
 
+        /// <param name="problem">Null when it was made.</param>
+        /// <param name="picture">Null when there is none, not even one that can't be shown.</param>
+        /// <param name="studio">Null when there is none.</param>
+        private void Tell(int player, string problem, PortraitPicture picture, PortraitStudio studio)
+        {
+            if (_report == null)
+                return;
+            string place = picture != null && _report.Sheet.Add(picture, studio.OnBlack, studio.OnWhite) ? $"number {_report.Sheet.Count} on the sheet, " : "";
+            string words = picture != null ? picture.Words() + ", " : "";
+            Tell(player, FormattableString.Invariant($"{(problem == null ? "made" : "none, " + problem)}: {place}{words}{_taken.Elapsed.TotalMilliseconds:F1} ms"));
+            if (studio != null)
+                TellOnce(studio);
+        }
+
         private void Tell(int player, string what) => _watched?.Portraits.Add($"player {player}: {what}");
 
         /// <summary>Once for each hole.</summary>
@@ -185,8 +220,6 @@ namespace ReplayViewer
             _now.Clear();
             _book.Clear();
         }
-
-        private static void LetGo(PortraitStudio studio) => studio?.LetGo();
 
         private static void LetGo(Sprite portrait)
         {

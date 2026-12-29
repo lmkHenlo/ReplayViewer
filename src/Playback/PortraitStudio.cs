@@ -15,19 +15,31 @@ namespace ReplayViewer
     }
 
     /// <summary>
-    /// Takes the shots that portraits are made of, with a camera and a light of its own, where the double stands in the hole. For
-    /// that moment they are the only thing on a layer that nothing else uses, all other lights are off and the light of the
-    /// surroundings is an even white. All of it is put back before the frame goes on, so nobody else ever sees any of it.
+    /// Takes the shots that portraits are made of, with a camera and a light of its own. A double is made ready in one frame and
+    /// pictured in the next, as the engine draws some things by copies of their places and layers that it only renews at the end
+    /// of a frame. Between the two only the double itself is changed. What is the hole's, its lights and its fog, is changed for
+    /// the shots alone and put back before the frame goes on.
     /// </summary>
     internal sealed class PortraitStudio
     {
         private const float Near = .3f, Far = 20;
         /// <summary>
-        /// The light from everywhere, as a colour, and how much light that is. With the lamp's it is a bit more than what it takes to
-        /// see colours as they are.
+        /// How much light comes from everywhere, and how much from the lamp. Together it is a bit more than what it takes to see
+        /// colours as they are.
         /// </summary>
-        private static readonly Color Around = new Color(.7f, .7f, .7f);
         private const float AroundStrength = .45f, LampStrength = .7f;
+        /// <summary>
+        /// Where they stand, in metres: high above every hole, away from its reflections and whatever else goes by the place. They
+        /// take turns at two spots, so that whoever was pictured last can't be in the next picture even if the engine still has
+        /// them on this layer: the camera is 5 m away and sees no further than 20.
+        /// </summary>
+        private const float High = 500, Apart = 50;
+        /// <summary>
+        /// Where the shaders have the light from everywhere, for red, green and blue: the last number is what is even on all sides,
+        /// and the others are how it differs. The last one is how much of the lamps' light the hole's own shade lets through.
+        /// </summary>
+        private static readonly int[] EvenLight = { Shader.PropertyToID("unity_SHAr"), Shader.PropertyToID("unity_SHAg"), Shader.PropertyToID("unity_SHAb") };
+        private static readonly int Unshaded = Shader.PropertyToID("unity_ProbesOcclusion");
         /// <summary>Where the lamp shines, seen from the camera: from the upper left, in degrees.</summary>
         private const float LampYaw = 30, LampPitch = 35;
 
@@ -42,10 +54,16 @@ namespace ReplayViewer
         /// <summary>How many lights were off for the last shots.</summary>
         private int _lightsOff;
         private bool _hasTag;
-        /// <summary>The red of the light from everywhere, as the engine has it for the shots.</summary>
+        /// <summary>The red of the hole's own light from everywhere. Nobody should be seen in it.</summary>
         private float _around;
+        /// <summary>The layers that the game's renderer draws, or null when that can't be told.</summary>
+        private (int Opaque, int Transparent)? _drawn;
+        /// <summary>What was changed of the double who is ready.</summary>
+        private readonly PutBack _ready = new PutBack();
+        private PortraitView _view;
+        private bool _atSecond;
 
-        /// <summary>What of the hole isn't as it was before the last shots. Null when all is, as it should be.</summary>
+        /// <summary>What isn't as it was before. Null when all is, as it should be.</summary>
         internal string NotPutBack { get; private set; }
 
         internal byte[] OnBlack => _onBlack;
@@ -67,7 +85,16 @@ namespace ReplayViewer
 
         private void Build(Camera game)
         {
-            _layer = FreeLayer();
+            try
+            {
+                _drawn = LayersDrawn();
+            }
+            catch (Exception)
+            {
+                // An update can have changed how it is asked. Nearly all renderers draw every layer.
+            }
+            _around = RenderSettings.ambientProbe[0, 0];
+            _layer = FreeLayer(_drawn.HasValue ? _drawn.Value.Opaque & _drawn.Value.Transparent : -1);
             _black = Film("Replay portrait on black");
             _white = Film("Replay portrait on white");
             _read = new Texture2D(PortraitPicture.Shot, PortraitPicture.Shot, TextureFormat.RGBA32, false);
@@ -114,13 +141,25 @@ namespace ReplayViewer
             _rig.SetActive(true);
         }
 
-        private static int FreeLayer()
+        /// <param name="drawn">The layers it can be.</param>
+        private static int FreeLayer(int drawn)
         {
             // The first eight are the engine's own.
             for (int layer = 31; layer > 7; layer--)
-                if (string.IsNullOrEmpty(LayerMask.LayerToName(layer)))
+                if ((drawn >> layer & 1) != 0 && string.IsNullOrEmpty(LayerMask.LayerToName(layer)))
                     return layer;
-            throw new InvalidOperationException("Every layer is in use.");
+            throw new InvalidOperationException(drawn == -1 ? "Every layer is in use." : "The game's renderer draws no layer that is free.");
+        }
+
+        /// <summary>Whatever a camera sees, its renderer leaves out what isn't on these. A new camera has the usual renderer.</summary>
+        private static (int, int)? LayersDrawn()
+        {
+            if (!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset asset))
+                return null;
+            int usual = Array.IndexOf(asset.renderers.ToArray(), asset.scriptableRenderer);
+            if (usual < 0 || !(asset.rendererDataList.ToArray()[usual] is UniversalRendererData data))
+                return null;
+            return (data.opaqueLayerMask, data.transparentLayerMask);
         }
 
         /// <summary>
@@ -149,34 +188,69 @@ namespace ReplayViewer
             throw new InvalidOperationException("There is no texture to draw in.");
         }
 
-        /// <summary>Pictures a double as they stand there now.</summary>
-        internal PortraitPicture Take(StandIn who)
+        /// <summary>Makes a double ready. The shots come a frame later.</summary>
+        internal void Ready(StandIn who)
         {
-            NotPutBack = null;
-            PortraitView view = default;
-            SphericalHarmonicsL2 around = RenderSettings.ambientProbe;
-            var back = new PutBack();
             try
             {
-                back.Add(who.GetUp);
+                _ready.Add(who.GetUp);
                 Sitter sitter = who.Sit();
-                view = Aim(sitter);
-                Set(sitter, back);
-                Light(back);
+                Place(sitter.Root);
+                _view = Aim(sitter);
+                foreach (Renderer part in sitter.Parts)
+                    Set(part);
+            }
+            catch
+            {
+                Release();
+                throw;
+            }
+        }
+
+        /// <summary>Pictures the double who is ready. After it they are as before, too.</summary>
+        internal PortraitPicture Take()
+        {
+            SphericalHarmonicsL2 around = RenderSettings.ambientProbe;
+            var hole = new PutBack();
+            try
+            {
+                Light(hole);
                 Shoot(Color.black, Color.white, _black);
                 Shoot(Color.white, Color.black, _white);
             }
             finally
             {
-                Exception problem = back.All();
-                if (problem != null)
-                    NotPutBack = MessageTally.Causes(problem);
-                else if (RenderSettings.ambientProbe != around)
-                    NotPutBack = "the light of the surroundings";
+                Undo(hole);
+                // Nothing here touches it, but a hole in another light would be the worst that can happen.
+                if (RenderSettings.ambientProbe != around)
+                    NotPutBack ??= "the light of the surroundings";
+                Release();
             }
             Read(_black, _onBlack);
             Read(_white, _onWhite);
-            return PortraitPicture.Make(_onBlack, _onWhite, view, _isLinear);
+            return PortraitPicture.Make(_onBlack, _onWhite, _view, _isLinear);
+        }
+
+        /// <summary>The double who is ready is as before.</summary>
+        private void Release() => Undo(_ready);
+
+        private void Undo(PutBack changes)
+        {
+            Exception problem = changes.All();
+            if (problem != null)
+                NotPutBack ??= MessageTally.Causes(problem);
+        }
+
+        private void Place(Transform root)
+        {
+            Vector3 place = root.position;
+            _ready.Add(() =>
+            {
+                if (root != null)
+                    root.position = place;
+            });
+            root.position = new Vector3(0, High, _atSecond ? Apart : 0);
+            _atSecond = !_atSecond;
         }
 
         private PortraitView Aim(Sitter sitter)
@@ -190,29 +264,81 @@ namespace ReplayViewer
             return view;
         }
 
-        /// <summary>Puts the double on the layer of their own.</summary>
-        private void Set(Sitter sitter, PutBack back)
+        /// <summary>Puts a part of the double on the layer of their own, and in a light of their own.</summary>
+        private void Set(Renderer part)
         {
-            foreach (Renderer part in sitter.Parts)
+            GameObject on = part.gameObject;
+            int layer = on.layer;
+            LightProbeUsage probes = part.lightProbeUsage;
+            ReflectionProbeUsage reflections = part.reflectionProbeUsage;
+            _ready.Add(() =>
             {
-                GameObject on = part.gameObject;
-                int layer = on.layer;
-                LightProbeUsage probes = part.lightProbeUsage;
-                back.Add(() =>
-                {
-                    on.layer = layer;
-                    part.lightProbeUsage = probes;
-                });
-                on.layer = _layer;
-                // Those of the hole know its own light.
-                part.lightProbeUsage = LightProbeUsage.Off;
-                if (!(part is SkinnedMeshRenderer skin))
-                    continue;
-                // They were just put in another pose, and the engine may have drawn them in this frame already.
-                bool anew = skin.forceMatrixRecalculationPerRender;
-                back.Add(() => skin.forceMatrixRecalculationPerRender = anew);
-                skin.forceMatrixRecalculationPerRender = true;
-            }
+                // The hole can be gone by then.
+                if (part == null)
+                    return;
+                on.layer = layer;
+                part.lightProbeUsage = probes;
+                part.reflectionProbeUsage = reflections;
+            });
+            on.layer = _layer;
+            part.lightProbeUsage = LightProbeUsage.CustomProvided;
+            // What shines would mirror the hole.
+            part.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            // One for a single material hides the one for all of them.
+            int materials = part.HasPropertyBlock() ? part.sharedMaterials.Length : 0;
+            for (int i = -1; i < materials; i++)
+                SetLight(part, i);
+            if (!(part is SkinnedMeshRenderer skin))
+                return;
+            // So that the shots have them as they stand then, whatever the engine has worked out before.
+            bool anew = skin.forceMatrixRecalculationPerRender;
+            _ready.Add(() =>
+            {
+                if (skin != null)
+                    skin.forceMatrixRecalculationPerRender = anew;
+            });
+            skin.forceMatrixRecalculationPerRender = true;
+        }
+
+        /// <summary>
+        /// Puts the light from everywhere among the values that a part has for itself. With <see cref="LightProbeUsage.CustomProvided"/>
+        /// the engine takes it from there, and whatever isn't given is none, so the hole's own needn't be touched for it.
+        /// </summary>
+        /// <param name="material">Which one, or -1 for all of them.</param>
+        private void SetLight(Renderer part, int material)
+        {
+            MaterialPropertyBlock before = ValuesOf(part, material);
+            if (before.isEmpty && material >= 0)
+                return;
+            _ready.Add(() =>
+            {
+                if (part != null)
+                    SetValues(part, material, before.isEmpty ? null : before);
+            });
+            MaterialPropertyBlock values = ValuesOf(part, material);
+            foreach (int color in EvenLight)
+                values.SetVector(color, new Vector4(0, 0, 0, AroundStrength));
+            values.SetVector(Unshaded, Vector4.one);
+            SetValues(part, material, values);
+        }
+
+        /// <summary>A copy of the values that a part has for itself.</summary>
+        private static MaterialPropertyBlock ValuesOf(Renderer part, int material)
+        {
+            var values = new MaterialPropertyBlock();
+            if (material < 0)
+                part.GetPropertyBlock(values);
+            else
+                part.GetPropertyBlock(values, material);
+            return values;
+        }
+
+        private static void SetValues(Renderer part, int material, MaterialPropertyBlock values)
+        {
+            if (material < 0)
+                part.SetPropertyBlock(values);
+            else
+                part.SetPropertyBlock(values, material);
         }
 
         private void Light(PutBack back)
@@ -228,22 +354,6 @@ namespace ReplayViewer
             }
             back.Add(() => _light.enabled = false);
             _light.enabled = true;
-
-            // The hole's own ambient probe isn't touched: what the engine gives of it is already mixed with other settings, so it
-            // couldn't be put back.
-            float strength = RenderSettings.ambientIntensity;
-            Color sky = RenderSettings.ambientSkyColor, middle = RenderSettings.ambientEquatorColor, ground = RenderSettings.ambientGroundColor;
-            AmbientMode mode = RenderSettings.ambientMode;
-            back.Add(() =>
-            {
-                RenderSettings.ambientIntensity = strength;
-                (RenderSettings.ambientSkyColor, RenderSettings.ambientEquatorColor, RenderSettings.ambientGroundColor) = (sky, middle, ground);
-                RenderSettings.ambientMode = mode;
-            });
-            RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientSkyColor = RenderSettings.ambientEquatorColor = RenderSettings.ambientGroundColor = Around;
-            RenderSettings.ambientIntensity = 1;
-            _around = RenderSettings.ambientProbe[0, 0];
 
             bool fog = RenderSettings.fog;
             back.Add(() => RenderSettings.fog = fog);
@@ -301,13 +411,15 @@ namespace ReplayViewer
             var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             string engine = asset == null ? "not URP"
                 : FormattableString.Invariant($"{_camera.GetUniversalAdditionalCameraData().scriptableRenderer?.GetType().Name}, scale {asset.renderScale:F2}, GPU resident drawer {asset.gpuResidentDrawerMode}, light probes {asset.lightProbeSystem}, main light {asset.mainLightRenderingMode}");
-            return $"on layer {_layer}, {(_isLinear ? "linear" : "gamma")} colors, {engine}, {_lightsOff} lights off, light around {Text(_around)} of {Text(AroundStrength)}{(_hasTag ? "" : ", the grass has no tag")}";
+            return $"on layer {_layer}, {(_isLinear ? "linear" : "gamma")} colors, {engine}, {_lightsOff} lights off, the hole's light around {FormattableString.Invariant($"{_around:F2}")}, {Drawn()}{(_hasTag ? "" : ", the grass has no tag")}";
         }
 
-        private static string Text(float number) => FormattableString.Invariant($"{number:F2}");
+        private string Drawn() => _drawn.HasValue ? $"layers drawn {_drawn.Value.Opaque:X8} and {_drawn.Value.Transparent:X8}" : "it can't be told which layers are drawn";
 
+        /// <summary>Can be called any time, also while somebody is ready.</summary>
         internal void LetGo()
         {
+            Release();
             foreach (Object one in new Object[] { _rig, _black, _white, _read })
                 if (one != null)
                     Object.Destroy(one);
