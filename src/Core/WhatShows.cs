@@ -102,7 +102,7 @@ namespace ReplayViewer
         /// There is a key for the panels. Without one nothing else brings them back. Also when they couldn't be seen now anyway.
         /// </param>
         /// <param name="isSeen">False behind the loading screen, where nobody would see that the options close.</param>
-        internal BackStep Back(bool hasMenu, bool hasKey, int frame, bool isSeen = true)
+        internal BackStep Back(bool hasMenu, bool hasKey, int frame, bool isSeen)
         {
             if (!_steps.Take(frame))
                 return BackStep.None;

@@ -13,7 +13,7 @@ namespace ReplayViewer
         internal readonly string General;
         /// <summary>Another list when there are others.</summary>
         internal OptionRow[] Rows { get; private set; }
-        /// <summary>Of all rows together.</summary>
+        /// <summary>Of all rows together, with what is free above and below.</summary>
         internal float Height { get; private set; }
         internal readonly Scrolling Scroll = new Scrolling();
 
@@ -36,7 +36,7 @@ namespace ReplayViewer
                 row.Y = y;
                 y += row.Step;
             }
-            Height = OptionsLook.RowsHeight(y - OptionsLook.FirstRow);
+            Height = y + OptionsLook.BelowRows;
         }
 
         /// <summary>The row at a place of what is seen of them, and which part of it. Headings are none.</summary>

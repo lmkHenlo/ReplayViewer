@@ -310,7 +310,7 @@ namespace ReplayViewer.Dev
             var room = new PanelRoom();
             Place name = new Place(500, 300, 80, 30);
             Check(!room.IsTaken && !room.Covers(name), "without panels all of them are drawn");
-            room.Take(4 / 3f);
+            room.Take(4 / 3f, true);
             room.Set(0, new Place(24, 98, 380, 500));
             room.Set(3, new Place(1600, 16, 296, 34));
             Check(room.IsTaken && room.Covers(name) && room.Covers(new Place(100, 200, 50, 20)) && room.Covers(new Place(2200, 40, 50, 20)), "one that is behind a panel, or half of it, isn't: the screen has more pixels than the panels have units");
@@ -321,7 +321,7 @@ namespace ReplayViewer.Dev
             room.Set(5, new Place(0, 0, 1920, 1080));
             room.Leave();
             Check(!room.IsTaken && !room.Covers(name), "nor do all of them when they are put away");
-            room.Take(1);
+            room.Take(1, true);
             Check(!room.Covers(name), "and they begin anew");
             room.Set(99, name);
             room.Take(4 / 3f, false);
@@ -333,6 +333,17 @@ namespace ReplayViewer.Dev
             for (int i = 0; i < 1000; i++)
                 room.Covers(name);
             Check(GC.GetAllocatedBytesForCurrentThread() == before, "asking makes no garbage");
+
+            // One that has no place would be ignored, and names drawn behind it.
+            int panels = typeof(ViewerPanel).Assembly.GetTypes().Count(type => type.IsSubclassOf(typeof(ViewerPanel)) && !type.IsAbstract), kept = 0;
+            for (int i = 0; i < panels; i++)
+            {
+                room.Take(1, true);
+                room.Set(i, name);
+                kept += room.Covers(name) ? 1 : 0;
+                room.Leave();
+            }
+            Check(panels >= 10 && kept == panels, $"there is a place for each of the viewer's panels: {kept} of {panels}");
         }
 
         // ---- texts ----

@@ -23,7 +23,7 @@ namespace ReplayViewer
         /// <summary>They show now.</summary>
         /// <param name="scale">The pixels to one of their units.</param>
         /// <param name="isAll">False for what stands by itself while the others are hidden. The display doesn't make room for that.</param>
-        internal void Take(float scale, bool isAll = true)
+        internal void Take(float scale, bool isAll)
         {
             CanCover = true;
             IsTaken = isAll;

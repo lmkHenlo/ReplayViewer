@@ -140,7 +140,7 @@ namespace ReplayViewer.Dev
             scroll.Drag(254, rail);
             Check(Near(scroll.By, 200, .01), "also back from beyond the end");
             scroll.Grab(650, rail);
-            Check(Near(scroll.Handle(rail).Y + 175, 650 > 579 ? 579 : 650, .01), "pressed beside it, its middle comes there as far as it can: " + Say(scroll.Handle(rail)));
+            Check(Near(scroll.Handle(rail).Y + 175, 579, .01), "pressed beside it, its middle comes there as far as it can: " + Say(scroll.Handle(rail)));
             scroll.To(300);
             scroll.Fit(1400, 1200);
             Check(scroll.By == 200, "with more room it is scrolled less if it has to be");

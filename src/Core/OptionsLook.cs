@@ -53,16 +53,11 @@ namespace ReplayViewer
         internal static Place Reset(float text, float key) => new Place(HeaderDivider(key).X - 13 - text - ResetPadding, ButtonTop, text + 2 * ResetPadding, ButtonHeight);
 
         // The rows, and the bar that scrolls them.
-        private const float AboveRows = 2, BelowRows = 10;
+        /// <summary>Where the first begins, and what is free under the last.</summary>
+        internal const float FirstRow = 2, BelowRows = 10;
         internal const float HeadingStep = 36, RowStep = 32;
         /// <summary>How far one notch of the wheel goes.</summary>
         internal const float WheelStep = 2 * RowStep;
-
-        /// <summary>How high all of them are together, with what is free above and below.</summary>
-        internal static float RowsHeight(float rows) => AboveRows + rows + BelowRows;
-
-        /// <summary>Where the first begins.</summary>
-        internal const float FirstRow = AboveRows;
 
         /// <summary>What is seen of them.</summary>
         internal static Place View(Place window) => new Place(0, HeaderHeight + 2, Width, window.Height - HeaderHeight - 2 - FootHeight);

@@ -51,7 +51,7 @@ namespace ReplayViewer
         private readonly FootWords _foot;
 
         internal virtual string Words { get; }
-        /// <summary>How far below the first row it begins.</summary>
+        /// <summary>Where it begins, from the top of all rows with what is free above them.</summary>
         internal float Y;
 
         private protected OptionRow(string words, FootWords foot)
