@@ -35,8 +35,8 @@ namespace ReplayViewer
         private EventLines _lines;
         /// <summary>From the lowest to the one on top.</summary>
         private One[] _all = { };
-        /// <summary>The number of the hole's line among them.</summary>
-        private const int Hole = 0;
+        /// <summary>The numbers of the hole's line and of the players among them.</summary>
+        private const int Hole = 0, Players = 1;
         private GameObject _root;
         private Canvas _canvas;
         private PanelKit _kit;
@@ -369,9 +369,8 @@ namespace ReplayViewer
                     Drop(one, e);
                 }
                 Room.Set(i, one.Now?.Covered ?? default);
-                if (i == Hole)
-                    Room.WindTop = ViewerLook.WindTop(one.Now?.Covered ?? default);
             }
+            Room.WindTop = ViewerLook.WindTop(_all[Hole].Now?.Covered ?? default, _all[Players].Now?.Covered.Right ?? 0, _pixelsWide / _scale);
         }
 
         /// <summary>Puts everything where it belongs when the size of the screen has changed.</summary>

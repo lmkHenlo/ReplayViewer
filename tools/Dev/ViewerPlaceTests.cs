@@ -125,7 +125,7 @@ namespace ReplayViewer.Dev
             Check(Near(box.Right, 1896, .01) && box.Y == 98 && box.Height == 34 && Near(box.Width, 70 + 107 + 48 + 6 * 12 + 2, .01), "with sixteen players it is under them, level with the list: " + Say(box));
             Check(Near(at[0].X, box.X + 12, .01) && Near(dividers[1].X, at[0].Right + 12, .01) && Near(at[1].X, dividers[1].Right + 12, .01) && Near(at[2].Right, box.Right - 12, .01) && dividers[0].Width == 0 && at.Concat(dividers.Skip(1)).All(one => IsIn(one, box)) && AreApart(at.Concat(dividers.Skip(1))), "number, name and par, with a line between");
             box = ViewerLook.Hole(new float[] { 70, 107, 48 }, CardRow.EndOf(4, 1920), 1920, at, dividers);
-            Check(box.Y == 16 && ViewerLook.WindTop(box) == 56, "with four it is beside them, and the wind under it: " + Say(box));
+            Check(box.Y == 16 && ViewerLook.WindTop(box, CardRow.EndOf(4, 1920), 1920) == 56, "with four it is beside them, and the wind under it: " + Say(box));
             foreach ((float width, int players) in new[] { (1920f, 1), (1920, 10), (1920, 14), (1920, 17), (1920, 64), (2520, 17), (2520, 64) })
                 foreach (float name in new[] { 0f, 107, ViewerLook.MostHoleName })
                 {
@@ -133,12 +133,20 @@ namespace ReplayViewer.Dev
                     box = ViewerLook.Hole(new[] { 70f, name, 48 }, end, width, at, dividers);
                     Check(box.Y == 16 ? box.X >= end + 16 : box.Y == 98 && box.X - end < 16, $"{players} players and a name {name} wide on {width}: beside the players when there is room, else under them");
                     Check(box.X > 420 + 540, "never at the list or the meter");
+                    foreach (bool isThere in new[] { true, false })
+                    {
+                        float top = ViewerLook.WindTop(isThere ? box : default, end, width);
+                        // As wide as it may get.
+                        var wind = new Place(width - 24 - 260, top, 260, 40);
+                        Check(!Overlap(wind, new Place(24, 16, end - 24, 66)) && (wind.X >= end + 16 || top >= 98) && (!isThere || top >= box.Bottom + 6), $"{players} players and a name {name} wide on {width}{(isThere ? "" : ", without the line of the hole")}: the wind touches neither: {top}");
+                    }
                 }
             box = ViewerLook.Hole(new float[] { 70, 0, 48 }, 24, 1920, at, dividers);
             Check(Near(box.Width, 70 + 48 + 4 * 12 + 1, .01) && at[1].Width == 0 && dividers[1].Width == 0 && dividers[2].Width == 1, "without a name that part and its line are left out");
             box = ViewerLook.Hole(new float[] { 70, 0, 0 }, 24, 1920, at, dividers);
             Check(Near(box.Width, 94, .01) && dividers.All(one => one.Width == 0), "and with the number alone there is no line");
-            Check(ViewerLook.WindTop(default) == 16, "the wind is at the top without it");
+            Check(ViewerLook.WindTop(default, 24, 1920) == 16 && ViewerLook.WindTop(default, CardRow.EndOf(64, 1920), 1920) == 98, "without it the wind is at the top, or under the players when they reach that far");
+            Check(ViewerLook.WindTop(new Place(1756, 16, 140, 34), 1726, 1920) == 98, "so it is under a short line that is beside them: the wind is wider than that");
         }
 
         private static void PlacesInTheList()

@@ -82,6 +82,8 @@ namespace ReplayViewer
 
         // The hole, its name and its par, in one line.
         internal const float MostHoleName = 420;
+        /// <summary>What is free between the players and what is beside or under them.</summary>
+        private const float Apart = 16;
         private const float HoleHeight = 34, HolePadding = 12, Divider = 1;
         internal static readonly TextLook HoleText = new TextLook(Lettering.Heading, 20), HoleNameText = new TextLook(Lettering.Medium, 17);
 
@@ -99,7 +101,7 @@ namespace ReplayViewer
             foreach (float text in texts)
                 all += text > 0 ? text + 2 * HolePadding + (all > 0 ? Divider : 0) : 0;
             float x = width - Margin - all;
-            var box = new Place(x, x >= rowEnd + 16 ? Top : ListTop, all, HoleHeight);
+            var box = new Place(x, x >= rowEnd + Apart ? Top : ListTop, all, HoleHeight);
             for (int i = 0; i < texts.Length; i++)
             {
                 bool isThere = texts[i] > 0;
@@ -111,8 +113,20 @@ namespace ReplayViewer
             return box;
         }
 
-        /// <summary>Where the wind begins under that line, or without it.</summary>
-        internal static float WindTop(Place hole) => hole.Width > 0 ? hole.Bottom + 6 : Top;
+        /// <summary>As wide as the wind gets at most, about. The game makes it, and its text can be in any language.</summary>
+        private const float WidestWind = 260;
+
+        /// <summary>
+        /// Where the wind begins: under that line, or at the top without it. Where the players could be in its way it is under
+        /// them, too.
+        /// </summary>
+        /// <param name="hole">Without any width when it isn't there.</param>
+        /// <param name="rowEnd">Where the players end.</param>
+        internal static float WindTop(Place hole, float rowEnd, float width)
+        {
+            float under = hole.Width > 0 ? hole.Bottom + 6 : Top;
+            return rowEnd + Apart > width - Margin - WidestWind ? Mathf.Max(under, RowTop + CardHeight + Apart) : under;
+        }
 
         // The list of events, at the left.
         private const float ListTop = 98, ListWidth = 380, InList = 8, UnderLines = 10, AboveBar = 16;
