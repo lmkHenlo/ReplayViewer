@@ -156,6 +156,8 @@ namespace ReplayViewer
         internal override void Lay(float width, float height)
         {
             _row.Lay(_people.Count, width);
+            // Fewer can have room now than before.
+            _row.Reveal(_watched);
             Repaint();
         }
 

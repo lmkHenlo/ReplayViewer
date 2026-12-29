@@ -359,8 +359,9 @@ namespace ReplayViewer
                 One one = _all[i];
                 try
                 {
+                    // While the time line is held the mouse is only pulled over the rest.
                     if (one.Now == _tip)
-                        _tip?.Set(_under?.Now, _part);
+                        _tip?.Set(_bar?.IsHeld == true ? null : _under?.Now, _part);
                     one.Now?.Show();
                 }
                 catch (Exception e)
