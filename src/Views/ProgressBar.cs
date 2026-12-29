@@ -114,7 +114,7 @@ namespace ReplayViewer
             if (!Switch(whose.IsOn && Settings.ShowProgressBar.Value))
                 return;
             // The unit can be changed while a replay is open, and then it takes up another room.
-            _wind?.Show(time, _kit.Camera);
+            _wind?.Write();
             foreach (Dot dot in _dots)
             {
                 Vector3 place = default;

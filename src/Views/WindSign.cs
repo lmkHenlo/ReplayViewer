@@ -20,6 +20,9 @@ namespace ReplayViewer
         private readonly int _speed;
         private readonly Vector3 _direction;
         private int _untilLook;
+        /// <summary>What it says now.</summary>
+        private string _unit;
+        private int _number;
 
         /// <param name="copy">Still has its script. It is on the display before anything is shown.</param>
         internal WindSign(WindInfoUi copy, HoleInfo hole)
@@ -55,11 +58,7 @@ namespace ReplayViewer
         {
             if (_speed == 0)
                 return;
-            if (_untilLook-- <= 0)
-            {
-                _untilLook = FramesPerLook;
-                Write();
-            }
+            Write();
             Vector3 ahead = camera.transform.forward;
             ahead.y = 0;
             _arrow.localRotation = _outline.localRotation = Quaternion.Euler(0, 0, -Vector3.SignedAngle(ahead, _direction, Vector3.up));
@@ -69,17 +68,24 @@ namespace ReplayViewer
             _stripes.uvRect = stripes;
         }
 
-        /// <summary>As WindInfoUi.UpdateWindSpeedText has it: the unit is small, before the number or after it.</summary>
-        private void Write()
+        /// <summary>
+        /// Its text alone, which says how much room it takes. As WindInfoUi.UpdateWindSpeedText has it: the unit is small, before
+        /// the number or after it. To be called every frame while it is on.
+        /// </summary>
+        internal void Write()
         {
+            if (_speed == 0 || _untilLook-- > 0)
+                return;
+            _untilLook = FramesPerLook;
             string unit = GameSettings.All.General.GetLocalizedSpeedUnitName();
             int speed = GameSettings.All.General.GetSpeedInCurrentUnits(_speed);
-            string[] around = unit.Split("{0}");
-            string text = around.Length != 2 ? string.Format(unit, speed)
-                : string.IsNullOrWhiteSpace(around[1]) ? $"<size=30>{around[0]}</size>{speed}" : $"{speed}<size=30>{around[1]}</size>";
-            if (_label.text == text)
+            if (unit == _unit && speed == _number)
                 return;
-            _label.text = text;
+            _unit = unit;
+            _number = speed;
+            string[] around = unit.Split("{0}");
+            _label.text = around.Length != 2 ? string.Format(unit, speed)
+                : string.IsNullOrWhiteSpace(around[1]) ? $"<size=30>{around[0]}</size>{speed}" : $"{speed}<size=30>{around[1]}</size>";
             if (_within != null)
                 LayoutRebuilder.ForceRebuildLayoutImmediate(_within);
         }
@@ -114,7 +120,7 @@ namespace ReplayViewer
 
         internal override void Show(int time, in WhoseScreen whose)
         {
-            if (!Switch(Settings.ShowWind.Value))
+            if (!Switch(whose.IsOn && Settings.ShowWind.Value))
                 return;
             _sign.Show(time, _camera);
             MakeRoom(_kit.HasPanels);

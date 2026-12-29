@@ -78,7 +78,10 @@ namespace ReplayViewer
 
         internal override void Show(int time, in WhoseScreen whose)
         {
-            _texts.At(time, _now);
+            if (whose.IsOn)
+                _texts.At(time, _now);
+            else
+                _now.Clear();
             int used = 0;
             foreach (OverheadText text in _now)
             {

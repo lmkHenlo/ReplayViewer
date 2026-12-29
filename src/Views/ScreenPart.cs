@@ -124,7 +124,8 @@ namespace ReplayViewer
         /// <summary>Texts that got longer have moved what is beside them, or the whole row, so all of it is put right before anybody sees it.</summary>
         internal override void Settle()
         {
-            if (Moved.Length > 0 && Shown.activeSelf)
+            // The scene can be gone already when somebody else has the canvases laid out.
+            if (Moved.Length > 0 && Shown != null && Shown.activeSelf)
                 MakeRoom(_isAway);
         }
 
