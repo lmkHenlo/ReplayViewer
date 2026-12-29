@@ -692,7 +692,9 @@ namespace ReplayViewer.Dev
             Place around = SymbolPixels.Around(new Place(10, 20, 56, 28));
             Check(Near(around.X, 6, .01) && Near(around.Width, 64, .01) && Near(around.Y, 18, .01) && Near(around.Height, 32, .01), "it is drawn so much bigger that it is as big as it should be: " + Say(around));
             byte[] shadow = SymbolPixels.Shadow(out int side, out int border);
-            Check(shadow.Length == side * side && shadow[side / 2 * side + side / 2] == 255 && shadow[0] == 0 && shadow[side / 2] <= 8 && border * 2 < side, "a shadow, dark in the middle and gone at its edge");
+            Check(shadow.Length == side * side && shadow[side / 2 * side + side / 2] > 240 && shadow[0] == 0 && shadow[side / 2] <= 8 && border * 2 < side, "a shadow, dark in the middle and gone at its edge");
+            // The engine squeezes edges that don't fit, and the shadow would end too suddenly.
+            Check(2 * border <= ViewerLook.SaidHeightOf(100, 1920) + 2 * ViewerLook.ShadowBeyond, "its edges fit around the lowest box, a line of the mod's: " + border);
             Check(Enumerable.Range(0, side / 2 - 1).All(x => shadow[side / 2 * side + x] <= shadow[side / 2 * side + x + 1]), "getting darker all the way in");
         }
 

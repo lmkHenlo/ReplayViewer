@@ -58,15 +58,16 @@ namespace ReplayViewer
             }
         }
 
-        /// <summary>How far a shadow blurs, in units of the panels, and how round what it belongs to is, about.</summary>
-        private const float Blur = ViewerLook.ShadowBeyond / 3, Round = 18;
+        /// <summary>How far a shadow blurs, in units of the panels, how round what it belongs to is, about, and how high at least.</summary>
+        private const float Blur = ViewerLook.ShadowBeyond / 3, Round = 18, LowestBox = 46;
 
         /// <summary>A soft shadow for a box of any size: its middle can be stretched. One pixel is one unit of the panels.</summary>
         /// <param name="border">How much at each side isn't stretched.</param>
         internal static byte[] Shadow(out int side, out int border)
         {
             const float reach = ViewerLook.ShadowBeyond;
-            border = (int)(reach + Round + reach);
+            // As far in as the lowest box with a shadow goes. The middle isn't all dark then, but nobody sees that under the box.
+            border = (int)(reach + LowestBox / 2);
             side = 2 * border + 2;
             float half = side / 2f, inner = half - reach - Round;
             var all = new byte[side * side];
