@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using BepInEx.Configuration;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace ReplayViewer.Dev
 {
@@ -20,6 +21,7 @@ namespace ReplayViewer.Dev
             UsedHere();
             HandedOn();
             UsualKeys();
+            PressedButtons();
             ChangedFromElsewhere();
             FileWrittenOnce();
         }
@@ -39,7 +41,7 @@ namespace ReplayViewer.Dev
 
         private static KeyPlace SecondOf(KeySetting setting, int number = 0) => new KeyPlace(setting, number, true);
 
-        private static Rebound PressFor(KeyRebind rebind, KeyPlace at, Key key, Key modifier = Key.None)
+        private static Rebound PressFor(KeyRebind rebind, KeyPlace at, KeyOrButton key, Key modifier = Key.None)
         {
             rebind.Wait(at);
             return rebind.Press(key, modifier);
@@ -114,7 +116,7 @@ namespace ReplayViewer.Dev
         private static void WhatClashes()
         {
             KeyRebind rebind = Rebind("ThirdPerson = Space | Tab\nPlayers = F1 | Numpad1, F2, F3\n");
-            void Asks(KeyPlace at, Key key, Key modifier, string who)
+            void Asks(KeyPlace at, KeyOrButton key, Key modifier, string who)
             {
                 string before = File.ReadAllText(_optionsFile);
                 Rebound got = PressFor(rebind, at, key, modifier);
@@ -238,6 +240,36 @@ namespace ReplayViewer.Dev
             Check(rebind.PutBack(Settings.Reverse) == Rebound.Changed && Settings.Reverse.Parses && Settings.Reverse.Entry.Value == "R", "a setting that couldn't be read is put right");
             rebind.PutAllBack();
             Check(Settings.AllKeys.All(k => k.Entry.Value == (string)k.Entry.DefaultValue) && Settings.CutButtons.Length == 2 && Settings.LookSensitivity.Value == 2 && AllClashes() == "" && InFile(_optionsFile)["Keys.Zoom"] == "H", "all keys at once, and nothing but keys");
+        }
+
+        /// <summary>Buttons of the mouse are taken as keys are, but for the two that click.</summary>
+        private static void PressedButtons()
+        {
+            KeyRebind rebind = Rebind("CutButtons =\n");
+            Check(PressFor(rebind, SecondOf(Settings.Reverse), MouseButton.Middle) == Rebound.Changed && !rebind.IsWaiting && Settings.Reverse.Entry.Value == "R | MiddleButton" && InFile(_optionsFile)["Keys.Reverse"] == "R | MiddleButton", "a mouse button that is pressed is in the setting and in the file: " + Settings.Reverse.Entry.Value);
+            Check(PressFor(rebind, FirstOf(Settings.Players, 1), MouseButton.Back, Key.LeftAlt) == Rebound.Changed && Settings.Players.Entry.Value.StartsWith("F1, LeftAlt+BackButton, F3"), "with Alt, for one of a list: " + Settings.Players.Entry.Value);
+            Check(PressFor(rebind, FirstOf(Settings.Zoom), MouseButton.Forward) == Rebound.Changed && Only(Settings.Zoom) == MouseButton.Forward, "for something that is held");
+
+            rebind.Wait(FirstOf(Settings.Faster));
+            foreach (MouseButton click in new[] { MouseButton.Left, MouseButton.Right })
+                Check(rebind.Press(click, Key.None) == Rebound.Waits && rebind.Press(click, Key.LeftCtrl) == Rebound.Waits && rebind.LetGo(click) == Rebound.Waits && rebind.IsWaiting && Only(Settings.Faster) == Key.UpArrow, $"the {click} one isn't taken, and the waiting goes on");
+            Check(rebind.Press(MouseButton.Middle, Key.LeftCtrl) == Rebound.Changed && Says(Settings.Faster) == "LeftCtrl+MiddleButton" && AllClashes() == "", "and the next one is, beside the same without Ctrl");
+
+            rebind.Wait(FirstOf(Settings.FlyFaster));
+            rebind.Press(Key.RightShift, Key.RightShift);
+            Check(rebind.LetGo(MouseButton.Back) == Rebound.Waits && rebind.LetGo(Key.RightShift) == Rebound.Waits, "Shift with a button that goes up isn't Shift alone");
+            Check(PressFor(rebind, FirstOf(Settings.Reverse), MouseButton.Middle) == Rebound.Nothing && Says(Settings.Reverse) == "R | MiddleButton", "twice in one row is refused");
+            Check(PressFor(rebind, FirstOf(Settings.Slower), MouseButton.Middle) == Rebound.Clash && Clashing(rebind) == "Reverse[0] second" && rebind.Wanted.Hint == "Mouse 3", "what something else has clashes: " + Clashing(rebind));
+            rebind.UseHere();
+            Check(Only(Settings.Slower) == MouseButton.Middle && Says(Settings.Reverse) == "R | DownArrow" && AllClashes() == "", "and can change places with a key: " + Says(Settings.Reverse));
+
+            rebind = Rebind("CutButtons =\nReverse = LeftAlt+BackButton\nSaveSpot = LeftCtrl\n");
+            PressFor(rebind, FirstOf(Settings.Spots, 0), MouseButton.Back);
+            Check(PressFor(rebind, FirstOf(Settings.Faster), MouseButton.Back, Key.LeftCtrl) == Rebound.Clash && Clashing(rebind) == "Spots[0]", "a spot on a mouse button is saved with Ctrl, too: " + Clashing(rebind));
+            Check(PressFor(rebind, FirstOf(Settings.SaveSpot), MouseButton.Forward) == Rebound.Changed && AllClashes() == "", "and a button can be the one for saving: " + AllClashes());
+            foreach (Key key in KeyChord.Modifiers)
+                Check(((KeyOrButton)key).IsModifier, key + " is held with others");
+            Check(!((KeyOrButton)MouseButton.Middle).IsModifier && !default(KeyOrButton).IsModifier && !new KeyChord { Main = MouseButton.Middle }.IsModifierAlone, "a mouse button isn't");
         }
 
         /// <summary>The settings can change while something is asked.</summary>

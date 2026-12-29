@@ -3,25 +3,20 @@ using UnityEngine.InputSystem;
 
 namespace ReplayViewer
 {
-    /// <summary>A key as the settings name it, with or without a modifier: "Space", "Digit1", "LeftCtrl+P".</summary>
+    /// <summary>A key or a mouse button as the settings name it, with or without a modifier: "Space", "LeftCtrl+P", "BackButton".</summary>
     internal struct KeyChord
     {
         /// <summary>The key held with <see cref="Main"/>, or <see cref="Key.None"/>.</summary>
         internal Key Modifier;
-        internal Key Main;
+        internal KeyOrButton Main;
 
-        internal bool IsNone => Main == Key.None;
+        internal bool IsNone => Main.IsNone;
 
         /// <summary>Ctrl, Shift or Alt with no other key.</summary>
-        internal bool IsModifierAlone => Modifier == Key.None && IsModifier(Main);
+        internal bool IsModifierAlone => Modifier == Key.None && Main.IsModifier;
 
         /// <summary>The keys that are held with others.</summary>
         internal static readonly Key[] Modifiers = { Key.LeftCtrl, Key.RightCtrl, Key.LeftShift, Key.RightShift, Key.LeftAlt, Key.RightAlt };
-
-        internal static bool IsModifier(Key key) => Array.IndexOf(Modifiers, key) >= 0;
-
-        /// <summary>Whether a press of it can be meant for the game, and not for the system.</summary>
-        internal static bool IsUsable(Key key) => key != Key.None && key != Key.LeftMeta && key != Key.RightMeta && Enum.IsDefined(typeof(Key), key);
 
         public static bool operator ==(KeyChord a, KeyChord b) => a.Modifier == b.Modifier && a.Main == b.Main;
 
@@ -29,9 +24,9 @@ namespace ReplayViewer
 
         public override bool Equals(object other) => other is KeyChord key && key == this;
 
-        public override int GetHashCode() => (int)Modifier * 1000 + (int)Main;
+        public override int GetHashCode() => (int)Modifier * 1000 + Main.GetHashCode();
 
-        /// <summary>Reads Input System key names, any case.</summary>
+        /// <summary>Reads the names of keys and mouse buttons, any case. Only a key can be the one that is held.</summary>
         internal static bool TryParse(string text, out KeyChord chord)
         {
             chord = default;
@@ -39,7 +34,7 @@ namespace ReplayViewer
                 return false;
             string[] parts = text.Split('+');
             Key modifier = Key.None;
-            if (parts.Length > 2 || (parts.Length == 2 && !TryKey(parts[0], out modifier)) || !TryKey(parts[parts.Length - 1], out Key main))
+            if (parts.Length > 2 || (parts.Length == 2 && !KeyOrButton.TryKey(parts[0], out modifier)) || !KeyOrButton.TryParse(parts[parts.Length - 1], out KeyOrButton main))
                 return false;
             chord.Modifier = modifier;
             chord.Main = main;
@@ -47,64 +42,16 @@ namespace ReplayViewer
         }
 
         /// <summary>As the settings have it.</summary>
-        public override string ToString() => Modifier == Key.None ? Written(Main) : Written(Modifier) + "+" + Written(Main);
+        public override string ToString() => Modifier == Key.None ? Main.ToString() : (KeyOrButton)Modifier + "+" + Main;
 
-        /// <summary>A few keys have several names, and which of them the runtime gives is up to it.</summary>
-        private static string Written(Key key) => key == Key.RightAlt ? nameof(Key.RightAlt) : key == Key.LeftMeta ? nameof(Key.LeftMeta) : key == Key.RightMeta ? nameof(Key.RightMeta) : key.ToString();
+        /// <summary>What is wrong with a text that isn't one, for the log.</summary>
+        internal static string Unknown(string text) => $"\"{text.Trim()}\" is not the name of a key or a mouse button";
 
         /// <summary>The key as it is printed on a keyboard, short enough for a button. Empty for none.</summary>
-        internal string Hint => IsNone ? "" : Modifier == Key.None ? NameOf(Main) : NameOf(Modifier) + "+" + NameOf(Main);
-
-        private static string NameOf(Key key)
-        {
-            switch (key)
-            {
-                case Key.Escape: return "Esc";
-                case Key.LeftCtrl:
-                case Key.RightCtrl: return "Ctrl";
-                case Key.LeftShift:
-                case Key.RightShift: return "Shift";
-                case Key.LeftAlt:
-                case Key.RightAlt: return "Alt";
-                case Key.LeftArrow: return "Left";
-                case Key.RightArrow: return "Right";
-                case Key.UpArrow: return "Up";
-                case Key.DownArrow: return "Down";
-                case Key.Comma: return ",";
-                case Key.Period: return ".";
-                case Key.Slash: return "/";
-                case Key.Backslash: return "\\";
-                case Key.Semicolon: return ";";
-                case Key.Quote: return "'";
-                case Key.Backquote: return "`";
-                case Key.LeftBracket: return "[";
-                case Key.RightBracket: return "]";
-                case Key.Minus: return "-";
-                case Key.Equals: return "=";
-            }
-            string name = key.ToString();
-            if (name.StartsWith("Digit", StringComparison.Ordinal))
-                return name.Substring("Digit".Length);
-            if (name.StartsWith("Numpad", StringComparison.Ordinal))
-                return "Num " + name.Substring("Numpad".Length);
-            // "PageUp" is two words. "F12" is one.
-            for (int i = name.Length - 1; i > 0; i--)
-                if (char.IsUpper(name[i]) && char.IsLower(name[i - 1]))
-                    name = name.Insert(i, " ");
-            return name;
-        }
-
-        private static bool TryKey(string text, out Key key)
-        {
-            key = Key.None;
-            string s = text.Trim();
-            // Enum.TryParse also takes numbers and comma lists: "1" would read as Space.
-            return s.Length > 0 && char.IsLetter(s[0]) && s.IndexOf(',') < 0
-                   && Enum.TryParse(s, true, out key) && key != Key.None && Enum.IsDefined(typeof(Key), key);
-        }
+        internal string Hint => IsNone ? "" : Modifier == Key.None ? Main.Hint : ((KeyOrButton)Modifier).Hint + "+" + Main.Hint;
     }
 
-    /// <summary>The two keys that one action can have, which do the same: "Space | Tab". Each can be none.</summary>
+    /// <summary>The two keys that one action can have, which do the same: "Space | Tab". Each can be none, or a mouse button.</summary>
     internal readonly struct KeyPair
     {
         private const char Between = '|';
@@ -141,11 +88,15 @@ namespace ReplayViewer
             }
             var read = new KeyChord[2];
             for (int i = 0; i < parts.Length; i++)
-                if (!string.IsNullOrWhiteSpace(parts[i]) && !KeyChord.TryParse(parts[i], out read[i]))
-                {
-                    problem = $"\"{parts[i].Trim()}\" is not a key name";
-                    return false;
-                }
+            {
+                if (string.IsNullOrWhiteSpace(parts[i]))
+                    continue;
+                bool isRead = KeyChord.TryParse(parts[i], out read[i]);
+                if (isRead && !read[i].Main.IsClick)
+                    continue;
+                problem = isRead ? $"\"{parts[i].Trim()}\" is for clicking" : KeyChord.Unknown(parts[i]);
+                return false;
+            }
             keys = new KeyPair(read[0], read[1]);
             problem = null;
             return true;

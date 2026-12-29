@@ -1,0 +1,121 @@
+using System;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+
+namespace ReplayViewer
+{
+    /// <summary>What can be pressed for an action: a key, or a button of the mouse. It is neither until it is set.</summary>
+    internal readonly struct KeyOrButton
+    {
+        /// <summary>The buttons as they are counted on a mouse, from 1.</summary>
+        private static readonly MouseButton[] Buttons = { MouseButton.Left, MouseButton.Right, MouseButton.Middle, MouseButton.Back, MouseButton.Forward };
+
+        /// <summary><see cref="UnityEngine.InputSystem.Key.None"/> for a button.</summary>
+        internal readonly Key Key;
+        /// <summary>Null for a key.</summary>
+        internal readonly MouseButton? Button;
+
+        private KeyOrButton(Key key, MouseButton? button)
+        {
+            Key = key;
+            Button = button;
+        }
+
+        public static implicit operator KeyOrButton(Key key) => new KeyOrButton(key, null);
+
+        public static implicit operator KeyOrButton(MouseButton button) => new KeyOrButton(Key.None, button);
+
+        internal bool IsNone => Key == Key.None && Button == null;
+
+        /// <summary>It presses what is on the screen and lets go of the player, so it can't be for an action as well.</summary>
+        internal bool IsClick => Button == MouseButton.Left || Button == MouseButton.Right;
+
+        /// <summary>Ctrl, Shift or Alt.</summary>
+        internal bool IsModifier => Array.IndexOf(KeyChord.Modifiers, Key) >= 0;
+
+        /// <summary>Whether a press of it can be meant for an action, and not for the system or for what the mouse is on.</summary>
+        internal bool IsUsable => Button != null ? !IsClick : Key != Key.None && Key != Key.LeftMeta && Key != Key.RightMeta && Enum.IsDefined(typeof(Key), Key);
+
+        public static bool operator ==(KeyOrButton a, KeyOrButton b) => a.Key == b.Key && a.Button == b.Button;
+
+        public static bool operator !=(KeyOrButton a, KeyOrButton b) => !(a == b);
+
+        public override bool Equals(object other) => other is KeyOrButton key && key == this;
+
+        public override int GetHashCode() => Button == null ? (int)Key : -1 - (int)Button.Value;
+
+        /// <summary>Reads Input System key names and names like "BackButton", any case.</summary>
+        internal static bool TryParse(string text, out KeyOrButton read)
+        {
+            string name = text.Trim();
+            foreach (MouseButton button in Buttons)
+                if (string.Equals(name, Written(button), StringComparison.OrdinalIgnoreCase))
+                {
+                    read = button;
+                    return true;
+                }
+            bool isKey = TryKey(name, out Key key);
+            read = key;
+            return isKey;
+        }
+
+        internal static bool TryKey(string text, out Key key)
+        {
+            key = Key.None;
+            string s = text.Trim();
+            // Enum.TryParse also takes numbers and comma lists: "1" would read as Space.
+            return s.Length > 0 && char.IsLetter(s[0]) && s.IndexOf(',') < 0
+                   && Enum.TryParse(s, true, out key) && key != Key.None && Enum.IsDefined(typeof(Key), key);
+        }
+
+        /// <summary>As the settings have it.</summary>
+        public override string ToString() => Button != null ? Written(Button.Value) : Written(Key);
+
+        private static string Written(MouseButton button) => button + "Button";
+
+        /// <summary>A few keys have several names, and which of them the runtime gives is up to it.</summary>
+        private static string Written(Key key) => key == Key.RightAlt ? nameof(Key.RightAlt) : key == Key.LeftMeta ? nameof(Key.LeftMeta) : key == Key.RightMeta ? nameof(Key.RightMeta) : key.ToString();
+
+        /// <summary>The key as it is printed on a keyboard, short enough for a button, or the number of a mouse button.</summary>
+        internal string Hint => Button != null ? "Mouse " + (Array.IndexOf(Buttons, Button.Value) + 1) : NameOf(Key);
+
+        private static string NameOf(Key key)
+        {
+            switch (key)
+            {
+                case Key.Escape: return "Esc";
+                case Key.LeftCtrl:
+                case Key.RightCtrl: return "Ctrl";
+                case Key.LeftShift:
+                case Key.RightShift: return "Shift";
+                case Key.LeftAlt:
+                case Key.RightAlt: return "Alt";
+                case Key.LeftArrow: return "Left";
+                case Key.RightArrow: return "Right";
+                case Key.UpArrow: return "Up";
+                case Key.DownArrow: return "Down";
+                case Key.Comma: return ",";
+                case Key.Period: return ".";
+                case Key.Slash: return "/";
+                case Key.Backslash: return "\\";
+                case Key.Semicolon: return ";";
+                case Key.Quote: return "'";
+                case Key.Backquote: return "`";
+                case Key.LeftBracket: return "[";
+                case Key.RightBracket: return "]";
+                case Key.Minus: return "-";
+                case Key.Equals: return "=";
+            }
+            string name = key.ToString();
+            if (name.StartsWith("Digit", StringComparison.Ordinal))
+                return name.Substring("Digit".Length);
+            if (name.StartsWith("Numpad", StringComparison.Ordinal))
+                return "Num " + name.Substring("Numpad".Length);
+            // "PageUp" is two words. "F12" is one.
+            for (int i = name.Length - 1; i > 0; i--)
+                if (char.IsUpper(name[i]) && char.IsLower(name[i - 1]))
+                    name = name.Insert(i, " ");
+            return name;
+        }
+    }
+}

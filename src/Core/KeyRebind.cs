@@ -18,7 +18,7 @@ namespace ReplayViewer
 
     /// <summary>
     /// Changes the keys in the settings: waits for one to be pressed, asks when something else has it, clears one and puts back
-    /// the usual ones. It is told which keys go down and up, and doesn't look at the keyboard itself.
+    /// the usual ones. It is told which keys and mouse buttons go down and up, and doesn't look for them itself.
     /// </summary>
     internal sealed class KeyRebind
     {
@@ -70,9 +70,12 @@ namespace ReplayViewer
             return Key.None;
         }
 
-        /// <summary>A key goes down.</summary>
+        /// <summary>
+        /// A key or a mouse button goes down. The left and the right one are never taken, and what a click elsewhere means is up
+        /// to whoever tells of it.
+        /// </summary>
         /// <param name="modifier">What <see cref="ModifierOf"/> says. It can be the same key.</param>
-        internal Rebound Press(Key key, Key modifier)
+        internal Rebound Press(KeyOrButton key, Key modifier)
         {
             if (!IsWaiting)
                 return Rebound.Nothing;
@@ -81,21 +84,21 @@ namespace ReplayViewer
                 Cancel();
                 return Rebound.Nothing;
             }
-            if (KeyChord.IsModifier(key))
+            if (key.IsModifier)
             {
                 // Two of them are none.
-                _alone = _alone == Key.None && (modifier == Key.None || modifier == key) ? key : Key.None;
+                _alone = _alone == Key.None && (modifier == Key.None || modifier == key.Key) ? key.Key : Key.None;
                 return Rebound.Waits;
             }
-            return KeyChord.IsUsable(key) ? Take(new KeyChord { Modifier = modifier, Main = key }) : Rebound.Waits;
+            return key.IsUsable ? Take(new KeyChord { Modifier = modifier, Main = key }) : Rebound.Waits;
         }
 
-        /// <summary>A key goes up. Ctrl, Shift or Alt counts by itself only then, as another key could have come.</summary>
-        internal Rebound LetGo(Key key)
+        /// <summary>A key or a mouse button goes up. Ctrl, Shift or Alt counts by itself only then, as another key could have come.</summary>
+        internal Rebound LetGo(KeyOrButton key)
         {
             if (!IsWaiting)
                 return Rebound.Nothing;
-            bool counts = key != Key.None && key == _alone && At.Setting.Held;
+            bool counts = _alone != Key.None && key == _alone && At.Setting.Held;
             _alone = Key.None;
             return counts ? Take(new KeyChord { Main = key }) : Rebound.Waits;
         }

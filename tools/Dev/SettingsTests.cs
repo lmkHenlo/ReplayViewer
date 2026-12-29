@@ -33,8 +33,8 @@ namespace ReplayViewer.Dev
             Check(Settings.AllKeys.Count == 31, "every key setting is listed");
             Check(Settings.AllKeys.All(k => k.Parses), "every default key exists");
             Check(Settings.AllKeys.Where(k => k.Held).Select(k => k.Name).SequenceEqual(new[] { "FlyFaster", "FlySlower", "SaveSpot", "Zoom", "SkipFurther" }), "the held keys, which Ctrl, Shift or Alt can be by themselves");
-            Check(Settings.Players.Actions.Select(k => k.First.Main).SequenceEqual(Enumerable.Range(0, 12).Select(i => Key.F1 + i)), "F1 to F12 watch players, in order");
-            Check(Settings.Spots.Actions.Select(k => k.First.Main).SequenceEqual(Enumerable.Range(0, 9).Select(i => Key.Digit1 + i)), "1 to 9 are the camera spots, in order");
+            Check(Settings.Players.Actions.Select(k => k.First.Main.Key).SequenceEqual(Enumerable.Range(0, 12).Select(i => Key.F1 + i)), "F1 to F12 watch players, in order");
+            Check(Settings.Spots.Actions.Select(k => k.First.Main.Key).SequenceEqual(Enumerable.Range(0, 9).Select(i => Key.Digit1 + i)), "1 to 9 are the camera spots, in order");
             Check(Only(Settings.FlyForward) == Key.W && Only(Settings.FlyLeft) == Key.A && Only(Settings.FlyBack) == Key.S && Only(Settings.FlyRight) == Key.D, "flying is on WASD");
             Check(Settings.PlayPause.Actions.Length == 1 && Settings.PlayPause.Actions[0].First.Modifier == Key.LeftCtrl && Settings.PlayPause.Actions[0].First.Main == Key.P, "play or pause is Ctrl+P");
             Check(Only(Settings.CleanView) == Key.C && Only(Settings.Panels) == Key.N && Only(Settings.Back) == Key.Escape, "the clean view is C, beside N and Esc");
@@ -59,6 +59,7 @@ namespace ReplayViewer.Dev
             Colours();
             BadNames();
             SecondKeys();
+            MouseButtons();
             EmptyMeansNone();
             KeyOfTheBall();
             FileOfBeta2();
@@ -230,7 +231,7 @@ ShowShotPreview = false
                 Check(Settings.Ball.Parses && !Settings.Ball.HasKey && Settings.Ball.Hint == "", "an empty key setting means no key");
                 Check(Settings.Reverse.Parses && !Settings.Reverse.HasKey, "so does one of only spaces");
                 Check(Settings.Spots.Parses && Settings.Spots.Actions.Length == 0 && !Settings.Spots.HasKey && Settings.Spots.Hint == "", "and an empty list");
-                Check(Settings.Players.Parses && Settings.Players.Actions.Select(k => k.First.Main).SequenceEqual(new[] { Key.F1, Key.None, Key.F3 }), "an empty entry keeps its place");
+                Check(Settings.Players.Parses && Settings.Players.Actions.Select(k => k.First.Main.Key).SequenceEqual(new[] { Key.F1, Key.None, Key.F3 }), "an empty entry keeps its place");
                 Check(Settings.CutButtons.Length == 0, "empty cut buttons mean none");
                 Check(Settings.TryParseButtons("  ", out MouseButton[] none) && none.Length == 0, "spaces name no mouse button");
                 Check(Settings.TryParseButtons("BackButton, ,", out MouseButton[] one) && one.SequenceEqual(new[] { MouseButton.Back }), "empty mouse button entries are skipped");
@@ -263,7 +264,7 @@ ShowShotPreview = false
             Check(Says(Settings.Faster) == "PageUp" && Settings.Slower.Parses && !Settings.Slower.HasKey && Settings.Slower.Hint == "", "nothing after the bar is no second key, and a bar alone is no key at all");
             Check(Says(Settings.Players) == "F1 | Numpad1, F2, , | Numpad4, F5", "in a list each entry can have two, and all keep their places: " + Says(Settings.Players));
             Check(!Settings.Zoom.Parses && Says(Settings.Zoom) == "H" && !Settings.Spots.Parses && Settings.Spots.Actions.Length == 9 && !Settings.Panels.Parses && Says(Settings.Panels) == "N", "three keys, or a second one that doesn't exist, are the default");
-            Check(lines.Count == 3 && lines.Any(l => l.Contains("Zoom") && l.Contains("\"H | J | K\"") && l.Contains("more than two")) && lines.Any(l => l.Contains("Spots") && l.Contains("\"Digit2 | Digit3 | Digit4\"")) && lines.Any(l => l.Contains("Panels") && l.Contains("\"Bee\" is not a key name")),
+            Check(lines.Count == 3 && lines.Any(l => l.Contains("Zoom") && l.Contains("\"H | J | K\"") && l.Contains("more than two")) && lines.Any(l => l.Contains("Spots") && l.Contains("\"Digit2 | Digit3 | Digit4\"")) && lines.Any(l => l.Contains("Panels") && l.Contains("\"Bee\" is not the name of a key or a mouse button")),
                 "with one line each: " + string.Join(" / ", lines));
             Dictionary<string, string> after = InFile(path);
             Check(before.All(old => after[old.Key] == old.Value), "and the file keeps every one as it was written");
@@ -294,6 +295,30 @@ ShowShotPreview = false
                 if (key != Key.None && !(KeyPair.TryParse(both.ToString(), out KeyPair again, out _) && again.First == both.First && again.Second == both.Second))
                     Check(false, key + " can't be written and read again");
             }
+        }
+
+        /// <summary>The middle and the two side buttons of the mouse stand wherever a key can. The other two are for clicking.</summary>
+        private static void MouseButtons()
+        {
+            string path = Sample.TempPath("cfg");
+            File.WriteAllText(path, "[Keys]\nPlayPause = LeftCtrl+P | BackButton\nZoom = middlebutton\nReverse = LeftShift + ForwardButton\nPlayers = F1 | MiddleButton, BackButton\n"
+                + "Panels = LeftButton\nBallView = V | LeftCtrl+RightButton\nEventList = BackButton+L\nCleanView = Mouse4\n");
+            Dictionary<string, string> before = InFile(path);
+            List<string> lines = Logged(() => Settings.Bind(new ConfigFile(path, true)));
+            Check(Says(Settings.PlayPause) == "LeftCtrl+P | BackButton" && Settings.PlayPause.Actions[0].Second.Main == MouseButton.Back && Settings.PlayPause.Actions[0].Second.Main.Key == Key.None, "a mouse button beside a key: " + Says(Settings.PlayPause));
+            Check(Only(Settings.Zoom) == MouseButton.Middle && Settings.Zoom.HasKey && Settings.Zoom.Hint == "Mouse 3", "one alone, any case: " + Settings.Zoom.Hint);
+            Check(Says(Settings.Reverse) == "LeftShift+ForwardButton" && Settings.Reverse.Hint == "Shift+Mouse 5", "one with Shift: " + Settings.Reverse.Hint);
+            Check(Says(Settings.Players) == "F1 | MiddleButton, BackButton", "and in a list: " + Says(Settings.Players));
+            Check(new[] { Settings.Panels, Settings.Ball }.All(k => !k.Parses) && Only(Settings.Panels) == Key.N && Only(Settings.Ball) == Key.V && lines.Any(l => l.Contains("Panels") && l.Contains("\"LeftButton\" is for clicking")) && lines.Any(l => l.Contains("BallView") && l.Contains("\"LeftCtrl+RightButton\" is for clicking")), "the left and the right one are the default, and it is said why: " + string.Join(" / ", lines));
+            Check(!Settings.EventList.Parses && !Settings.CleanView.Parses && lines.Count == 4, "a button isn't held with a key, and has only its own name");
+            Dictionary<string, string> after = InFile(path);
+            Check(before.All(old => after[old.Key] == old.Value), "the file keeps every one as it was written");
+            foreach (MouseButton button in System.Enum.GetValues(typeof(MouseButton)))
+            {
+                var key = new KeyChord { Modifier = Key.LeftAlt, Main = button };
+                Check(KeyChord.TryParse(key.ToString(), out KeyChord again) && again == key && again != new KeyChord { Modifier = Key.LeftAlt } && again != new KeyChord { Main = button } && again.GetHashCode() == key.GetHashCode(), $"{key} can be written and read again");
+            }
+            Check(System.Enum.GetValues(typeof(MouseButton)).Length == 5 && default(KeyOrButton).IsNone && (KeyOrButton)Key.None == default && (KeyOrButton)MouseButton.Left != default, "the first button isn't no button");
         }
 
         /// <summary>A name that doesn't exist falls back to the default and is logged once.</summary>
@@ -343,7 +368,7 @@ ShowShotPreview = false
         }
 
         /// <summary>The key of a setting that has only one, and that without a modifier.</summary>
-        private static Key Only(KeySetting setting) => setting.Actions.Length == 1 && setting.Actions[0].Second.IsNone && setting.Actions[0].First.Modifier == Key.None ? setting.Actions[0].First.Main : Key.None;
+        private static KeyOrButton Only(KeySetting setting) => setting.Actions.Length == 1 && setting.Actions[0].Second.IsNone && setting.Actions[0].First.Modifier == Key.None ? setting.Actions[0].First.Main : Key.None;
 
         private static bool Uses(KeySetting setting, Key key) => setting.Actions.Any(one => one.First.Main == key || one.Second.Main == key);
     }

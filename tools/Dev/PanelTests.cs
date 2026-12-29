@@ -779,6 +779,7 @@ namespace ReplayViewer.Dev
                      {
                          ("N", "N"), ("Escape", "Esc"), ("Digit1", "1"), ("Numpad1", "Num 1"), ("LeftCtrl+P", "Ctrl+P"), ("RightShift+Comma", "Shift+,"), ("Period", "."), ("LeftArrow", "Left"), ("PageUp", "Page Up"), ("F12", "F12"),
                          ("Space", "Space"), ("Backspace", "Backspace"), ("NumpadEnter", "Num Enter"), ("LeftBracket", "["),
+                         ("MiddleButton", "Mouse 3"), ("BackButton", "Mouse 4"), ("ForwardButton", "Mouse 5"), ("RightCtrl+BackButton", "Ctrl+Mouse 4"), ("LeftButton", "Mouse 1"), ("RightButton", "Mouse 2"),
                      })
                 Check(KeyChord.TryParse(key, out KeyChord chord) && chord.Hint == hint, $"{key} is {hint}: {chord.Hint}");
             Check(default(KeyChord).Hint == "", "no key has no hint");
