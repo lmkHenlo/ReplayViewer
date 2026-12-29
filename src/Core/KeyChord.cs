@@ -10,6 +10,36 @@ namespace ReplayViewer
         internal Key Modifier;
         internal Key Main;
 
+        internal bool IsNone => Main == Key.None;
+
+        /// <summary>Ctrl, Shift or Alt with no other key.</summary>
+        internal bool IsModifierAlone => Modifier == Key.None && IsModifier(Main);
+
+        /// <summary>Whether a key is one that is held with another.</summary>
+        internal static bool IsModifier(Key key)
+        {
+            switch (key)
+            {
+                case Key.LeftCtrl:
+                case Key.RightCtrl:
+                case Key.LeftShift:
+                case Key.RightShift:
+                case Key.LeftAlt:
+                case Key.RightAlt:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        public static bool operator ==(KeyChord a, KeyChord b) => a.Modifier == b.Modifier && a.Main == b.Main;
+
+        public static bool operator !=(KeyChord a, KeyChord b) => !(a == b);
+
+        public override bool Equals(object other) => other is KeyChord key && key == this;
+
+        public override int GetHashCode() => (int)Modifier * 1000 + (int)Main;
+
         /// <summary>Reads Input System key names, any case.</summary>
         internal static bool TryParse(string text, out KeyChord chord)
         {
@@ -25,10 +55,14 @@ namespace ReplayViewer
             return true;
         }
 
-        public override string ToString() => Modifier == Key.None ? Main.ToString() : Modifier + "+" + Main;
+        /// <summary>As the settings have it.</summary>
+        public override string ToString() => Modifier == Key.None ? Written(Main) : Written(Modifier) + "+" + Written(Main);
+
+        /// <summary>A few keys have several names, and which of them the runtime gives is up to it.</summary>
+        private static string Written(Key key) => key == Key.RightAlt ? nameof(Key.RightAlt) : key == Key.LeftMeta ? nameof(Key.LeftMeta) : key == Key.RightMeta ? nameof(Key.RightMeta) : key.ToString();
 
         /// <summary>The key as it is printed on a keyboard, short enough for a button. Empty for none.</summary>
-        internal string Hint => Main == Key.None ? "" : Modifier == Key.None ? NameOf(Main) : NameOf(Modifier) + "+" + NameOf(Main);
+        internal string Hint => IsNone ? "" : Modifier == Key.None ? NameOf(Main) : NameOf(Modifier) + "+" + NameOf(Main);
 
         private static string NameOf(Key key)
         {
@@ -77,5 +111,57 @@ namespace ReplayViewer
             return s.Length > 0 && char.IsLetter(s[0]) && s.IndexOf(',') < 0
                    && Enum.TryParse(s, true, out key) && key != Key.None && Enum.IsDefined(typeof(Key), key);
         }
+    }
+
+    /// <summary>The two keys that one action can have, which do the same: "Space | Tab". Each can be none.</summary>
+    internal readonly struct KeyPair
+    {
+        private const char Between = '|';
+
+        internal readonly KeyChord First, Second;
+
+        internal KeyPair(KeyChord first, KeyChord second)
+        {
+            First = first;
+            Second = second;
+        }
+
+        internal bool HasKey => !First.IsNone || !Second.IsNone;
+
+        /// <summary>The first as it is printed on a keyboard, or the second without one. Empty for none.</summary>
+        internal string Hint => (First.IsNone ? Second : First).Hint;
+
+        internal KeyChord Of(bool second) => second ? Second : First;
+
+        /// <summary>The same with another key in one of its two places.</summary>
+        internal KeyPair With(bool second, KeyChord key) => second ? new KeyPair(First, key) : new KeyPair(key, Second);
+
+        internal bool Has(KeyChord key) => !key.IsNone && (First == key || Second == key);
+
+        /// <param name="problem">What is wrong with it, for the log. Null when nothing is.</param>
+        internal static bool TryParse(string text, out KeyPair keys, out string problem)
+        {
+            keys = default;
+            string[] parts = text.Split(Between);
+            if (parts.Length > 2)
+            {
+                problem = $"\"{text.Trim()}\" has more than two keys";
+                return false;
+            }
+            var read = new KeyChord[2];
+            for (int i = 0; i < parts.Length; i++)
+                if (!string.IsNullOrWhiteSpace(parts[i]) && !KeyChord.TryParse(parts[i], out read[i]))
+                {
+                    problem = $"\"{parts[i].Trim()}\" is not a key name";
+                    return false;
+                }
+            keys = new KeyPair(read[0], read[1]);
+            problem = null;
+            return true;
+        }
+
+        /// <summary>As the settings have it. Empty without a key.</summary>
+        public override string ToString() =>
+            (First.IsNone ? "" : First.ToString()) + (Second.IsNone ? "" : (First.IsNone ? "" : " ") + Between + " " + Second);
     }
 }

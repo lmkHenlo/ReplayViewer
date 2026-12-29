@@ -32,14 +32,13 @@ namespace ReplayViewer.Dev
 
             Check(Settings.AllKeys.Count == 30, "every key setting is listed");
             Check(Settings.AllKeys.All(k => k.Parses), "every default key exists");
-            Check(!Settings.AllKeys.Where(k => !k.Held).HasDuplicates(), "no two actions share a default key");
-            Check(Settings.AllKeys.Where(k => k.Held).Select(k => k.Name).SequenceEqual(new[] { "SaveSpot", "Zoom", "SkipFurther" }), "the held keys");
-            Check(Settings.Players.Keys.Select(k => k.Main).SequenceEqual(Enumerable.Range(0, 12).Select(i => Key.F1 + i)), "F1 to F12 watch players, in order");
-            Check(Settings.Spots.Keys.Select(k => k.Main).SequenceEqual(Enumerable.Range(0, 9).Select(i => Key.Digit1 + i)), "1 to 9 are the camera spots, in order");
+            Check(Settings.AllKeys.Where(k => k.Held).Select(k => k.Name).SequenceEqual(new[] { "FlyFaster", "FlySlower", "SaveSpot", "Zoom", "SkipFurther" }), "the held keys, which Ctrl, Shift or Alt can be by themselves");
+            Check(Settings.Players.Actions.Select(k => k.First.Main).SequenceEqual(Enumerable.Range(0, 12).Select(i => Key.F1 + i)), "F1 to F12 watch players, in order");
+            Check(Settings.Spots.Actions.Select(k => k.First.Main).SequenceEqual(Enumerable.Range(0, 9).Select(i => Key.Digit1 + i)), "1 to 9 are the camera spots, in order");
             Check(Only(Settings.FlyForward) == Key.W && Only(Settings.FlyLeft) == Key.A && Only(Settings.FlyBack) == Key.S && Only(Settings.FlyRight) == Key.D, "flying is on WASD");
-            Check(Settings.PlayPause.Keys.Length == 1 && Settings.PlayPause.Keys[0].Modifier == Key.LeftCtrl && Settings.PlayPause.Keys[0].Main == Key.P, "play or pause is Ctrl+P");
+            Check(Settings.PlayPause.Actions.Length == 1 && Settings.PlayPause.Actions[0].First.Modifier == Key.LeftCtrl && Settings.PlayPause.Actions[0].First.Main == Key.P, "play or pause is Ctrl+P");
             Check(Only(Settings.CleanView) == Key.C && Only(Settings.Panels) == Key.N && Only(Settings.Back) == Key.Escape, "the clean view is C, beside N and Esc");
-            Check(Only(Settings.EventList) == Key.L && Settings.AllKeys.Where(k => k != Settings.EventList).All(k => k.Keys.All(key => key.Main != Key.L)), "the list of events is on L, and nothing else is, with a modifier or without");
+            Check(Only(Settings.EventList) == Key.L && Settings.AllKeys.Where(k => k != Settings.EventList).All(k => !Uses(k, Key.L)), "the list of events is on L, and nothing else is, with a modifier or without");
             Check(Settings.Panels.Hint == "N" && Settings.Back.Hint == "Esc" && Settings.PlayPause.Hint == "Ctrl+P" && ReferenceEquals(Settings.Players.Hint, Settings.Players.Hint), "each says what its key is called on a keyboard");
             Check(!Settings.ShowNames.Description.Description.Contains("panels") && !Settings.Panels.Entry.Description.Description.Contains("names"), "names above players stay when the panels are hidden, and nothing says otherwise");
             Check(Settings.CutButtons.SequenceEqual(new[] { MouseButton.Back, MouseButton.Forward }), "the side buttons cut by default");
@@ -52,6 +51,7 @@ namespace ReplayViewer.Dev
 
             Colours();
             BadNames();
+            SecondKeys();
             EmptyMeansNone();
             KeyOfTheBall();
             FileOfBeta2();
@@ -81,7 +81,7 @@ namespace ReplayViewer.Dev
             string path = Sample.TempPath("cfg");
             File.WriteAllText(path, "[Keys]\nBall = B\n");
             Settings.Bind(new ConfigFile(path, false));
-            Check(Only(Settings.Ball) == Key.V && Settings.AllKeys.All(k => k.Keys.All(key => key.Main != Key.B)), "V is for the ball, and nothing is on B");
+            Check(Only(Settings.Ball) == Key.V && Settings.AllKeys.All(k => !Uses(k, Key.B)), "V is for the ball, and nothing is on B");
         }
 
         /// <summary>What the second beta wrote with some settings changed, but for its comments, which nobody reads back.</summary>
@@ -144,8 +144,8 @@ ShowShotPreview = false
             Settings.Bind(new ConfigFile(path, true));
             Check(!Settings.RecordMatches.Value && Settings.ReplaysToKeep.Value == 25 && Settings.ReplayListColors.Value == ListPreset.Cream, "what was set in beta 2 still counts");
             Check(Settings.LookSensitivity.Value == 1.75f && !Settings.ShowNames.Value && Settings.ShowWind.Value, "in the viewer too");
-            Check(Only(Settings.Ball) == Key.G && Settings.Players.Keys.Length == 4 && Settings.Zoom.Keys.Length == 0 && Only(Settings.Back) == Key.Backspace, "and so do the keys");
-            Check(Settings.Panels.Keys[0].Modifier == Key.LeftCtrl && Settings.Panels.Keys[0].Main == Key.N, "with their modifiers");
+            Check(Only(Settings.Ball) == Key.G && Settings.Players.Actions.Length == 4 && !Settings.Zoom.HasKey && Only(Settings.Back) == Key.Backspace, "and so do the keys");
+            Check(Settings.Panels.Actions[0].First.Modifier == Key.LeftCtrl && Settings.Panels.Actions[0].First.Main == Key.N, "with their modifiers");
             Dictionary<string, string> after = InFile(path);
             string lost = string.Join(", ", before.Where(old => !after.TryGetValue(old.Key, out string value) || value != old.Value).Select(old => old.Key));
             Check(before.Count == 43 && lost == "", "the file keeps every value: " + lost);
@@ -195,22 +195,63 @@ ShowShotPreview = false
             try
             {
                 Settings.Bind(new ConfigFile(path, false));
-                Check(Settings.Ball.Parses && Settings.Ball.Keys.Length == 0 && Settings.Ball.Hint == "", "an empty key setting means no key");
-                Check(Settings.Reverse.Parses && Settings.Reverse.Keys.Length == 0, "so does one of only spaces");
-                Check(Settings.Spots.Parses && Settings.Spots.Keys.Length == 0, "and an empty list");
-                Check(Settings.Players.Parses && Settings.Players.Keys.Select(k => k.Main).SequenceEqual(new[] { Key.F1, Key.None, Key.F3 }), "an empty entry keeps its place");
+                Check(Settings.Ball.Parses && !Settings.Ball.HasKey && Settings.Ball.Hint == "", "an empty key setting means no key");
+                Check(Settings.Reverse.Parses && !Settings.Reverse.HasKey, "so does one of only spaces");
+                Check(Settings.Spots.Parses && Settings.Spots.Actions.Length == 0 && !Settings.Spots.HasKey && Settings.Spots.Hint == "", "and an empty list");
+                Check(Settings.Players.Parses && Settings.Players.Actions.Select(k => k.First.Main).SequenceEqual(new[] { Key.F1, Key.None, Key.F3 }), "an empty entry keeps its place");
                 Check(Settings.CutButtons.Length == 0, "empty cut buttons mean none");
                 Check(Settings.TryParseButtons("  ", out MouseButton[] none) && none.Length == 0, "spaces name no mouse button");
                 Check(Settings.TryParseButtons("BackButton, ,", out MouseButton[] one) && one.SequenceEqual(new[] { MouseButton.Back }), "empty mouse button entries are skipped");
                 Check(lines.Count == 0, "nothing is logged for empty settings");
 
                 Settings.Players.Entry.Value = "F1,,Bee";
-                Check(!Settings.Players.Parses && Settings.Players.Keys.Length == 12 && lines.Count == 1, "a bad name beside an empty entry still falls back");
+                Check(!Settings.Players.Parses && Settings.Players.Actions.Length == 12 && lines.Count == 1, "a bad name beside an empty entry still falls back");
                 Check(Settings.ThirdPerson.Entry.Description.Description.Contains("Clear a key setting to turn that key off"), "players are told that clearing a key turns it off");
             }
             finally
             {
                 Plugin.Log = null;
+            }
+        }
+
+        /// <summary>What a key setting says of each of its actions: "Space | Tab, , LeftCtrl+P".</summary>
+        private static string Says(KeySetting setting) => string.Join(", ", setting.Actions.Select(keys => keys.ToString()));
+
+        /// <summary>A bar between two keys for the same thing, in a setting of its own and for each entry of a list.</summary>
+        private static void SecondKeys()
+        {
+            string path = Sample.TempPath("cfg");
+            File.WriteAllText(path, "[Keys]\nThirdPerson = space|  tab\nBallView = LeftCtrl+V | RightAlt+B\nReverse = | Backspace\nFaster = PageUp |\nSlower = |\nPlayers = F1 | Numpad1, F2,, | Numpad4 ,F5\n"
+                + "Zoom = H | J | K\nSpots = Digit1, Digit2 | Digit3 | Digit4\nPanels = N | Bee\nBack = Escape | Backspace\n");
+            Dictionary<string, string> before = InFile(path);
+            List<string> lines = Logged(() => Settings.Bind(new ConfigFile(path, true)));
+            Check(Says(Settings.ThirdPerson) == "Space | Tab" && Settings.ThirdPerson.Actions.Length == 1 && Settings.ThirdPerson.Hint == "Space", "two keys for one thing, and the hint is the first: " + Says(Settings.ThirdPerson));
+            Check(Says(Settings.Ball) == "LeftCtrl+V | RightAlt+B" && Settings.Ball.Hint == "Ctrl+V", "each with a modifier of its own");
+            Check(Says(Settings.Reverse) == "| Backspace" && Settings.Reverse.HasKey && Settings.Reverse.Hint == "Backspace" && Settings.Reverse.Actions[0].First.IsNone, "without a first key the second works, and is the hint: " + Says(Settings.Reverse));
+            Check(Says(Settings.Faster) == "PageUp" && Settings.Slower.Parses && !Settings.Slower.HasKey && Settings.Slower.Hint == "", "nothing after the bar is no second key, and a bar alone is no key at all");
+            Check(Says(Settings.Players) == "F1 | Numpad1, F2, , | Numpad4, F5", "in a list each entry can have two, and all keep their places: " + Says(Settings.Players));
+            Check(!Settings.Zoom.Parses && Says(Settings.Zoom) == "H" && !Settings.Spots.Parses && Settings.Spots.Actions.Length == 9 && !Settings.Panels.Parses && Says(Settings.Panels) == "N", "three keys, or a second one that doesn't exist, are the default");
+            Check(lines.Count == 3 && lines.Any(l => l.Contains("Zoom") && l.Contains("\"H | J | K\"") && l.Contains("more than two")) && lines.Any(l => l.Contains("Spots") && l.Contains("\"Digit2 | Digit3 | Digit4\"")) && lines.Any(l => l.Contains("Panels") && l.Contains("\"Bee\" is not a key name")),
+                "with one line each: " + string.Join(" / ", lines));
+            Dictionary<string, string> after = InFile(path);
+            Check(before.All(old => after[old.Key] == old.Value), "and the file keeps every one as it was written");
+            Settings.ThirdPerson.Entry.Value = "G | Numpad0";
+            Check(Says(Settings.ThirdPerson) == "G | Numpad0" && Settings.ThirdPerson.Hint == "G", "an edit takes effect at once");
+
+            string With(KeySetting setting, int number, string keys)
+            {
+                Check(KeyPair.TryParse(keys, out KeyPair pair, out _), $"\"{keys}\" is a pair");
+                return setting.With(number, pair);
+            }
+            Check(With(Settings.Players, 2, "Q") == "F1 | Numpad1, F2, Q, | Numpad4 ,F5", "a change of one entry leaves the text of the others: " + With(Settings.Players, 2, "Q"));
+            Check(With(Settings.Players, 3, "") == "F1 | Numpad1, F2,, ,F5" && With(Settings.Players, 6, "| Q") == "F1 | Numpad1, F2,, | Numpad4 ,F5, , | Q", "also when it is cleared, or further on than the list goes: " + With(Settings.Players, 3, "") + " and " + With(Settings.Players, 6, "| Q"));
+            Check(With(Settings.Reverse, 0, "LeftShift+R | T") == "LeftShift+R | T" && With(Settings.Reverse, 0, "") == "", "a setting for one thing is written anew");
+            Check(With(Settings.Spots, 0, "Q") == "Q, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9", "what couldn't be read gives way to the default: " + With(Settings.Spots, 0, "Q"));
+            foreach (Key key in System.Enum.GetValues(typeof(Key)))
+            {
+                var both = new KeyPair(new KeyChord { Main = key }, new KeyChord { Modifier = Key.LeftAlt, Main = key });
+                if (key != Key.None && !(KeyPair.TryParse(both.ToString(), out KeyPair again, out _) && again.First == both.First && again.Second == both.Second))
+                    Check(false, key + " can't be written and read again");
             }
         }
 
@@ -231,7 +272,7 @@ ShowShotPreview = false
                 Settings.Bind(new ConfigFile(path, false));
                 Check(lines.Count == 3, "one line for each bad setting");
                 Check(lines.Any(l => l.Contains("BallView") && l.Contains("\"Bee\"") && l.EndsWith("default: V.")), "it names the setting, the text and the default");
-                Check(lines.Any(l => l.Contains("Spots") && l.Contains("\"Nine\"")) && !Settings.Spots.Parses && Settings.Spots.Keys.Length == 9, "one bad entry drops a list to its default");
+                Check(lines.Any(l => l.Contains("Spots") && l.Contains("\"Nine\"")) && !Settings.Spots.Parses && Settings.Spots.Actions.Length == 9, "one bad entry drops a list to its default");
                 Check(lines.Any(l => l.Contains("CutButtons") && l.Contains("\"Thumb\"")) && Settings.CutButtons.Length == 2, "mouse buttons fall back too");
 
                 lines.Clear();
@@ -246,12 +287,9 @@ ShowShotPreview = false
             }
         }
 
-        private static Key Only(KeySetting setting) => setting.Keys.Length == 1 ? setting.Keys[0].Main : Key.None;
+        /// <summary>The key of a setting that has only one, and that without a modifier.</summary>
+        private static Key Only(KeySetting setting) => setting.Actions.Length == 1 && setting.Actions[0].Second.IsNone && setting.Actions[0].First.Modifier == Key.None ? setting.Actions[0].First.Main : Key.None;
 
-        private static bool HasDuplicates(this IEnumerable<KeySetting> settings)
-        {
-            var seen = new HashSet<(Key, Key)>();
-            return settings.SelectMany(s => s.Keys).Any(k => !seen.Add((k.Modifier, k.Main)));
-        }
+        private static bool Uses(KeySetting setting, Key key) => setting.Actions.Any(one => one.First.Main == key || one.Second.Main == key);
     }
 }

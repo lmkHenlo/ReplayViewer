@@ -25,6 +25,8 @@ namespace ReplayViewer
         /// <summary>Windows of the game that need the pointer and the keys.</summary>
         private const InputMode Windows = InputMode.DevConsole | InputMode.SteamOverlay | InputMode.FullScreenMessage;
 
+        private static readonly KeyChord Escape = new KeyChord { Main = Key.Escape };
+
         private readonly ViewerSession _session;
         private readonly ViewerPanels _panels;
         private readonly PointerLock _pointer = new PointerLock();
@@ -106,8 +108,8 @@ namespace ReplayViewer
             if (keys == null)
                 return false;
             KeySetting back = Settings.Back;
-            if (back.Keys.Length == 0 || back.Keys[0].Main == Key.Escape && back.Keys[0].Modifier == Key.None)
-                return keys.escapeKey.wasPressedThisFrame;
+            if ((!back.HasKey || back.Actions[0].Has(Escape)) && keys.escapeKey.wasPressedThisFrame)
+                return true;
             return !IsElsewhere && !IsTyping() && IsPressed(back);
         }
 
@@ -129,14 +131,14 @@ namespace ReplayViewer
                 Cycle(-1);
             else if (IsPressed(Settings.NextPlayer))
                 Cycle(+1);
-            for (int i = 0; i < Settings.Players.Keys.Length && i < View.People.All.Count; i++)
-                if (IsPressed(Settings.Players.Keys[i]))
+            for (int i = 0; i < Settings.Players.Actions.Length && i < View.People.All.Count; i++)
+                if (IsPressed(Settings.Players.Actions[i]))
                     Watch(i);
 
             if (IsPressed(Settings.GoToHole))
                 View.FlyToHole();
-            for (int i = 0; i < Settings.Spots.Keys.Length && i < SavedSpots.Most; i++)
-                if (IsPressed(Settings.Spots.Keys[i]))
+            for (int i = 0; i < Settings.Spots.Actions.Length && i < SavedSpots.Most; i++)
+                if (IsPressed(Settings.Spots.Actions[i]))
                     UseSpot(i + 1, IsHeld(keys, Settings.SaveSpot));
             if (WasPressed(keys, Settings.Zoom))
                 View.TapZoom(Time.realtimeSinceStartupAsDouble);
@@ -231,8 +233,8 @@ namespace ReplayViewer
         internal void HidePanels()
         {
             _session.Shows.TogglePanels();
-            if (Settings.Panels.Keys.Length == 0)
-                Notices.Show(_howBack = $"Press {(Settings.Back.Keys.Length == 0 ? "Esc" : Settings.Back.Hint)} to show the panels again.");
+            if (!Settings.Panels.HasKey)
+                Notices.Show(_howBack = $"Press {(Settings.Back.HasKey ? Settings.Back.Hint : "Esc")} to show the panels again.");
         }
 
         /// <summary>That key was pressed. The next press closes the replay, so the line that names it goes.</summary>
@@ -251,10 +253,10 @@ namespace ReplayViewer
         /// <summary>Said once in a replay, when the mouse could turn the camera but is a pointer.</summary>
         private void Hint()
         {
-            if (_hinted || _pointer.IsOn || !View.IsTurned || Settings.Panels.Keys.Length == 0)
+            if (_hinted || _pointer.IsOn || !View.IsTurned || !Settings.Panels.HasKey)
                 return;
             _hinted = true;
-            Notices.Show($"Press {Settings.Panels.Keys[0].Hint} to hide the panels and turn the camera with the mouse.");
+            Notices.Show($"Press {Settings.Panels.Hint} to hide the panels and turn the camera with the mouse.");
         }
 
         /// <summary>Spots are written off the game's thread, so it is known a little later that it didn't work.</summary>
@@ -270,17 +272,14 @@ namespace ReplayViewer
             Say("The camera spots can't be saved for next time. Details are in the log.");
         }
 
-        private static bool IsPressed(KeySetting setting)
-        {
-            foreach (KeyChord key in setting.Keys)
-                if (IsPressed(key))
-                    return true;
-            return false;
-        }
+        /// <summary>For one of a list, say which.</summary>
+        private static bool IsPressed(KeySetting setting) => IsPressed(setting.Actions[0]);
+
+        private static bool IsPressed(in KeyPair keys) => IsPressed(keys.First) || IsPressed(keys.Second);
 
         /// <summary>
         /// Whether a key was pressed in this frame, together with its modifier if it has one. One without goes after another
-        /// setting that has the same key with a modifier that is held.
+        /// that is the same key with a modifier that is held, be it of another setting or of its own.
         /// </summary>
         private static bool IsPressed(KeyChord key)
         {
@@ -290,31 +289,23 @@ namespace ReplayViewer
             if (key.Modifier != Key.None)
                 return true;
             for (int i = 0; i < Settings.AllKeys.Count; i++)
-                foreach (KeyChord other in Settings.AllKeys[i].Keys)
-                    if (other.Main == key.Main && other.Modifier != Key.None && IsDown(keys, other))
+                foreach (KeyPair other in Settings.AllKeys[i].Actions)
+                    if (IsLonger(keys, other.First, key) || IsLonger(keys, other.Second, key))
                         return false;
             return true;
         }
 
+        private static bool IsLonger(Keyboard keys, KeyChord other, KeyChord key) => other.Main == key.Main && other.Modifier != Key.None && IsDown(keys, other);
+
         private static bool IsDown(Keyboard keys, KeyChord key) =>
-            key.Main != Key.None && keys[key.Main].wasPressedThisFrame && (key.Modifier == Key.None || keys[key.Modifier].isPressed);
+            !key.IsNone && keys[key.Main].wasPressedThisFrame && (key.Modifier == Key.None || keys[key.Modifier].isPressed);
 
         /// <summary>For a key that is held: what else is pressed with it doesn't matter.</summary>
-        private static bool WasPressed(Keyboard keys, KeySetting setting)
-        {
-            foreach (KeyChord key in setting.Keys)
-                if (IsDown(keys, key))
-                    return true;
-            return false;
-        }
+        private static bool WasPressed(Keyboard keys, KeySetting setting) => IsDown(keys, setting.Actions[0].First) || IsDown(keys, setting.Actions[0].Second);
 
-        private static bool IsHeld(Keyboard keys, KeySetting setting)
-        {
-            foreach (KeyChord key in setting.Keys)
-                if (key.Main != Key.None && keys[key.Main].isPressed && (key.Modifier == Key.None || keys[key.Modifier].isPressed))
-                    return true;
-            return false;
-        }
+        private static bool IsHeld(Keyboard keys, KeySetting setting) => IsHeld(keys, setting.Actions[0].First) || IsHeld(keys, setting.Actions[0].Second);
+
+        private static bool IsHeld(Keyboard keys, KeyChord key) => !key.IsNone && keys[key.Main].isPressed && (key.Modifier == Key.None || keys[key.Modifier].isPressed);
 
         private static float Way(Keyboard keys, KeySetting back, KeySetting ahead) => (IsHeld(keys, ahead) ? 1 : 0) - (IsHeld(keys, back) ? 1 : 0);
 

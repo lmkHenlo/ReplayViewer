@@ -5,68 +5,6 @@ using UnityEngine.InputSystem.LowLevel;
 
 namespace ReplayViewer
 {
-    /// <summary>One key setting, read into keys. It is read again whenever the setting is edited.</summary>
-    internal sealed class KeySetting
-    {
-        internal readonly ConfigEntry<string> Entry;
-        /// <summary>Whether the key changes what something else does for as long as it is down.</summary>
-        internal readonly bool Held;
-        private readonly bool _list;
-
-        internal string Name => Entry.Definition.Key;
-        /// <summary>
-        /// One key, or one per entry of a list setting, in order. Empty when the setting is empty; an empty entry of
-        /// a list keeps its place with <see cref="KeyChord.Main"/> none.
-        /// </summary>
-        internal KeyChord[] Keys { get; private set; }
-        /// <summary>The first of them as it is printed on a keyboard. Empty without one.</summary>
-        internal string Hint { get; private set; }
-        /// <summary>False when the text names a key that doesn't exist, so <see cref="Keys"/> are the default ones.</summary>
-        internal bool Parses { get; private set; }
-
-        internal KeySetting(ConfigEntry<string> entry, bool list, bool held)
-        {
-            Entry = entry;
-            _list = list;
-            Held = held;
-            Read();
-            entry.SettingChanged += (_, __) => Read();
-        }
-
-        private void Read()
-        {
-            Parses = TryRead(Entry.Value, out KeyChord[] keys, out string bad);
-            if (!Parses)
-            {
-                string fallback = (string)Entry.DefaultValue;
-                Plugin.Log?.LogWarning($"Setting {Name}: \"{bad}\" is not a key name. Using the default: {fallback}.");
-                TryRead(fallback, out keys, out _);
-            }
-            Keys = keys;
-            Hint = keys.Length == 0 ? "" : keys[0].Hint;
-        }
-
-        private bool TryRead(string text, out KeyChord[] keys, out string bad)
-        {
-            bad = null;
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                keys = Array.Empty<KeyChord>();
-                return true;
-            }
-            string[] parts = _list ? text.Split(',') : new[] { text };
-            keys = new KeyChord[parts.Length];
-            for (int i = 0; i < parts.Length; i++)
-            {
-                if (string.IsNullOrWhiteSpace(parts[i]) || KeyChord.TryParse(parts[i], out keys[i]))
-                    continue;
-                bad = parts[i].Trim();
-                return false;
-            }
-            return true;
-        }
-    }
-
     /// <summary>Every setting of the mod, bound in one place. Saved in BepInEx/config/com.lmkhenlo.replayviewer.cfg.</summary>
     internal static class Settings
     {
@@ -124,10 +62,10 @@ namespace ReplayViewer
             ShowShotPreview = cfg.Bind("Viewer", "ShowShotPreview", false, "Show the line of a shot while the player who recorded the replay aims it. The game doesn't send where others aim.");
 
             _allKeys.Clear();
-            ThirdPerson = Key(cfg, "ThirdPerson", "Space", "Switches between the player's view and third person. Clear a key setting to turn that key off.");
+            ThirdPerson = Key(cfg, "ThirdPerson", "Space", "Switches between the player's view and third person. Clear a key setting to turn that key off. Any of them can have a second key that does the same, after a bar: Space | Tab.");
             // Not "Ball" in the file: early builds saved B as that, which is for something else.
             Ball = Key(cfg, "BallView", "V", "Switches between the player and their ball.");
-            Players = Keys(cfg, "Players", "F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12", "Watch a player, one key each in the order along the top, separated by commas.");
+            Players = Keys(cfg, "Players", "F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12", "Watch a player, one key each in the order along the top, separated by commas. Each can have a second key: F1 | Numpad1, F2 | Numpad2.");
             PreviousPlayer = Key(cfg, "PreviousPlayer", "Z", "Watch the previous player.");
             NextPlayer = Key(cfg, "NextPlayer", "X", "Watch the next player.");
             FlyForward = Key(cfg, "FlyForward", "W", "Fly the free camera forward.");
@@ -136,10 +74,10 @@ namespace ReplayViewer
             FlyRight = Key(cfg, "FlyRight", "D", "Fly the free camera right.");
             FlyDown = Key(cfg, "FlyDown", "Q", "Fly the free camera down.");
             FlyUp = Key(cfg, "FlyUp", "E", "Fly the free camera up.");
-            FlyFaster = Key(cfg, "FlyFaster", "LeftShift", "Hold to fly faster.");
-            FlySlower = Key(cfg, "FlySlower", "LeftCtrl", "Hold to fly slower.");
+            FlyFaster = Key(cfg, "FlyFaster", "LeftShift", "Hold to fly faster.", held: true);
+            FlySlower = Key(cfg, "FlySlower", "LeftCtrl", "Hold to fly slower.", held: true);
             GoToHole = Key(cfg, "GoToHole", "Digit0", "Move the camera to the hole.");
-            Spots = Keys(cfg, "Spots", "Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9", "Go back to a saved camera spot, one key per spot, separated by commas.");
+            Spots = Keys(cfg, "Spots", "Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9", "Go back to a saved camera spot, one key per spot, separated by commas. Each can have a second key: Digit1 | Numpad1, Digit2 | Numpad2.");
             SaveSpot = Key(cfg, "SaveSpot", "LeftCtrl", "Hold and press a spot key to save the camera there.", held: true);
             Zoom = Key(cfg, "Zoom", "H", "Hold and scroll to zoom, in all views but your own; tap twice to reset the zoom.", held: true);
             PlayPause = Key(cfg, "PlayPause", "LeftCtrl+P", "Play or pause.");

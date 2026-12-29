@@ -305,7 +305,7 @@ namespace ReplayViewer
         {
             // Behind the loading screen, or once they have failed, nobody would see that they are back.
             bool canShow = IsShowing && _panels.CanShow;
-            switch (Shows.Back(_panels.HasMenu, Settings.Panels.Keys.Length > 0 || !canShow, Time.frameCount))
+            switch (Shows.Back(_panels.HasMenu, Settings.Panels.HasKey || !canShow, Time.frameCount))
             {
                 case BackStep.Menu:
                     _panels.CloseMenu();
