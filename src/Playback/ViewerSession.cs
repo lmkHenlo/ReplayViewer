@@ -303,7 +303,9 @@ namespace ReplayViewer
         /// <summary>One step back: out of a menu, out of the clean view, to panels that have no key, or to the list of replays.</summary>
         internal void StepBack()
         {
-            switch (Shows.Back(_panels.HasMenu, Settings.Panels.Keys.Length > 0, Time.frameCount))
+            // Behind the loading screen, or once they have failed, nobody would see that they are back.
+            bool canShow = IsShowing && _panels.CanShow;
+            switch (Shows.Back(_panels.HasMenu, Settings.Panels.Keys.Length > 0 || !canShow, Time.frameCount))
             {
                 case BackStep.Menu:
                     _panels.CloseMenu();

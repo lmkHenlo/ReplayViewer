@@ -59,6 +59,9 @@ namespace ReplayViewer
         /// <summary>They are on the screen now.</summary>
         internal bool IsShown => Room.IsTaken;
 
+        /// <summary>They are there for the hole, whether or not somebody has put them away.</summary>
+        internal bool CanShow => _root != null;
+
         /// <summary>What they take up of it.</summary>
         internal readonly PanelRoom Room = new PanelRoom();
 

@@ -83,6 +83,9 @@ namespace ReplayViewer
         {
             Flying = Vector3.zero;
             _wheel.Clear();
+            // The key that it names closes the replay now.
+            if (_howBack != null)
+                PanelsAreBack();
             _pointer.Set(isChangingHole && _session.Shows.IsClean && !IsElsewhere);
             if (_pointer.IsOn)
                 _pointer.Idle();
@@ -233,7 +236,11 @@ namespace ReplayViewer
         }
 
         /// <summary>That key was pressed. The next press closes the replay, so the line that names it goes.</summary>
-        internal void PanelsAreBack() => Notices.Withdraw(_howBack);
+        internal void PanelsAreBack()
+        {
+            Notices.Withdraw(_howBack);
+            _howBack = null;
+        }
 
         private void Say(string line)
         {
