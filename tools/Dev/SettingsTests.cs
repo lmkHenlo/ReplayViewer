@@ -173,8 +173,8 @@ ShowShotPreview = false
             Settings.CutButtons.Entry.Value = "MiddleButton";
             string[] wanted = { "Viewer.ViewerColors = Cream", "Viewer.ShowTime = true", "Viewer.LookSensitivity = 1.5", "Keys.Reverse = R | G", "Keys.Panels = ", "Keys.CutButtons = MiddleButton" };
             Check(Settings.Changed().OrderBy(line => line).SequenceEqual(wanted.OrderBy(line => line)), "then those that are, of every kind: " + string.Join(", ", Settings.Changed()));
-            var watched = new WatchReport("a", "b", "c") { Settings = Settings.Changed };
-            var recorded = new MatchReport { Settings = Settings.Changed };
+            var watched = new WatchReport("a", "b", "c") { ChangedSettings = Settings.Changed };
+            var recorded = new MatchReport { ChangedSettings = Settings.Changed };
             Check(watched.Text().Contains("\nSettings that were changed:\n  Viewer.") && recorded.Text(Coast()).Contains("\n  Keys.CutButtons = MiddleButton\n"), "in both reports");
             Settings.ShowTime.Value = false;
             Check(!watched.Text().Contains("ShowTime"), "as they are when the report is written");

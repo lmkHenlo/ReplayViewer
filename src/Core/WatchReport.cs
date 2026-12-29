@@ -49,7 +49,7 @@ namespace ReplayViewer
         /// <summary>The players' portraits, for a file beside the report. Null when nobody makes any.</summary>
         internal PortraitSheet Sheet;
         /// <summary>Names the settings that somebody has changed.</summary>
-        internal Func<IEnumerable<string>> Settings = Array.Empty<string>;
+        internal Func<IEnumerable<string>> ChangedSettings = Array.Empty<string>;
         /// <summary>How closing went.</summary>
         internal string End = "Still open.";
 
@@ -171,7 +171,7 @@ namespace ReplayViewer
                 text.Append(Text($". Rebuilding {HoleStats.Many(_aims, "camera")} took {_aiming:F0} ms beside the game"));
             text.Append(".\n");
             MatchReport.List(text, "Turned off", _off);
-            MatchReport.List(text, MatchReport.SettingsTitle, Settings());
+            MatchReport.List(text, MatchReport.SettingsTitle, ChangedSettings());
             MatchReport.List(text, "Unity errors", Errors.Lines());
             text.Append('\n').Append(End).Append('\n');
             return text.ToString();
