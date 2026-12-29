@@ -137,9 +137,9 @@ namespace ReplayViewer.Dev
             report.Errors.Add("NullReferenceException", "at X");
             report.End = "Back in the menu: clean.";
             string text = report.Text();
-            AssemblyMetadataAttribute other = new AssemblyMetadataAttribute("Other", "x"), label = new AssemblyMetadataAttribute(TestBuild.Key, "check16-slim");
+            AssemblyMetadataAttribute other = new AssemblyMetadataAttribute("Other", "x"), label = new AssemblyMetadataAttribute(TestBuild.Key, "trial-7");
             Check(TestBuild.Name("0.1.0", TestBuild.Label(new[] { other })) == "0.1.0", "a release has no label");
-            Check(TestBuild.Name("0.1.0", TestBuild.Label(new[] { other, label })) == "0.1.0, test build check16-slim", "a test build says which one it is");
+            Check(TestBuild.Name("0.1.0", TestBuild.Label(new[] { other, label })) == "0.1.0, test build trial-7", "a test build says which one it is");
             foreach (string part in new[]
                      {
                          "Hole 3, Twin Beach: 16 players, 1 ball. Unpacking 120 ms, scene 480 ms, bodies 300 ms, outfits 900 ms. Outfit parts and ball skins: 2, 1 failed, 2 late.\n  Things: Ice 1. 0 models, 0 ms.\n  0 unknown.",

@@ -793,6 +793,7 @@ namespace ReplayViewer
         private void LetGo()
         {
             Try("the panels", LetGoOfPanels);
+            Golfers?.Leave();
             LetGoOfView();
             Hole = null;
             _events = null;

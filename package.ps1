@@ -20,6 +20,9 @@ if ($changelog -notmatch "## \[$([regex]::Escape($release))\]") { throw "CHANGEL
 
 $dll = Join-Path $PSScriptRoot "bin/ReplayViewer.dll"
 if (-not (Test-Path $dll)) { throw "Build the DLL first: $dll is missing." }
+# A build for trying things out has a label, which build.sh writes into it as an attribute: 1, 0, the length of its key, and the key.
+$bytes = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($dll))
+if ($bytes.Contains("$([char]1)$([char]0)$([char]9)TestBuild")) { throw "$dll is a test build. Build it again without DEV_LABEL." }
 
 $stage = Join-Path ([IO.Path]::GetTempPath()) ("replayviewer-package-" + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $stage | Out-Null

@@ -42,6 +42,9 @@ namespace ReplayViewer
         /// <summary>Null for a player of the hole without one.</summary>
         internal Sprite Of(int player) => _now.TryGetValue(player, out Sprite portrait) ? portrait : null;
 
+        /// <summary>To be called when a hole goes. The next one has other ids for the same players. What was made is kept.</summary>
+        internal void Leave() => _now.Clear();
+
         /// <summary>
         /// For stepped work: makes those that a hole needs and that aren't there yet, one in each frame. In the frame in which one is
         /// pictured, the next is made ready.
