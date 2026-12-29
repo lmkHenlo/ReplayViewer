@@ -14,7 +14,7 @@ namespace ReplayViewer
 {
     /// <summary>
     /// All keys and the mouse while a hole is shown, but for going back and what the panels do with the mouse. While the panels
-    /// show, the mouse is a pointer; without them it turns the camera.
+    /// or the options show, the mouse is a pointer; without them it turns the camera.
     /// </summary>
     internal sealed class ViewerKeys
     {
@@ -50,7 +50,7 @@ namespace ReplayViewer
         /// </summary>
         private static readonly KeyOrButton[] All = Enum.GetValues(typeof(Key)).Cast<Key>().Where(KeyOrButton.IsKey).Distinct().Select(key => (KeyOrButton)key).OrderBy(key => !key.IsModifier)
             .Concat(new KeyOrButton[] { MouseButton.Middle, MouseButton.Back, MouseButton.Forward }).ToArray();
-        /// <summary>What was pressed while the options waited for a key. It does nothing else until it is up, whatever came of it.</summary>
+        /// <summary>What was pressed while the options waited for a key, or has led back. It does nothing else until it is up, whatever came of it.</summary>
         private static readonly List<KeyOrButton> Used = new List<KeyOrButton>();
         /// <summary>What was said about them last, also in the replay before.</summary>
         private static Exception _spotProblem;
@@ -129,7 +129,19 @@ namespace ReplayViewer
             return !IsElsewhere && !IsTyping() && IsPressed(back);
         }
 
-        /// <summary>To be called first in every frame of a replay: what was pressed for the options and is up now can be pressed for something else.</summary>
+        /// <summary>
+        /// The press that <see cref="IsBackPressed"/> has told of has led back, so it is for nothing else. Another action can have
+        /// the same key, such as the one that would open the options again.
+        /// </summary>
+        internal static void UseUpBack()
+        {
+            KeyPair back = Settings.Back.Actions[0];
+            foreach (KeyOrButton key in new[] { Escape.Main, back.First.Main, back.Second.Main })
+                if (WentDown(key))
+                    Used.Add(key);
+        }
+
+        /// <summary>To be called first in every frame of a replay: what is up again by now can be pressed for something else.</summary>
         internal static void Follow()
         {
             for (int i = Used.Count - 1; i >= 0; i--)
