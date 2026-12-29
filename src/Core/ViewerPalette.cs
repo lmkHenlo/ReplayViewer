@@ -13,8 +13,8 @@ namespace ReplayViewer
 
         private readonly bool _mixesLight;
 
-        /// <summary>Behind the cards and the line of the hole, then behind the list and the bar, and behind menus and lines that come up.</summary>
-        internal readonly Color Ground, GroundOfMore, GroundOnTop;
+        /// <summary>Behind the cards and the line of the hole, then behind the list and the bar, behind the options, and behind menus and lines that come up.</summary>
+        internal readonly Color Ground, GroundOfMore, GroundOfOptions, GroundOnTop;
         /// <summary>The same for the card of somebody who isn't on the hole.</summary>
         internal readonly Color GroundOfGone;
         /// <summary>A part of a panel that stands out, one that does so less, and the one behind the number on a card.</summary>
@@ -23,6 +23,8 @@ namespace ReplayViewer
         internal readonly Color Tile, FaintTile, LetterTile, FaintLetterTile;
         /// <summary>Thin lines between things, and the part of the time line that is still to come.</summary>
         internal readonly Color Edge, Divider, Rail;
+        /// <summary>A switch that is off.</summary>
+        internal readonly Color SwitchOff;
         /// <summary>What is in use, and what is written on that.</summary>
         internal readonly Color Hot, OnHot;
         /// <summary>The last is for the name of somebody who isn't on the hole.</summary>
@@ -37,7 +39,7 @@ namespace ReplayViewer
         internal readonly Color PictureOfGone;
         /// <summary>How much is seen of all that is on their card.</summary>
         private const float Faint = .55f;
-        private readonly Color _over, _pressed;
+        private readonly Color _thin, _over, _pressed;
 
         /// <param name="mixesLight">The screen mixes colours as light, and not as the numbers that they are saved as.</param>
         internal ViewerPalette(ListPalette of, bool mixesLight)
@@ -49,6 +51,7 @@ namespace ReplayViewer
             Ground = Over(ground, alpha, Match);
             GroundOfGone = Over(ground, alpha * .8f, Match);
             GroundOfMore = Over(ground, Mathf.Min(alpha + .06f, 1), Match);
+            GroundOfOptions = Over(ground, .97f, Match);
             // They can be over the list, whose words mustn't be seen between theirs.
             GroundOnTop = ground;
             Cell = Over(of.Row, isDark ? .8f : 1, ground);
@@ -61,6 +64,7 @@ namespace ReplayViewer
             PictureOfGone = Over(Color.white, Faint, Color.Lerp(ground, of.Tile, Faint));
             Edge = Over(thin, line, ground);
             Divider = Over(thin, line * 1.8f, ground);
+            SwitchOff = Over(thin, line * 1.5f, ground);
             Rail = Over(thin, isDark ? .22f : .24f, ground);
             Hot = isDark ? of.Selected : of.WatchText;
             OnHot = ground;
@@ -76,11 +80,15 @@ namespace ReplayViewer
             Finish = of.Finish;
             Other = of.Other;
             Record = of.Record;
+            _thin = thin;
             _over = Over(thin, .12f, ground);
             _pressed = Over(thin, .24f, ground);
         }
 
         internal Color Of(EventColour colour) => colour == EventColour.Hit ? Hit : colour == EventColour.Finish ? Finish : Other;
+
+        /// <summary>The line around a square that stands for a look and has its colour, so that it is seen on any ground.</summary>
+        internal Color LineAround(Color square) => Color.Lerp(square, _thin, .35f);
 
         /// <summary>What a box looks like with the mouse on it. One that is clear is seen then.</summary>
         internal Color Touched(Color box, Touch touch)

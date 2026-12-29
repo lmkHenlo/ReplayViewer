@@ -45,13 +45,21 @@ namespace ReplayViewer
             /// <summary>What the key was when it was laid out.</summary>
             internal string Key;
             internal ViewerLook.RightButton At;
+            /// <summary>What marks it while its window is open. Null for one without a window.</summary>
+            internal readonly PanelBox Open;
+            internal readonly Image OpenLine;
 
-            internal RightOne(PanelKit kit, Transform within, BarButton what, KeySetting setting, string words)
+            internal RightOne(PanelKit kit, Transform within, BarButton what, KeySetting setting, string words, bool opens = false)
             {
                 What = what;
                 Setting = setting;
                 Words = words;
                 Box = new PanelBox(kit, what.ToString(), within, ViewerLook.SmallRadius);
+                if (opens)
+                {
+                    Open = new PanelBox(kit, "Open", Box.Part, ViewerLook.SmallRadius);
+                    OpenLine = kit.Box("Line", Box.Part, default);
+                }
                 Cap = new KeyCap(kit, Box.Part, ViewerLook.KeyText);
                 Divider = kit.Box("Divider", within, default);
                 if (words != null)
@@ -107,7 +115,7 @@ namespace ReplayViewer
         private ViewerPalette _marksPalette;
         private double _shownTime = -1;
         private int _shownLength;
-        private bool _isReverse, _isPlaying;
+        private bool _isReverse, _isPlaying, _hasOptions;
         private float _speed;
         private float[] _allSpeeds;
         /// <summary>In that order, and as the menu has them, the fastest on top.</summary>
@@ -116,8 +124,10 @@ namespace ReplayViewer
         private int _far;
         private string _backFar, _onFar;
 
+        private bool _isHeld;
+
         /// <summary>The mouse holds the time line, and so the clock.</summary>
-        internal bool IsHeld { get; private set; }
+        internal override bool IsHeld => _isHeld;
 
         /// <param name="list">Its filters say which events have the larger marks.</param>
         internal TimelineBar(PanelKit kit, ViewerSession session, ViewerMenu menus, EventLines list) : base("Bar", kit, session)
@@ -143,11 +153,14 @@ namespace ReplayViewer
             _time = new TimeTexts(kit, Part, ViewerLook.NowText, ViewerLook.LengthText);
             _right = new[]
             {
+                new RightOne(kit, Part, BarButton.Options, Settings.Options, "Options", opens: true),
                 new RightOne(kit, Part, BarButton.Record, Settings.CleanView, null), new RightOne(kit, Part, BarButton.Hide, Settings.Panels, "Hide"), new RightOne(kit, Part, BarButton.Back, Settings.Back, "Back"),
             };
             for (int i = 0; i < _record.Length; i++)
-                _record[i] = kit.Shape("Disc", _right[0].Box.Part, default, Symbol.Dot);
+                _record[i] = kit.Shape("Disc", RightOf(BarButton.Record).Box.Part, default, Symbol.Dot);
         }
+
+        private RightOne RightOf(BarButton what) => _right[(int)what - _left.Length];
 
         private void NameSpeeds(float[] speeds)
         {
@@ -251,7 +264,7 @@ namespace ReplayViewer
             {
                 _right[i].Key = _right[i].Setting.Hint;
                 words[i] = Kit.WidthOf(ViewerLook.RightText, _right[i].Words);
-                keys[i] = Mathf.Min(Kit.WidthOf(ViewerLook.KeyText, _right[i].Key), ViewerLook.MostKey);
+                keys[i] = Kit.WidthOf(ViewerLook.KeyText, _right[i].Key);
             }
             ViewerLook.RightButton[] places = ViewerLook.RightButtons(words, keys, _width, _height);
             for (int i = 0; i < _right.Length; i++)
@@ -261,9 +274,13 @@ namespace ReplayViewer
                 UiKit.Put(_right[i].Divider.rectTransform, places[i].Divider);
                 if (_right[i].Label is object)
                     UiKit.PutText(_right[i].Label, places[i].Words);
+                if (_right[i].Open == null)
+                    continue;
+                _right[i].Open.Put(ViewerLook.OpenBox(places[i].All.Width));
+                UiKit.Put(_right[i].OpenLine.rectTransform, ViewerLook.OpenLine(places[i].All.Width));
             }
             for (int i = 0; i < _record.Length; i++)
-                PanelKit.PutShape(_record[i], ViewerLook.RecordDisc(places[0].Words, i));
+                PanelKit.PutShape(_record[i], ViewerLook.RecordDisc(RightOf(BarButton.Record).At.Words, i));
             Repaint();
         }
 
@@ -285,8 +302,9 @@ namespace ReplayViewer
             // The clock can have been moved since this frame's time was taken.
             if (clock.Time != _shownTime || clock.Length != _shownLength)
                 ShowTime(clock);
-            if (clock.Reverse != _isReverse || clock.Playing != _isPlaying || clock.Speed != _speed)
+            if (clock.Reverse != _isReverse || clock.Playing != _isPlaying || clock.Speed != _speed || Session.Shows.HasOptions != _hasOptions)
                 Repaint();
+            _hasOptions = Session.Shows.HasOptions;
             _isReverse = clock.Reverse;
             _isPlaying = clock.Playing;
             _speed = clock.Speed;
@@ -359,8 +377,15 @@ namespace ReplayViewer
                 one.Box.Colour = Palette.Touched(Color.clear, TouchOf(FirstButton + (int)one.What));
                 one.Cap.Show(one.Key, one.At.Key, Palette);
                 one.Divider.color = Palette.Divider;
+                bool isOpen = one.Open != null && _hasOptions;
                 if (one.Label is object)
-                    one.Label.color = Palette.Text;
+                    one.Label.color = isOpen ? Palette.Hot : Palette.Text;
+                if (one.Open == null)
+                    continue;
+                one.Open.IsOn = isOpen;
+                one.Open.Colour = Palette.Cell;
+                PanelBox.Switch(one.OpenLine, isOpen);
+                one.OpenLine.color = Palette.Hot;
             }
             _record[0].color = Palette.Text;
             _record[1].color = Palette.OnHot;
@@ -390,7 +415,7 @@ namespace ReplayViewer
             if (part < FirstButton)
                 return false;
             var what = (BarButton)(part - FirstButton);
-            Place at = (int)what < _left.Length ? _left[(int)what].At : _right[(int)what - _left.Length].At.All;
+            Place at = (int)what < _left.Length ? _left[(int)what].At : RightOf(what).At.All;
             tip = new PanelTip { Words = WordsOf(what), Key = KeyOf(what), X = at.X + at.Width / 2, Y = ViewerLook.TipOverBar(_height) };
             return true;
         }
@@ -417,6 +442,8 @@ namespace ReplayViewer
                     return "Previous event";
                 case BarButton.NextEvent:
                     return "Next event";
+                case BarButton.Options:
+                    return _hasOptions ? "Close the options" : "Open the options";
                 case BarButton.Record:
                     return "Clean view for recording";
                 case BarButton.Hide:
@@ -448,6 +475,8 @@ namespace ReplayViewer
                     return Settings.PreviousEvent.Hint;
                 case BarButton.NextEvent:
                     return Settings.NextEvent.Hint;
+                case BarButton.Options:
+                    return Settings.Options.Hint;
                 case BarButton.Record:
                     return Settings.CleanView.Hint;
                 case BarButton.Hide:
@@ -460,7 +489,7 @@ namespace ReplayViewer
         internal override void Press(int part)
         {
             if (part == Line)
-                IsHeld = true;
+                _isHeld = true;
             else if (part >= FirstButton)
                 Press((BarButton)(part - FirstButton));
         }
@@ -495,6 +524,9 @@ namespace ReplayViewer
                 case BarButton.NextEvent:
                     Session.GoToEvent(one == BarButton.PreviousEvent);
                     break;
+                case BarButton.Options:
+                    Session.ToggleOptions();
+                    break;
                 case BarButton.Record:
                     Session.ToggleClean();
                     break;
@@ -515,18 +547,18 @@ namespace ReplayViewer
         }
 
         /// <summary>The mouse is held down since it was pressed on the time line, wherever it is by now.</summary>
-        internal void Drag(Vector2 at)
+        internal override void Drag(Vector2 at)
         {
             Session.ClockHeld = true;
             Session.Clock.Seek(TimelineLayout.TimeAt(at.x - _railAt.X, _railAt.Width, Session.Clock.Length));
         }
 
         /// <summary>The clock goes on by itself again.</summary>
-        internal void LetGo()
+        internal override void LetGo()
         {
-            if (IsHeld)
+            if (_isHeld)
                 Session.ClockHeld = false;
-            IsHeld = false;
+            _isHeld = false;
         }
 
         internal override void Rest() => LetGo();

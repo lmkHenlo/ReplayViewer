@@ -232,6 +232,8 @@ namespace ReplayViewer
             IsStale = true;
         }
 
+        private protected int Over => _over;
+
         /// <summary>What the mouse is only dragged over doesn't look pressed.</summary>
         private protected Touch TouchOf(int part) => part != _over ? Touch.None : part == _held ? Touch.Pressed : Touch.Over;
 
@@ -263,6 +265,16 @@ namespace ReplayViewer
         }
 
         internal virtual void Press(int part) { }
+
+        /// <summary>What was pressed last goes along with the mouse until the button is up.</summary>
+        internal virtual bool IsHeld => false;
+
+        /// <summary>To be called while it does: in the frame of the press, too.</summary>
+        /// <param name="at">Where the mouse is, on the panel or not.</param>
+        internal virtual void Drag(Vector2 at) { }
+
+        /// <summary>The button is up, or something else ended it. Can be called any time.</summary>
+        internal virtual void LetGo() { }
 
         /// <param name="notches">Up is above 0. It can be a part of one.</param>
         internal virtual void Wheel(float notches) { }

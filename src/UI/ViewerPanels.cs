@@ -47,7 +47,9 @@ namespace ReplayViewer
         private ViewerMenu _menu;
         private TipBox _tip;
         private EventPanel _events;
-        private TimelineBar _bar;
+        private OptionsWindow _options;
+        /// <summary>What is in it goes on from hole to hole, too.</summary>
+        private OptionTabs _tabs;
         private IPortraits _portraits;
         private ListPreset _preset;
         private int _pixelsWide, _pixelsHigh;
@@ -56,6 +58,8 @@ namespace ReplayViewer
         private bool _took;
         /// <summary>What the mouse is on, and which part of it.</summary>
         private One _under;
+        /// <summary>What was pressed and goes along with the mouse, wherever that is by now. Null when nothing is.</summary>
+        private One _held;
         private int _part;
 
         internal ViewerPanels(ViewerSession session) => _session = session;
@@ -69,6 +73,9 @@ namespace ReplayViewer
         /// <summary>What they take up of it.</summary>
         internal readonly PanelRoom Room = new PanelRoom();
 
+        /// <summary>Some of them are on the screen, and the mouse is a pointer for them.</summary>
+        private bool AreForMouse => _isUp && _session.Shows.HasPointer;
+
         /// <summary>One of their menus is open.</summary>
         internal bool HasMenu => IsShown && _menu.IsOpen;
 
@@ -81,12 +88,12 @@ namespace ReplayViewer
             {
                 _lines ??= new EventLines(_session.Holes.Count, hole => _session.WhyNot(hole) == null, hole => _session.Book[hole]);
                 _lines.Comes(_session.HoleNumber);
+                _tabs ??= new OptionTabs();
                 Build();
             }
             catch (Exception e)
             {
-                Tell(All, e);
-                LetGo();
+                Fail(e);
             }
         }
 
@@ -117,12 +124,15 @@ namespace ReplayViewer
                 Make("the row of players", () => new PlayerRow(_kit, _session, _portraits)),
                 Make("the mod's lines on the panels", () => new SaidLines(_kit, _session)),
                 Make("the list of events", () => _events = new EventPanel(_kit, _session, _lines, _menu)),
-                Make("the bar at the bottom", () => _bar = new TimelineBar(_kit, _session, _menu, _lines)),
+                Make("the bar at the bottom", () => new TimelineBar(_kit, _session, _menu, _lines)),
                 Make("the view buttons", () => new ViewTabs(_kit, _session)),
                 Make("the time without the panels", () => new TimeAlone(_kit, _session)),
+                Make("the options", () => _options = new OptionsWindow(_kit, _session, _tabs)),
                 Make("the words for what the mouse is on", () => _tip = new TipBox(_kit, _session)),
                 new One("the menus of the panels", _menu),
             };
+            if (_options == null)
+                _session.Shows.CloseOptions();
             _menu.Part.SetAsLastSibling();
             _root.SetActive(false);
         }
@@ -180,6 +190,14 @@ namespace ReplayViewer
             Notices.ShowMissing(name);
         }
 
+        /// <summary>None of them can go on.</summary>
+        private void Fail(Exception e)
+        {
+            Tell(All, e);
+            _session.Shows.CloseOptions();
+            LetGo();
+        }
+
         /// <summary>The others go on without it.</summary>
         private void Drop(One one, Exception e)
         {
@@ -188,6 +206,8 @@ namespace ReplayViewer
             one.IsOn = false;
             if (_under == one)
                 _under = null;
+            if (_held == one)
+                _held = null;
             Tell(one.Name, e);
             try
             {
@@ -200,8 +220,11 @@ namespace ReplayViewer
             _menu.Close();
             if (panel.Part != null)
                 Object.Destroy(panel.Part.gameObject);
-            if (panel == _bar)
-                _bar = null;
+            if (panel == _options)
+            {
+                _options = null;
+                _session.Shows.CloseOptions();
+            }
             if (panel == _tip)
                 _tip = null;
             if (panel == _events)
@@ -218,7 +241,7 @@ namespace ReplayViewer
             Mouse mouse = Mouse.current;
             if (mouse == null || isElsewhere)
             {
-                _bar?.LetGo();
+                LetGoOfHeld();
                 return;
             }
             Vector2 at = mouse.position.ReadValue();
@@ -234,7 +257,7 @@ namespace ReplayViewer
         internal void Step(Vector2 at, bool pressed, bool down)
         {
             _took = false;
-            if (!IsShown || !(_scale > 0))
+            if (!AreForMouse || !(_scale > 0))
                 return;
             Vector2 here = at / _scale;
             bool hadMenu = _menu.IsOpen;
@@ -242,7 +265,7 @@ namespace ReplayViewer
             if (pressed)
             {
                 // It can have been let go of and pressed again since the last frame.
-                _bar?.LetGo();
+                LetGoOfHeld();
                 _took = _under != null || hadMenu;
                 if (hadMenu && !(_under?.Now is ViewerMenu))
                     _menu.Close();
@@ -250,17 +273,33 @@ namespace ReplayViewer
                     Press(_under, _part);
             }
             // It goes to where it is pressed, also when the button is up again in the same frame.
-            if (_bar?.IsHeld == true && (pressed || down))
+            if (_held != null && (pressed || down))
                 try
                 {
-                    _bar.Drag(here);
+                    _held.Now.Drag(here);
                 }
                 catch (Exception e)
                 {
-                    Drop(Array.Find(_all, one => one.Now == _bar), e);
+                    Drop(_held, e);
                 }
             if (!down)
-                _bar?.LetGo();
+                LetGoOfHeld();
+        }
+
+        private void LetGoOfHeld()
+        {
+            One one = _held;
+            _held = null;
+            if (one == null)
+                return;
+            try
+            {
+                one.Now.LetGo();
+            }
+            catch (Exception e)
+            {
+                Drop(one, e);
+            }
         }
 
         /// <summary>What is on top at a place, and which part of it. With a menu open, only that is there for the mouse.</summary>
@@ -296,6 +335,9 @@ namespace ReplayViewer
             try
             {
                 one.Now.Press(part);
+                // It can have closed itself.
+                if (one.IsOn && one.Now.IsHeld)
+                    _held = one;
             }
             catch (Exception e)
             {
@@ -303,8 +345,11 @@ namespace ReplayViewer
             }
         }
 
-        /// <summary>Whether the mouse is theirs now: it is on one of them, a menu is open, or it holds the time line.</summary>
-        internal bool HasMouse => IsShown && (_took || _under != null || HasMenu || _bar?.IsHeld == true);
+        /// <summary>
+        /// Whether the mouse is theirs now: it is on one of them, a menu is open, or it holds something. The press that closed the
+        /// last of them was still for that.
+        /// </summary>
+        internal bool HasMouse => _took || AreForMouse && (_under != null || HasMenu || _held != null);
 
         /// <summary>The wheel was turned with the mouse on them. One that can't be scrolled does nothing with it.</summary>
         internal void Wheel(float notches)
@@ -331,6 +376,13 @@ namespace ReplayViewer
                 _session.Shows.ToggleList();
         }
 
+        /// <summary>The key for the options or one of their buttons was pressed. Without a window for this hole nothing opens.</summary>
+        internal void ToggleOptions()
+        {
+            if (_options is object)
+                _session.Shows.ToggleOptions();
+        }
+
         // ---- what is seen ----
 
         /// <summary>To be called at the end of every frame while a hole is there to be watched.</summary>
@@ -347,8 +399,7 @@ namespace ReplayViewer
             }
             catch (Exception e)
             {
-                Tell(All, e);
-                LetGo();
+                Fail(e);
             }
         }
 
@@ -390,9 +441,9 @@ namespace ReplayViewer
                 }
                 try
                 {
-                    // While the time line is held the mouse is only pulled over the rest.
+                    // While something is held the mouse is only pulled over the rest.
                     if (one.Now == _tip)
-                        _tip?.Set(_bar?.IsHeld == true ? null : _under?.Now, _part);
+                        _tip?.Set(_held != null ? null : _under?.Now, _part);
                     one.Now.Show();
                 }
                 catch (Exception e)
@@ -413,6 +464,8 @@ namespace ReplayViewer
             one.IsOn = false;
             if (_under == one)
                 _under = null;
+            if (_held == one)
+                _held = null;
             one.Now.Touched(ViewerPanel.Nothing, false, false);
             try
             {
@@ -477,7 +530,7 @@ namespace ReplayViewer
             _menu = null;
             _tip = null;
             _events = null;
-            _bar = null;
+            _options = null;
             _portraits?.LetGo();
             _portraits = null;
             _kit?.LetGo();

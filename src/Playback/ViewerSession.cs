@@ -277,7 +277,7 @@ namespace ReplayViewer
             {
                 if (ViewerKeys.IsElsewhere)
                     Shows.Block(Time.frameCount);
-                if (!_leaving && ViewerKeys.IsBackPressed())
+                if (!_leaving && ViewerKeys.IsBackPressed(IsShowing && Shows.HasOptions))
                     StepBack();
                 _work ??= NextWork();
                 if (_work != null)
@@ -301,12 +301,12 @@ namespace ReplayViewer
             _all = Now() - from;
         }
 
-        /// <summary>One step back: out of a menu, out of the clean view, to panels that have no key, or to the list of replays.</summary>
+        /// <summary>One step back: out of a menu, the clean view or the options, to panels that have no key, or to the list of replays.</summary>
         internal void StepBack()
         {
             // Behind the loading screen, or once they have failed, nobody would see that they are back.
             bool canShow = IsShowing && _panels.CanShow;
-            switch (Shows.Back(_panels.HasMenu, Settings.Panels.HasKey || !canShow, Time.frameCount))
+            switch (Shows.Back(_panels.HasMenu, Settings.Panels.HasKey || !canShow, Time.frameCount, canShow))
             {
                 case BackStep.Menu:
                     _panels.CloseMenu();
@@ -333,6 +333,9 @@ namespace ReplayViewer
             else
                 Notices.Release();
         }
+
+        /// <summary>Opens the options window or closes it.</summary>
+        internal void ToggleOptions() => _panels.ToggleOptions();
 
         /// <summary>The replay is over, however it came to that. What was held back can be read in the menu.</summary>
         private void EndClean()

@@ -1,7 +1,7 @@
 namespace ReplayViewer
 {
     /// <summary>What a press of the key that leads back is for.</summary>
-    internal enum BackStep { None, Menu, CleanView, Panels, Replay }
+    internal enum BackStep { None, Menu, CleanView, Options, Panels, Replay }
 
     /// <summary>
     /// What of the viewer is on the screen: the panels can be put away, and the clean recording view takes everything off the
@@ -17,8 +17,19 @@ namespace ReplayViewer
         /// <summary>Only the match is seen: no panels, no display, no lines of the mod's and no pointer.</summary>
         internal bool IsClean { get; private set; }
 
-        /// <summary>The panels are there, and the mouse is a pointer. Without them it turns the camera.</summary>
+        /// <summary>The panels are there.</summary>
         internal bool HasPanels => !IsHidden && !IsClean;
+
+        private bool _hasOptions;
+
+        /// <summary>
+        /// The options window is open. It can be without the panels, and stays open from hole to hole. The clean view takes it off
+        /// the picture as well, and it is there again after that.
+        /// </summary>
+        internal bool HasOptions => _hasOptions && !IsClean;
+
+        /// <summary>The mouse is a pointer, for what is there to be clicked. Without that it turns the camera.</summary>
+        internal bool HasPointer => HasPanels || HasOptions;
 
         /// <summary>The time can stand by itself, as the bar that has it is hidden.</summary>
         internal bool HasTimeAlone => IsHidden && !IsClean;
@@ -55,6 +66,16 @@ namespace ReplayViewer
                 IsHidden = !IsHidden;
         }
 
+        /// <summary>The key for the options or one of their buttons was pressed. In the clean view it does nothing.</summary>
+        internal void ToggleOptions()
+        {
+            if (!IsClean)
+                _hasOptions = !_hasOptions;
+        }
+
+        /// <summary>There is no window any more, so nothing may wait for it to be closed.</summary>
+        internal void CloseOptions() => _hasOptions = false;
+
         /// <summary>The key for the list or the arrow at its edge was pressed. Without the panels there is no list to be seen.</summary>
         internal void ToggleList()
         {
@@ -80,7 +101,8 @@ namespace ReplayViewer
         /// <param name="hasKey">
         /// There is a key for the panels. Without one nothing else brings them back. Also when they couldn't be seen now anyway.
         /// </param>
-        internal BackStep Back(bool hasMenu, bool hasKey, int frame)
+        /// <param name="isSeen">False behind the loading screen, where nobody would see that the options close.</param>
+        internal BackStep Back(bool hasMenu, bool hasKey, int frame, bool isSeen = true)
         {
             if (!_steps.Take(frame))
                 return BackStep.None;
@@ -91,6 +113,11 @@ namespace ReplayViewer
             }
             if (hasMenu)
                 return BackStep.Menu;
+            if (_hasOptions && isSeen)
+            {
+                _hasOptions = false;
+                return BackStep.Options;
+            }
             if (!IsHidden || hasKey)
                 return BackStep.Replay;
             IsHidden = false;

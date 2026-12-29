@@ -47,6 +47,7 @@ namespace ReplayViewer.Dev
             OnePressInTheCleanView();
             NoKeyForThePanels();
             ListPutAway();
+            OptionsOpenAndClose();
             NamesOverHeads();
             NamesFarAway();
             KeyHints();
@@ -681,6 +682,36 @@ namespace ReplayViewer.Dev
             Check(!shows.IsListHidden, "or with it");
         }
 
+        private static void OptionsOpenAndClose()
+        {
+            var shows = new WhatShows();
+            Check(!shows.HasOptions && shows.HasPointer, "at first the options are closed, and the mouse is a pointer for the panels");
+            shows.ToggleOptions();
+            Check(shows.HasOptions && shows.HasPanels && shows.HasPointer, "they open beside the panels");
+            Check(shows.Back(true, true, 5) == BackStep.Menu && shows.HasOptions, "the key that leads back closes an open menu first");
+            Check(shows.Back(false, true, 10) == BackStep.Options && !shows.HasOptions, "then the options");
+            Check(shows.Back(false, true, 11) == BackStep.None && shows.Back(false, true, 20) == BackStep.Replay, "and only the next press leaves the replay");
+
+            shows.TogglePanels();
+            Check(!shows.HasPointer, "without the panels the mouse turns the camera");
+            shows.ToggleOptions();
+            Check(shows.HasOptions && !shows.HasPanels && shows.HasPointer && shows.HasTimeAlone && shows.Has(GameAccess.ShowSlots, false) && shows.Has(GameAccess.ShowProgress, false), "the options open without them, too, with a pointer, and what shows without the panels does");
+            shows.ToggleClean(30);
+            Check(!shows.HasOptions && !shows.HasPointer, "the clean view has neither");
+            shows.ToggleOptions();
+            Check(shows.Back(false, true, 40) == BackStep.CleanView && shows.HasOptions, "there the key does nothing, and after it they are as they were");
+            Check(shows.Back(false, false, 50) == BackStep.Options && shows.Back(false, false, 60) == BackStep.Panels, "without a key for the panels those come back after the options have closed");
+            shows.ToggleClean(70);
+            shows.ToggleOptions();
+            shows.ToggleClean(80);
+            Check(!shows.HasOptions, "nor does it open them there for later");
+
+            shows.ToggleOptions();
+            Check(shows.Back(false, true, 90, isSeen: false) == BackStep.Replay && shows.HasOptions, "behind the loading screen they aren't seen, so a press leaves the replay");
+            shows.CloseOptions();
+            Check(!shows.HasOptions && shows.Back(false, true, 100) == BackStep.Replay, "a window that has failed is no step");
+        }
+
         private static void OnePressInTheCleanView()
         {
             var shows = new WhatShows();
@@ -801,6 +832,8 @@ namespace ReplayViewer.Dev
             Check(At(up, 40, 6) == 255 && At(up, 55, 58) == 0 && At(down, 40, 57) == 255 && At(down, 55, 5) == 0, "up and down");
             Place around = SymbolPixels.Around(new Place(10, 20, 56, 28));
             Check(Near(around.X, 6, .01) && Near(around.Width, 64, .01) && Near(around.Y, 18, .01) && Near(around.Height, 32, .01), "it is drawn so much bigger that it is as big as it should be: " + Say(around));
+            byte[] cross = Alpha(Symbol.Cross);
+            Check(At(cross, 32, 32) == 255 && At(cross, 10, 10) == 255 && At(cross, 54, 10) == 255 && At(cross, 10, 54) == 255 && At(cross, 54, 54) == 255 && At(cross, 32, 10) == 0 && At(cross, 10, 32) == 0 && At(cross, 3, 3) < 100, "a cross");
             byte[] ahead = Alpha(Symbol.ChevronRight), back = Alpha(Symbol.ChevronLeft), hollow = Alpha(Symbol.HollowLeft), flag = Alpha(Symbol.Flag);
             Check(At(ahead, 56, 32) > 200 && At(ahead, 10, 32) == 0 && At(ahead, 13, 8) > 200 && At(ahead, 13, 55) > 200, "an arrow of two lines");
             Check(Enumerable.Range(0, 64 * 64).All(i => Math.Abs(back[i] - ahead[i / 64 * 64 + 63 - i % 64]) <= 16), "and the same in a mirror");

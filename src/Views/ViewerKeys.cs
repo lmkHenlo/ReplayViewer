@@ -63,17 +63,21 @@ namespace ReplayViewer
             Flying = Vector3.zero;
             bool elsewhere = IsElsewhere;
             Mouse mouse = Mouse.current;
-            View.Cuts = IsHeld(Settings.CutButtons);
+            // While the options are open they have all keys, so that one can be pressed there for an action.
+            View.Cuts = IsHeld(Settings.CutButtons) && !_session.Shows.HasOptions;
             if (!elsewhere && !IsTyping())
                 ReadKeys();
             TellOfSpots();
-            _pointer.Set(!_session.Shows.HasPanels && !elsewhere);
+            _pointer.Set(!_session.Shows.HasPointer && !elsewhere);
             // Also while it is a pointer, so that it is known when it can be trusted.
             Vector2 turned = _pointer.Turned();
             if (mouse == null || elsewhere)
                 return;
             View.Turn(turned);
             ReadWheel(mouse);
+            // Beside the open window a click or the wheel would only be a slip.
+            if (_session.Shows.HasOptions)
+                return;
             if (_pointer.IsSettled && (IsClicked(MouseButton.Left) || IsClicked(MouseButton.Right)) && (_pointer.IsOn || !_panels.HasMouse))
                 View.LetGo();
             Hint();
@@ -104,16 +108,23 @@ namespace ReplayViewer
         /// The key that leads back went down. Without one Esc does it, so that nobody is locked in. That goes for any moment,
         /// also while a hole loads.
         /// </summary>
-        internal static bool IsBackPressed()
+        /// <param name="isEscEnough">Something is open that Esc closes, whatever the key is.</param>
+        internal static bool IsBackPressed(bool isEscEnough)
         {
             KeySetting back = Settings.Back;
-            if ((!back.HasKey || back.Actions[0].Has(Escape)) && WentDown(Escape.Main))
+            if ((isEscEnough || !back.HasKey || back.Actions[0].Has(Escape)) && WentDown(Escape.Main))
                 return true;
             return !IsElsewhere && !IsTyping() && IsPressed(back);
         }
 
         private void ReadKeys()
         {
+            // The press that opens the window or closes it is only for that.
+            bool hadOptions = _session.Shows.HasOptions;
+            if (IsPressed(Settings.Options))
+                _panels.ToggleOptions();
+            if (hadOptions || _session.Shows.HasOptions)
+                return;
             Transport clock = _session.Clock;
             if (IsPressed(Settings.Panels))
                 _session.Shows.TogglePanels();
@@ -177,6 +188,8 @@ namespace ReplayViewer
                     _panels.Wheel(notches);
                 return;
             }
+            if (_session.Shows.HasOptions)
+                return;
             if (IsHeld(Settings.Zoom))
             {
                 View.ZoomBy(notches);

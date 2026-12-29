@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace ReplayViewer
 {
-    /// <summary>The buttons of the bar at the bottom, in the order that they have there. The last three are at its right.</summary>
-    internal enum BarButton { BackFar, Back5, Reverse, Play, On5, OnFar, Speed, PreviousEvent, NextEvent, Record, Hide, Back }
+    /// <summary>The buttons of the bar at the bottom, in the order that they have there. The last four are at its right.</summary>
+    internal enum BarButton { BackFar, Back5, Reverse, Play, On5, OnFar, Speed, PreviousEvent, NextEvent, Options, Record, Hide, Back }
 
     /// <summary>
     /// Every place and size of the viewer's panels. The numbers are for a screen of 1920 x 1080. Another shape is wider or
@@ -430,8 +430,10 @@ namespace ReplayViewer
 
         // The buttons at the right of the row: a word or a symbol, and the key that does the same at its left.
         internal const float KeyHeight = 18;
-        /// <summary>How wide the name of a key may be there.</summary>
+        /// <summary>How wide the name of a key may be. In the bar long ones get less when there is no room for all.</summary>
         internal const float MostKey = 110;
+        /// <summary>How wide the views get, about, with <see cref="MostView"/>, and how far away the buttons stay from them.</summary>
+        private const float WidestViews = 540, BesideViews = 8;
         private const float RecordSize = 18, BesideKey = 7, BesideDivider = 12;
         internal static readonly TextLook KeyText = new TextLook(Lettering.Heavy, KeyHeight * .68f, Side.Center), RightText = new TextLook(Lettering.Medium, 16);
 
@@ -443,15 +445,33 @@ namespace ReplayViewer
             internal Place Divider;
         }
 
+        /// <summary>How wide the longest names of keys may be so that all the buttons fit beside the views. Shorter ones stay as they are.</summary>
+        private static float MostKeyBeside(IReadOnlyList<float> words, IReadOnlyList<float> keys, float width)
+        {
+            float room = width / 2 - Margin + BesideDivider - WidestViews / 2 - BesideViews, most = MostKey;
+            float All()
+            {
+                float all = 0;
+                for (int i = 0; i < words.Count; i++)
+                    all += RightWidth(words[i], Mathf.Min(keys[i], most));
+                return all;
+            }
+            while (most > KeyHeight && All() > room)
+                most--;
+            return most;
+        }
+
+        private static float RightWidth(float word, float key) => (key > 0 ? KeyWidth(key, KeyHeight) + BesideKey : 0) + (word > 0 ? word : RecordSize) + 2 * BesideDivider;
+
         /// <param name="words">How wide the word of each is, from the left, or 0 for the symbol of the recording button.</param>
         /// <param name="keys">How wide the name of its key is, or 0 without one.</param>
         internal static RightButton[] RightButtons(IReadOnlyList<float> words, IReadOnlyList<float> keys, float width, float height)
         {
             var made = new RightButton[words.Count];
-            float right = width - Margin + BesideDivider;
+            float right = width - Margin + BesideDivider, most = MostKeyBeside(words, keys, width);
             for (int i = made.Length - 1; i >= 0; i--)
             {
-                float key = keys[i] > 0 ? KeyWidth(keys[i], KeyHeight) : 0, before = key > 0 ? key + BesideKey : 0, word = words[i] > 0 ? words[i] : RecordSize, all = before + word + 2 * BesideDivider;
+                float key = keys[i] > 0 ? KeyWidth(Mathf.Min(keys[i], most), KeyHeight) : 0, before = key > 0 ? key + BesideKey : 0, word = words[i] > 0 ? words[i] : RecordSize, all = RightWidth(words[i], Mathf.Min(keys[i], most));
                 made[i] = new RightButton
                 {
                     All = new Place(right - all, RowTopOf(height), all, ButtonHeight),
@@ -463,6 +483,11 @@ namespace ReplayViewer
             }
             return made;
         }
+
+        /// <summary>Behind the button of something that is open, and the line under it, in the button. As a view in use has them.</summary>
+        internal static Place OpenBox(float width) => new Place(2, 2, width - 4, ViewHeight);
+
+        internal static Place OpenLine(float width) => new Place(2, ViewHeight, width - 4, 2);
 
         /// <summary>The three discs of the recording button's symbol, in the place for its word.</summary>
         internal static Place RecordDisc(Place words, int disc)

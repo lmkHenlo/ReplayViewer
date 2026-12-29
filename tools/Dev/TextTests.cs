@@ -48,11 +48,18 @@ namespace ReplayViewer.Dev
             ["ViewerLook.NowAloneText"] = new[] { At(("time by itself", ViewerLook.NowAlone(50).Height)) },
             ["ViewerLook.LengthAloneText"] = new[] { At(("time by itself", ViewerLook.LengthAlone(50, 50).Height)) },
             ["ViewerLook.ViewText"] = new[] { At(("view", ViewerLook.ViewWords(100).Height)) },
-            ["ViewerLook.KeyText"] = new[] { At(("bar", AtRight().Key.Height)), At(("words for a button", ViewerLook.TipKey(10, new Place(0, 0, 100, ViewerLook.TipHeight)).Height)) },
+            ["ViewerLook.KeyText"] = new[] { At(("bar", AtRight().Key.Height)), At(("words for a button", ViewerLook.TipKey(10, new Place(0, 0, 100, ViewerLook.TipHeight)).Height)), At(("header of the options", OptionsLook.CloseKey(20).Height)) },
             ["ViewerLook.RightText"] = new[] { At(("bar", AtRight().Words.Height)) },
             ["ViewerLook.TipText"] = new[] { At(("words for a button", ViewerLook.TipWords(100).Height)) },
             ["ViewerLook.SaidText"] = new[] { At(("line of the mod's", ViewerLook.SaidHeightOf(100, 1920)), ("two of them", ViewerLook.SaidHeightOf(5000, 1920) / 2)) },
             ["ViewerLook.MenuText"] = new[] { At(("row", ViewerLook.MenuWords(100, false).Height), ("speed", ViewerLook.MenuWords(100, true).Height)) },
+
+            ["OptionsLook.TabText"] = new[] { At(("tab", OptionsLook.Tabs(new float[] { 50 })[0].Height)) },
+            ["OptionsLook.ResetText"] = new[] { At(("header", OptionsLook.Reset(100, 20).Height)) },
+            ["OptionsLook.HeadingText"] = new[] { At(("row", OptionsLook.HeadingWords.Height)) },
+            ["OptionsLook.RowText"] = new[] { At(("row", OptionsLook.RowWords.Height)) },
+            ["OptionsLook.ValueText"] = new[] { At(("switch", OptionsLook.SwitchWords.Height), ("colors", OptionsLook.SquareWords.Height), ("slider", OptionsLook.SliderWords.Height)) },
+            ["OptionsLook.FootText"] = new[] { At(("two lines at the foot", OptionsLook.FootWords(OptionsLook.Window(1920, 1080)).Height / 2)) },
 
             ["ListLook.TitleText"] = new[] { At(("title", ListLook.Title.Height)) },
             ["ListLook.FilterText"] = new[] { At(("filter", ListLook.Filter(0, true).Height)) },
@@ -91,7 +98,7 @@ namespace ReplayViewer.Dev
         {
             Dictionary<string, (string Where, float Height)[][]> known = PlacesOfTexts();
             Dictionary<string, int> used = TextsInTheCode();
-            foreach (Type look in new[] { typeof(ViewerLook), typeof(ListLook) })
+            foreach (Type look in new[] { typeof(ViewerLook), typeof(OptionsLook), typeof(ListLook) })
                 foreach (FieldInfo field in look.GetFields(BindingFlags.Static | BindingFlags.NonPublic).Where(field => field.FieldType == typeof(TextLook)))
                 {
                     string name = look.Name + "." + field.Name;
@@ -122,7 +129,7 @@ namespace ReplayViewer.Dev
         {
             var found = new Dictionary<string, int>();
             foreach (string file in Sources())
-                foreach (Match match in Regex.Matches(File.ReadAllText(file), @"(?<!(?:WidthOf|Shorten)\()\b(?:ViewerLook|ListLook)\.\w+Text\b(?!\.)"))
+                foreach (Match match in Regex.Matches(File.ReadAllText(file), @"(?<!(?:WidthOf|Shorten)\()\b(?:ViewerLook|OptionsLook|ListLook)\.\w+Text\b(?!\.)"))
                     found[match.Value] = found.TryGetValue(match.Value, out int count) ? count + 1 : 1;
             return found;
         }
