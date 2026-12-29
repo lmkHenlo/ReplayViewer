@@ -17,6 +17,9 @@ namespace ReplayViewer
         internal readonly EffectReport Effects = new EffectReport();
         /// <summary>What there was to show of the player's own screen.</summary>
         internal readonly List<string> OnScreen = new List<string>();
+        /// <summary>What became of the portrait of each player, and how long all of them took. Empty when none were wanted.</summary>
+        internal readonly List<string> Portraits = new List<string>();
+        internal double PortraitTime;
         /// <summary>For each <see cref="Situation"/>. Null when your real camera isn't known.</summary>
         internal Accuracy[] Rebuilt;
 
@@ -149,6 +152,8 @@ namespace ReplayViewer
                     text.Append("  ").Append(line).Append('\n');
                 if (hole.OnScreen.Count > 0)
                     text.Append("  Screen: ").Append(string.Join(", ", hole.OnScreen)).Append(".\n");
+                if (hole.Portraits.Count > 0)
+                    text.Append(Text($"  Portraits, {hole.PortraitTime:F0} ms:\n    ")).Append(string.Join("\n    ", hole.Portraits)).Append('\n');
                 if (hole.RebuiltLine() is string rebuilt)
                     text.Append("  Your camera, rebuilt, is off by (median and worst tenth, in degrees): ").Append(rebuilt).Append(".\n");
             }
