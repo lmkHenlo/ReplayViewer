@@ -6,7 +6,7 @@ A BepInEx 5 mod for Super Battle Golf that records the matches you play and play
 
 It records every match you play to `BepInEx/Replays`, whether you host or join. Only you need the mod, and nothing is sent to anyone. **Replays** in the main menu lists them (see [The list of replays](#the-list-of-replays)).
 
-In a replay, players, balls, carts, tees, the flag, item boxes, hazards, traffic, ice and items move as they did, forward or in reverse, from 0.25x to 4x. You see it through your own camera, any other player's, or one that you fly (see [Views](#views)). Your own view has what was on your screen: crosshairs and lock-on marks, the swing meter, item slots, tints and flashes. When you follow another player, you see their item slots, swing meter and crosshair (see [What is on the screen](#what-is-on-the-screen)). Footprints, hits, explosions, smoke and fire play in both directions, and the texts over heads are there in the language you played in. You can jump from one event of a hole to the next: hits, knockouts, falls, deflected balls, finishes, and who joined or left. Esc goes back to the list.
+In a replay, players, balls, carts, tees, the flag, item boxes, hazards, traffic, ice and items move as they did, forward or in reverse, from 0.25x to 4x. You see it through your own camera, any other player's, or one that you fly (see [Views](#views)). Your own view has what was on your screen: crosshairs and lock-on marks, the swing meter, item slots, tints and flashes. When you follow another player, you see their item slots, swing meter and crosshair (see [What is on the screen](#what-is-on-the-screen)). Everyone's name is over their head. Footprints, hits, explosions, smoke and fire play in both directions, and the texts over heads are there in the language you played in. Panels around the match have a timeline, the players and a list of what happened: hits, knockouts, falls, deflected balls, finishes, quick chat, and who joined or left (see [The panels](#the-panels)). C takes everything off the picture, for recording a video. Esc goes back to the list.
 
 A replay holds the names and the small profile pictures of everyone in the match, so whoever you give one to gets those as well. It also holds who did what to whom, what everyone had in their item slots, and the quick chat messages you saw. What people type or say is never saved, and neither are account numbers.
 
@@ -22,9 +22,7 @@ The settings are in `BepInEx/config/com.lmkhenlo.replayviewer.cfg` once the game
 ## What isn't in the beta yet
 
 - Sound. Replays are silent.
-- The finished viewer: a timeline to click on, a row of players and a list of events. For now there are plain buttons at the bottom of the screen, and keys.
 - A window to change options and keys in the game. They are in the settings file.
-- Names above players. `ShowNames` does nothing yet.
 - Trails while a replay runs in reverse.
 
 ## If something goes wrong
@@ -37,7 +35,7 @@ Open an [issue](https://github.com/lmkHenlo/ReplayViewer/issues) and say what yo
 
 Pinned replays come first, then the newest. **All**, **Hosted** and **Joined** at the left pick which ones you see. A click selects a replay, and a double click watches it. When you leave a replay, the list is as you left it.
 
-The four squares at the bottom left change the colors of the list: Graphite, Cream, Charcoal and Light gray. Cream shows the main menu's scenery behind it. `ReplayListColors` in the settings does the same, and a change there shows at once.
+The squares at the bottom left change the colors: Graphite, Cream, Charcoal and Light gray. The row under **Replay list** is for the list, where Cream shows the main menu's scenery behind it. The row under **Viewer** is for the panels you see in a replay. The two can differ. `ReplayListColors` and `ViewerColors` in the settings do the same, and a change there shows at once.
 
 | Button | What it does |
 | --- | --- |
@@ -71,10 +69,35 @@ A replay opens on what you saw. From there you can go to any other view while it
 | Ball | The same around their ball |
 | Free camera | A camera that floats anywhere, even through walls. `FreeCameraSoftness` sets how much it floats, and 0 makes it follow the keys and the mouse exactly |
 
+### The panels
+
+| Panel | What it does |
+| --- | --- |
+| Players, along the top | Everyone's strokes, or how they are done with the hole. Click one to watch them. When there are more than fit, use the arrows or the wheel |
+| Hole and par, at the top right | Which hole you are watching |
+| Events, at the left | What happened in each hole of the replay. Click a hole to open or close it, and an event to go to 5 seconds before it, or 5 seconds after it in reverse. The event you clicked has buttons to watch it from the players in it. The two menus on top pick a player, and hits, knockouts, scores or quick chat. The wheel scrolls the list |
+| Views, above the bar | The player's own view, third person, their ball, or the free camera |
+| Timeline, at the bottom | Click or drag it to go to another time. Its marks are the events: red for hits and knockouts, green for finishes, purple for the rest |
+| Buttons under it | Skip back or ahead, reverse, play or pause, pick the speed, go to the previous or next event, and start the clean recording view |
+
+N hides them all, together with the names above players.
+
+### The clean recording view
+
+C, or the button with the red dot, takes everything off the picture so that you can record it with a program like OBS. The mod doesn't record video itself.
+
+- **Gone:** the panels, names, texts over heads, crosshairs, lock-on marks, the swing meter, item slots, the wind, the bar toward the hole, distance markers, the line of a shot, the mod's messages and the mouse pointer.
+- **Still there:** the match, with camera flashes, explosion flashes and the smoke bomb's tint in your own view.
+- The keys work as ever, but N does nothing, and the mouse turns the camera. It goes on when the next hole begins.
+- C or Esc ends it and brings back what was there before. Messages that came up meanwhile show then. A second Esc goes back to the list.
+
+What other programs or mods draw over the game stays.
+
 ### What is on the screen
 
 | | Your view | Another player's | Third person and ball | Free camera |
 | --- | --- | --- | --- | --- |
+| Names over heads (`ShowNames`) | Everyone else's | Everyone's but theirs | Everyone's | Everyone's |
 | Texts over heads | Yes | Yes | Yes | Yes |
 | Item slots, swing meter | As you saw them | Theirs | Those of the player you follow | No |
 | Crosshair | As you saw it | Theirs, for what they aim | No | No |
@@ -85,7 +108,9 @@ A replay opens on what you saw. From there you can go to any other view while it
 | Distance markers (`ShowDistanceMarkers`) | Flag and ball | Flag and their ball | Flag and ball; from the ball only the flag | Flag |
 | Line of a shot (`ShowShotPreview`) | As you saw it | No | Only yours | No |
 
-The last four are off until you turn on their setting. The swing meter always has its own wind.
+The last four are off until you turn on their setting. The swing meter always has its own wind. While the panels show, the swing meter, the item slots and what is at the top left move out of their way.
+
+Names are in the colors of the teams in a team match. Far away they are smaller and fade, as in a match. They go with the panels when you press N.
 
 While you were out of a hole and watched somebody, your screen was about them. Your own view shows it like that; in third person you have your own items then, and no meter.
 
@@ -99,9 +124,11 @@ The game never sends some things about other players, so a replay can't have the
 - The scope of their railgun.
 - That their fireball charges, when an airhorn set it off: its crosshair stays as it is.
 
+In a match, names also fade behind walls and over players who lie on the ground, and opponents have a sign beside theirs. In a replay they don't.
+
 ### Mouse and keys
 
-While the buttons show, the mouse is a pointer. Press N to hide them, and it turns the camera, as far as in a match. A click on the match lets go of the player: the free camera starts exactly where the view was. If the player leaves, so it does by itself. While they are only hidden, such as before they come back on the course, the camera waits.
+While the panels show, the mouse is a pointer. Press N to hide them, and it turns the camera, as far as in a match. In the clean recording view it does, too. A click on the match lets go of the player: the free camera starts exactly where the view was. If the player leaves, so it does by itself. While they are only hidden, such as before they come back on the course, the camera waits.
 
 | Key | What it does |
 | --- | --- |
@@ -117,14 +144,15 @@ While the buttons show, the mouse is a pointer. Press N to hide them, and it tur
 | H (hold) and the wheel | Zoom, in all views but your own. H twice ends it |
 | Ctrl+P | Pause or play |
 | R | Forward or reverse |
-| Wheel, or Up and Down | The speed, from 0.25x to 4x |
+| Wheel, or Up and Down | The speed, from 0.25x to 4x. Over a panel the wheel scrolls that instead |
 | Left, Right | 5 seconds back or ahead, or 20 with Shift |
 | Comma, Period | The previous or next event |
-| N | Hide or show the buttons |
+| N | Hide or show the panels and the names |
+| C | Begin or end the clean recording view |
 | A side button of the mouse (hold) | Cut to the next view instead of gliding there |
-| Esc | Back to the list of replays |
+| Esc | Back to the list of replays. It closes an open menu first, and ends the clean recording view first |
 
-All but Esc can be changed in the mod's settings. The places you save are in `BepInEx/Replays/camera-spots.txt`, a line for each.
+All of them can be changed in the mod's settings. Without a key for going back, Esc does it. The places you save are in `BepInEx/Replays/camera-spots.txt`, a line for each.
 
 ## Building
 
