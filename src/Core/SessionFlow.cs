@@ -23,6 +23,9 @@ namespace ReplayViewer
         /// </summary>
         internal bool Stale => State == State.Loading && (_closeAsked || Wanted.Value.Hole != _loading);
 
+        /// <summary>A hole was shown, and all that happens is that another one loads. Not once closing was asked for.</summary>
+        internal bool IsChangingHole => State == State.Loading && _hasShown && !_closeAsked;
+
         /// <summary>False when a replay is open already.</summary>
         internal bool Open(int hole, double time)
         {

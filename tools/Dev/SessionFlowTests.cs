@@ -15,6 +15,7 @@ namespace ReplayViewer.Dev
             LastRequestWins();
             OpeningAndClosing();
             HolesThatCantBeShown();
+            OnlyAnotherHole();
             StaleLoads();
             RequestsInAnyOrder();
             SteppingThroughWork();
@@ -152,6 +153,32 @@ namespace ReplayViewer.Dev
             Check(!f.GoTo(2, 9) && f.Wanted == (2, 6), "and nothing can be wanted any more");
             f.Loaded();
             Check(f.State == State.Closing && !f.Stale && f.Wanted == null, "so it closes");
+        }
+
+        private static void OnlyAnotherHole()
+        {
+            var f = new SessionFlow();
+            Check(!f.IsChangingHole, "nothing loads while closed");
+            f.Open(0, 0);
+            Check(!f.IsChangingHole, "the first hole isn't another one");
+            f.Loaded();
+            Check(!f.IsChangingHole, "nor does one load while it shows");
+            f.GoTo(1, 0);
+            Check(f.IsChangingHole, "another hole loads");
+            f.GoTo(2, 0);
+            Check(f.IsChangingHole, "and one after that");
+            f.Loaded();
+            Check(f.IsChangingHole, "until the last one is there");
+            f.Missed();
+            Check(!f.IsChangingHole && f.State == State.Showing, "or the one before is shown again");
+            f.GoTo(1, 0);
+            f.Close();
+            Check(!f.IsChangingHole && f.State == State.Loading, "closing counts at once, before the load has ended");
+            f.Loaded();
+            Check(!f.IsChangingHole, "and to the end");
+            f.Gone();
+            f.Open(0, 0);
+            Check(!f.IsChangingHole, "the next replay begins like the first");
         }
 
         /// <summary>

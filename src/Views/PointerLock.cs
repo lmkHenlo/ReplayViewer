@@ -52,6 +52,13 @@ namespace ReplayViewer
             return new Vector2(moved.x, -moved.y) * (DegreesPerStep * Settings.LookSensitivity.Value);
         }
 
+        /// <summary>The same for a frame with nothing to turn. What the mouse does then, and for a moment after it, is for nothing.</summary>
+        internal void Idle()
+        {
+            Turned();
+            _settling = FramesToSettle;
+        }
+
         /// <summary>With the player's own settings of the game.</summary>
         private static Vector2 AsInAMatch(Vector2 moved) => GameSettings.All.Controls.Mouse.ScaleInput(moved, false);
 

@@ -74,11 +74,16 @@ namespace ReplayViewer
         }
 
         /// <summary>Nothing is there to be watched: the pointer is back, whatever comes now. Can be called any time.</summary>
-        internal void Rest()
+        /// <param name="isChangingHole">
+        /// Only another hole loads. In the clean view the pointer stays away then, or it would be in the video.
+        /// </param>
+        internal void Rest(bool isChangingHole = false)
         {
             Flying = Vector3.zero;
             _wheel.Clear();
-            _pointer.Set(false);
+            _pointer.Set(isChangingHole && _session.Shows.IsClean && !IsElsewhere);
+            if (_pointer.IsOn)
+                _pointer.Idle();
         }
 
         /// <summary>A window of the game's is open, which has the keys and the mouse now.</summary>

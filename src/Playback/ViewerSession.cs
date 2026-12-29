@@ -284,7 +284,7 @@ namespace ReplayViewer
                     Play();
                 if (!IsShowing)
                 {
-                    Keys.Rest();
+                    Keys.Rest(_flow.IsChangingHole);
                     _panels.Rest();
                 }
             }
@@ -374,6 +374,7 @@ namespace ReplayViewer
         /// <summary>The plugin goes while a replay is open, or the session has ended already.</summary>
         private void OnDestroy()
         {
+            Try("the pointer", GiveBackPointer);
             _work?.Dispose();
             // The game holds on to some of it, and goes on without the plugin.
             Try("letting go of the hole", LetGo);
@@ -776,9 +777,9 @@ namespace ReplayViewer
                 Notices.Say(EndsEarly);
         }
 
+        /// <summary>Not of the pointer: in the clean view it stays away until the next hole is there.</summary>
         private void LetGo()
         {
-            Try("the pointer", GiveBackPointer);
             Try("the panels", LetGoOfPanels);
             LetGoOfView();
             Hole = null;
@@ -878,6 +879,7 @@ namespace ReplayViewer
             Plugin.Log.LogError($"{_name} was closed because of an error ({MessageTally.Causes(e)}).\n{e.StackTrace}");
             _work = null;
             _message ??= Failed;
+            Try("the pointer", GiveBackPointer);
             if (_leaving)
             {
                 // Closing itself failed. This is all that is left to try.
