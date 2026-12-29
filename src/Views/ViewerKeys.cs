@@ -179,6 +179,11 @@ namespace ReplayViewer
                 View.ZoomBy(notches);
                 return;
             }
+            if (IsPressedForSomething(MouseButton.Middle))
+            {
+                _wheel.Clear();
+                return;
+            }
             int steps = _wheel.Add(notches);
             for (; steps > 0; steps--)
                 _session.Clock.Faster();
@@ -310,6 +315,20 @@ namespace ReplayViewer
         }
 
         private static bool IsHeld(KeyChord key) => IsHeld(key.Main) && (key.Modifier == Key.None || IsHeld(key.Modifier));
+
+        /// <summary>
+        /// A key is down that some action has. When it is the wheel, it often turns a little, which isn't meant for the speed.
+        /// </summary>
+        private static bool IsPressedForSomething(KeyOrButton key)
+        {
+            if (!IsHeld(key))
+                return false;
+            foreach (KeySetting setting in Settings.AllKeys)
+                foreach (KeyPair keys in setting.Actions)
+                    if (keys.First.Main == key || keys.Second.Main == key)
+                        return true;
+            return false;
+        }
 
         private static bool WentDown(KeyOrButton key) => ControlOf(key)?.wasPressedThisFrame == true;
 
