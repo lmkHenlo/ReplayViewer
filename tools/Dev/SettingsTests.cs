@@ -49,6 +49,7 @@ namespace ReplayViewer.Dev
 
             Check(!Settings.ShowProgressBar.Value && !Settings.ShowDistanceMarkers.Value && !Settings.ShowShotPreview.Value && !Settings.ShowWind.Value, "the wind and the three extras are off by default");
 
+            Check(Settings.ShowPlayerRow.Value && Settings.ShowHoleSign.Value && Settings.StartWithEventList.Value && !Settings.ShowTime.Value, "all panels are there by default, and the time only with them");
             Check(new[] { Settings.ShowNames, Settings.ShowTexts, Settings.ShowCrosshairs, Settings.ShowSwingMeter, Settings.ShowItemSlots, Settings.ShowScreenEffects }.All(shows => shows.Value && shows.Definition.Section == "Viewer"), "all else that was on the display is there by default");
 
             Colours();
@@ -152,7 +153,7 @@ ShowShotPreview = false
             string lost = string.Join(", ", before.Where(old => !after.TryGetValue(old.Key, out string value) || value != old.Value).Select(old => old.Key));
             Check(before.Count == 43 && lost == "", "the file keeps every value: " + lost);
             string gained = string.Join(", ", after.Where(entry => !before.ContainsKey(entry.Key)).Select(entry => entry.Key + " = " + entry.Value).OrderBy(line => line, System.StringComparer.Ordinal));
-            Check(gained == "Keys.CleanView = C, Keys.EventList = L, Keys.Options = B, Viewer.ShowCrosshairs = true, Viewer.ShowItemSlots = true, Viewer.ShowScreenEffects = true, Viewer.ShowSwingMeter = true, Viewer.ShowTexts = true, Viewer.ViewerColors = Graphite", "and gains only the new ones: " + gained);
+            Check(gained == "Keys.CleanView = C, Keys.EventList = L, Keys.Options = B, Viewer.ShowCrosshairs = true, Viewer.ShowHoleSign = true, Viewer.ShowItemSlots = true, Viewer.ShowPlayerRow = true, Viewer.ShowScreenEffects = true, Viewer.ShowSwingMeter = true, Viewer.ShowTexts = true, Viewer.ShowTime = false, Viewer.StartWithEventList = true, Viewer.ViewerColors = Graphite", "and gains only the new ones: " + gained);
         }
 
         /// <summary>The list's colours and the viewer's are read apart, also when one of them is wrong.</summary>

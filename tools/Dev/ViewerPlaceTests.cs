@@ -158,6 +158,11 @@ namespace ReplayViewer.Dev
             Check(Near(box.Width, 94, .01) && dividers.All(one => one.Width == 0), "and with the number alone there is no line");
             Check(ViewerLook.WindTop(default, 24, 1920) == 16 && ViewerLook.WindTop(default, CardRow.EndOf(64, 1920), 1920) == 98, "without it the wind is at the top, or under the players when they reach that far");
             Check(ViewerLook.WindTop(new Place(1756, 16, 140, 34), 1726, 1920) == 98, "so it is under a short line that is beside them: the wind is wider than that");
+            foreach (float width in new[] { 1920f, 2580 })
+            {
+                Place time = ViewerLook.TimeAlone(50, 40, width), now = ViewerLook.NowAlone(50), length = ViewerLook.LengthAlone(50, 40);
+                Check(time.Right == width - 24 && time.Y == 16 && now.X == time.Width - length.Right && length.X > now.Right && now.Width == 50 && length.Width == 40, "the time by itself is at the top right, as wide as its texts: " + Say(time));
+            }
         }
 
         private static void PlacesInTheList()

@@ -555,6 +555,9 @@ namespace ReplayViewer
                 PanelBox.Switch(Part, false);
         }
 
+        /// <summary>There is only something to be seen while it is open, so it does that itself.</summary>
+        internal override void Switch(bool on) { }
+
         /// <summary>Its place goes by the size of the screen.</summary>
         internal override void Lay(float width, float height) => Close();
 

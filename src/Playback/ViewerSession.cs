@@ -186,6 +186,7 @@ namespace ReplayViewer
             _name = Path.GetFileName(path);
             _menuScene = NetworkManager.singleton.offlineScene;
             Notices.NewReplay();
+            Shows.Begin(Settings.StartWithEventList.Value);
             Reporter = WatchReporter.Begin(_name);
             Golfers = new GolferPictures(Reporter?.Report);
             _onStage = new[]

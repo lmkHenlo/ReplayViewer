@@ -632,13 +632,13 @@ namespace ReplayViewer.Dev
                 var shows = new WhatShows();
                 if (hidden)
                     shows.TogglePanels();
-                void IsAsBefore(string when) => Check(!shows.IsClean && shows.HasPanels == !hidden && shows.IsHidden == hidden && OnDisplay.All(Has) && InThePicture.All(Has) && BehindPanels.All(part => Has(part) == hidden), when + from);
+                void IsAsBefore(string when) => Check(!shows.IsClean && shows.HasPanels == !hidden && shows.IsHidden == hidden && shows.HasTimeAlone == hidden && OnDisplay.All(Has) && InThePicture.All(Has) && BehindPanels.All(part => Has(part) == hidden), when + from);
                 bool Has(string part) => shows.Has(part, shows.HasPanels);
                 IsAsBefore("the slots and the bar toward the hole show without the panels, and all else always, names too");
                 Check(shows.ToggleClean(10) && shows.IsClean, "it begins" + from);
                 foreach (string part in OnDisplay.Concat(BehindPanels))
                     Check(!Has(part), part + " goes" + from);
-                Check(!shows.HasPanels && InThePicture.All(Has), "so do the panels, and what is a part of the picture stays" + from);
+                Check(!shows.HasPanels && !shows.HasTimeAlone && InThePicture.All(Has), "so do the panels, and what is a part of the picture stays" + from);
                 shows.TogglePanels();
                 Check(shows.IsHidden == hidden && !shows.HasPanels, "the key for the panels does nothing there" + from);
                 Check(shows.ToggleClean(20), "its key ends it" + from);
@@ -673,6 +673,12 @@ namespace ReplayViewer.Dev
             shows.ToggleList();
             Check(!shows.IsListHidden, "until the key brings it back");
             Check(shows.Has(GameAccess.ShowSlots, false) && shows.Has(GameAccess.ShowProgress, false), "with panels that have failed the display is all there");
+            shows.Begin(false);
+            Check(shows.IsListHidden && shows.HasPanels, "a replay can open without the list");
+            shows.ToggleList();
+            Check(!shows.IsListHidden, "and its key brings it then");
+            shows.Begin(true);
+            Check(!shows.IsListHidden, "or with it");
         }
 
         private static void OnePressInTheCleanView()

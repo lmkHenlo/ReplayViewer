@@ -45,6 +45,8 @@ namespace ReplayViewer.Dev
             ["ViewerLook.SpeedText"] = new[] { At(("speed", ViewerLook.SpeedWords.Height)) },
             ["ViewerLook.NowText"] = new[] { At(("bar", ViewerLook.Now(50, 1080).Height)) },
             ["ViewerLook.LengthText"] = new[] { At(("bar", ViewerLook.Length(50, 50, 1080).Height)) },
+            ["ViewerLook.NowAloneText"] = new[] { At(("time by itself", ViewerLook.NowAlone(50).Height)) },
+            ["ViewerLook.LengthAloneText"] = new[] { At(("time by itself", ViewerLook.LengthAlone(50, 50).Height)) },
             ["ViewerLook.ViewText"] = new[] { At(("view", ViewerLook.ViewWords(100).Height)) },
             ["ViewerLook.KeyText"] = new[] { At(("bar", AtRight().Key.Height)), At(("words for a button", ViewerLook.TipKey(10, new Place(0, 0, 100, ViewerLook.TipHeight)).Height)) },
             ["ViewerLook.RightText"] = new[] { At(("bar", AtRight().Words.Height)) },

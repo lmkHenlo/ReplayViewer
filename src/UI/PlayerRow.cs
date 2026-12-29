@@ -167,6 +167,8 @@ namespace ReplayViewer
 
         internal override Place Covered => _row.All;
 
+        internal override bool IsWanted => base.IsWanted && Settings.ShowPlayerRow.Value;
+
         internal override void Lay(float width, float height)
         {
             _row.Lay(_people.Count, width);
@@ -296,6 +298,9 @@ namespace ReplayViewer
         private readonly float[] _widths = new float[3];
         private readonly Place[] _places = new Place[3], _dividersAt = new Place[3];
         private Place _at;
+        private float _width;
+        /// <summary>Null when it isn't laid out for this screen yet.</summary>
+        private float? _rowEnd;
 
         internal HoleSign(PanelKit kit, ViewerSession session) : base("Hole and par", kit, session)
         {
@@ -318,9 +323,20 @@ namespace ReplayViewer
 
         internal override Place Covered => _at;
 
+        internal override bool IsWanted => base.IsWanted && Settings.ShowHoleSign.Value;
+
         internal override void Lay(float width, float height)
         {
-            _at = ViewerLook.Hole(_widths, CardRow.EndOf(Session.View.People.All.Count, width), width, _places, _dividersAt);
+            _width = width;
+            _rowEnd = null;
+            Repaint();
+        }
+
+        /// <param name="rowEnd">Where the players end.</param>
+        private void Put(float rowEnd)
+        {
+            _rowEnd = rowEnd;
+            _at = ViewerLook.Hole(_widths, rowEnd, _width, _places, _dividersAt);
             _box.Put(_at);
             for (int i = 0; i < _texts.Length; i++)
             {
@@ -335,6 +351,9 @@ namespace ReplayViewer
 
         private protected override void Update()
         {
+            float rowEnd = Settings.ShowPlayerRow.Value ? CardRow.EndOf(Session.View.People.All.Count, _width) : 0;
+            if (rowEnd != _rowEnd)
+                Put(rowEnd);
             if (!IsStale)
                 return;
             _box.Colour = Palette.Ground;

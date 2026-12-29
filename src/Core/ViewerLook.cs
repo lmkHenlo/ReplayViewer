@@ -120,6 +120,23 @@ namespace ReplayViewer
             return box;
         }
 
+        // The time by itself, while the panels are hidden: a box like that of the hole, in the same place.
+        private const float BesideTime = 7;
+        internal static readonly TextLook NowAloneText = new TextLook(Lettering.Heading, 20), LengthAloneText = new TextLook(Lettering.Heading, 15);
+
+        /// <param name="now">How wide the time gets at most.</param>
+        /// <param name="length">How wide the text for the length of the hole is.</param>
+        internal static Place TimeAlone(float now, float length, float width)
+        {
+            float all = LengthAlone(now, length).Right + HolePadding;
+            return new Place(width - Margin - all, Top, all, HoleHeight);
+        }
+
+        // In it, from its top left.
+        internal static Place NowAlone(float now) => new Place(HolePadding, 0, now, HoleHeight);
+
+        internal static Place LengthAlone(float now, float length) => new Place(NowAlone(now).Right + BesideTime, 1, length, HoleHeight);
+
         /// <summary>As wide as the wind gets at most, about. The game makes it, and its text can be in any language.</summary>
         private const float WidestWind = 260;
 
@@ -382,7 +399,7 @@ namespace ReplayViewer
         /// <param name="now">How wide the time gets at most.</param>
         internal static Place Now(float now, float height) => new Place(LeftButton(BarButton.NextEvent, height).Right + TimeGap, RowTopOf(height), now, ButtonHeight);
 
-        internal static Place Length(float now, float length, float height) => new Place(Now(now, height).Right + 7, RowTopOf(height) + 2, length, ButtonHeight);
+        internal static Place Length(float now, float length, float height) => new Place(Now(now, height).Right + BesideTime, RowTopOf(height) + 2, length, ButtonHeight);
 
         // The views, as tabs in the middle of the row.
         private const float ViewPadding = 30, ViewHeight = 32;

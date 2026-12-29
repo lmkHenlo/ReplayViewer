@@ -16,6 +16,7 @@ namespace ReplayViewer
         internal static ConfigEntry<float> FreeCameraSoftness;
         internal static ConfigEntry<float> LookSensitivity;
         internal static ConfigEntry<float> GlideSeconds;
+        internal static ConfigEntry<bool> ShowPlayerRow, ShowHoleSign, StartWithEventList, ShowTime;
         internal static ConfigEntry<bool> ShowNames, ShowTexts, ShowCrosshairs, ShowSwingMeter, ShowItemSlots, ShowScreenEffects;
         internal static ConfigEntry<bool> ShowWind, ShowProgressBar, ShowDistanceMarkers, ShowShotPreview;
 
@@ -57,6 +58,10 @@ namespace ReplayViewer
             ReplayListColors = cfg.Bind("General", "ReplayListColors", ListPreset.Graphite, "The colors of the replay list. The upper squares at its bottom left change them, too.");
 
             ViewerColors = cfg.Bind("Viewer", "ViewerColors", ListPreset.Graphite, "The colors of the viewer. The lower squares at the bottom left of the replay list change them, too.");
+            ShowPlayerRow = cfg.Bind("Viewer", "ShowPlayerRow", true, "Show the players along the top while the panels show.");
+            ShowHoleSign = cfg.Bind("Viewer", "ShowHoleSign", true, "Show the number, name and par of the hole at the top right while the panels show.");
+            StartWithEventList = cfg.Bind("Viewer", "StartWithEventList", true, "Whether the list of events is there when you open a replay. Its key and the arrow at its edge hide or show it at any time.");
+            ShowTime = cfg.Bind("Viewer", "ShowTime", false, "Show the time of the replay at the top right while the panels are hidden. It isn't in the clean recording view.");
             FreeCameraSpeed = cfg.Bind("Viewer", "FreeCameraSpeed", 12f, new ConfigDescription("How fast the free camera flies, in meters per second.", new AcceptableValueRange<float>(1f, 100f)));
             FreeCameraSoftness = cfg.Bind("Viewer", "FreeCameraSoftness", 0.8f, new ConfigDescription("How softly the free camera starts, stops and turns: about how many seconds it takes to reach its speed. Higher floats more. 0 follows the keys and the mouse exactly.", new AcceptableValueRange<float>(0f, 3f)));
             LookSensitivity = cfg.Bind("Viewer", "LookSensitivity", 1f, new ConfigDescription("How far the mouse turns the camera in a replay. 1 is as far as in a match, with the game's own mouse setting. Higher turns further.", new AcceptableValueRange<float>(0.1f, 5f)));

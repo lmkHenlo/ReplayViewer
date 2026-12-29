@@ -20,8 +20,14 @@ namespace ReplayViewer
         /// <summary>The panels are there, and the mouse is a pointer. Without them it turns the camera.</summary>
         internal bool HasPanels => !IsHidden && !IsClean;
 
+        /// <summary>The time can stand by itself, as the bar that has it is hidden.</summary>
+        internal bool HasTimeAlone => IsHidden && !IsClean;
+
         /// <summary>The player has put the list of events away, until the replay closes.</summary>
         internal bool IsListHidden { get; private set; }
+
+        /// <summary>A replay opens.</summary>
+        internal void Begin(bool withList) => IsListHidden = !withList;
 
         /// <param name="feature">A part of the display, by its feature's name.</param>
         /// <param name="hasPanels">The panels are really on the screen. They can have failed.</param>

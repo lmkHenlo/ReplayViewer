@@ -73,21 +73,21 @@ A replay opens on what you saw. From there you can go to any other view while it
 
 | Panel | What it does |
 | --- | --- |
-| Players, along the top | Everyone's golfer in their outfit, or their profile picture if that can't be drawn, with their strokes, a flag for whoever has finished the hole, and a line in the color of their team. Click one to watch them. When there are more than fit, use the arrows or the wheel |
-| Hole, at the top right | Its number, its name and its par |
-| Events, at the left | What happened in each hole of the replay: who hit whom, and with what. Click a hole to open or close it, and an event to go to 5 seconds before it, or 5 seconds after it in reverse. Under the event you clicked it says more, with buttons to watch it from the players in it. The two menus on top pick a player, and hits, knockouts, scores or quick chat. The wheel scrolls the list. L or the arrow at its edge hides it until you close the replay, and a small tab at the edge of the screen brings it back |
+| Players, along the top (`ShowPlayerRow`) | Everyone's golfer in their outfit, or their profile picture if that can't be drawn, with their strokes, a flag for whoever has finished the hole, and a line in the color of their team. Click one to watch them. When there are more than fit, use the arrows or the wheel |
+| Hole, at the top right (`ShowHoleSign`) | Its number, its name and its par |
+| Events, at the left | What happened in each hole of the replay: who hit whom, and with what. Click a hole to open or close it, and an event to go to 5 seconds before it, or 5 seconds after it in reverse. Under the event you clicked it says more, with buttons to watch it from the players in it. The two menus on top pick a player, and hits, knockouts, scores or quick chat. The wheel scrolls the list. L or the arrow at its edge hides it until you close the replay, and a small tab at the edge of the screen brings it back. With `StartWithEventList` off, a replay opens without the list |
 | Timeline, at the bottom | Click or drag it to go to another time. Its marks are the events: red for hits and knockouts, green flags for finishes, purple for the rest. The tall ones are those that the menus of the list pick, and the others are short and gray |
 | Buttons under it | Skip back or ahead, reverse, play or pause, pick the speed, and go to the previous or next event. In the middle are the views: the player's own, third person, their ball, or the free camera. At the right you start the clean recording view, hide the panels or go back to the list of replays |
 
 Keep the mouse on a button to see what it does and which key does the same, or on a player to see a name that is cut short.
 
-N hides them all. Names above players stay.
+N hides them all. Names above players stay. `ShowTime` shows the time at the top right while they are hidden. `ShowPlayerRow` and `ShowHoleSign` turn off just that panel.
 
 ### The clean recording view
 
 C, or the button with the red dot, takes everything off the picture so that you can record it with a program like OBS. The mod doesn't record video itself.
 
-- **Gone:** the panels, names, texts over heads, crosshairs, lock-on marks, the swing meter, item slots, the wind, the bar toward the hole, distance markers, the line of a shot, the mod's messages and the mouse pointer.
+- **Gone:** the panels, names, texts over heads, crosshairs, lock-on marks, the swing meter, item slots, the wind, the bar toward the hole, distance markers, the line of a shot, the time, the mod's messages and the mouse pointer.
 - **Still there:** the match, and in your own view the camera flashes, explosion flashes, the smoke bomb's tint and the old television.
 - The keys work as ever, but N does nothing, and the mouse turns the camera. It goes on when the next hole begins. The game's loading screen shows in between.
 - C or Esc ends it and brings back what was there before. Messages that came up meanwhile show then. A second Esc goes back to the list.

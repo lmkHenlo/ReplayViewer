@@ -205,6 +205,12 @@ namespace ReplayViewer
 
         private protected ViewerPalette Palette => Kit.Palette;
 
+        /// <summary>Whether it is to be seen now. One that isn't gets no other call but to lay itself out.</summary>
+        internal virtual bool IsWanted => Session.Shows.HasPanels;
+
+        /// <summary>It is seen from now on, or isn't.</summary>
+        internal virtual void Switch(bool on) => PanelBox.Switch(Part, on);
+
         /// <summary>The part that the mouse is on, and the one that it was pressed on and is still held down.</summary>
         private int _over = Nothing, _held = Nothing;
 

@@ -23,6 +23,8 @@ namespace ReplayViewer
             internal readonly string Name;
             /// <summary>Null when it has failed.</summary>
             internal ViewerPanel Now;
+            /// <summary>It is seen, as far as its panel wants to be.</summary>
+            internal bool IsOn;
 
             internal One(string name, ViewerPanel now)
             {
@@ -38,6 +40,8 @@ namespace ReplayViewer
         /// <summary>The numbers of the hole's line and of the players among them.</summary>
         private const int Hole = 0, Players = 1;
         private GameObject _root;
+        /// <summary>One of them at least is seen, so the canvas is on.</summary>
+        private bool _isUp;
         private Canvas _canvas;
         private PanelKit _kit;
         private ViewerMenu _menu;
@@ -115,6 +119,7 @@ namespace ReplayViewer
                 Make("the list of events", () => _events = new EventPanel(_kit, _session, _lines, _menu)),
                 Make("the bar at the bottom", () => _bar = new TimelineBar(_kit, _session, _menu, _lines)),
                 Make("the view buttons", () => new ViewTabs(_kit, _session)),
+                Make("the time without the panels", () => new TimeAlone(_kit, _session)),
                 Make("the words for what the mouse is on", () => _tip = new TipBox(_kit, _session)),
                 new One("the menus of the panels", _menu),
             };
@@ -131,7 +136,9 @@ namespace ReplayViewer
             int before = _root.transform.childCount;
             try
             {
-                one.Now = make();
+                ViewerPanel made = make();
+                made.Switch(false);
+                one.Now = made;
             }
             catch (Exception e)
             {
@@ -178,6 +185,7 @@ namespace ReplayViewer
         {
             ViewerPanel panel = one.Now;
             one.Now = null;
+            one.IsOn = false;
             if (_under == one)
                 _under = null;
             Tell(one.Name, e);
@@ -263,7 +271,7 @@ namespace ReplayViewer
             for (int i = _all.Length - 1; i >= 0; i--)
             {
                 One one = _all[i];
-                if (one.Now == null)
+                if (!one.IsOn)
                     continue;
                 try
                 {
@@ -328,7 +336,7 @@ namespace ReplayViewer
         /// <summary>To be called at the end of every frame while a hole is there to be watched.</summary>
         internal void Show()
         {
-            if (!_session.Shows.HasPanels || _root == null)
+            if (_root == null)
             {
                 Rest();
                 return;
@@ -346,10 +354,28 @@ namespace ReplayViewer
 
         private void ShowAll()
         {
-            if (!IsShown)
-                _root.SetActive(true);
+            bool isAny = false;
+            foreach (One one in _all)
+            {
+                bool isOn = one.Now != null && one.Now.IsWanted;
+                isAny |= isOn;
+                if (!isOn)
+                    PutAway(one);
+                else if (!one.IsOn)
+                    one.Now.Switch(one.IsOn = true);
+            }
+            if (!isAny)
+            {
+                Rest();
+                return;
+            }
+            if (!_isUp)
+                _root.SetActive(_isUp = true);
             Fit();
-            Room.Take(_scale);
+            if (_session.Shows.HasPanels)
+                Room.Take(_scale);
+            else
+                Room.Leave();
             if (Settings.ViewerColors.Value != _preset)
             {
                 _preset = Settings.ViewerColors.Value;
@@ -360,20 +386,48 @@ namespace ReplayViewer
             for (int i = 0; i < _all.Length; i++)
             {
                 One one = _all[i];
+                if (!one.IsOn)
+                {
+                    Room.Set(i, default);
+                    continue;
+                }
                 try
                 {
                     // While the time line is held the mouse is only pulled over the rest.
                     if (one.Now == _tip)
                         _tip?.Set(_bar?.IsHeld == true ? null : _under?.Now, _part);
-                    one.Now?.Show();
+                    one.Now.Show();
                 }
                 catch (Exception e)
                 {
                     Drop(one, e);
                 }
-                Room.Set(i, one.Now?.Covered ?? default);
+                Room.Set(i, CoveredBy(i));
             }
-            Room.WindTop = ViewerLook.WindTop(_all[Hole].Now?.Covered ?? default, _all[Players].Now?.Covered.Right ?? 0, _pixelsWide / _scale);
+            Room.WindTop = ViewerLook.WindTop(CoveredBy(Hole), CoveredBy(Players).Right, _pixelsWide / _scale);
+        }
+
+        private Place CoveredBy(int number) => _all[number].IsOn ? _all[number].Now.Covered : default;
+
+        private void PutAway(One one)
+        {
+            if (!one.IsOn)
+                return;
+            one.IsOn = false;
+            if (_under == one)
+                _under = null;
+            one.Now.Touched(ViewerPanel.Nothing, false, false);
+            try
+            {
+                one.Now.Rest();
+                // The scene can be gone already.
+                if (one.Now.Part != null)
+                    one.Now.Switch(false);
+            }
+            catch (Exception e)
+            {
+                Drop(one, e);
+            }
         }
 
         /// <summary>Puts everything where it belongs when the size of the screen has changed.</summary>
@@ -408,25 +462,14 @@ namespace ReplayViewer
         {
             _took = false;
             _under = null;
-            if (!IsShown)
+            if (!_isUp)
                 return;
+            _isUp = false;
             Room.Leave();
-            foreach (One one in _all)
-            {
-                if (one.Now == null)
-                    continue;
-                one.Now.Touched(ViewerPanel.Nothing, false, false);
-                try
-                {
-                    one.Now.Rest();
-                }
-                catch (Exception e)
-                {
-                    Drop(one, e);
-                }
-            }
             if (_root != null)
                 _root.SetActive(false);
+            foreach (One one in _all)
+                PutAway(one);
         }
 
         /// <summary>Takes them off the screen for good. What the list shows is kept for the next hole.</summary>

@@ -101,7 +101,7 @@ namespace ReplayViewer
         private PanelBox _reverseBox, _playBox;
         private Image _reverseOff, _reverseOn, _play, _pauseLeft, _pauseRight, _speedArrow, _previousLine, _nextLine;
         private TextMeshProUGUI _speedText;
-        private readonly TextMeshProUGUI _now, _length;
+        private readonly TimeTexts _time;
         private float _width, _height;
         private Place _bar, _railAt;
         // What is shown, so that nothing is set that didn't change.
@@ -109,7 +109,7 @@ namespace ReplayViewer
         private int _filtered;
         private ViewerPalette _marksPalette;
         private double _shownTime = -1;
-        private int _shownSecond = -1, _shownLength = -1;
+        private int _shownLength;
         private bool _isReverse, _isPlaying;
         private float _speed;
 
@@ -137,8 +137,7 @@ namespace ReplayViewer
                 Fill(_left[i] = new LeftOne((BarButton)i, new PanelBox(kit, ((BarButton)i).ToString(), Part, ViewerLook.SmallRadius)));
             for (int i = 0; i < _dividers.Length; i++)
                 _dividers[i] = kit.Box("Divider", Part, default);
-            _now = UiKit.Label("Time", Part, default, ViewerLook.NowText);
-            _length = UiKit.Label("Length", Part, default, ViewerLook.LengthText);
+            _time = new TimeTexts(kit, Part, ViewerLook.NowText, ViewerLook.LengthText);
             _right = new[]
             {
                 new RightOne(kit, Part, BarButton.Record, Settings.CleanView, null), new RightOne(kit, Part, BarButton.Hide, Settings.Panels, "Hide"), new RightOne(kit, Part, BarButton.Back, Settings.Back, "Back"),
@@ -215,7 +214,8 @@ namespace ReplayViewer
             Place[] dividers = ViewerLook.LeftDividers(height);
             for (int i = 0; i < _dividers.Length; i++)
                 UiKit.Put(_dividers[i].rectTransform, dividers[i]);
-            _shownTime = _shownLength = -1;
+            _shownTime = -1;
+            _time.Forget();
             _events = null;
             PutRight();
             Repaint();
@@ -276,31 +276,11 @@ namespace ReplayViewer
             UiKit.Put(_done.rectTransform, new Place(_railAt.X, _railAt.Y, x, _railAt.Height));
             for (int i = 0; i < _knob.Length; i++)
                 PanelKit.PutShape(_knob[i], ViewerLook.KnobAt(x, ViewerLook.Knob[i], _railAt));
-            int second = (int)clock.Time / Ticks.PerSecond;
-            if (second != _shownSecond)
-            {
-                _shownSecond = second;
-                _now.text = TimelineLayout.Clock((int)clock.Time);
-            }
-            if (clock.Length == _shownLength)
-                return;
             _shownLength = clock.Length;
-            string length = TimelineLayout.Clock(clock.Length);
-            _length.text = "/ " + length;
-            // As wide as it ever gets, so that what is beside it doesn't move with every second.
-            float now = Kit.WidthOf(ViewerLook.NowText, Widest(length));
-            UiKit.PutText(_now, ViewerLook.Now(now, _height));
-            UiKit.PutText(_length, ViewerLook.Length(now, Kit.WidthOf(ViewerLook.LengthText, _length.text), _height));
-        }
-
-        /// <summary>A 0 is the widest of the digits.</summary>
-        private static string Widest(string clock)
-        {
-            char[] all = clock.ToCharArray();
-            for (int i = 0; i < all.Length; i++)
-                if (char.IsDigit(all[i]))
-                    all[i] = '0';
-            return new string(all);
+            if (!_time.Show(clock))
+                return;
+            UiKit.PutText(_time.Now, ViewerLook.Now(_time.NowWidth, _height));
+            UiKit.PutText(_time.Length, ViewerLook.Length(_time.NowWidth, _time.LengthWidth, _height));
         }
 
         /// <summary>One for each event but the texts over heads, which say the same once more.</summary>
@@ -347,8 +327,8 @@ namespace ReplayViewer
             _speedText.color = _speed == 1 ? Palette.Text : Palette.Hot;
             _speedArrow.color = Palette.Dim;
             _previousLine.color = _nextLine.color = Palette.Hit;
-            _now.color = Palette.Text;
-            _length.color = Palette.Dim;
+            _time.Now.color = Palette.Text;
+            _time.Length.color = Palette.Dim;
             foreach (RightOne one in _right)
             {
                 one.Box.Colour = Palette.Touched(Color.clear, TouchOf(FirstButton + (int)one.What));
