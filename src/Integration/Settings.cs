@@ -133,6 +133,13 @@ namespace ReplayViewer
         /// <returns>Why the file couldn't be written, or null.</returns>
         internal static Exception Change(Action changes)
         {
+            ChangeUnsaved(changes);
+            return Save();
+        }
+
+        /// <summary>The same, but the file stays as it is until <see cref="Save"/>: for what changes from frame to frame.</summary>
+        internal static void ChangeUnsaved(Action changes)
+        {
             bool saves = _file.SaveOnConfigSet;
             _file.SaveOnConfigSet = false;
             try
@@ -143,7 +150,12 @@ namespace ReplayViewer
             {
                 _file.SaveOnConfigSet = saves;
             }
-            if (!saves)
+        }
+
+        /// <returns>Why the file couldn't be written, or null.</returns>
+        internal static Exception Save()
+        {
+            if (!_file.SaveOnConfigSet)
                 return null;
             try
             {

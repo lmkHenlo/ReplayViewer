@@ -472,7 +472,7 @@ namespace ReplayViewer
         }
 
         /// <param name="text">How wide its name is.</param>
-        private static float KeyWidth(float text, float height) => Mathf.Max(text + 8, height);
+        internal static float KeyWidth(float text, float height) => Mathf.Max(text + 8, height);
 
         // What the mouse is on, in words.
         internal const float TipHeight = 28;

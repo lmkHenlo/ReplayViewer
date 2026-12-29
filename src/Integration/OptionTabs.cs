@@ -1,0 +1,105 @@
+using System;
+using UnityEngine;
+
+namespace ReplayViewer
+{
+    /// <summary>One tab of the options window: its rows, where they are, and how far it is scrolled.</summary>
+    internal sealed class OptionTab
+    {
+        internal readonly string Name;
+        /// <summary>What is on the button that puts all of its settings back, and what is said of that.</summary>
+        internal readonly string ResetWords, ResetFoot;
+        internal readonly OptionRow[] Rows;
+        /// <summary>Of all rows together.</summary>
+        internal readonly float Height;
+        internal readonly Scrolling Scroll = new Scrolling();
+
+        internal OptionTab(string name, string resetWords, string resetFoot, params OptionRow[] rows)
+        {
+            Name = name;
+            ResetWords = resetWords;
+            ResetFoot = resetFoot;
+            Rows = rows;
+            float y = OptionsLook.FirstRow;
+            foreach (OptionRow row in rows)
+            {
+                row.Y = y;
+                y += row.Step;
+            }
+            Height = OptionsLook.RowsHeight(y - OptionsLook.FirstRow);
+        }
+
+        /// <summary>The row at a place of what is seen of them, and which part of it. Headings are none.</summary>
+        /// <returns>Its number, or -1.</returns>
+        internal int At(Vector2 at, out int part)
+        {
+            part = OptionRow.Nothing;
+            float y = at.y + Scroll.By;
+            int row = at.x >= OptionsLook.RowBox.X && at.x < OptionsLook.RowBox.Right ? Array.FindIndex(Rows, one => y >= one.Y && y < one.Y + one.Step) : -1;
+            if (row < 0 || Rows[row] is HeadingRow)
+                return -1;
+            part = Rows[row].At(at.x);
+            return row;
+        }
+
+        /// <summary>Only what has a row here is put back.</summary>
+        internal void PutBack()
+        {
+            foreach (OptionRow row in Rows)
+                row.PutBack();
+        }
+    }
+
+    /// <summary>What is in the options window. It stays on its tab and its place from hole to hole, until the replay closes.</summary>
+    internal sealed class OptionTabs
+    {
+        internal const string General = "Changes show right away and are saved.";
+
+        internal readonly OptionTab[] All = { Viewer() };
+
+        /// <summary>The number of the one that is open.</summary>
+        internal int Number;
+
+        internal OptionTab Now => All[Number];
+
+        /// <summary>The file can't be written, and that has been said.</summary>
+        internal bool HasSaidProblem;
+
+        private static OptionTab Viewer() => new OptionTab("Viewer", "Reset this tab", "Puts everything in this tab back to how it was at first. Your keys stay.",
+            new HeadingRow("Look"),
+            new ColoursRow("Colors", Settings.ViewerColors, "The colors of the viewer. The list of replays has its own."),
+
+            new HeadingRow("Panels"),
+            new SwitchRow("Player row", Settings.ShowPlayerRow, "The players along the top."),
+            new SwitchRow("Event list at the start", Settings.StartWithEventList, new FootWords("Whether the list is there when you open a replay. {0} hides or shows it any time.", Settings.EventList, "Whether the list is there when you open a replay. The arrow at its edge hides or shows it any time."), "Shown", "Hidden"),
+            new SwitchRow("Hole, name and par", Settings.ShowHoleSign, "At the top right."),
+
+            new HeadingRow("While the panels are hidden"),
+            new SwitchRow("Item slots", Settings.ShowItemSlots, new FootWords("The items of the player you follow. They show once you hide the panels with {0}.", Settings.Panels, "The items of the player you follow. They show once you hide the panels.")),
+            new SwitchRow("Progress bar", Settings.ShowProgressBar, "At the top left: how far everyone is from the hole, and the strokes of the player you follow."),
+            new SwitchRow("Time", Settings.ShowTime, "The time of the replay, at the top right."),
+
+            new HeadingRow("In the match"),
+            new SwitchRow("Names above players", Settings.ShowNames, "In a team match they have the color of the team."),
+            new SwitchRow("Texts above heads", Settings.ShowTexts, "Such as points and penalties."),
+            new SwitchRow("Crosshairs", Settings.ShowCrosshairs, "And the marks on what you locked on to."),
+            new SwitchRow("Swing meter", Settings.ShowSwingMeter, "That of the player you follow."),
+            new SwitchRow("Screen effects", Settings.ShowScreenEffects, "In your own view: the smoke bomb's tint, flashes and the old television. The clean recording view has them, too."),
+            new SwitchRow("Wind", Settings.ShowWind, "At the top right, or at the top left while the panels are hidden. The swing meter keeps its own."),
+            new SwitchRow("Distance markers", Settings.ShowDistanceMarkers, "How far away the flag is, and the ball of the player you follow."),
+            new SwitchRow("Shot preview", Settings.ShowShotPreview, "The line of a shot, only for the player who recorded the replay. The game doesn't send where others aim."),
+
+            new HeadingRow("Playback"),
+            new SliderRow("Length of the long skip", Settings.LongSkipSeconds, 5, " s", new FootWords("For the two outer skip buttons, and the skip keys while you hold {0}.", Settings.SkipFurther, "For the two outer skip buttons.")),
+            new SwitchRow("Finer speeds", Settings.FinerSpeeds, "Adds 1.25x and 1.75x to the speeds."),
+
+            new HeadingRow("Camera"),
+            new SliderRow("Zoom step", Settings.ZoomStep, .25f, "", "How far each notch of the wheel zooms. 2 is twice as far as 1."),
+            new SliderRow("Zoom smoothness", Settings.ZoomSmoothness, .05f, " s", "About how long the zoom takes to get there. 0 is at once."),
+            new SliderRow("Widest free camera view", Settings.WidestFreeCamera, 5, "°", "How far the free camera zooms out. The field of view that you have set in the game is always allowed."),
+            new SliderRow("Free camera speed", Settings.FreeCameraSpeed, 1, " m/s", "How fast the free camera flies."),
+            new SliderRow("Free camera softness", Settings.FreeCameraSoftness, .1f, " s", "About how long the free camera takes to reach its speed. Higher floats more. With 0 it follows the keys and the mouse exactly."),
+            new SliderRow("Mouse sensitivity", Settings.LookSensitivity, .1f, "", "How far the mouse turns the camera. 1 is as far as in a match."),
+            new SliderRow("Glide time", Settings.GlideSeconds, .05f, " s", "How long the camera glides from one view to the next. 0 cuts straight there."));
+    }
+}

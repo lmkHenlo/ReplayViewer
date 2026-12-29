@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ReplayViewer
 {
     /// <summary>The shapes that the panels need and the game has no picture of.</summary>
-    internal enum Symbol { Dot, Left, Right, Up, Down, ChevronLeft, ChevronRight, HollowLeft, Flag }
+    internal enum Symbol { Dot, Left, Right, Up, Down, ChevronLeft, ChevronRight, HollowLeft, Flag, Cross }
 
     /// <summary>Which corners of a box are round.</summary>
     internal enum Corners { All, Top, TopRight, Right, Bottom }
@@ -23,6 +23,9 @@ namespace ReplayViewer
         /// <summary>How big a flag and a chevron are, in units of the panels. The chevron's lines are as thick as that.</summary>
         internal const float FlagHeight = 19, ChevronWidth = 6 + Thick, ChevronHeight = 12 + Thick;
         private const float Thick = 2.2f, Pole = .9f;
+        /// <summary>How thick the lines of a cross are, whose ends are that much apart in all.</summary>
+        internal const float CrossLine = 2.4f;
+        private const float CrossSize = 12 + CrossLine;
 
         /// <summary>All of a flag, from the foot of its pole and up.</summary>
         internal static readonly Rect FlagBounds = Rect.MinMaxRect(-Pole, -Pole, .72f * FlagHeight, FlagHeight + 1);
@@ -74,9 +77,19 @@ namespace ReplayViewer
                     return IsIn(Symbol.ChevronRight, 1 - x, y);
                 case Symbol.HollowLeft:
                     return IsIn(Symbol.Left, x, y) && !IsIn(Symbol.Left, (x - .314f) / .514f, (y - .25f) / .5f);
+                case Symbol.Cross:
+                    // All four arms are alike.
+                    return IsOnArm(Math.Abs(x - .5f) * CrossSize, Math.Abs(y - .5f) * CrossSize);
                 default:
                     return IsInFlag(Mathf.LerpUnclamped(FlagBounds.xMin, FlagBounds.xMax, x), Mathf.LerpUnclamped(FlagBounds.yMin, FlagBounds.yMax, y));
             }
+        }
+
+        /// <summary>Whether a point is on the arm of a cross that goes up to the right, from its middle.</summary>
+        private static bool IsOnArm(float x, float y)
+        {
+            float along = Math.Min((x + y) / 2, (CrossSize - CrossLine) / 2), offX = x - along, offY = y - along;
+            return offX * offX + offY * offY <= CrossLine * CrossLine / 4;
         }
 
         /// <summary>Whether a point is on the lower line of a chevron to the right, from its bottom left.</summary>
