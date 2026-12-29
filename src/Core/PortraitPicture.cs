@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using static System.FormattableString;
 
 namespace ReplayViewer
 {
@@ -22,11 +23,18 @@ namespace ReplayViewer
         private const float Chest = .18f, Least = .6f, Most = 1.2f, Aside = .15f;
 
         /// <summary>From here on a picture is one, as parts of it and of full light.</summary>
-        private const float LeastFilled = .1f, MostFilled = .97f, LeastLight = .1f, MostOdd = .2f;
+        private const float LeastFilled = .1f, MostFilled = .97f, LeastLight = .1f, MostOdd = .2f, MostSeeThrough = 1 / 3f;
         /// <summary>By how much alpha can differ between the colours and it is still the same.</summary>
         private const float SameAlpha = .1f;
         /// <summary>Less than this isn't seen.</summary>
         private const float Trace = .02f;
+        /// <summary>
+        /// From here on a part is solid. The game's shade in creases has noise in it, which differs between the two shots, and the
+        /// card would shine through there.
+        /// </summary>
+        private const float Solid = .9f;
+        /// <summary>The brightest hundredth is raised to this when it is darker, as it is shown, and by how much light at most.</summary>
+        private const float BrightEnough = .75f, MostRaised = 3;
         /// <summary>Between the two shots, as they are saved: from here on more is ground than golfer.</summary>
         private const int HalfClear = 128;
 
@@ -43,6 +51,10 @@ namespace ReplayViewer
         internal float Brightness { get; private set; }
         internal float Brightest { get; private set; }
         internal float Odd { get; private set; }
+        /// <summary>How much is neither solid nor clear, as a part of what is filled. A rim is always there.</summary>
+        internal float SeeThrough { get; private set; }
+        /// <summary>By how much more light it is shown than it was taken with. The brightness is how it was taken.</summary>
+        internal float Raised { get; private set; } = 1;
         /// <summary>How much of a shot it is, in its pixels.</summary>
         internal float High { get; private set; }
 
@@ -63,13 +75,15 @@ namespace ReplayViewer
             Rect frame = picture.Find(view, out string problem);
             picture.High = frame.height;
             picture.Cut(frame);
-            picture.Spread();
             picture.Problem = problem ?? picture.Judge();
+            if (picture.Problem == null)
+                picture.Raise();
+            picture.Spread();
             return picture;
         }
 
         /// <summary>For the check report.</summary>
-        internal string Words() => FormattableString.Invariant($"{Filled * 100:F0}% filled, brightness {Brightness * 100:F0}% (at most {Brightest * 100:F0}%), {High:F0} of {Shot} high, {Odd * 100:F0}% odd");
+        internal string Words() => Invariant($"{Filled * 100:F0}% filled, brightness {Brightness * 100:F0}% (at most {Brightest * 100:F0}%){(Raised > 1 ? Invariant($", raised by {Raised:F1}") : "")}, {High:F0} of {Shot} high, {Odd * 100:F0}% odd, {SeeThrough * 100:F0}% see-through");
 
         // ---- which part of the shots ----
 
@@ -138,7 +152,7 @@ namespace ReplayViewer
             float step = frame.width / Width;
             var light = new float[6];
             var brightness = new int[256];
-            int filled = 0, odd = 0;
+            int filled = 0, odd = 0, seeThrough = 0;
             double sum = 0;
             for (int row = 0, to = 0; row < Height; row++)
                 for (int column = 0; column < Width; column++, to += 4)
@@ -150,8 +164,10 @@ namespace ReplayViewer
                         odd++;
                     if (alpha < Trace)
                         continue;
-                    if (alpha > 1 - Trace)
+                    if (alpha >= Solid)
                         alpha = 1;
+                    else if (alpha > 1 - Solid)
+                        seeThrough++;
                     byte r = Pixels[to] = Encoded(light[0] / alpha), g = Pixels[to + 1] = Encoded(light[1] / alpha), b = Pixels[to + 2] = Encoded(light[2] / alpha);
                     Pixels[to + 3] = (byte)(alpha * 255 + .5f);
                     if (alpha < .5f)
@@ -165,11 +181,26 @@ namespace ReplayViewer
             Odd = (float)odd / (Width * Height);
             if (filled == 0)
                 return;
+            SeeThrough = (float)seeThrough / filled;
             Brightness = (float)(sum / filled / 255);
             int most = 255;
             for (int above = brightness[255]; above < Math.Max(1, filled / 100); above += brightness[most])
                 most--;
             Brightest = most / 255f;
+        }
+
+        /// <summary>
+        /// A golfer in too little light is shown in more. The bytes are the same for every screen, so it goes by the light that
+        /// they stand for, however this one mixes.
+        /// </summary>
+        private void Raise()
+        {
+            Raised = Mathf.Clamp(Light[(int)(BrightEnough * 255 + .5f)] / Light[(int)(Brightest * 255 + .5f)], 1, MostRaised);
+            if (Raised == 1)
+                return;
+            for (int i = 0; i < Pixels.Length; i++)
+                if (i % 4 != 3)
+                    Pixels[i] = Bytes[(int)(Math.Min(1, Light[Pixels[i]] * Raised) * (Bytes.Length - 1) + .5f)];
         }
 
         /// <summary>The average light of a square of both shots: of the three colours on black, then on white.</summary>
@@ -240,7 +271,9 @@ namespace ReplayViewer
                 return "it is full to its edges";
             if (Brightest < LeastLight)
                 return "it is black";
-            return Odd > MostOdd ? "the two shots don't match" : null;
+            if (Odd > MostOdd)
+                return "the two shots don't match";
+            return SeeThrough > MostSeeThrough ? "it can be seen through" : null;
         }
 
         // ---- light ----

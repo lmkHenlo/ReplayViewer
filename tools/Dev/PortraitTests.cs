@@ -16,6 +16,8 @@ namespace ReplayViewer.Dev
             PortraitsAreCutOut();
             PortraitsShowTheHat();
             PortraitsAreChecked();
+            PortraitsAreSolid();
+            DarkPortraitsAreRaised();
             PortraitsAreKept();
             PortraitsOnASheet();
             PortraitsInTheReport();
@@ -30,21 +32,23 @@ namespace ReplayViewer.Dev
 
             /// <summary>In metres over the ground, how far up the hat goes, and how far to each side.</summary>
             internal float HatTop, HatSide = .3f;
-            internal Vector3 Skin = new Vector3(.8f, .45f, .25f), Shirt = new Vector3(.02f, .1f, .8f), Hat = new Vector3(.6f, .02f, .02f);
+            internal Vector3 Skin = new Vector3(.9f, .55f, .35f), Shirt = new Vector3(.02f, .1f, .8f), Hat = new Vector3(.6f, .02f, .02f);
             /// <summary>What is behind, where 1 is nothing.</summary>
             internal float Clear = 1;
+            /// <summary>How much of the ground is seen through the skin, the shirt and the hat, or how much brighter they are in the second shot.</summary>
+            internal Vector3 Through;
             internal bool IsThere = true;
 
             /// <summary>The colour at a place across and up, in metres, or null for nothing.</summary>
-            private Vector3? At(float x, float y)
+            private (Vector3 Colour, float Through)? At(float x, float y)
             {
                 if (!IsThere)
                     return null;
                 if (HatTop > 0 && y > 1.6f && y < HatTop && Math.Abs(x) < HatSide)
-                    return Hat;
+                    return (Hat, Through.z);
                 if (x * x + (y - 1.35f) * (y - 1.35f) < .35f * .35f)
-                    return Skin;
-                return y < 1 && Math.Abs(x) < .3f ? Shirt : (Vector3?)null;
+                    return (Skin, Through.x);
+                return y < 1 && Math.Abs(x) < .3f ? (Shirt, Through.y) : ((Vector3, float)?)null;
             }
 
             /// <param name="ground">0 for black and 1 for white.</param>
@@ -55,7 +59,8 @@ namespace ReplayViewer.Dev
                 for (int row = 0, i = 0; row < PortraitPicture.Shot; row++)
                     for (int column = 0; column < PortraitPicture.Shot; column++, i += 4)
                     {
-                        Vector3 light = At((column + .5f - View.Head.x) / perMetre, Head.y + (row + .5f - View.Head.y) / perMetre) ?? Vector3.one * (ground * Clear);
+                        var (colour, through) = At((column + .5f - View.Head.x) / perMetre, Head.y + (row + .5f - View.Head.y) / perMetre) ?? (Vector3.zero, Clear);
+                        Vector3 light = colour + Vector3.one * (ground * through);
                         for (int c = 0; c < 3; c++)
                             shot[i + c] = Encoded(light[c]);
                         // What the engine leaves there is nobody's business.
@@ -126,7 +131,7 @@ namespace ReplayViewer.Dev
             Check(picture.Problem == null && picture.Pixels.Length == 176 * 123 * 4, "a golfer can be shown: " + picture.Problem);
             int middle = PortraitPicture.Width / 2;
             var face = PixelAt(picture, middle, 50);
-            Check(face.A == 255 && Math.Abs(face.R - Encoded(.8f)) <= 1 && Math.Abs(face.G - Encoded(.45f)) <= 1 && Math.Abs(face.B - Encoded(.25f)) <= 1, "the face is solid and has its own colour: " + face);
+            Check(face.A == 255 && Math.Abs(face.R - Encoded(golfer.Skin.x)) <= 1 && Math.Abs(face.G - Encoded(golfer.Skin.y)) <= 1 && Math.Abs(face.B - Encoded(golfer.Skin.z)) <= 1, "the face is solid and has its own colour: " + face);
             Check(PixelAt(picture, 2, 2).A == 0 && PixelAt(picture, 173, 2).A == 0 && PixelAt(picture, 2, 60).A == 0, "around it is nothing");
             Check(PixelAt(picture, middle, PortraitPicture.Height - 1).A == 255 && PixelAt(picture, middle, PortraitPicture.Height - 1).B > 200, "the shirt goes down to the edge");
             int first = Enumerable.Range(0, PortraitPicture.Height).First(row => PixelAt(picture, middle, row).A > 128);
@@ -135,10 +140,10 @@ namespace ReplayViewer.Dev
             Check(across > 60 && across < 130, "the head has most of the height: " + across);
             // At the rim, the colour stays that of the head, whatever it was mixed with.
             var rim = Enumerable.Range(0, PortraitPicture.Width).Select(x => PixelAt(picture, x, 40)).Where(p => p.A > 40 && p.A < 215).ToList();
-            Check(rim.Count > 0 && rim.All(p => Math.Abs(p.R - Encoded(.8f)) < 12 && Math.Abs(p.B - Encoded(.25f)) < 12), "its rim is see-through and has the same colour: " + string.Join(" ", rim));
+            Check(rim.Count > 0 && rim.All(p => Math.Abs(p.R - Encoded(golfer.Skin.x)) < 12 && Math.Abs(p.B - Encoded(golfer.Skin.z)) < 12), "its rim is see-through and has the same colour: " + string.Join(" ", rim));
             var beside = Enumerable.Range(1, PortraitPicture.Width - 2).Where(x => PixelAt(picture, x, 40).A == 0 && (PixelAt(picture, x - 1, 40).A > 0 || PixelAt(picture, x + 1, 40).A > 0)).Select(x => PixelAt(picture, x, 40)).ToList();
             Check(beside.Count == 2 && beside.All(p => p.R > 180), "so has what is right beside it, or a dark line would show when the picture is made smaller: " + string.Join(" ", beside));
-            Check(picture.Filled > .3f && picture.Filled < .8f && picture.Brightest > .7f && picture.Brightest < .75f && picture.Odd == 0, $"what the report says: {picture.Words()}");
+            Check(picture.Filled > .3f && picture.Filled < .8f && picture.Brightest > .75f && picture.Brightest < .85f && picture.Odd == 0 && picture.SeeThrough > 0 && picture.SeeThrough < .1f && picture.Raised == 1 && !picture.Words().Contains("raised"), $"what the report says: {picture.Words()}");
 
             // The engine's own alpha is never looked at.
             byte[] black = golfer.On(0), white = golfer.On(1);
@@ -187,6 +192,47 @@ namespace ReplayViewer.Dev
             // The second one was taken of something else.
             byte[] other = new MadeUpGolfer { Skin = new Vector3(.1f, .9f, .1f), Shirt = new Vector3(.9f, .1f, .1f) }.On(1);
             Check(PortraitPicture.Make(new MadeUpGolfer().On(0), other, MadeUpGolfer.View, true).Problem == "the two shots don't match", "two that don't belong together");
+        }
+
+        /// <summary>The two shots differ a little everywhere, as the game's shade in the creases has noise in it, and nobody can be seen through for that.</summary>
+        private static void PortraitsAreSolid()
+        {
+            int Solid(PortraitPicture picture) => Enumerable.Range(0, PortraitPicture.Width * PortraitPicture.Height).Count(i => picture.Pixels[i * 4 + 3] == 255);
+            PortraitPicture clean = new MadeUpGolfer().Picture(), noisy = new MadeUpGolfer { Through = Vector3.one * .08f }.Picture();
+            Check(noisy.Problem == null && Solid(noisy) > .97f * Solid(clean) && noisy.SeeThrough < .1f, $"a little brighter in the second shot is as solid as ever: {Solid(noisy)} and {Solid(clean)}, {noisy.Words()}");
+            PortraitPicture ghost = new MadeUpGolfer { Skin = new Vector3(.6f, .4f, .3f), Shirt = new Vector3(.02f, .1f, .6f), Through = Vector3.one * .3f }.Picture();
+            Check(ghost.Problem == "it can be seen through" && ghost.Odd == 0 && ghost.SeeThrough > .9f && ghost.Words().Contains($"{ghost.SeeThrough * 100:F0}% see-through"), $"one who can be seen through isn't shown: {ghost.Problem}, {ghost.Words()}");
+            PortraitPicture veil = new MadeUpGolfer { HatTop = 1.8f, Through = new Vector3(0, 0, .5f) }.Picture();
+            Check(veil.Problem == null && veil.SeeThrough > clean.SeeThrough + .02f && veil.SeeThrough < 1 / 3f && Solid(veil) > 0, $"a veil is no mistake, and is told: {veil.Problem}, {veil.Words()}");
+            PortraitPicture head = new MadeUpGolfer { Skin = new Vector3(.6f, .4f, .3f), Through = new Vector3(.4f, 0, 0) }.Picture();
+            Check(head.Problem == "it can be seen through", $"with a head like that it is one: {head.Words()}");
+        }
+
+        /// <summary>Whether the golfer's own light works can only be seen in the game. If it doesn't, the picture is dark.</summary>
+        private static void DarkPortraitsAreRaised()
+        {
+            var golfer = new MadeUpGolfer();
+            PortraitPicture bright = golfer.Picture(), dim = new MadeUpGolfer { Skin = golfer.Skin * .5f, Shirt = golfer.Shirt * .5f }.Picture();
+            int middle = PortraitPicture.Width / 2;
+            var face = PixelAt(dim, middle, 50);
+            float shown = (face.R * 54 + face.G * 183 + face.B * 19) / 256f / 255;
+            Check(dim.Problem == null && dim.Raised > 1.5f && dim.Raised < 2 && IsNear(shown, .75f, .01f), $"a dark one is raised until its brightest is as bright as it has to be: {shown}, {dim.Words()}");
+            float by = dim.Raised * .5f;
+            Check(Math.Abs(face.R - Encoded(golfer.Skin.x * by)) <= 2 && Math.Abs(face.B - Encoded(golfer.Skin.z * by)) <= 2 && Math.Abs(PixelAt(dim, middle, PortraitPicture.Height - 1).B - Encoded(golfer.Shirt.z * by)) <= 2, "all of it by as much light, so that the colours stay: " + face);
+            Check(dim.Brightest < .65f && dim.Words().Contains(FormattableString.Invariant($"{dim.Brightest * 100:F0}%), raised by {dim.Raised:F1}")), "the report says how dark it was and by how much: " + dim.Words());
+            Check(Enumerable.Range(0, PortraitPicture.Width * PortraitPicture.Height).All(i => dim.Pixels[i * 4 + 3] == bright.Pixels[i * 4 + 3]), "what is clear stays so");
+            var beside = Enumerable.Range(1, PortraitPicture.Width - 2).Where(x => PixelAt(dim, x, 40).A == 0 && PixelAt(dim, x + 1, 40).A > 0).Select(x => PixelAt(dim, x, 40)).ToList();
+            Check(beside.Count == 1 && Math.Abs(beside[0].R - face.R) < 12, "and what is right beside it has the raised colour, too: " + string.Join(" ", beside));
+
+            var night = new MadeUpGolfer { Skin = Vector3.one * .02f, Shirt = Vector3.one * .004f };
+            PortraitPicture most = night.Picture();
+            Check(most.Problem == null && most.Raised == 3 && Math.Abs(PixelAt(most, middle, 50).G - Encoded(.06f)) <= 2, "by 3 at most, so that somebody in the dark stays dark: " + most.Words());
+            PortraitPicture black = new MadeUpGolfer { Skin = Vector3.one * .005f, Shirt = Vector3.zero }.Picture();
+            Check(black.Problem == "it is black" && black.Raised == 1 && PixelAt(black, middle, 50).G <= Encoded(.005f) + 1, "black is black before that: " + black.Words());
+            var white = new MadeUpGolfer { Skin = Vector3.one };
+            Check(white.Picture().Raised == 1 && PixelAt(white.Picture(), middle, 50).G == 255, "and a bright one is left alone");
+            PortraitPicture numbers = new MadeUpGolfer { Skin = golfer.Skin * .5f, Shirt = golfer.Shirt * .5f }.Picture(false);
+            Check(IsNear(numbers.Raised, dim.Raised, .1f), $"however the screen mixes, what is saved is raised as light: {numbers.Raised}, {dim.Raised}");
         }
 
         private static void PortraitsAreKept()
