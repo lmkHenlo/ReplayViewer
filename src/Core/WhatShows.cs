@@ -1,7 +1,7 @@
 namespace ReplayViewer
 {
     /// <summary>What a press of the key that leads back is for.</summary>
-    internal enum BackStep { None, Menu, CleanView, Replay }
+    internal enum BackStep { None, Menu, CleanView, Panels, Replay }
 
     /// <summary>
     /// What of the viewer is on the screen: the panels can be put away, and the clean recording view takes everything off the
@@ -73,14 +73,22 @@ namespace ReplayViewer
 
         /// <summary>The key that leads back was pressed: one step for each press.</summary>
         /// <param name="hasMenu">One of the panels' menus is open.</param>
-        internal BackStep Back(bool hasMenu, int frame)
+        /// <param name="hasKey">There is a key for the panels. Without one nothing else brings them back.</param>
+        internal BackStep Back(bool hasMenu, bool hasKey, int frame)
         {
             if (!_steps.Take(frame))
                 return BackStep.None;
-            if (!IsClean)
-                return hasMenu ? BackStep.Menu : BackStep.Replay;
-            IsClean = false;
-            return BackStep.CleanView;
+            if (IsClean)
+            {
+                IsClean = false;
+                return BackStep.CleanView;
+            }
+            if (hasMenu)
+                return BackStep.Menu;
+            if (!IsHidden || hasKey)
+                return BackStep.Replay;
+            IsHidden = false;
+            return BackStep.Panels;
         }
 
         /// <summary>The replay is over.</summary>

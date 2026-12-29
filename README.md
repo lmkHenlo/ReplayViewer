@@ -154,7 +154,7 @@ While the panels show, the mouse is a pointer. Press N to hide them, and it turn
 | A side button of the mouse (hold) | Cut to the next view instead of gliding there |
 | Esc | Back to the list of replays. It closes an open menu first, and ends the clean recording view first |
 
-All keys can be changed in the mod's settings, and so can the side button. The clicks on the match and the wheel can't. Without a key for going back, Esc does it. The places you save are in `BepInEx/Replays/camera-spots.txt`, a line for each.
+All keys can be changed in the mod's settings, and so can the side button. The clicks on the match and the wheel can't. Without a key for going back, Esc does it. Without a key for the panels, you can still click Hide, and then the key for going back shows them again first. The places you save are in `BepInEx/Replays/camera-spots.txt`, a line for each.
 
 ## Building
 

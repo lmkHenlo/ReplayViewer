@@ -494,7 +494,7 @@ namespace ReplayViewer
                     Session.ToggleClean();
                     break;
                 case BarButton.Hide:
-                    Session.Shows.TogglePanels();
+                    Session.Keys.HidePanels();
                     break;
                 case BarButton.Back:
                     Session.StepBack();

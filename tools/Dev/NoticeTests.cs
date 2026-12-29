@@ -61,6 +61,10 @@ namespace ReplayViewer.Dev
             list.Add("second event", 63, "second event");
             list.Add("third event", 64, "long gone");
             Check(Lines(66.5) == "second event|third event", "the same again stays, and one that has gone already isn't missed: " + Lines(66.5));
+            list.Remove("second event");
+            list.Remove("second event");
+            list.Remove(null);
+            Check(Lines(67) == "third event", "one that isn't so any more can be taken away: " + Lines(67));
 
             List<string> lines = Logged(() =>
             {

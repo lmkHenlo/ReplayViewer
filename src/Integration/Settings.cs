@@ -154,7 +154,7 @@ namespace ReplayViewer
             Panels = Key(cfg, "Panels", "N", "Hide or show the panels and the names above players. While they are hidden, the mouse turns the camera, and the item slots show.");
             EventList = Key(cfg, "EventList", "L", "Hide or show the list of events.");
             CleanView = Key(cfg, "CleanView", "C", "Take everything off the picture so you can record it: panels, names, the display, messages and the mouse pointer. Press it again, or the Back key, to bring everything back.");
-            Back = Key(cfg, "Back", "Escape", "Go back to the replay list. An open menu closes first, and the clean recording view ends first.");
+            Back = Key(cfg, "Back", "Escape", "Go back to the replay list. An open menu closes first, and the clean recording view ends first. Panels that you have hidden come back first if they have no key of their own.");
 
             ConfigEntry<string> cut = cfg.Bind("Keys", "CutButtons", "BackButton, ForwardButton", "Mouse buttons to hold so the camera cuts straight to the next view: BackButton, ForwardButton, LeftButton, RightButton or MiddleButton, separated by commas. Empty means none.");
             ReadCutButtons(cut);

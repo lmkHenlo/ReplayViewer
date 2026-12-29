@@ -296,16 +296,19 @@ namespace ReplayViewer
             _all = Now() - from;
         }
 
-        /// <summary>One step back: out of a menu, out of the clean view, or to the list of replays.</summary>
+        /// <summary>One step back: out of a menu, out of the clean view, to panels that have no key, or to the list of replays.</summary>
         internal void StepBack()
         {
-            switch (Shows.Back(_panels.HasMenu, Time.frameCount))
+            switch (Shows.Back(_panels.HasMenu, Settings.Panels.Keys.Length > 0, Time.frameCount))
             {
                 case BackStep.Menu:
                     _panels.CloseMenu();
                     break;
                 case BackStep.CleanView:
                     Notices.Release();
+                    break;
+                case BackStep.Panels:
+                    Keys.PanelsAreBack();
                     break;
                 case BackStep.Replay:
                     Close();

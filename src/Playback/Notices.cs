@@ -49,6 +49,13 @@ namespace ReplayViewer
                 Board.Show(line, old);
         }
 
+        /// <summary>Takes a line away that isn't so any more, if it is still there.</summary>
+        internal static void Withdraw(string line)
+        {
+            if (Board is object)
+                Board.Withdraw(line);
+        }
+
         /// <summary>The lines to show now, the newest last, and a number that is another one when they are others.</summary>
         internal static IReadOnlyList<string> Now(out int version)
         {
@@ -112,9 +119,8 @@ namespace ReplayViewer
         {
             if (string.IsNullOrEmpty(line))
                 return;
-            int old = instead == line ? -1 : _lines.IndexOf(instead);
-            if (old >= 0)
-                RemoveAt(old);
+            if (instead != line)
+                Remove(instead);
             int at = _lines.IndexOf(line);
             if (at < 0)
             {
@@ -126,6 +132,13 @@ namespace ReplayViewer
             Version++;
             if (_lines.Count > Most)
                 RemoveAt(0);
+        }
+
+        internal void Remove(string line)
+        {
+            int at = _lines.IndexOf(line);
+            if (at >= 0)
+                RemoveAt(at);
         }
 
         internal IReadOnlyList<string> At(double now)
@@ -163,6 +176,8 @@ namespace ReplayViewer
             _list.Add(line, Time.realtimeSinceStartupAsDouble, instead);
             enabled = true;
         }
+
+        internal void Withdraw(string line) => _list.Remove(line);
 
         internal void Hold() => _list.Hold(Time.realtimeSinceStartupAsDouble);
 

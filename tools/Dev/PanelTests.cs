@@ -45,6 +45,7 @@ namespace ReplayViewer.Dev
             HeldLines();
             CleanRecording();
             OnePressInTheCleanView();
+            NoKeyForThePanels();
             ListPutAway();
             NamesOverHeads();
             NamesFarAway();
@@ -644,9 +645,9 @@ namespace ReplayViewer.Dev
                 IsAsBefore("and all is as it was");
 
                 shows.ToggleClean(30);
-                Check(shows.Back(false, 40) == BackStep.CleanView, "the key that leads back ends it" + from);
+                Check(shows.Back(false, true, 40) == BackStep.CleanView, "the key that leads back ends it" + from);
                 IsAsBefore("with all as it was");
-                Check(shows.Back(false, 50) == BackStep.Replay, "and only the next press leaves the replay" + from);
+                Check(shows.Back(false, true, 50) == BackStep.Replay, "and only the next press leaves the replay" + from);
 
                 shows.ToggleClean(60);
                 shows.End();
@@ -677,13 +678,13 @@ namespace ReplayViewer.Dev
         private static void OnePressInTheCleanView()
         {
             var shows = new WhatShows();
-            Check(shows.Back(true, 5) == BackStep.Menu && shows.Back(false, 9) == BackStep.Replay, "an open menu goes first");
+            Check(shows.Back(true, true, 5) == BackStep.Menu && shows.Back(false, true, 9) == BackStep.Replay, "an open menu goes first");
             shows.ToggleClean(20);
-            Check(shows.Back(true, 30) == BackStep.CleanView, "in the clean view there is none, whatever was open before");
+            Check(shows.Back(true, true, 30) == BackStep.CleanView, "in the clean view there is none, whatever was open before");
             // Both can be on the same key.
             Check(!shows.ToggleClean(30) && !shows.IsClean, "a press that ended it doesn't begin it again");
-            Check(shows.ToggleClean(40) && shows.Back(false, 40) == BackStep.None && shows.IsClean, "nor the other way round");
-            Check(shows.Back(false, 41) == BackStep.None && shows.Back(false, 50) == BackStep.CleanView, "nor a frame later");
+            Check(shows.ToggleClean(40) && shows.Back(false, true, 40) == BackStep.None && shows.IsClean, "nor the other way round");
+            Check(shows.Back(false, true, 41) == BackStep.None && shows.Back(false, true, 50) == BackStep.CleanView, "nor a frame later");
 
             // A message of the game's closes with the same press, before we look or after.
             foreach (bool clean in new[] { true, false })
@@ -694,10 +695,25 @@ namespace ReplayViewer.Dev
                     shows.ToggleClean(1);
                 for (int frame = 10; frame <= 20; frame++)
                     shows.Block(frame);
-                Check(shows.Back(false, 20) == BackStep.None && shows.IsClean == clean, "a press for a window of the game's does nothing here" + where);
-                Check(shows.Back(false, 21) == BackStep.None && shows.IsClean == clean, "nor when that has gone just before" + where);
-                Check(shows.Back(false, 23) == (clean ? BackStep.CleanView : BackStep.Replay), "but the first one after that does" + where);
+                Check(shows.Back(false, true, 20) == BackStep.None && shows.IsClean == clean, "a press for a window of the game's does nothing here" + where);
+                Check(shows.Back(false, true, 21) == BackStep.None && shows.IsClean == clean, "nor when that has gone just before" + where);
+                Check(shows.Back(false, true, 23) == (clean ? BackStep.CleanView : BackStep.Replay), "but the first one after that does" + where);
             }
+        }
+
+        /// <summary>Hide can be clicked, and then nothing but the key that leads back brings the panels of somebody without a key for them back.</summary>
+        private static void NoKeyForThePanels()
+        {
+            var shows = new WhatShows();
+            shows.TogglePanels();
+            Check(shows.Back(false, false, 10) == BackStep.Panels && shows.HasPanels, "without a key for hidden panels the key that leads back shows them");
+            Check(shows.Back(false, false, 11) == BackStep.None && shows.Back(false, false, 20) == BackStep.Replay, "once for each press, and only the next one leaves the replay");
+            shows.TogglePanels();
+            shows.ToggleClean(30);
+            Check(shows.Back(false, false, 40) == BackStep.CleanView && shows.IsHidden && shows.Back(false, false, 50) == BackStep.Panels, "the clean view goes first");
+            Check(shows.Back(true, false, 60) == BackStep.Menu && shows.Back(false, false, 70) == BackStep.Replay, "with panels that show all is as ever");
+            shows.TogglePanels();
+            Check(shows.Back(false, true, 80) == BackStep.Replay && shows.IsHidden, "and so it is with a key for them");
         }
 
         // ---- names above players ----

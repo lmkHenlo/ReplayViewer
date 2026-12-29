@@ -34,6 +34,8 @@ namespace ReplayViewer
         private WheelSteps _wheel;
         /// <summary>What the last key said on the screen. The next one takes its place.</summary>
         private string _line;
+        /// <summary>What was said when the panels were hidden, if there was something to say.</summary>
+        private string _howBack;
         private bool _hinted;
         /// <summary>What was said about them last, also in the replay before.</summary>
         private static Exception _spotProblem;
@@ -221,6 +223,17 @@ namespace ReplayViewer
             if (!View.Cycle(direction))
                 Say(View.AreOthersHere() ? "Nobody else on the hole has a ball." : "Nobody else is on the hole now.");
         }
+
+        /// <summary>Their button was clicked. Without a key of their own the one that leads back shows them again, which nobody would guess.</summary>
+        internal void HidePanels()
+        {
+            _session.Shows.TogglePanels();
+            if (Settings.Panels.Keys.Length == 0)
+                Notices.Show(_howBack = $"Press {(Settings.Back.Keys.Length == 0 ? "Esc" : Settings.Back.Hint)} to show the panels again.");
+        }
+
+        /// <summary>That key was pressed. The next press closes the replay, so the line that names it goes.</summary>
+        internal void PanelsAreBack() => Notices.Withdraw(_howBack);
 
         private void Say(string line)
         {
