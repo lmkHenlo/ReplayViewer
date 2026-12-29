@@ -18,6 +18,7 @@ namespace ReplayViewer.Dev
             MarksOfEvents();
             ManyMarks();
             PanelPlaces();
+            PartsOfACard();
             LineOfTheHole();
             PlacesInTheList();
             NamesInALine();
