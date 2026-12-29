@@ -15,22 +15,13 @@ namespace ReplayViewer
         /// <summary>Ctrl, Shift or Alt with no other key.</summary>
         internal bool IsModifierAlone => Modifier == Key.None && IsModifier(Main);
 
-        /// <summary>Whether a key is one that is held with another.</summary>
-        internal static bool IsModifier(Key key)
-        {
-            switch (key)
-            {
-                case Key.LeftCtrl:
-                case Key.RightCtrl:
-                case Key.LeftShift:
-                case Key.RightShift:
-                case Key.LeftAlt:
-                case Key.RightAlt:
-                    return true;
-                default:
-                    return false;
-            }
-        }
+        /// <summary>The keys that are held with others.</summary>
+        internal static readonly Key[] Modifiers = { Key.LeftCtrl, Key.RightCtrl, Key.LeftShift, Key.RightShift, Key.LeftAlt, Key.RightAlt };
+
+        internal static bool IsModifier(Key key) => Array.IndexOf(Modifiers, key) >= 0;
+
+        /// <summary>Whether a press of it can be meant for the game, and not for the system.</summary>
+        internal static bool IsUsable(Key key) => key != Key.None && key != Key.LeftMeta && key != Key.RightMeta && Enum.IsDefined(typeof(Key), key);
 
         public static bool operator ==(KeyChord a, KeyChord b) => a.Modifier == b.Modifier && a.Main == b.Main;
 

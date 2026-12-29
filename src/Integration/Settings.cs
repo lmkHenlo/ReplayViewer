@@ -23,7 +23,7 @@ namespace ReplayViewer
         internal static KeySetting FlyForward, FlyLeft, FlyBack, FlyRight, FlyDown, FlyUp, FlyFaster, FlySlower;
         internal static KeySetting GoToHole, Spots, SaveSpot, Zoom;
         internal static KeySetting PlayPause, Reverse, Faster, Slower, SkipBack, SkipForward, SkipFurther;
-        internal static KeySetting PreviousEvent, NextEvent, Panels, EventList, CleanView, Back;
+        internal static KeySetting PreviousEvent, NextEvent, Panels, Options, EventList, CleanView, Back;
 
         internal static ConfigEntry<float> EffectBudgetMs;
         internal static ConfigEntry<bool> Reports;
@@ -41,11 +41,17 @@ namespace ReplayViewer
         /// <summary>Every keyboard setting. The mouse buttons are in <see cref="CutButtons"/>.</summary>
         internal static IReadOnlyList<KeySetting> AllKeys => _allKeys;
 
+        /// <summary>The setting that <see cref="CutButtons"/> are read from.</summary>
+        internal static ConfigEntry<string> CutButtonNames { get; private set; }
+
         /// <summary>The mouse buttons that, held, make the camera cut to the next view.</summary>
         internal static MouseButton[] CutButtons { get; private set; }
 
+        private static ConfigFile _file;
+
         internal static void Bind(ConfigFile cfg)
         {
+            _file = cfg;
             RecordMatches = cfg.Bind("General", "RecordMatches", true, "Save a replay of every match you play.");
             ReplaysToKeep = cfg.Bind("General", "ReplaysToKeep", 99, new ConfigDescription("How many replays to keep; older ones are deleted. 0 keeps all. Pinned replays and replays recorded by someone else are never deleted.", new AcceptableValueRange<int>(0, 10000)));
             ReplayListColors = cfg.Bind("General", "ReplayListColors", ListPreset.Graphite, "The colors of the replay list. The upper squares at its bottom left change them, too.");
@@ -90,16 +96,48 @@ namespace ReplayViewer
             PreviousEvent = Key(cfg, "PreviousEvent", "Comma", "Go to the previous event.");
             NextEvent = Key(cfg, "NextEvent", "Period", "Go to the next event.");
             Panels = Key(cfg, "Panels", "N", "Hide or show the panels. While they are hidden, the mouse turns the camera, and the item slots show.");
+            Options = Key(cfg, "Options", "B", "Open or close the options.");
             EventList = Key(cfg, "EventList", "L", "Hide or show the list of events.");
             CleanView = Key(cfg, "CleanView", "C", "Take everything off the picture so you can record it: panels, names, the display, messages and the mouse pointer. Press it again, or the Back key, to bring everything back.");
             Back = Key(cfg, "Back", "Escape", "Go back to the replay list. An open menu closes first, and the clean recording view ends first. Panels that you have hidden come back first if they have no key of their own.");
 
-            ConfigEntry<string> cut = cfg.Bind("Keys", "CutButtons", "BackButton, ForwardButton", "Mouse buttons to hold so the camera cuts straight to the next view: BackButton, ForwardButton, LeftButton, RightButton or MiddleButton, separated by commas. Empty means none.");
+            CutButtonNames = cfg.Bind("Keys", "CutButtons", "BackButton, ForwardButton", "Mouse buttons to hold so the camera cuts straight to the next view: BackButton, ForwardButton, LeftButton, RightButton or MiddleButton, separated by commas. Empty means none.");
+            ConfigEntry<string> cut = CutButtonNames;
             ReadCutButtons(cut);
             cut.SettingChanged += (_, __) => ReadCutButtons(cut);
 
             EffectBudgetMs = cfg.Bind("Advanced", "EffectBudgetMs", 4f, new ConfigDescription("The most milliseconds a frame spends on playing effects backwards. When it doesn't fit, the oldest effects are hidden.", new AcceptableValueRange<float>(1f, 16f)));
             Reports = cfg.Bind("Advanced", "Reports", false, "Write check reports to BepInEx/Replays/reports, for troubleshooting.");
+        }
+
+        /// <summary>
+        /// Changes some settings and writes the file once, after all of it. When that fails they count all the same, until the
+        /// game closes; BepInEx by itself would tell nobody of the change then.
+        /// </summary>
+        /// <returns>Why the file couldn't be written, or null.</returns>
+        internal static Exception Change(Action changes)
+        {
+            bool saves = _file.SaveOnConfigSet;
+            _file.SaveOnConfigSet = false;
+            try
+            {
+                changes();
+            }
+            finally
+            {
+                _file.SaveOnConfigSet = saves;
+            }
+            if (!saves)
+                return null;
+            try
+            {
+                _file.Save();
+                return null;
+            }
+            catch (Exception e)
+            {
+                return e;
+            }
         }
 
         /// <summary>Reads a comma list of mouse button names, any case. Empty text or entries name no button.</summary>

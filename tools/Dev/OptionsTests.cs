@@ -1,0 +1,280 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using BepInEx.Configuration;
+using UnityEngine.InputSystem;
+
+namespace ReplayViewer.Dev
+{
+    /// <summary>What the options change: keys that are pressed for an action, and what has them already.</summary>
+    internal static partial class Tests
+    {
+        private static void OptionsTests()
+        {
+            PressedKeys();
+            ModifiersAlone();
+            KeysThatStay();
+            WhatClashes();
+            SpotsAndSaving();
+            UsedHere();
+            HandedOn();
+            UsualKeys();
+            ChangedFromElsewhere();
+            FileWrittenOnce();
+        }
+
+        private static string _optionsFile;
+
+        /// <summary>Settings with some of the keys set, in a file of their own.</summary>
+        private static KeyRebind Rebind(string keys = "")
+        {
+            _optionsFile = Sample.TempPath("cfg");
+            File.WriteAllText(_optionsFile, "[Keys]\n" + keys);
+            Settings.Bind(new ConfigFile(_optionsFile, true));
+            return new KeyRebind();
+        }
+
+        private static KeyPlace FirstOf(KeySetting setting, int number = 0) => new KeyPlace(setting, number, false);
+
+        private static KeyPlace SecondOf(KeySetting setting, int number = 0) => new KeyPlace(setting, number, true);
+
+        private static Rebound PressFor(KeyRebind rebind, KeyPlace at, Key key, Key modifier = Key.None)
+        {
+            rebind.Wait(at);
+            return rebind.Press(key, modifier);
+        }
+
+        private static string Clashing(KeyRebind rebind) => string.Join(", ", rebind.Clashes);
+
+        /// <summary>Every place whose key something else has, too.</summary>
+        private static string AllClashes()
+        {
+            var keys = new KeyTable();
+            return string.Join("; ", Settings.AllKeys.SelectMany(keys.PlacesOf).Where(at => keys.Against(at).Count > 0).Select(at => at + " with " + string.Join(", ", keys.Against(at))));
+        }
+
+        private static void PressedKeys()
+        {
+            KeyRebind rebind = Rebind();
+            Check(AllClashes() == "", "the usual keys don't clash: " + AllClashes());
+            Check(PressFor(rebind, FirstOf(Settings.Reverse), Key.Y) == Rebound.Changed && !rebind.IsWaiting && Says(Settings.Reverse) == "Y" && InFile(_optionsFile)["Keys.Reverse"] == "Y", "a key that is pressed is in the setting and in the file, and works at once");
+            Check(PressFor(rebind, SecondOf(Settings.Reverse), Key.K, Key.LeftShift) == Rebound.Changed && Says(Settings.Reverse) == "Y | LeftShift+K", "one for the second place, with Shift: " + Says(Settings.Reverse));
+            Check(PressFor(rebind, FirstOf(Settings.Players, 2), Key.Numpad3) == Rebound.Changed && Settings.Players.Entry.Value == "F1, F2, Numpad3, F4, F5, F6, F7, F8, F9, F10, F11, F12", "one of a list: " + Settings.Players.Entry.Value);
+            Check(PressFor(rebind, SecondOf(Settings.Players, 13), Key.Numpad9) == Rebound.Changed && Settings.Players.Actions.Length == 14 && Settings.Players.Of(13).Second.Main == Key.Numpad9 && !Settings.Players.Of(12).HasKey, "also further on than it went");
+            Check(rebind.Clear(FirstOf(Settings.Reverse)) == Rebound.Changed && Settings.Reverse.Entry.Value == "| LeftShift+K" && Settings.Reverse.Hint == "Shift+K", "a key that is cleared leaves the other one where it is: " + Settings.Reverse.Entry.Value);
+            Check(rebind.Clear(SecondOf(Settings.Reverse)) == Rebound.Changed && !Settings.Reverse.HasKey && Settings.Reverse.Parses, "and both can go");
+            Check(rebind.Press(Key.Y, Key.None) == Rebound.Nothing && !Settings.Reverse.HasKey, "a key that nothing waits for changes nothing");
+
+            rebind.Wait(FirstOf(Settings.Reverse));
+            Check(rebind.Press(Key.LeftMeta, Key.None) == Rebound.Waits && rebind.Press(Key.None, Key.None) == Rebound.Waits && rebind.IsWaiting, "the system's own key is none");
+            Check(rebind.Press(Key.Escape, Key.None) == Rebound.Nothing && !rebind.IsWaiting && !Settings.Reverse.HasKey, "Esc ends the waiting, and is never taken");
+            Check(PressFor(rebind, FirstOf(Settings.Back), Key.Escape, Key.LeftCtrl) == Rebound.Nothing && Only(Settings.Back) == Key.Escape, "with Ctrl neither");
+
+            rebind = Rebind("Players = F1,F2 | Numpad2,, F4,F5,F6,F7,F8,F9,F10,F11,F12,  F13, Numpad7\n");
+            Check(PressFor(rebind, FirstOf(Settings.Players, 2), Key.O) == Rebound.Changed && Settings.Players.Entry.Value == "F1,F2 | Numpad2, O, F4,F5,F6,F7,F8,F9,F10,F11,F12,  F13, Numpad7", "more keys than players that are listed stay, and so does what somebody wrote: " + Settings.Players.Entry.Value);
+        }
+
+        /// <summary>Ctrl, Shift and Alt by themselves count when they go up, and only for what is held.</summary>
+        private static void ModifiersAlone()
+        {
+            Rebind();
+            foreach (KeySetting setting in new[] { Settings.FlyFaster, Settings.FlySlower, Settings.SaveSpot, Settings.Zoom, Settings.SkipFurther })
+            {
+                var rebind = new KeyRebind();
+                Check(PressFor(rebind, SecondOf(setting), Key.RightAlt, Key.RightAlt) == Rebound.Waits && rebind.LetGo(Key.RightAlt) == Rebound.Changed && setting.Of(0).Second.Main == Key.RightAlt, setting.Name + " can be Alt alone, once that is let go of");
+                rebind.Clear(SecondOf(setting));
+                Check(PressFor(rebind, SecondOf(setting), Key.RightAlt, Key.RightAlt) == Rebound.Waits && rebind.Press(Key.Y, Key.RightAlt) == Rebound.Changed && setting.Of(0).Second.ToString() == "RightAlt+Y", "and with another key it is Alt with that");
+                Check(rebind.LetGo(Key.Y) == Rebound.Nothing && rebind.LetGo(Key.RightAlt) == Rebound.Nothing, "letting go of them does nothing more");
+                rebind.PutBack(setting);
+            }
+            var other = new KeyRebind();
+            Check(PressFor(other, FirstOf(Settings.Reverse), Key.LeftCtrl, Key.LeftCtrl) == Rebound.Waits && other.LetGo(Key.LeftCtrl) == Rebound.Waits && other.IsWaiting && Only(Settings.Reverse) == Key.R, "for a key that is only pressed, Ctrl alone is nothing yet");
+            Check(other.Press(Key.LeftCtrl, Key.LeftCtrl) == Rebound.Waits && other.Press(Key.K, Key.LeftCtrl) == Rebound.Changed && Says(Settings.Reverse) == "LeftCtrl+K", "and then it is with the next one");
+            other.Wait(SecondOf(Settings.Zoom));
+            other.Press(Key.LeftShift, Key.LeftShift);
+            other.Press(Key.LeftCtrl, Key.LeftCtrl);
+            Check(other.LetGo(Key.LeftCtrl) == Rebound.Waits && other.LetGo(Key.LeftShift) == Rebound.Waits, "two of them at once are neither");
+            other.Press(Key.RightShift, Key.RightShift);
+            Check(other.LetGo(Key.G) == Rebound.Waits && other.LetGo(Key.RightShift) == Rebound.Waits, "nor is one while something that was down before goes up");
+            other.Press(Key.RightShift, Key.RightShift);
+            Check(other.LetGo(Key.RightShift) == Rebound.Changed && Settings.Zoom.Of(0).Second.Main == Key.RightShift, "but the next one is");
+            Check(KeyRebind.ModifierOf(key => key == Key.RightShift || key == Key.LeftAlt) == Key.RightShift && KeyRebind.ModifierOf(key => key == Key.A) == Key.None, "which of them is down");
+        }
+
+        /// <summary>What an action has already, or can't have, is no question.</summary>
+        private static void KeysThatStay()
+        {
+            KeyRebind rebind = Rebind("ThirdPerson = Space | Tab\n");
+            foreach ((KeyPlace at, Key key) in new[] { (FirstOf(Settings.ThirdPerson), Key.Tab), (SecondOf(Settings.ThirdPerson), Key.Space), (FirstOf(Settings.ThirdPerson), Key.Space) })
+                Check(PressFor(rebind, at, key) == Rebound.Nothing && !rebind.IsWaiting && rebind.Clashes.Count == 0 && Says(Settings.ThirdPerson) == "Space | Tab", $"{key} twice in one row is refused, and nobody is asked");
+            Check(PressFor(rebind, SecondOf(Settings.Spots, 4), Key.Digit5, Key.LeftCtrl) == Rebound.Nothing && PressFor(rebind, SecondOf(Settings.Spots, 4), Key.G, Key.LeftCtrl) == Rebound.Nothing && Settings.Spots.Of(4).Second.IsNone, "so is a key for a spot together with the one for saving, which would only save it");
+        }
+
+        private static void WhatClashes()
+        {
+            KeyRebind rebind = Rebind("ThirdPerson = Space | Tab\nPlayers = F1 | Numpad1, F2, F3\n");
+            void Asks(KeyPlace at, Key key, Key modifier, string who)
+            {
+                string before = File.ReadAllText(_optionsFile);
+                Rebound got = PressFor(rebind, at, key, modifier);
+                Check(got == Rebound.Clash && Clashing(rebind) == who && rebind.At.Is(at) && rebind.Wanted == new KeyChord { Main = key, Modifier = modifier } && !rebind.IsWaiting && File.ReadAllText(_optionsFile) == before, $"{rebind.Wanted} for {at} is that of {who}: {got} {Clashing(rebind)}");
+                rebind.Cancel();
+                Check(rebind.Clashes.Count == 0 && File.ReadAllText(_optionsFile) == before, "and can be left there");
+            }
+            Asks(SecondOf(Settings.Zoom), Key.X, Key.None, "NextPlayer[0]");
+            Asks(FirstOf(Settings.Zoom), Key.Tab, Key.None, "ThirdPerson[0] second");
+            Asks(FirstOf(Settings.Reverse), Key.P, Key.LeftCtrl, "PlayPause[0]");
+            Asks(FirstOf(Settings.Reverse), Key.Numpad1, Key.None, "Players[0] second");
+            Asks(FirstOf(Settings.Reverse), Key.Digit7, Key.None, "Spots[6]");
+            Asks(SecondOf(Settings.Players, 1), Key.F3, Key.None, "Players[2]");
+            Asks(SecondOf(Settings.Players, 5), Key.F1, Key.None, "Players[0]");
+            foreach ((KeySetting setting, Key key, Key modifier) in new[] { (Settings.Reverse, Key.P, Key.None), (Settings.Reverse, Key.P, Key.RightCtrl), (Settings.Reverse, Key.X, Key.LeftCtrl), (Settings.PlayPause, Key.F3, Key.LeftShift), (Settings.PlayPause, Key.Digit1, Key.LeftShift), (Settings.PlayPause, Key.Digit1, Key.RightCtrl), (Settings.PlayPause, Key.Digit0, Key.LeftCtrl) })
+            {
+                rebind.PutAllBack();
+                Check(PressFor(rebind, SecondOf(setting), key, modifier) == Rebound.Changed && AllClashes() == "", $"{modifier}+{key} beside {key}, or the other way round, is no clash");
+            }
+
+            Rebind();
+            Rebound Alone(KeySetting setting, Key key)
+            {
+                rebind.Wait(FirstOf(setting));
+                rebind.Press(key, key);
+                return rebind.LetGo(key);
+            }
+            Check(Alone(Settings.SaveSpot, Key.LeftShift) == Rebound.Changed && Alone(Settings.SkipFurther, Key.LeftCtrl) == Rebound.Changed && AllClashes() == "", "Ctrl and Shift can be shared with saving a spot and skipping further");
+            Check(Alone(Settings.FlyFaster, Key.LeftCtrl) == Rebound.Clash && Clashing(rebind) == "FlySlower[0]", "but not by flying faster and slower: " + Clashing(rebind));
+            Check(Alone(Settings.Zoom, Key.LeftShift) == Rebound.Clash && Clashing(rebind) == "FlyFaster[0]", "or by flying and the zoom: " + Clashing(rebind));
+            Check(PressFor(rebind, FirstOf(Settings.SaveSpot), Key.X) == Rebound.Clash && Clashing(rebind) == "NextPlayer[0]", "and saving on a key that is no Ctrl, Shift or Alt clashes as any other does");
+        }
+
+        /// <summary>Ctrl+1 saves the first spot as long as Ctrl is for saving, so it can't be anything else.</summary>
+        private static void SpotsAndSaving()
+        {
+            KeyRebind rebind = Rebind("SaveSpot = LeftCtrl | RightCtrl\nSpots = Digit1, Digit2 | Numpad2\n");
+            foreach ((Key modifier, Key key, string spot) in new[] { (Key.LeftCtrl, Key.Digit1, "Spots[0]"), (Key.RightCtrl, Key.Numpad2, "Spots[1] second") })
+                Check(PressFor(rebind, FirstOf(Settings.Reverse), key, modifier) == Rebound.Clash && Clashing(rebind) == spot, $"{modifier}+{key} is for saving: {Clashing(rebind)}");
+            Check(PressFor(rebind, FirstOf(Settings.Spots, 2), Key.P) == Rebound.Clash && Clashing(rebind) == "PlayPause[0]", "and P can't be a spot while Ctrl+P is something else: " + Clashing(rebind));
+            rebind.UseHere();
+            Check(Settings.Spots.Of(2).ToString() == "P" && !Settings.PlayPause.HasKey && AllClashes() == "", "used here, the other goes");
+
+            rebind = Rebind("Reverse = LeftAlt+Digit3\nFaster = LeftAlt+Digit4 | LeftAlt+G\nSpots = Digit1, Digit2, Digit3, Digit4, LeftAlt+Y\n");
+            rebind.Wait(FirstOf(Settings.SaveSpot));
+            rebind.Press(Key.LeftAlt, Key.LeftAlt);
+            Check(rebind.LetGo(Key.LeftAlt) == Rebound.Clash && Clashing(rebind) == "Spots[4], Reverse[0], Faster[0]", "Alt for saving is in the way of all that is on Alt and a spot's key: " + Clashing(rebind));
+            rebind.UseHere();
+            Check(Only(Settings.SaveSpot) == Key.LeftAlt && !Settings.Reverse.HasKey && Says(Settings.Faster) == "| LeftAlt+G" && !Settings.Spots.Of(4).HasKey && AllClashes() == "", "and used here, all of those go, as none of them can be Ctrl alone: " + Says(Settings.Faster) + " " + AllClashes());
+        }
+
+        private static void UsedHere()
+        {
+            KeyRebind rebind = Rebind();
+            PressFor(rebind, FirstOf(Settings.Zoom), Key.X);
+            rebind.UseHere();
+            Check(Only(Settings.Zoom) == Key.X && Only(Settings.NextPlayer) == Key.H && rebind.Clashes.Count == 0 && AllClashes() == "", "the two keys change places: " + Says(Settings.NextPlayer));
+            PressFor(rebind, SecondOf(Settings.Ball), Key.X);
+            rebind.UseHere();
+            Check(Says(Settings.Ball) == "V | X" && !Settings.Zoom.HasKey && AllClashes() == "", "into an empty place, the other is left without: " + Says(Settings.Zoom));
+            PressFor(rebind, FirstOf(Settings.Players, 0), Key.F2);
+            rebind.UseHere();
+            Check(Settings.Players.Entry.Value.StartsWith("F2, F1, F3") && AllClashes() == "", "two of one list, too: " + Settings.Players.Entry.Value);
+            PressFor(rebind, SecondOf(Settings.Reverse), Key.F9);
+            rebind.UseHere();
+            Check(Says(Settings.Reverse) == "R | F9" && !Settings.Players.Of(8).HasKey && Settings.Players.Of(9).First.Main == Key.F10, "a place of a list that is left without a key stays in it");
+            string before = File.ReadAllText(_optionsFile);
+            rebind.UseHere();
+            Check(File.ReadAllText(_optionsFile) == before, "with nothing asked it does nothing");
+            PressFor(rebind, FirstOf(Settings.Reverse), Key.V);
+            rebind.Cancel();
+            rebind.UseHere();
+            Check(File.ReadAllText(_optionsFile) == before, "nor after no was said");
+
+            // A file can have one key several times.
+            rebind = Rebind("Reverse = G\nFaster = Y | G\nSlower = G\n");
+            PressFor(rebind, FirstOf(Settings.Zoom), Key.G);
+            Check(Clashing(rebind) == "Reverse[0], Faster[0] second, Slower[0]", "all who have it are named: " + Clashing(rebind));
+            rebind.UseHere();
+            Check(Only(Settings.Zoom) == Key.G && Only(Settings.Reverse) == Key.H && Says(Settings.Faster) == "Y" && !Settings.Slower.HasKey && AllClashes() == "", "and nobody has it any more, while the first gets the old one: " + AllClashes());
+        }
+
+        /// <summary>The key that was there goes to the other action only if it can have that.</summary>
+        private static void HandedOn()
+        {
+            KeyRebind rebind = Rebind("SaveSpot = LeftCtrl\n");
+            PressFor(rebind, FirstOf(Settings.SkipFurther), Key.X);
+            rebind.UseHere();
+            Check(Only(Settings.SkipFurther) == Key.X && !Settings.NextPlayer.HasKey, "Shift alone can't be the next player");
+            PressFor(rebind, FirstOf(Settings.Back), Key.Z);
+            rebind.UseHere();
+            Check(Only(Settings.Back) == Key.Z && !Settings.PreviousPlayer.HasKey, "and Esc is handed to nobody");
+            rebind = Rebind();
+            PressFor(rebind, FirstOf(Settings.PlayPause), Key.Digit4);
+            rebind.UseHere();
+            Check(Only(Settings.PlayPause) == Key.Digit4 && !Settings.Spots.Of(3).HasKey && AllClashes() == "", "nor Ctrl+P to a spot, which that would only save");
+            rebind = Rebind("Reverse = R | X\nNextPlayer = Y | R\n");
+            PressFor(rebind, FirstOf(Settings.NextPlayer), Key.X);
+            rebind.UseHere();
+            Check(Says(Settings.NextPlayer) == "X | R" && Says(Settings.Reverse) == "R | Y", "what was wrong elsewhere stays as it was: " + Says(Settings.Reverse));
+        }
+
+        private static void UsualKeys()
+        {
+            KeyRebind rebind = Rebind("Reverse = G | Y\nPlayers = F5 | K, F2\nBack = Q\nCutButtons = MiddleButton\n");
+            Check(rebind.PutBack(Settings.Reverse) == Rebound.Changed && Settings.Reverse.Entry.Value == "R", "the usual keys of a row");
+            Check(rebind.PutBack(Settings.Players, 0) == Rebound.Changed && Settings.Players.Entry.Value == "F1, F2", "of one in a list: " + Settings.Players.Entry.Value);
+            Check(rebind.PutBack(Settings.Players) == Rebound.Changed && Settings.Players.Entry.Value == (string)Settings.Players.Entry.DefaultValue, "and of all in it");
+            Check(PressFor(rebind, FirstOf(Settings.Players, 13), Key.K) == Rebound.Changed && rebind.PutBack(Settings.Players, 13) == Rebound.Changed && !Settings.Players.Of(13).HasKey, "one that the usual keys don't get to has none");
+            rebind.PutBack(Settings.Players);
+            // Q flies down.
+            Check(rebind.PutBack(Settings.Back) == Rebound.Changed && Only(Settings.Back) == Key.Escape, "Esc comes back that way");
+
+            PressFor(rebind, FirstOf(Settings.Zoom), Key.X);
+            rebind.UseHere();
+            Check(rebind.PutBack(Settings.NextPlayer) == Rebound.Clash && Clashing(rebind) == "Zoom[0]" && rebind.At.Is(FirstOf(Settings.NextPlayer)) && rebind.Wanted.Main == Key.X && Only(Settings.NextPlayer) == Key.H, "something else can have a usual key by now: " + Clashing(rebind));
+            rebind.UseHere();
+            Check(Only(Settings.NextPlayer) == Key.X && Only(Settings.Zoom) == Key.H && AllClashes() == "", "and then they change places again");
+
+            rebind = Rebind("Reverse = Bee\nZoom = X | Y\nNextPlayer = F3\nPlayers = Z\nSpots =\nCutButtons = MiddleButton\n[Viewer]\nLookSensitivity = 2\n");
+            Check(rebind.PutBack(Settings.Reverse) == Rebound.Changed && Settings.Reverse.Parses && Settings.Reverse.Entry.Value == "R", "a setting that couldn't be read is put right");
+            rebind.PutAllBack();
+            Check(Settings.AllKeys.All(k => k.Entry.Value == (string)k.Entry.DefaultValue) && Settings.CutButtons.Length == 2 && Settings.LookSensitivity.Value == 2 && AllClashes() == "" && InFile(_optionsFile)["Keys.Zoom"] == "H", "all keys at once, and nothing but keys");
+        }
+
+        /// <summary>The settings can change while something is asked.</summary>
+        private static void ChangedFromElsewhere()
+        {
+            KeyRebind rebind = Rebind();
+            PressFor(rebind, FirstOf(Settings.Zoom), Key.X);
+            Settings.NextPlayer.Entry.Value = "Y";
+            Settings.Reverse.Entry.Value = "X | T";
+            Settings.Zoom.Entry.Value = "J | K";
+            rebind.UseHere();
+            Check(Says(Settings.Zoom) == "X | K" && Says(Settings.Reverse) == "J | T" && Only(Settings.NextPlayer) == Key.Y && AllClashes() == "", "what counts is how they are when it is answered: " + Says(Settings.Zoom) + ", " + Says(Settings.Reverse));
+        }
+
+        private static void FileWrittenOnce()
+        {
+            KeyRebind rebind = Rebind();
+            var file = new FileInfo(_optionsFile);
+            Settings.Change(() =>
+            {
+                Settings.LookSensitivity.Value = 3;
+                Check(!File.ReadAllText(_optionsFile).Contains("LookSensitivity = 3"), "several changes aren't written before the last");
+                Settings.GlideSeconds.Value = 1;
+            });
+            Dictionary<string, string> saved = InFile(_optionsFile);
+            Check(saved["Viewer.LookSensitivity"] == "3" && saved["Viewer.GlideSeconds"] == "1", "then all of them are");
+            Settings.GlideSeconds.Value = 0;
+            Check(InFile(_optionsFile)["Viewer.GlideSeconds"] == "0", "and a single one is again at once");
+
+            // In the place of the file there is a folder, so it can't be written.
+            File.Delete(_optionsFile);
+            Directory.CreateDirectory(_optionsFile);
+            Check(PressFor(rebind, FirstOf(Settings.Reverse), Key.Y) == Rebound.Changed && rebind.Problem != null && Only(Settings.Reverse) == Key.Y, "a file that can't be written is told of, and the key works all the same");
+            Directory.Delete(_optionsFile);
+            Check(PressFor(rebind, FirstOf(Settings.Reverse), Key.T) == Rebound.Changed && rebind.Problem == null && InFile(_optionsFile)["Keys.Reverse"] == "T", "until it can be again");
+            file.Refresh();
+            Check(file.Exists, "with everything in it");
+        }
+    }
+}
