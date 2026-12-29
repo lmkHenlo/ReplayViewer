@@ -73,12 +73,13 @@ A replay opens on what you saw. From there you can go to any other view while it
 
 | Panel | What it does |
 | --- | --- |
-| Players, along the top | Everyone's strokes, or how they are done with the hole. Click one to watch them. When there are more than fit, use the arrows or the wheel |
-| Hole and par, at the top right | Which hole you are watching |
-| Events, at the left | What happened in each hole of the replay. Click a hole to open or close it, and an event to go to 5 seconds before it, or 5 seconds after it in reverse. The event you clicked has buttons to watch it from the players in it. The two menus on top pick a player, and hits, knockouts, scores or quick chat. The wheel scrolls the list |
-| Views, above the bar | The player's own view, third person, their ball, or the free camera |
-| Timeline, at the bottom | Click or drag it to go to another time. Its marks are the events: red for hits and knockouts, green for finishes, purple for the rest |
-| Buttons under it | Skip back or ahead, reverse, play or pause, pick the speed, go to the previous or next event, and start the clean recording view |
+| Players, along the top | Everyone's picture and strokes, a flag for whoever has finished the hole, and a line in the color of their team. Click one to watch them. When there are more than fit, use the arrows or the wheel |
+| Hole, at the top right | Its number, its name and its par |
+| Events, at the left | What happened in each hole of the replay: who hit whom, and with what. Click a hole to open or close it, and an event to go to 5 seconds before it, or 5 seconds after it in reverse. Under the event you clicked it says more, with buttons to watch it from the players in it. The two menus on top pick a player, and hits, knockouts, scores or quick chat. The wheel scrolls the list. L or the arrow at its edge hides it until you close the replay, and a small tab at the edge of the screen brings it back |
+| Timeline, at the bottom | Click or drag it to go to another time. Its marks are the events: red for hits and knockouts, green flags for finishes, purple for the rest. The tall ones are those that the menus of the list pick, and the others are short and gray |
+| Buttons under it | Skip back or ahead, reverse, play or pause, pick the speed, and go to the previous or next event. In the middle are the views: the player's own, third person, their ball, or the free camera. At the right you start the clean recording view, hide the panels or go back to the list of replays |
+
+Keep the mouse on a button to see what it does and which key does the same, or on a player to see a name that is cut short.
 
 N hides them all, together with the names above players.
 
@@ -103,14 +104,14 @@ What other programs or mods draw over the game stays.
 | Crosshair | As you saw it | Theirs, for what they aim | No | No |
 | Lock-on marks | As you saw them | No | Only yours | No |
 | Tints, flashes and the old television | As you saw them | No | No | No |
-| Wind at the top left (`ShowWind`) | Yes | Yes | Yes | Yes |
+| Wind (`ShowWind`) | Yes | Yes | Yes | Yes |
 | Bar toward the hole (`ShowProgressBar`) | Yes | Yes, with their strokes | Yes, with the strokes of the player you follow | Yes, without strokes |
 | Distance markers (`ShowDistanceMarkers`) | Flag and ball | Flag and their ball | Flag and ball; from the ball only the flag | Flag |
 | Line of a shot (`ShowShotPreview`) | As you saw it | No | Only yours | No |
 
-The last four are off until you turn on their setting. The swing meter always has its own wind. While the panels show, the swing meter, the item slots and what is at the top left move out of their way.
+The last four are off until you turn on their setting. The swing meter always has its own wind. While the panels show, the item slots and the bar toward the hole are hidden, as the panels are in their place, the swing meter stands beside the list of events, and the wind is at the top right. Press N to hide the panels, and everything is where the game has it.
 
-Names are in the colors of the teams in a team match. Far away they are smaller and fade, as in a match. They go with the panels when you press N.
+Names are in the colors of the teams in a team match. Far away they are smaller and fade, as in a match. They go with the panels when you press N. A name or a text over a head that would be behind a panel isn't shown.
 
 While you were out of a hole and watched somebody, your screen was about them. Your own view shows it like that; in third person you have your own items then, and no meter.
 
@@ -148,6 +149,7 @@ While the panels show, the mouse is a pointer. Press N to hide them, and it turn
 | Left, Right | 5 seconds back or ahead, or 20 with Shift |
 | Comma, Period | The previous or next event |
 | N | Hide or show the panels and the names |
+| L | Hide or show the list of events |
 | C | Begin or end the clean recording view |
 | A side button of the mouse (hold) | Cut to the next view instead of gliding there |
 | Esc | Back to the list of replays. It closes an open menu first, and ends the clean recording view first |

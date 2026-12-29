@@ -6,15 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- The viewer has panels in place of the plain buttons: the players with their strokes along the top, hole and par, a list of events for every hole of the replay, buttons for the views, and a timeline that you can click and drag, with a mark for each event. The list can be filtered by player and kind, and a click on an event goes there and offers to watch it from the players in it.
+- The viewer has panels in place of the plain buttons: the players with their pictures and strokes along the top, the hole with its name and par, a list of events for every hole of the replay, and a bar with all buttons, the time and a timeline that you can click and drag, with a mark for each event. The list can be filtered by player and kind, and a click on an event goes there and offers to watch it from the players in it. What the mouse is on says what it does, and which key does the same.
+- L (`EventList`) or the arrow at the edge of the list of events hides it, until you close the replay.
 - The panels come in the same four looks as the list of replays, with a choice of their own: a second row of squares at the bottom left of the list, or `ViewerColors`.
-- Names above players, in the colors of the teams in a team match. They hide with the panels, and `ShowNames` turns them off.
+- Names above players, in the colors of the teams in a team match. They hide with the panels and aren't drawn behind them, and `ShowNames` turns them off.
 - A clean recording view: C (`CleanView`) or the button with the red dot takes everything off the picture but the match, for recording a video. C or Esc brings it all back.
 
 ### Changed
 
-- While the panels show, the swing meter, the item slots and what is at the top left of the display move out of their way.
-- The mod's messages show above the view buttons while the panels are there.
+- While the panels show, the item slots and the bar toward the hole are hidden, the swing meter stands beside the list of events, and the wind is at the top right.
+- The mod's messages show above the bar while the panels are there.
 - N hides the panels and the names.
 
 ### Fixed
