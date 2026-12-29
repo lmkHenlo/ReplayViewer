@@ -41,8 +41,21 @@ namespace ReplayViewer
         /// <summary>The game's own display.</summary>
         internal Transform Original => _original;
 
-        /// <summary>Whether something of the game's is on it.</summary>
-        internal bool Has(Transform original) => original.IsChildOf(_original);
+        /// <summary>
+        /// Whether something of the game's is on it, and has a place there for a copy. What is no part of a display itself, or is in
+        /// something that isn't, has none.
+        /// </summary>
+        internal bool Has(Transform original)
+        {
+            for (; original != null; original = original.parent)
+            {
+                if (original == _original)
+                    return true;
+                if (!(original is RectTransform))
+                    return false;
+            }
+            return false;
+        }
 
         /// <summary>Where a point of a part is, from the top left of the display and in its units.</summary>
         /// <param name="at">0 for the part's left and top, 1 for its right and bottom.</param>

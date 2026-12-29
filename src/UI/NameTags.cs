@@ -54,7 +54,7 @@ namespace ReplayViewer
             var made = new Tag { Record = player, Player = track, Object = copy.gameObject, Place = copy.transform, Label = ScreenCanvas.Part<TextMeshProUGUI>(copy, "tag") };
             if (!made.Object.TryGetComponent(out made.Group))
                 made.Group = made.Object.AddComponent<CanvasGroup>();
-            // Should they have a canvas of their own in the game, they are behind all else on ours.
+            // Should they have a canvas of their own in the game, or no place on this one, they are behind all else on ours.
             if (_kit.Canvas.Has(within))
                 _kit.Canvas.Show(made.Object, within);
             else
@@ -75,20 +75,25 @@ namespace ReplayViewer
             bool isOn = whose.IsOn && Settings.ShowNames.Value;
             foreach (Tag tag in _all)
             {
-                bool shows = isOn && Put(tag, whose.Own, time);
-                if (tag.Object.activeSelf != shows)
-                    tag.Object.SetActive(shows);
+                Vector3 place = default;
+                bool isThere = isOn && HeadNames.Shows(tag.Player, whose.Own, time) && StandsAt(tag, time, out place);
+                if (tag.Object.activeSelf != isThere)
+                    tag.Object.SetActive(isThere);
+                // Its text is made anew each time it is switched on, so one that is only out of sight is just clear.
+                if (isThere && !Put(tag, place, time))
+                    tag.Group.alpha = 0;
             }
         }
 
-        /// <returns>False when it can't be seen now.</returns>
-        private bool Put(Tag tag, EntityTrack own, int time)
+        private bool StandsAt(Tag tag, int time, out Vector3 place)
         {
-            if (!HeadNames.Shows(tag.Player, own, time))
-                return false;
             Transform head = HeadNames.Rides(tag.Player, time) ? _kit.HeadOf(tag.Player.Id) : null;
-            if (!HeadNames.StandsAt(_kit.Hole, tag.Player, time, head == null ? (Vector3?)null : head.position, _style, out Vector3 place))
-                return false;
+            return HeadNames.StandsAt(_kit.Hole, tag.Player, time, head == null ? (Vector3?)null : head.position, _style, out place);
+        }
+
+        /// <returns>False when it is behind the camera or too far away.</returns>
+        private bool Put(Tag tag, Vector3 place, int time)
+        {
             NameState now = NameState.At(_style, Vector3.Distance(place, _kit.Camera.transform.position));
             if (now.Alpha <= 0)
                 return false;
