@@ -33,8 +33,6 @@ namespace ReplayViewer
                 case GameAccess.ShowScreenEffects:
                 case GameAccess.ShowSparkles:
                     return true;
-                case GameAccess.ShowNames:
-                    return HasPanels;
                 // The cards say the strokes, and the time line is in the place of the slots.
                 case GameAccess.ShowSlots:
                 case GameAccess.ShowProgress:

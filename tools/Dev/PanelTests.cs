@@ -614,11 +614,11 @@ namespace ReplayViewer.Dev
 
         // ---- the clean recording view ----
 
-        /// <summary>All that is on the display beside the panels, but for the names, by the features' names.</summary>
+        /// <summary>All that is on the display whether or not the panels are there, by the features' names.</summary>
         private static readonly string[] OnDisplay =
         {
             GameAccess.ShowFade, GameAccess.ShowWindSign, GameAccess.ShowMeter, GameAccess.ShowLockOns, GameAccess.ShowCrosshairs, GameAccess.ShowOverhead,
-            GameAccess.ShowMarkers, GameAccess.ShowPreview,
+            GameAccess.ShowMarkers, GameAccess.ShowPreview, GameAccess.ShowNames,
         };
         /// <summary>What the panels are in the place of.</summary>
         private static readonly string[] BehindPanels = { GameAccess.ShowSlots, GameAccess.ShowProgress };
@@ -632,11 +632,11 @@ namespace ReplayViewer.Dev
                 var shows = new WhatShows();
                 if (hidden)
                     shows.TogglePanels();
-                void IsAsBefore(string when) => Check(!shows.IsClean && shows.HasPanels == !hidden && shows.IsHidden == hidden && Has(GameAccess.ShowNames) == !hidden && OnDisplay.All(Has) && InThePicture.All(Has) && BehindPanels.All(part => Has(part) == hidden), when + from);
+                void IsAsBefore(string when) => Check(!shows.IsClean && shows.HasPanels == !hidden && shows.IsHidden == hidden && OnDisplay.All(Has) && InThePicture.All(Has) && BehindPanels.All(part => Has(part) == hidden), when + from);
                 bool Has(string part) => shows.Has(part, shows.HasPanels);
-                IsAsBefore("the slots and the bar toward the hole show without the panels, the names with them, and all else always");
+                IsAsBefore("the slots and the bar toward the hole show without the panels, and all else always, names too");
                 Check(shows.ToggleClean(10) && shows.IsClean, "it begins" + from);
-                foreach (string part in OnDisplay.Concat(BehindPanels).Append(GameAccess.ShowNames))
+                foreach (string part in OnDisplay.Concat(BehindPanels))
                     Check(!Has(part), part + " goes" + from);
                 Check(!shows.HasPanels && InThePicture.All(Has), "so do the panels, and what is a part of the picture stays" + from);
                 shows.TogglePanels();

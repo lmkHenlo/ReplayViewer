@@ -81,7 +81,7 @@ A replay opens on what you saw. From there you can go to any other view while it
 
 Keep the mouse on a button to see what it does and which key does the same, or on a player to see a name that is cut short.
 
-N hides them all, together with the names above players.
+N hides them all. Names above players stay.
 
 ### The clean recording view
 
@@ -111,7 +111,7 @@ What other programs or mods draw over the game stays.
 
 The last four are off until you turn on their setting. The swing meter always has its own wind. While the panels show, the item slots and the bar toward the hole are hidden, as the panels are in their place, the swing meter stands beside the list of events, and the wind is at the top right. Press N to hide the panels, and everything is where the game has it.
 
-Names are in the colors of the teams in a team match. Far away they are smaller and fade, as in a match. They go with the panels when you press N. A name or a text over a head that would be behind a panel isn't shown.
+Names are in the colors of the teams in a team match. Far away they are smaller and fade, as in a match. They stay when you hide the panels with N. A name or a text over a head that would be behind a panel isn't shown.
 
 While you were out of a hole and watched somebody, your screen was about them. Your own view shows it like that; in third person you have your own items then, and no meter.
 
@@ -148,7 +148,7 @@ While the panels show, the mouse is a pointer. Press N to hide them, and it turn
 | Wheel, or Up and Down | The speed, from 0.25x to 4x. Over a panel the wheel scrolls that instead |
 | Left, Right | 5 seconds back or ahead, or 20 with Shift |
 | Comma, Period | The previous or next event |
-| N | Hide or show the panels and the names |
+| N | Hide or show the panels |
 | L | Hide or show the list of events |
 | C | Begin or end the clean recording view |
 | A side button of the mouse (hold) | Cut to the next view instead of gliding there |

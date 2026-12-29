@@ -41,7 +41,7 @@ namespace ReplayViewer.Dev
             Check(Only(Settings.CleanView) == Key.C && Only(Settings.Panels) == Key.N && Only(Settings.Back) == Key.Escape, "the clean view is C, beside N and Esc");
             Check(Only(Settings.EventList) == Key.L && Settings.AllKeys.Where(k => k != Settings.EventList).All(k => k.Keys.All(key => key.Main != Key.L)), "the list of events is on L, and nothing else is, with a modifier or without");
             Check(Settings.Panels.Hint == "N" && Settings.Back.Hint == "Esc" && Settings.PlayPause.Hint == "Ctrl+P" && ReferenceEquals(Settings.Players.Hint, Settings.Players.Hint), "each says what its key is called on a keyboard");
-            Check(!Settings.ShowNames.Description.Description.Contains("version"), "nothing says any more that names don't work yet");
+            Check(!Settings.ShowNames.Description.Description.Contains("panels") && !Settings.Panels.Entry.Description.Description.Contains("names"), "names above players stay when the panels are hidden, and nothing says otherwise");
             Check(Settings.CutButtons.SequenceEqual(new[] { MouseButton.Back, MouseButton.Forward }), "the side buttons cut by default");
 
             Check(Settings.TryParseButtons(" leftbutton, RIGHTBUTTON ,MiddleButton", out MouseButton[] buttons)
