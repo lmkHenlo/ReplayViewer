@@ -428,6 +428,7 @@ namespace ReplayViewer
             }
             float passed = Math.Min(Time.unscaledDeltaTime, LongestFrame);
             View.Pass(passed);
+            Clock.HasFinerSpeeds = Settings.FinerSpeeds.Value;
             _panels.ReadMouse(ViewerKeys.IsElsewhere);
             // A click can lead to another hole.
             if (!IsShowing)

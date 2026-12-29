@@ -50,6 +50,8 @@ namespace ReplayViewer.Dev
             Check(!Settings.ShowProgressBar.Value && !Settings.ShowDistanceMarkers.Value && !Settings.ShowShotPreview.Value && !Settings.ShowWind.Value, "the wind and the three extras are off by default");
 
             Check(Settings.ShowPlayerRow.Value && Settings.ShowHoleSign.Value && Settings.StartWithEventList.Value && !Settings.ShowTime.Value, "all panels are there by default, and the time only with them");
+            Check(Settings.LongSkipSeconds.Value == 20 && !Settings.FinerSpeeds.Value, "the long skip is 20 seconds, and there are the usual speeds");
+            Check(InRange(Settings.LongSkipSeconds, 10, 60), "it can be from 10 to 60");
             Check(new[] { Settings.ShowNames, Settings.ShowTexts, Settings.ShowCrosshairs, Settings.ShowSwingMeter, Settings.ShowItemSlots, Settings.ShowScreenEffects }.All(shows => shows.Value && shows.Definition.Section == "Viewer"), "all else that was on the display is there by default");
 
             Colours();
@@ -153,7 +155,7 @@ ShowShotPreview = false
             string lost = string.Join(", ", before.Where(old => !after.TryGetValue(old.Key, out string value) || value != old.Value).Select(old => old.Key));
             Check(before.Count == 43 && lost == "", "the file keeps every value: " + lost);
             string gained = string.Join(", ", after.Where(entry => !before.ContainsKey(entry.Key)).Select(entry => entry.Key + " = " + entry.Value).OrderBy(line => line, System.StringComparer.Ordinal));
-            Check(gained == "Keys.CleanView = C, Keys.EventList = L, Keys.Options = B, Viewer.ShowCrosshairs = true, Viewer.ShowHoleSign = true, Viewer.ShowItemSlots = true, Viewer.ShowPlayerRow = true, Viewer.ShowScreenEffects = true, Viewer.ShowSwingMeter = true, Viewer.ShowTexts = true, Viewer.ShowTime = false, Viewer.StartWithEventList = true, Viewer.ViewerColors = Graphite", "and gains only the new ones: " + gained);
+            Check(gained == "Keys.CleanView = C, Keys.EventList = L, Keys.Options = B, Viewer.FinerSpeeds = false, Viewer.LongSkipSeconds = 20, Viewer.ShowCrosshairs = true, Viewer.ShowHoleSign = true, Viewer.ShowItemSlots = true, Viewer.ShowPlayerRow = true, Viewer.ShowScreenEffects = true, Viewer.ShowSwingMeter = true, Viewer.ShowTexts = true, Viewer.ShowTime = false, Viewer.StartWithEventList = true, Viewer.ViewerColors = Graphite", "and gains only the new ones: " + gained);
         }
 
         /// <summary>The list's colours and the viewer's are read apart, also when one of them is wrong.</summary>
@@ -288,6 +290,20 @@ ShowShotPreview = false
             {
                 Plugin.Log = null;
             }
+        }
+
+        /// <summary>Whether a setting takes both, and nothing beyond. It is what it was afterwards.</summary>
+        private static bool InRange<T>(ConfigEntry<T> setting, T least, T most) where T : System.IComparable
+        {
+            T was = setting.Value;
+            var got = new List<T>();
+            foreach (double beyond in new[] { -1e6, 1e6 })
+            {
+                setting.Value = (T)System.Convert.ChangeType(beyond, typeof(T));
+                got.Add(setting.Value);
+            }
+            setting.Value = was;
+            return got.SequenceEqual(new[] { least, most });
         }
 
         /// <summary>The key of a setting that has only one, and that without a modifier.</summary>

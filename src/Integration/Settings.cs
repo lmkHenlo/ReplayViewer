@@ -12,6 +12,8 @@ namespace ReplayViewer
         internal static ConfigEntry<int> ReplaysToKeep;
         internal static ConfigEntry<ListPreset> ReplayListColors, ViewerColors;
 
+        internal static ConfigEntry<int> LongSkipSeconds;
+        internal static ConfigEntry<bool> FinerSpeeds;
         internal static ConfigEntry<float> FreeCameraSpeed;
         internal static ConfigEntry<float> FreeCameraSoftness;
         internal static ConfigEntry<float> LookSensitivity;
@@ -62,6 +64,8 @@ namespace ReplayViewer
             ShowHoleSign = cfg.Bind("Viewer", "ShowHoleSign", true, "Show the number, name and par of the hole at the top right while the panels show.");
             StartWithEventList = cfg.Bind("Viewer", "StartWithEventList", true, "Whether the list of events is there when you open a replay. Its key and the arrow at its edge hide or show it at any time.");
             ShowTime = cfg.Bind("Viewer", "ShowTime", false, "Show the time of the replay at the top right while the panels are hidden. It isn't in the clean recording view.");
+            LongSkipSeconds = cfg.Bind("Viewer", "LongSkipSeconds", 20, new ConfigDescription("How many seconds the long skip goes: the two outer skip buttons, and the skip keys while the one for skipping further is held.", new AcceptableValueRange<int>(10, 60)));
+            FinerSpeeds = cfg.Bind("Viewer", "FinerSpeeds", false, "Add 1.25x and 1.75x to the speeds.");
             FreeCameraSpeed = cfg.Bind("Viewer", "FreeCameraSpeed", 12f, new ConfigDescription("How fast the free camera flies, in meters per second.", new AcceptableValueRange<float>(1f, 100f)));
             FreeCameraSoftness = cfg.Bind("Viewer", "FreeCameraSoftness", 0.8f, new ConfigDescription("How softly the free camera starts, stops and turns: about how many seconds it takes to reach its speed. Higher floats more. 0 follows the keys and the mouse exactly.", new AcceptableValueRange<float>(0f, 3f)));
             LookSensitivity = cfg.Bind("Viewer", "LookSensitivity", 1f, new ConfigDescription("How far the mouse turns the camera in a replay. 1 is as far as in a match, with the game's own mouse setting. Higher turns further.", new AcceptableValueRange<float>(0.1f, 5f)));
@@ -102,7 +106,7 @@ namespace ReplayViewer
             Slower = Key(cfg, "Slower", "DownArrow", "Play slower.");
             SkipBack = Key(cfg, "SkipBack", "LeftArrow", "Skip back 5 seconds.");
             SkipForward = Key(cfg, "SkipForward", "RightArrow", "Skip forward 5 seconds.");
-            SkipFurther = Key(cfg, "SkipFurther", "LeftShift", "Hold to skip 20 seconds instead of 5.", held: true);
+            SkipFurther = Key(cfg, "SkipFurther", "LeftShift", "Hold to skip further: by LongSkipSeconds instead of 5 seconds.", held: true);
             PreviousEvent = Key(cfg, "PreviousEvent", "Comma", "Go to the previous event.");
             NextEvent = Key(cfg, "NextEvent", "Period", "Go to the next event.");
             Panels = Key(cfg, "Panels", "N", "Hide or show the panels. While they are hidden, the mouse turns the camera, and the item slots show.");

@@ -582,7 +582,7 @@ namespace ReplayViewer.Dev
             Check(menu.End == 15 && Inside(14) == 28, "one that just fits has no half rows");
             MenuRows speeds = ViewerLook.Speeds(7, 0, 1080);
             Check(Same(speeds.Box, new Place(292, 782, 76, 204)), "the one of the speeds goes up from the bar: " + Say(speeds.Box));
-            Check(Screens.All(screen => ViewerLook.Speeds(7, 6, ViewerLook.Size(screen.Width, screen.Height).y) is MenuRows all && all.First == 0 && all.End == 7), "with all of its rows on every screen");
+            Check(Screens.All(screen => ViewerLook.Speeds(7, 6, ViewerLook.Size(screen.Width, screen.Height).y) is MenuRows all && all.First == 0 && all.End == 7 && ViewerLook.Speeds(9, 6, ViewerLook.Size(screen.Width, screen.Height).y) is MenuRows finer && finer.First == 0 && finer.End == 9 && finer.Box.Y > 0), "with all of its rows on every screen, also with the finer speeds");
             Check(new MenuRows(0, -1, 0, 0, 10, 100).At(new Vector2(5, 5)) == MenuRows.Edge, "one with nothing in it");
         }
 

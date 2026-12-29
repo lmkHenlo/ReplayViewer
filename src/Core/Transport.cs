@@ -12,11 +12,14 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class Transport
     {
-        internal static readonly float[] Speeds = { .25f, .5f, .75f, 1, 1.5f, 2, 4 };
+        private static readonly float[] Usual = { .25f, .5f, .75f, 1, 1.5f, 2, 4 }, Finer = { .25f, .5f, .75f, 1, 1.25f, 1.5f, 1.75f, 2, 4 };
+
+        /// <summary>From the slowest to the fastest.</summary>
+        internal float[] Speeds { get; private set; } = Usual;
 
         internal bool Playing = true;
         internal bool Reverse;
-        private int _speed = Array.IndexOf(Speeds, 1);
+        private int _speed = Array.IndexOf(Usual, 1);
         private int _length;
 
         /// <summary>In ticks, from 0 to <see cref="Length"/>.</summary>
@@ -46,6 +49,24 @@ namespace ReplayViewer
                 for (int i = 0; i < Speeds.Length; i++)
                     if (Math.Abs(Speeds[i] - value) < Math.Abs(Speed - value))
                         _speed = i;
+            }
+        }
+
+        /// <summary>
+        /// There are two more <see cref="Speeds"/>, between 1x and 2x. The one it plays at stays when this is switched, or else
+        /// goes to the nearest, and to the slower of two that are as near.
+        /// </summary>
+        internal bool HasFinerSpeeds
+        {
+            get => Speeds == Finer;
+            set
+            {
+                if (value == HasFinerSpeeds)
+                    return;
+                float now = Speed;
+                Speeds = value ? Finer : Usual;
+                _speed = 0;
+                Speed = now;
             }
         }
 

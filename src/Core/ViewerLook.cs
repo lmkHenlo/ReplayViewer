@@ -5,7 +5,7 @@ using UnityEngine;
 namespace ReplayViewer
 {
     /// <summary>The buttons of the bar at the bottom, in the order that they have there. The last three are at its right.</summary>
-    internal enum BarButton { Back20, Back5, Reverse, Play, On5, On20, Speed, PreviousEvent, NextEvent, Record, Hide, Back }
+    internal enum BarButton { BackFar, Back5, Reverse, Play, On5, OnFar, Speed, PreviousEvent, NextEvent, Record, Hide, Back }
 
     /// <summary>
     /// Every place and size of the viewer's panels. The numbers are for a screen of 1920 x 1080. Another shape is wider or
@@ -344,7 +344,7 @@ namespace ReplayViewer
             float middle = ButtonWidths[(int)one] / 2;
             switch (one)
             {
-                case BarButton.Back20:
+                case BarButton.BackFar:
                     return new Place(middle - 10, 0, 30, ButtonHeight);
                 case BarButton.Back5:
                     return new Place(middle - 7, 0, 20, ButtonHeight);
@@ -359,7 +359,7 @@ namespace ReplayViewer
         internal static Place SkipArrow(BarButton one, int number)
         {
             float middle = ButtonWidths[(int)one] / 2;
-            float x = one == BarButton.Back20 ? middle - 9 - 7 * number : one == BarButton.Back5 ? middle - 8 : one == BarButton.On5 ? middle + 8 : middle + 9 + 7 * number;
+            float x = one == BarButton.BackFar ? middle - 9 - 7 * number : one == BarButton.Back5 ? middle - 8 : one == BarButton.On5 ? middle + 8 : middle + 9 + 7 * number;
             return new Place(x - SymbolPixels.ChevronWidth / 2, ButtonMiddle - SymbolPixels.ChevronHeight / 2, SymbolPixels.ChevronWidth, SymbolPixels.ChevronHeight);
         }
 

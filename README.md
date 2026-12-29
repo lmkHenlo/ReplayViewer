@@ -77,7 +77,7 @@ A replay opens on what you saw. From there you can go to any other view while it
 | Hole, at the top right (`ShowHoleSign`) | Its number, its name and its par |
 | Events, at the left | What happened in each hole of the replay: who hit whom, and with what. Click a hole to open or close it, and an event to go to 5 seconds before it, or 5 seconds after it in reverse. Under the event you clicked it says more, with buttons to watch it from the players in it. The two menus on top pick a player, and hits, knockouts, scores or quick chat. The wheel scrolls the list. L or the arrow at its edge hides it until you close the replay, and a small tab at the edge of the screen brings it back. With `StartWithEventList` off, a replay opens without the list |
 | Timeline, at the bottom | Click or drag it to go to another time. Its marks are the events: red for hits and knockouts, green flags for finishes, purple for the rest. The tall ones are those that the menus of the list pick, and the others are short and gray |
-| Buttons under it | Skip back or ahead, reverse, play or pause, pick the speed, and go to the previous or next event. In the middle are the views: the player's own, third person, their ball, or the free camera. At the right you start the clean recording view, hide the panels or go back to the list of replays |
+| Buttons under it | Skip 5 seconds back or ahead, or 20 (`LongSkipSeconds`, 10 to 60), reverse, play or pause, pick the speed (`FinerSpeeds` adds 1.25x and 1.75x), and go to the previous or next event. In the middle are the views: the player's own, third person, their ball, or the free camera. At the right you start the clean recording view, hide the panels or go back to the list of replays |
 
 Keep the mouse on a button to see what it does and which key does the same, or on a player to see a name that is cut short.
 
@@ -146,7 +146,7 @@ While the panels show, the mouse is a pointer. Press N to hide them, and it turn
 | Ctrl+P | Pause or play |
 | R | Forward or reverse |
 | Wheel, or Up and Down | The speed, from 0.25x to 4x. Over a panel the wheel scrolls that instead |
-| Left, Right | 5 seconds back or ahead, or 20 with Shift |
+| Left, Right | 5 seconds back or ahead, or 20 with Shift (`LongSkipSeconds`) |
 | Comma, Period | The previous or next event |
 | N | Hide or show the panels |
 | L | Hide or show the list of events |

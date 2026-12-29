@@ -708,7 +708,7 @@ namespace ReplayViewer.Dev
 
             t = Clock(60, 0, speed: 4);
             t.Faster();
-            Check(t.Speed == 4 && Transport.Speeds.SequenceEqual(new[] { .25f, .5f, .75f, 1, 1.5f, 2, 4 }), "4x is the fastest");
+            Check(t.Speed == 4 && t.Speeds.SequenceEqual(new[] { .25f, .5f, .75f, 1, 1.5f, 2, 4 }), "4x is the fastest");
             var speeds = new List<float> { t.Speed };
             for (int i = 0; i < 7; i++)
             {
@@ -730,6 +730,28 @@ namespace ReplayViewer.Dev
                 t.Speed = asked;
                 Check(t.Speed == got, $"{asked}x becomes {got}x");
             }
+
+            var finer = new[] { .25f, .5f, .75f, 1, 1.25f, 1.5f, 1.75f, 2, 4 };
+            foreach (float speed in finer)
+            {
+                t = Clock(60, 0, speed, reverse: true);
+                bool isUsual = t.Speed == speed;
+                t.HasFinerSpeeds = true;
+                Check(t.Speeds.SequenceEqual(finer) && (!isUsual || t.Speed == speed), $"with finer speeds {speed}x stays: {t.Speed}");
+                t.Speed = speed;
+                t.HasFinerSpeeds = true;
+                Check(t.Speed == speed, $"and there is {speed}x");
+                t.HasFinerSpeeds = false;
+                float left = speed == 1.25f ? 1 : speed == 1.75f ? 1.5f : speed;
+                Check(t.Speeds.Length == 7 && t.Speed == left && t.Reverse, $"without them {speed}x becomes {left}x: {t.Speed}");
+            }
+            t.HasFinerSpeeds = true;
+            t.Speed = 1;
+            t.Faster();
+            Check(t.Speed == 1.25f, "faster goes to the next of them");
+            t.Speed = 2;
+            t.Slower();
+            Check(t.Speed == 1.75f, "and slower too");
 
             t = Clock(0, at: 0);
             Check(t.Advance(1) == Edge.End && t.Time == 0 && t.Advance(0) == Edge.End, "a hole of no length is at its end");

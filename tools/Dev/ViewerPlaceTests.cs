@@ -215,7 +215,7 @@ namespace ReplayViewer.Dev
             }
         }
 
-        private static readonly BarButton[] Left = { BarButton.Back20, BarButton.Back5, BarButton.Reverse, BarButton.Play, BarButton.On5, BarButton.On20, BarButton.Speed, BarButton.PreviousEvent, BarButton.NextEvent };
+        private static readonly BarButton[] Left = { BarButton.BackFar, BarButton.Back5, BarButton.Reverse, BarButton.Play, BarButton.On5, BarButton.OnFar, BarButton.Speed, BarButton.PreviousEvent, BarButton.NextEvent };
 
         private static void BarRow()
         {
@@ -223,10 +223,10 @@ namespace ReplayViewer.Dev
             Place[] at = Left.Select(one => ViewerLook.LeftButton(one, 1080)).ToArray();
             Check(at.Length == ViewerLook.LeftButtons && at.Select((one, i) => one.X == x[i] && one.Y == 1035 && one.Height == 36).All(same => same), "the buttons are where the picture has them: " + string.Join(" ", at.Select(Say)));
             Check(AreApart(at.Concat(ViewerLook.LeftDividers(1080)).Append(ViewerLook.Now(60, 1080)).Append(ViewerLook.Length(60, 50, 1080))) && ViewerLook.LeftDividers(1080).Select(one => one.X).SequenceEqual(new[] { 291f, 369, 455 }) && ViewerLook.Now(60, 1080).X == 472, "with lines between, and then the time");
-            foreach (BarButton one in new[] { BarButton.Back20, BarButton.Back5, BarButton.On5, BarButton.On20 })
+            foreach (BarButton one in new[] { BarButton.BackFar, BarButton.Back5, BarButton.On5, BarButton.OnFar })
             {
                 Place all = new Place(0, 0, ViewerLook.LeftButton(one, 1080).Width, 36);
-                bool isFar = one == BarButton.Back20 || one == BarButton.On20;
+                bool isFar = one == BarButton.BackFar || one == BarButton.OnFar;
                 Place[] arrows = Enumerable.Range(0, isFar ? 2 : 1).Select(i => ViewerLook.SkipArrow(one, i)).ToArray();
                 Check(arrows.Append(ViewerLook.SkipWords(one)).All(part => IsIn(part, all)) && arrows.All(arrow => one < BarButton.Play ? arrow.Right <= ViewerLook.SkipWords(one).Right - (isFar ? 18 : 9) : arrow.X >= ViewerLook.SkipWords(one).X + (isFar ? 18 : 9)), one + " has its arrows beside the number");
             }

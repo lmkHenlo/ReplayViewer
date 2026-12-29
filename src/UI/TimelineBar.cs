@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,10 +13,6 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class TimelineBar : ViewerPanel
     {
-        /// <summary>In the order of <see cref="Transport.Speeds"/>.</summary>
-        private static readonly string[] SpeedNames = { "0.25x", "0.5x", "0.75x", "1x", "1.5x", "2x", "4x" };
-        /// <summary>The same as its menu has them, the fastest on top.</summary>
-        private static readonly string[] SpeedRows = Reversed(SpeedNames);
         private const int Line = 1, FirstButton = 2;
 
         /// <summary>One of the buttons at the left. All that is drawn on it is in a box that is only seen under the mouse.</summary>
@@ -100,7 +97,7 @@ namespace ReplayViewer
         private readonly RightOne[] _right;
         private PanelBox _reverseBox, _playBox;
         private Image _reverseOff, _reverseOn, _play, _pauseLeft, _pauseRight, _speedArrow, _previousLine, _nextLine;
-        private TextMeshProUGUI _speedText;
+        private TextMeshProUGUI _speedText, _backFarText, _onFarText;
         private readonly TimeTexts _time;
         private float _width, _height;
         private Place _bar, _railAt;
@@ -112,6 +109,12 @@ namespace ReplayViewer
         private int _shownLength;
         private bool _isReverse, _isPlaying;
         private float _speed;
+        private float[] _allSpeeds;
+        /// <summary>In that order, and as the menu has them, the fastest on top.</summary>
+        private string[] _speedNames, _speedRows;
+        /// <summary>How many seconds the long skip goes, and what is said of its buttons.</summary>
+        private int _far;
+        private string _backFar, _onFar;
 
         /// <summary>The mouse holds the time line, and so the clock.</summary>
         internal bool IsHeld { get; private set; }
@@ -146,11 +149,24 @@ namespace ReplayViewer
                 _record[i] = kit.Shape("Disc", _right[0].Box.Part, default, Symbol.Dot);
         }
 
-        private static string[] Reversed(string[] names)
+        private void NameSpeeds(float[] speeds)
         {
-            var other = (string[])names.Clone();
-            Array.Reverse(other);
-            return other;
+            _allSpeeds = speeds;
+            _speedNames = Array.ConvertAll(speeds, one => one.ToString("0.##", CultureInfo.InvariantCulture) + "x");
+            _speedRows = (string[])_speedNames.Clone();
+            Array.Reverse(_speedRows);
+            // It has the others.
+            if (_menus.IsOf(this))
+                _menus.Close();
+            Repaint();
+        }
+
+        private void NameFar(int seconds)
+        {
+            _far = seconds;
+            _backFarText.text = _onFarText.text = seconds.ToString(CultureInfo.InvariantCulture);
+            _backFar = $"Back {seconds} seconds";
+            _onFar = $"Ahead {seconds} seconds";
         }
 
         /// <summary>Makes what is on one of the buttons at the left.</summary>
@@ -159,12 +175,17 @@ namespace ReplayViewer
             Transform within = one.Box.Part;
             switch (one.What)
             {
-                case BarButton.Back20:
+                case BarButton.BackFar:
                 case BarButton.Back5:
                 case BarButton.On5:
-                case BarButton.On20:
-                    bool isBack = one.What == BarButton.Back20 || one.What == BarButton.Back5, isFar = one.What == BarButton.Back20 || one.What == BarButton.On20;
-                    one.Signs.Add(isBack ? UiKit.Label("Text", within, ViewerLook.SkipWords(one.What), ViewerLook.SkipBackText, isFar ? "20" : "5") : UiKit.Label("Text", within, ViewerLook.SkipWords(one.What), ViewerLook.SkipOnText, isFar ? "20" : "5"));
+                case BarButton.OnFar:
+                    bool isBack = one.What == BarButton.BackFar || one.What == BarButton.Back5, isFar = one.What == BarButton.BackFar || one.What == BarButton.OnFar;
+                    TextMeshProUGUI seconds = isBack ? UiKit.Label("Text", within, ViewerLook.SkipWords(one.What), ViewerLook.SkipBackText, "5") : UiKit.Label("Text", within, ViewerLook.SkipWords(one.What), ViewerLook.SkipOnText, "5");
+                    if (isFar && isBack)
+                        _backFarText = seconds;
+                    else if (isFar)
+                        _onFarText = seconds;
+                    one.Signs.Add(seconds);
                     for (int i = 0; i < (isFar ? 2 : 1); i++)
                         one.Signs.Add(Kit.Shape("Arrow", within, ViewerLook.SkipArrow(one.What, i), isBack ? Symbol.ChevronLeft : Symbol.ChevronRight));
                     break;
@@ -249,6 +270,10 @@ namespace ReplayViewer
         private protected override void Update()
         {
             Transport clock = Session.Clock;
+            if (!ReferenceEquals(_allSpeeds, clock.Speeds))
+                NameSpeeds(clock.Speeds);
+            if (_far != ViewerKeys.LongSkip)
+                NameFar(ViewerKeys.LongSkip);
             foreach (RightOne one in _right)
                 if (!ReferenceEquals(one.Key, one.Setting.Hint))
                 {
@@ -323,7 +348,7 @@ namespace ReplayViewer
             PanelBox.Switch(_pauseRight, _isPlaying);
             _reverseOn.color = _play.color = _pauseLeft.color = _pauseRight.color = Palette.OnHot;
             _playBox.Colour = Palette.Touched(Palette.Hot, TouchOf(FirstButton + (int)BarButton.Play));
-            _speedText.text = SpeedNames[SpeedNow];
+            _speedText.text = _speedNames[SpeedNow];
             _speedText.color = _speed == 1 ? Palette.Text : Palette.Hot;
             _speedArrow.color = Palette.Dim;
             _previousLine.color = _nextLine.color = Palette.Hit;
@@ -342,7 +367,7 @@ namespace ReplayViewer
             _record[2].color = Palette.Record;
         }
 
-        private int SpeedNow => Array.IndexOf(Transport.Speeds, Session.Clock.Speed);
+        private int SpeedNow => Array.IndexOf(_allSpeeds, Session.Clock.Speed);
 
         internal override int At(Vector2 at)
         {
@@ -374,8 +399,8 @@ namespace ReplayViewer
         {
             switch (one)
             {
-                case BarButton.Back20:
-                    return "Back 20 seconds";
+                case BarButton.BackFar:
+                    return _backFar;
                 case BarButton.Back5:
                     return "Back 5 seconds";
                 case BarButton.Reverse:
@@ -384,8 +409,8 @@ namespace ReplayViewer
                     return _isPlaying ? "Pause" : "Play";
                 case BarButton.On5:
                     return "Ahead 5 seconds";
-                case BarButton.On20:
-                    return "Ahead 20 seconds";
+                case BarButton.OnFar:
+                    return _onFar;
                 case BarButton.Speed:
                     return "Speed";
                 case BarButton.PreviousEvent:
@@ -405,9 +430,9 @@ namespace ReplayViewer
         {
             switch (one)
             {
-                case BarButton.Back20:
+                case BarButton.BackFar:
                     return _farBack.Hint;
-                case BarButton.On20:
+                case BarButton.OnFar:
                     return _farOn.Hint;
                 case BarButton.Speed:
                     return _speeds.Hint;
@@ -445,7 +470,7 @@ namespace ReplayViewer
             Transport clock = Session.Clock;
             switch (one)
             {
-                case BarButton.Back20:
+                case BarButton.BackFar:
                     clock.Skip(-ViewerKeys.LongSkip);
                     break;
                 case BarButton.Back5:
@@ -460,7 +485,7 @@ namespace ReplayViewer
                 case BarButton.On5:
                     clock.Skip(ViewerKeys.ShortSkip);
                     break;
-                case BarButton.On20:
+                case BarButton.OnFar:
                     clock.Skip(ViewerKeys.LongSkip);
                     break;
                 case BarButton.Speed:
@@ -484,8 +509,9 @@ namespace ReplayViewer
 
         private void OpenSpeeds()
         {
-            int last = SpeedRows.Length - 1, chosen = last - SpeedNow;
-            _menus.Open(this, FirstButton + (int)BarButton.Speed, ViewerLook.Speeds(SpeedRows.Length, chosen, _height), SpeedRows, chosen, true, row => Session.Clock.Speed = Transport.Speeds[last - row]);
+            float[] speeds = _allSpeeds;
+            int last = speeds.Length - 1, chosen = last - SpeedNow;
+            _menus.Open(this, FirstButton + (int)BarButton.Speed, ViewerLook.Speeds(speeds.Length, chosen, _height), _speedRows, chosen, true, row => Session.Clock.Speed = speeds[last - row]);
         }
 
         /// <summary>The mouse is held down since it was pressed on the time line, wherever it is by now.</summary>

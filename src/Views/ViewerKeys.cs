@@ -15,7 +15,9 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class ViewerKeys
     {
-        internal const float ShortSkip = 5, LongSkip = 20;
+        /// <summary>In seconds of the replay.</summary>
+        internal const int ShortSkip = 5;
+        internal static int LongSkip => Settings.LongSkipSeconds.Value;
         /// <summary>How many times as fast the camera flies with one of the two keys held.</summary>
         private const float Faster = 4, Slower = .25f;
         /// <summary>What some systems report for one notch of the wheel, and others report 1.</summary>
