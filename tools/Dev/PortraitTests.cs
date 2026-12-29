@@ -231,18 +231,23 @@ namespace ReplayViewer.Dev
             Check(PortraitPicture.Make(new MadeUpGolfer().On(0), other, MadeUpGolfer.View, true).Problem == "the two shots don't match", "two that don't belong together");
         }
 
-        /// <summary>In the report it tells a ground that is black from one that is only dirty.</summary>
+        /// <summary>A ground that is dirty along a part of it can't be cut away, and a hat may reach it.</summary>
         private static void PortraitsTellTheirEdge()
         {
             PortraitPicture clean = new MadeUpGolfer().Picture(), closed = new MadeUpGolfer { Clear = 0 }.Picture();
             Check(clean.Edge == 0 && closed.Edge == 1 && clean.Words().EndsWith("0% of its edge isn't clear") && closed.Words().EndsWith("100% of its edge isn't clear"), $"how much of the edge is something: {clean.Words()} / {closed.Words()}");
-            byte[] white = new MadeUpGolfer().On(1);
-            // As the game's ambient occlusion left it: white only in the middle, where somebody stood before.
-            for (int i = 0; i < white.Length; i += 4)
-                if (i / 4 % PortraitPicture.Shot < 100)
-                    white[i] = white[i + 1] = white[i + 2] = 0;
-            PortraitPicture dirty = PortraitPicture.Make(new MadeUpGolfer().On(0), white, MadeUpGolfer.View, true);
-            Check(dirty.Edge > .3f && dirty.Edge < .5f && dirty.Problem != "it is empty", $"a part of it: {dirty.Words()}");
+            // As the game's ambient occlusion could leave it: black all along one side, however narrow.
+            foreach (int wide in new[] { 100, 4 })
+            {
+                byte[] white = new MadeUpGolfer().On(1);
+                for (int i = 0; i < white.Length; i += 4)
+                    if (i / 4 % PortraitPicture.Shot < wide)
+                        white[i] = white[i + 1] = white[i + 2] = 0;
+                PortraitPicture dirty = PortraitPicture.Make(new MadeUpGolfer().On(0), white, MadeUpGolfer.View, true);
+                Check(dirty.Edge > .25f && dirty.Edge < .5f && dirty.Problem == "its background isn't clear", $"a part of it, {wide} wide: {dirty.Problem}, {dirty.Words()}");
+            }
+            PortraitPicture brim = new MadeUpGolfer { HatTop = 1.8f, HatSide = .75f }.Picture();
+            Check(brim.Edge > .1f && brim.Problem == null, $"a thick brim that reaches both sides is no mistake: {brim.Problem}, {brim.Words()}");
         }
 
         /// <summary>Without a shot on white: a mask says where they are, and the one on black what they look like.</summary>

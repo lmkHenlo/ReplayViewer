@@ -25,6 +25,11 @@ namespace ReplayViewer
 
         /// <summary>From here on a picture is one, as parts of it and of full light.</summary>
         private const float LeastFilled = .1f, MostFilled = .97f, LeastLight = .1f, MostOdd = .2f, MostSeeThrough = 1 / 3f;
+        /// <summary>
+        /// How much of the shots' edge can be something and it is still a hat that reaches it. One that never ends takes .17 of
+        /// it, and a ground that is dark all along one side .3.
+        /// </summary>
+        private const float MostEdge = .2f;
         /// <summary>By how much alpha can differ between the colours and it is still the same.</summary>
         private const float SameAlpha = .1f;
         /// <summary>Less than this isn't seen.</summary>
@@ -122,7 +127,7 @@ namespace ReplayViewer
             Edge = EdgeFrom(head);
             if (top < 0)
                 problem = "it is empty";
-            else if (Edge > .5f)
+            else if (Edge > MostEdge)
                 problem = "its background isn't clear";
             if (problem != null || right < 0)
             {
