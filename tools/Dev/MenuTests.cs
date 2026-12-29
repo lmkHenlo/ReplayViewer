@@ -368,10 +368,15 @@ namespace ReplayViewer.Dev
         {
             foreach (float height in new[] { 1080f, 1200, 1440 })
             {
-                Place[] squares = Enumerable.Range(0, ListPalette.Count).Select(i => ListLook.Square(i, height)).ToArray();
-                Check(squares.Select((s, i) => s.X == 62 + 62 * i && s.Y == height - 110 && s.Bottom == height - 62 && s.Width == 48).All(x => x), $"{height} high: the squares are at the bottom left");
-                Check(squares.Last().Right + ListLook.SquareRing < ListLook.Sidebar(height).Width && squares[0].Y - ListLook.SquareRing > ListLook.Filter(ListFilter.Joined, true).Bottom, "beside and below everything else there");
-                Check(squares[1].X - ListLook.SquareRing > squares[0].Right + ListLook.SquareFocus, "a ring and a frame next to each other don't touch");
+                Place[] Row(ColourChoice of) => Enumerable.Range(0, ListPalette.Count).Select(i => ListLook.Square(of, i, height)).ToArray();
+                Place[] list = Row(ColourChoice.List), viewer = Row(ColourChoice.Viewer);
+                Check(viewer.Select((s, i) => s.X == 62 + 62 * i && s.Y == height - 110 && s.Bottom == height - 62 && s.Width == 48).All(x => x), $"{height} high: the viewer's squares are at the bottom left");
+                Check(list.Select((s, i) => s.X == viewer[i].X && s.Y == viewer[i].Y - 108 && s.Width == 48 && s.Height == 48).All(x => x), "and the list's 108 above them");
+                Place overList = ListLook.SquareLabel(ColourChoice.List, height), overViewer = ListLook.SquareLabel(ColourChoice.Viewer, height);
+                Check(overList.X == 61 && overViewer.X == 61 && overList.Y == height - 258 && overViewer.Y == height - 150 && overList.Height == 34, "each with its name above it");
+                Check(overList.Bottom <= list[0].Y - ListLook.SquareRing && overViewer.Bottom <= viewer[0].Y - ListLook.SquareRing && list[0].Bottom + ListLook.SquareRing < overViewer.Y, "which no ring touches");
+                Check(list.Concat(viewer).All(s => s.Right + ListLook.SquareRing < ListLook.Sidebar(height).Width) && overList.Right < ListLook.Sidebar(height).Width && overList.Y > ListLook.Filter(ListFilter.Joined, true).Bottom + 60, "beside and below everything else there");
+                Check(list[1].X - ListLook.SquareRing > list[0].Right + ListLook.SquareFocus, "a ring and a frame next to each other don't touch");
             }
             Check(ListLook.Dot.X == 15 && ListLook.Dot.Y == 15 && ListLook.Dot.Width == 18, "with a dot in the middle");
             Check(ListLook.SquareRing - ListLook.SquareRingWidth > ListLook.SquareFocus, "on the one in use both the ring and the frame are seen");
@@ -464,6 +469,7 @@ namespace ReplayViewer.Dev
                 Seen("that frame beside the thin edge that it covers", p.SquareFocus, p.SquareLine, 1.4);
                 Check(!p.SquareFocus.Equals(p.SquareRing), $"{preset}: and it isn't the ring around the square in use");
                 Seen("the ring around the square in use", p.SquareRing, p.Side, 2.2);
+                Reads("the names over the squares", ListLook.SquareText, p.SquareLabel, p.Side);
                 Seen("the edge of the field for a note", p.FieldLine, p.RowSelected, 2.2);
                 Seen("the bar's handle on its track", p.Grip, p.Rail, 2.2);
                 // Only what lets the menu's scenery through, or marks a text, can be seen through.

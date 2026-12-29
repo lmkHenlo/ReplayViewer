@@ -21,10 +21,11 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class ReplayListView
     {
-        private static readonly string[] FilterNames = { "All", "Hosted", "Joined" }, ButtonNames = { "Watch", "Pin", "Edit note", "Delete", "Open folder", "Back" };
+        private static readonly string[] FilterNames = { "All", "Hosted", "Joined" }, ButtonNames = { "Watch", "Pin", "Edit note", "Delete", "Open folder", "Back" }, RowNames = { "Replay list", "Viewer" };
 
         internal readonly TextButton[] Filters = new TextButton[FilterNames.Length], Buttons = new TextButton[ButtonNames.Length];
-        internal readonly ColourSquare[] Squares = new ColourSquare[ListPalette.Count];
+        /// <summary>The list's row, and the viewer's below it.</summary>
+        internal readonly ColourSquare[] Squares = new ColourSquare[ListPalette.Count], ViewerSquares = new ColourSquare[ListPalette.Count];
         internal readonly Scrollbar Bar;
         internal readonly WheelArea Wheel;
         private readonly Action<ReplayRow> _made;
@@ -35,12 +36,14 @@ namespace ReplayViewer
         private readonly Image[] _waves = new Image[ListPalette.Of(default).Waves.Length];
         private readonly List<Image> _rings = new List<Image>();
         private readonly TextMeshProUGUI _title, _empty, _line;
+        /// <summary>What each row of squares is for.</summary>
+        private readonly TextMeshProUGUI[] _squareLabels = new TextMeshProUGUI[RowNames.Length];
         private Vector2 _size;
         private float _width;
-        private ListPalette _palette;
+        private ListPalette _palette, _viewers;
 
         /// <param name="made">Gets every row once.</param>
-        internal ReplayListView(Transform root, ListPalette palette, Action<ListFilter> filter, Action<ListPreset> colour, Action<ListButton> press, Action<ReplayRow> made)
+        internal ReplayListView(Transform root, ListPalette palette, Action<ListFilter> filter, Action<ColourChoice, ListPreset> colour, Action<ListButton> press, Action<ReplayRow> made)
         {
             _palette = palette;
             _made = made;
@@ -62,11 +65,17 @@ namespace ReplayViewer
                 GameParts.AddSound(Filters[i].Button, true);
             }
 
-            for (int i = 0; i < Squares.Length; i++)
+            for (int row = 0; row < RowNames.Length; row++)
             {
-                var one = (ListPreset)i;
-                Squares[i] = new ColourSquare(one.ToString(), root, ListPalette.Of(one), () => colour(one));
-                GameParts.AddSound(Squares[i].Button);
+                var of = (ColourChoice)row;
+                _squareLabels[row] = UiKit.Label(RowNames[row], root, default, ListLook.SquareText, RowNames[row]);
+                ColourSquare[] squares = RowOf(of);
+                for (int i = 0; i < squares.Length; i++)
+                {
+                    var one = (ListPreset)i;
+                    squares[i] = new ColourSquare(one.ToString(), root, ListPalette.Of(one), () => colour(of, one));
+                    GameParts.AddSound(squares[i].Button);
+                }
             }
 
             _strip = UiKit.Box("Panel", root, default, ListLook.PanelRadius);
@@ -98,10 +107,14 @@ namespace ReplayViewer
             _line.rectTransform.offsetMax = new Vector2(1 - ListLook.TagPadding, 0);
         }
 
+        private ColourSquare[] RowOf(ColourChoice of) => of == ColourChoice.List ? Squares : ViewerSquares;
+
         /// <summary>Gives all but the filters and buttons other colours. Nothing else changes.</summary>
-        internal void Paint(ListPalette palette)
+        /// <param name="viewers">What the viewer has. It only says which of its squares is in use.</param>
+        internal void Paint(ListPalette palette, ListPalette viewers)
         {
             _palette = palette;
+            _viewers = viewers;
             bool hasWaves = palette.HasScenery && UiKit.Wave != null;
             for (int i = 0; i < _waves.Length; i++)
             {
@@ -123,8 +136,13 @@ namespace ReplayViewer
             _line.color = palette.Text;
             Bar.GetComponent<Image>().color = palette.Rail;
             Bar.targetGraphic.color = palette.Grip;
-            for (int i = 0; i < Squares.Length; i++)
-                Squares[i].Paint(palette, ReferenceEquals(palette, ListPalette.Of((ListPreset)i)));
+            for (int row = 0; row < _squareLabels.Length; row++)
+            {
+                _squareLabels[row].color = palette.SquareLabel;
+                ColourSquare[] squares = RowOf((ColourChoice)row);
+                for (int i = 0; i < squares.Length; i++)
+                    squares[i].Paint(palette, i == InUse((ColourChoice)row));
+            }
             foreach (TextButton filter in Filters)
                 filter.Paint(palette);
             foreach (TextButton button in Buttons)
@@ -165,8 +183,13 @@ namespace ReplayViewer
                 UiKit.Put(_waves[i].rectTransform, ListLook.Wave(i, height));
             UiKit.Put(_upright.rectTransform, ListLook.Upright(height));
             UiKit.Put(_side.rectTransform, ListLook.Sidebar(height));
-            for (int i = 0; i < Squares.Length; i++)
-                UiKit.Put(Squares[i].Part, ListLook.Square(i, height));
+            for (int row = 0; row < _squareLabels.Length; row++)
+            {
+                var of = (ColourChoice)row;
+                UiKit.Put(_squareLabels[row].rectTransform, ListLook.SquareLabel(of, height));
+                for (int i = 0; i < ListPalette.Count; i++)
+                    UiKit.Put(RowOf(of)[i].Part, ListLook.Square(of, i, height));
+            }
 
             Place panel = ListLook.Panel(width, height), page = ListLook.Page(panel), view = ListLook.View(panel);
             _width = view.Width;
@@ -271,7 +294,7 @@ namespace ReplayViewer
         /// <summary>
         /// Where a controller goes from each part: up and down the rows, to the filters at their left and to the buttons at their
         /// right. The buttons lead back to the row that is selected. Below the filters are the squares, beginning at the one in
-        /// use, and from the last of those it goes on to the buttons.
+        /// use: the list's and then the viewer's. From the last of each it goes on to the buttons.
         /// </summary>
         private void Connect(int from, int to, ReplayList list)
         {
@@ -292,17 +315,20 @@ namespace ReplayViewer
             if (last != null)
                 Lead(last, above, to == list.Lines.Count ? watch : null, filter, watch);
             for (int i = 0; i < Filters.Length; i++)
-                Lead(Filters[i].Button, i > 0 ? Filters[i - 1].Button : null, i + 1 < Filters.Length ? Filters[i + 1].Button : Squares[InUse()].Button, null, selected != null ? selected : watch);
+                Lead(Filters[i].Button, i > 0 ? Filters[i - 1].Button : null, i + 1 < Filters.Length ? Filters[i + 1].Button : Squares[InUse(ColourChoice.List)].Button, null, selected != null ? selected : watch);
             for (int i = 0; i < Squares.Length; i++)
-                Lead(Squares[i].Button, Filters[Filters.Length - 1].Button, null, i > 0 ? Squares[i - 1].Button : null, i + 1 < Squares.Length ? Squares[i + 1].Button : watch);
+            {
+                Lead(Squares[i].Button, Filters[Filters.Length - 1].Button, ViewerSquares[i].Button, i > 0 ? Squares[i - 1].Button : null, i + 1 < Squares.Length ? Squares[i + 1].Button : watch);
+                Lead(ViewerSquares[i].Button, Squares[i].Button, null, i > 0 ? ViewerSquares[i - 1].Button : null, i + 1 < Squares.Length ? ViewerSquares[i + 1].Button : watch);
+            }
             for (int i = 0; i < Buttons.Length; i++)
                 Lead(Buttons[i].Button, selected != null ? selected : filter, null, i > 0 ? Buttons[i - 1].Button : filter, i + 1 < Buttons.Length ? Buttons[i + 1].Button : null);
         }
 
-        private int InUse()
+        private int InUse(ColourChoice of)
         {
-            for (int i = 0; i < Squares.Length; i++)
-                if (ReferenceEquals(_palette, ListPalette.Of((ListPreset)i)))
+            for (int i = 0; i < ListPalette.Count; i++)
+                if (ReferenceEquals(of == ColourChoice.List ? _palette : _viewers, ListPalette.Of((ListPreset)i)))
                     return i;
             return 0;
         }

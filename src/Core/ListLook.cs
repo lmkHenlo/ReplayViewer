@@ -72,8 +72,8 @@ namespace ReplayViewer
         internal static Place Filter(ListFilter filter, bool isOn) =>
             new Place(-OffScreen, FilterTop + (int)filter * FilterStep, OffScreen + (isOn ? 354 : 300), FilterHeight);
 
-        // The squares that pick the colours, at the bottom left.
-        private const float SquareX = 62, SquareStep = 62, SquareSize = 48, BelowSquares = 62, DotSize = 18;
+        // The squares that pick the colours, at the bottom left: a row for the list, and below it one for the viewer.
+        private const float SquareX = 62, SquareStep = 62, SquareSize = 48, BelowSquares = 62, SquareRows = 108, DotSize = 18;
         /// <summary>How round a square is, and how wide its edge.</summary>
         internal const float SquareRadius = 11, SquareLine = 2;
         /// <summary>How far the ring around the one in use goes out, how wide it is, and how round.</summary>
@@ -81,7 +81,14 @@ namespace ReplayViewer
         /// <summary>How far the frame of a controller goes out. It covers the edge, and leaves the ring free.</summary>
         internal const float SquareFocus = 2;
 
-        internal static Place Square(int square, float height) => new Place(SquareX + square * SquareStep, height - BelowSquares - SquareSize, SquareSize, SquareSize);
+        private static float SquareTop(ColourChoice of, float height) => height - BelowSquares - SquareSize - (of == ColourChoice.List ? SquareRows : 0);
+
+        internal static Place Square(ColourChoice of, int square, float height) => new Place(SquareX + square * SquareStep, SquareTop(of, height), SquareSize, SquareSize);
+
+        /// <summary>What a row of them is for, above it.</summary>
+        internal static Place SquareLabel(ColourChoice of, float height) => new Place(SquareX - 1, SquareTop(of, height) - 40, 300, 34);
+
+        internal static readonly TextLook SquareText = new TextLook(Lettering.Heading, 27);
 
         /// <summary>From the square's top left.</summary>
         internal static readonly Place Dot = new Place((SquareSize - DotSize) / 2, (SquareSize - DotSize) / 2, DotSize, DotSize);
@@ -222,6 +229,9 @@ namespace ReplayViewer
         /// <summary>How far the frame around what a controller has selected goes out.</summary>
         internal const float Highlight = 6;
     }
+
+    /// <summary>What a row of squares picks the colours of, from top to bottom.</summary>
+    internal enum ColourChoice { List, Viewer }
 
     /// <summary>The buttons under the list, from left to right.</summary>
     internal enum ListButton { Watch, Pin, EditNote, Delete, OpenFolder, Back }

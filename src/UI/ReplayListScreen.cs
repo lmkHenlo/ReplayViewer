@@ -49,7 +49,7 @@ namespace ReplayViewer
         private ReplayListView _view;
         private MenuNavigation _menu;
         private NoteField _note;
-        private ListPreset _preset;
+        private ListPreset _preset, _viewers;
         private ListPalette _palette;
         private HiddenMenu _menuBehind;
         private GuardedStep _hiding;
@@ -274,7 +274,7 @@ namespace ReplayViewer
                 Show(true);
             }
             // Another mod can change it while the list is open, and so can its file when that is read again.
-            if (Settings.ReplayListColors.Value != _preset)
+            if (Settings.ReplayListColors.Value != _preset || Settings.ViewerColors.Value != _viewers)
             {
                 Paint();
                 ShowColours();
@@ -316,8 +316,9 @@ namespace ReplayViewer
         private void Paint()
         {
             _preset = Settings.ReplayListColors.Value;
+            _viewers = Settings.ViewerColors.Value;
             _palette = ListPalette.Of(_preset);
-            _view.Paint(_palette);
+            _view.Paint(_palette, ListPalette.Of(_viewers));
             _note.Paint(_palette);
         }
 
@@ -451,19 +452,22 @@ namespace ReplayViewer
             Show(false);
         }
 
-        /// <summary>Other colours. All else stays as it is: what is selected, how far the list is scrolled and a note that is typed.</summary>
-        private void Choose(ListPreset preset)
+        /// <summary>
+        /// Other colours for the list or the viewer. All else stays as it is: what is selected, how far the list is scrolled and
+        /// a note that is typed.
+        /// </summary>
+        private void Choose(ColourChoice of, ListPreset preset)
         {
             if (IsWatching)
                 return;
             try
             {
-                Settings.ReplayListColors.Value = preset;
+                (of == ColourChoice.List ? Settings.ReplayListColors : Settings.ViewerColors).Value = preset;
             }
             catch (Exception e)
             {
                 // The setting has changed, and only its file hasn't.
-                Plugin.Log.LogWarning("The colors of the replay list couldn't be saved: " + MessageTally.Causes(e));
+                Plugin.Log.LogWarning("The colors couldn't be saved: " + MessageTally.Causes(e));
             }
             Paint();
             LookBehind();

@@ -49,6 +49,8 @@ namespace ReplayViewer
         internal Color Square, Dot;
         /// <summary>The edge of every square, and the ring around the one that is in use.</summary>
         internal Color SquareLine, SquareRing;
+        /// <summary>What a row of squares is for.</summary>
+        internal Color SquareLabel;
 
         /// <summary>How many times brighter a box gets under the mouse, little enough to read what is on it. With 1 it gets a little darker instead, which can't be seen on dark ones.</summary>
         internal float Lift = 1;
@@ -84,7 +86,7 @@ namespace ReplayViewer
             Watch = Of(0x262b2e), WatchLine = Of(0x9ccb79), WatchText = Of(0x9ccb79), Button = Of(0x2d3135), ButtonLine = Of(0x555e64), ButtonText = Of(0xe6e9ea),
             ButtonOff = Of(0x23272a), ButtonOffLine = Of(0x363d41), ButtonOffText = Of(0x6c757a),
             Focus = Of(0xffe65b), FocusInside = Of(0x1f2326), SquareFocus = Of(0xffe65b),
-            Square = Of(0x4b5258), Dot = Of(0x9ccb79), SquareLine = Of(0x8a9298), SquareRing = Of(0x9ccb79), Lift = DarkLift,
+            Square = Of(0x4b5258), Dot = Of(0x9ccb79), SquareLine = Of(0x8a9298), SquareRing = Of(0x9ccb79), SquareLabel = Of(0xb0b7bb), Lift = DarkLift,
         };
 
         private static readonly ListPalette Cream = new ListPalette
@@ -100,7 +102,7 @@ namespace ReplayViewer
             Watch = Of(0xfffdf2), WatchLine = Of(0xef6a2e), WatchText = Of(0xd9561c), Button = Of(0xfcfadd), ButtonLine = Of(0xc9bd8f), ButtonText = Of(0x2f3e57),
             ButtonOff = Of(0xd6cda9), ButtonOffLine = Of(0xb9ae85), ButtonOffText = Of(0x908a75),
             Focus = Of(0xfcfadd), FocusInside = Of(0x2f3e57), SquareFocus = Of(0xd9561c),
-            Square = Of(0xfcfadd), Dot = Of(0xef6a2e), SquareLine = Of(0xc9bd8f), SquareRing = Of(0x2f3e57),
+            Square = Of(0xfcfadd), Dot = Of(0xef6a2e), SquareLine = Of(0xc9bd8f), SquareRing = Of(0x2f3e57), SquareLabel = Of(0x2f3e57),
             Hit = Of(0xd9453a), Finish = Of(0x4f8f3f), Other = Of(0x7d5fd0),
         };
 
@@ -116,7 +118,7 @@ namespace ReplayViewer
             Watch = Of(0x101416), WatchLine = Of(0x86d15c), WatchText = Of(0x86d15c), Button = Of(0x181b1d), ButtonLine = Of(0x485056), ButtonText = Of(0xf4f6f6),
             ButtonOff = Of(0x0e1113), ButtonOffLine = Of(0x282e32), ButtonOffText = Of(0x5d666c),
             Focus = Of(0xffe65b), FocusInside = Of(0x070a0d), SquareFocus = Of(0xffe65b),
-            Square = Of(0x070a0d), Dot = Of(0x86d15c), SquareLine = Of(0x7a838a), SquareRing = Of(0x86d15c), Lift = DarkLift,
+            Square = Of(0x070a0d), Dot = Of(0x86d15c), SquareLine = Of(0x7a838a), SquareRing = Of(0x86d15c), SquareLabel = Of(0xa9b1b5), Lift = DarkLift,
         };
 
         private static readonly ListPalette LightGray = new ListPalette
@@ -131,7 +133,7 @@ namespace ReplayViewer
             Watch = Of(0xffffff), WatchLine = Of(0x5fa63f), WatchText = Of(0x4a8a2e), Button = Of(0xe6e9ea), ButtonLine = Of(0xaab1b5), ButtonText = Of(0x2a2e31),
             ButtonOff = Of(0x6a7177), ButtonOffLine = Of(0x7e868c), ButtonOffText = Of(0xa5acb1),
             Focus = Of(0xffe65b), FocusInside = Of(0x2a2e31), SquareFocus = Of(0xd9561c),
-            Square = Of(0xeceeef), Dot = Of(0x5fa63f), SquareLine = Of(0x9aa1a6), SquareRing = Of(0x5fa63f),
+            Square = Of(0xeceeef), Dot = Of(0x5fa63f), SquareLine = Of(0x9aa1a6), SquareRing = Of(0x5fa63f), SquareLabel = Of(0x545c62),
             Hit = Of(0xd9453a), Finish = Of(0x4f8f3f), Other = Of(0x7d5fd0),
         };
 

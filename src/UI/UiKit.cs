@@ -320,7 +320,7 @@ namespace ReplayViewer
         }
     }
 
-    /// <summary>A square that picks the list's colours, in two of them. One has a ring around it: those are in use.</summary>
+    /// <summary>A square that picks the colours of the list or the viewer, in two of them. One has a ring around it: those are in use.</summary>
     internal sealed class ColourSquare
     {
         internal readonly RectTransform Part;
