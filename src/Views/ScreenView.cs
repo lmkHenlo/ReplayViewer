@@ -61,6 +61,8 @@ namespace ReplayViewer
                     Make(one);
             // Behind the loading screen, so that no change of view has to wait for it.
             _kit.Others.MakeAll();
+            // The engine's own layout listens since before the first canvas, so it is done by then.
+            Canvas.willRenderCanvases += Settle;
         }
 
         private static bool Flashes(NumberTrack flash)
@@ -120,6 +122,25 @@ namespace ReplayViewer
             }
         }
 
+        /// <summary>The engine has laid out what <see cref="Move"/> has shown, and draws it next.</summary>
+        private void Settle()
+        {
+            foreach (One one in _all)
+            {
+                if (one.Now == null)
+                    continue;
+                _kit.Begin();
+                try
+                {
+                    one.Now.Settle();
+                }
+                catch (Exception e)
+                {
+                    Drop(one, e);
+                }
+            }
+        }
+
         /// <summary>The replay goes on without it.</summary>
         private void Drop(One one, Exception e)
         {
@@ -154,6 +175,7 @@ namespace ReplayViewer
         /// <summary>Takes all of it off the screen, and gives the game back what it had set. Can be called again.</summary>
         internal void LetGo()
         {
+            Canvas.willRenderCanvases -= Settle;
             foreach (One one in _all)
             {
                 one.IsOff = true;

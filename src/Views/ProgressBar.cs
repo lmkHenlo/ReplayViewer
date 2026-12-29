@@ -24,8 +24,8 @@ namespace ReplayViewer
         }
 
         private readonly ScreenKit _kit;
-        /// <summary>Null when it isn't known what is where in it.</summary>
-        private readonly MovedCorner _place;
+        /// <summary>Isn't seen, and null when there is none.</summary>
+        private readonly WindSign _wind;
         private readonly HoleTimeline _hole;
         private readonly Vector3 _cup;
         private readonly float _longest, _fadeIn;
@@ -54,12 +54,12 @@ namespace ReplayViewer
             Transform sign = wind == null ? null : wind.transform;
             if (wind != null)
             {
-                new WindSign(wind, _hole.Info).Show(0, kit.Camera);
+                _wind = new WindSign(wind, _hole.Info);
                 Hide(wind.gameObject);
             }
             kit.Canvas.Show(Shown, original.transform.parent, original.transform.GetSiblingIndex());
             if (sign != null)
-                _place = new MovedCorner(kit.Canvas, Shown.transform, sign);
+                Moved = WindDisplay.Corner(kit.Canvas, Shown.transform, sign);
 
             for (int i = 0; i < _hole.Info.Players.Count && _dots.Count < MostPlayers; i++)
             {
@@ -113,7 +113,8 @@ namespace ReplayViewer
         {
             if (!Switch(whose.IsOn && Settings.ShowProgressBar.Value))
                 return;
-            _place?.Step(_kit.HasPanels);
+            // The unit can be changed while a replay is open, and then it takes up another room.
+            _wind?.Show(time, _kit.Camera);
             foreach (Dot dot in _dots)
             {
                 Vector3 place = default;
@@ -131,6 +132,7 @@ namespace ReplayViewer
             for (int i = 0; i < _dots.Count; i++)
                 _dots[i].Place.SetSiblingIndex(i);
             ShowStrokes(whose.Player, time);
+            MakeRoom(_kit.HasPanels);
         }
 
         private static int Compare(Dot a, Dot b) => a.IsMe != b.IsMe ? (a.IsMe ? 1 : -1) : a.Progress != b.Progress ? a.Progress.CompareTo(b.Progress) : a.Player.Id.CompareTo(b.Player.Id);

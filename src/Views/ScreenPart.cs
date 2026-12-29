@@ -88,6 +88,9 @@ namespace ReplayViewer
         /// <param name="whose">Whose display it is now, which says what there is of it.</param>
         internal abstract void Show(int time, in WhoseScreen whose);
 
+        /// <summary>The engine has laid out what was shown, and draws it next.</summary>
+        internal virtual void Settle() { }
+
         /// <summary>Takes it off the screen and gives back what it took. It can come after a failure.</summary>
         internal abstract void LetGo();
     }
@@ -97,6 +100,9 @@ namespace ReplayViewer
     {
         /// <summary>The copy, once it is on the display.</summary>
         private protected GameObject Shown;
+        /// <summary>What of it the viewer's panels would cover, from the outside in.</summary>
+        private protected MovedPart[] Moved = { };
+        private bool _isAway;
 
         /// <summary>Switches the whole of it on or off, and says which.</summary>
         private protected bool Switch(bool on)
@@ -104,6 +110,22 @@ namespace ReplayViewer
             if (Shown.activeSelf != on)
                 Shown.SetActive(on);
             return on;
+        }
+
+        /// <summary>To be called every frame while it is on.</summary>
+        /// <param name="hasPanels">The panels are on the screen, so it has to be somewhere else.</param>
+        private protected void MakeRoom(bool hasPanels)
+        {
+            _isAway = hasPanels;
+            foreach (MovedPart part in Moved)
+                part.Step(hasPanels);
+        }
+
+        /// <summary>Texts that got longer have moved what is beside them, or the whole row, so all of it is put right before anybody sees it.</summary>
+        internal override void Settle()
+        {
+            if (Moved.Length > 0 && Shown.activeSelf)
+                MakeRoom(_isAway);
         }
 
         internal override void LetGo()

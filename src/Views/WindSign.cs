@@ -89,7 +89,6 @@ namespace ReplayViewer
     internal sealed class WindDisplay : CopiedPart
     {
         private readonly ScreenKit _kit;
-        private readonly MovedCorner _place;
         private readonly Camera _camera;
         private readonly WindSign _sign;
 
@@ -110,42 +109,35 @@ namespace ReplayViewer
                     part.gameObject.SetActive(false);
             ScreenCanvas.Part<TextMeshProUGUI>(copy, "strokesLabel").alpha = 0;
             kit.Canvas.Show(Shown, original.transform.parent, original.transform.GetSiblingIndex());
-            _place = new MovedCorner(kit.Canvas, Shown.transform, sign);
+            Moved = Corner(kit.Canvas, Shown.transform, sign);
         }
 
         internal override void Show(int time, in WhoseScreen whose)
         {
             if (!Switch(Settings.ShowWind.Value))
                 return;
-            _place.Step(_kit.HasPanels);
             _sign.Show(time, _camera);
+            MakeRoom(_kit.HasPanels);
         }
-    }
 
-    /// <summary>
-    /// The top left of the display, which the players' names would cover: the bar toward the hole, and under it the wind with the
-    /// strokes beside it. The bar and the wind are two copies of the same part of the display, and both go the same way.
-    /// </summary>
-    internal sealed class MovedCorner
-    {
-        private readonly MovedPart _bar, _row;
-
+        /// <summary>
+        /// The top left of the display, which the players' names would cover: the bar toward the hole, and under it the wind with
+        /// the strokes beside it. The bar and the wind are two copies of the same part of the display, and both go the same way,
+        /// so that the strokes of one stand beside the wind of the other.
+        /// </summary>
         /// <param name="whole">The copy.</param>
         /// <param name="wind">The wind sign in it, which stands in a row with the strokes, and that in the bar.</param>
-        internal MovedCorner(ScreenCanvas canvas, Transform whole, Transform wind)
+        internal static MovedPart[] Corner(ScreenCanvas canvas, Transform whole, Transform wind)
         {
             Transform row = wind.parent;
             var bar = (RectTransform)row.parent;
             var sign = (RectTransform)wind;
-            _bar = new MovedPart(canvas, whole, () => canvas.PointOf(bar, Vector2.zero), ViewerLook.ProgressBar);
-            _row = new MovedPart(canvas, row, () => canvas.PointOf(sign, Vector2.zero), ViewerLook.WindRow);
-        }
-
-        internal void Step(bool away)
-        {
-            _bar.Step(away);
-            // It goes along with the bar, and then the rest of the way.
-            _row.Step(away);
+            return new[]
+            {
+                new MovedPart(canvas, whole, () => canvas.PointOf(bar, Vector2.zero), ViewerLook.ProgressBar),
+                // It goes along with the bar, and then the rest of the way.
+                new MovedPart(canvas, row, () => canvas.PointOf(sign, Vector2.zero), ViewerLook.WindRow),
+            };
         }
     }
 }

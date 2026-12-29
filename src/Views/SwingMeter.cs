@@ -14,7 +14,6 @@ namespace ReplayViewer
     {
         private readonly ScreenKit _kit;
         private readonly Camera _camera;
-        private readonly MovedPart _place;
         private readonly MeterStyle _style;
         private readonly CanvasGroup _whole, _fill, _levelGroup;
         private readonly RectTransform _level;
@@ -61,15 +60,14 @@ namespace ReplayViewer
                 _whole = Shown.AddComponent<CanvasGroup>();
             Shown.transform.localRotation = Quaternion.identity;
             kit.Canvas.Show(Shown, original.transform.parent, original.transform.GetSiblingIndex());
-            _place = new MovedPart(kit.Canvas, Shown.transform, () => MiddleOf(bar), ViewerLook.MeterMiddle);
+            Moved = new[] { new MovedPart(kit.Canvas, Shown.transform, () => MiddleOf(kit.Canvas, Shown.transform, bar), ViewerLook.MeterMiddle) };
         }
 
         /// <summary>As it is when nothing makes it bigger or tilts it.</summary>
-        private Vector2 MiddleOf(RectTransform bar)
+        private static Vector2 MiddleOf(ScreenCanvas canvas, Transform meter, RectTransform bar)
         {
-            Shown.transform.localScale = Vector3.one;
-            Shown.transform.localRotation = Quaternion.identity;
-            return _kit.Canvas.PointOf(bar, new Vector2(.5f, .5f));
+            Vector3 inside = meter.InverseTransformPoint(bar.TransformPoint(bar.rect.center));
+            return canvas.PointIn(meter.parent, meter.localPosition + inside);
         }
 
         internal override void Show(int time, in WhoseScreen whose)
@@ -78,7 +76,7 @@ namespace ReplayViewer
             MeterState now = screen == null ? default : MeterState.At(screen, time, _style);
             if (!Switch(now.IsThere && now.Alpha > 0))
                 return;
-            _place.Step(_kit.HasPanels);
+            MakeRoom(_kit.HasPanels);
             _whole.alpha = now.Alpha;
             Shown.transform.localScale = Vector3.one * now.Scale;
             Shown.transform.localRotation = Quaternion.Euler(0, 0, now.Tilt);

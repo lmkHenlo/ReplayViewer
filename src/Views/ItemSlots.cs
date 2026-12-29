@@ -20,7 +20,6 @@ namespace ReplayViewer
         private const float Grey = .5f;
 
         private readonly ScreenKit _kit;
-        private readonly MovedPart _place;
         private readonly Key[] _large, _small;
         private readonly CanvasGroup _items, _swing, _angleBeside;
         private readonly TMP_Text _angle, _smallAngle;
@@ -39,7 +38,6 @@ namespace ReplayViewer
             private readonly Image _use;
             private readonly float _gap, _growth;
             private readonly Vector2 _size;
-            private Vector2 _grown;
             private readonly CanvasGroup _selected;
             /// <summary>Null for the small ones, which have no names.</summary>
             private readonly TMP_Text _nameText;
@@ -59,7 +57,6 @@ namespace ReplayViewer
                 _selected = ScreenCanvas.Part<CanvasGroup>(copy, "selected");
                 // The game's own can be grown by now. It remembers what it was.
                 _size = ScreenCanvas.Part<bool>(original, "isInitialized") ? ScreenCanvas.Part<Vector2>(original, "defaultSize") : _frame.sizeDelta;
-                _grown = _size;
                 ScreenCanvas.Part<Image>(copy, "disarmed").enabled = false;
                 var prompt = ScreenCanvas.Part<Image>(copy, "buttonPrompt");
                 if (prompt != null)
@@ -72,10 +69,14 @@ namespace ReplayViewer
             }
 
             internal bool IsThere => _whole.activeSelf;
-            internal RectTransform Frame => _frame;
+            internal bool IsGrown => _frame.sizeDelta != _size;
 
-            /// <summary>As big as it is when it isn't selected, or as it was shown last.</summary>
-            internal void Grow(bool on) => _frame.sizeDelta = on ? _grown : _size;
+            /// <summary>Where it ends on the display when it isn't grown.</summary>
+            internal Vector2 Bottom(ScreenCanvas canvas)
+            {
+                Rect its = _frame.rect;
+                return canvas.PointIn(_frame, new Vector3(its.center.x, its.yMin + _frame.pivot.y * (_frame.sizeDelta.y - _size.y), 0));
+            }
 
             /// <param name="grown">How far it has grown for being selected.</param>
             internal void Show(in ItemSlot slot, Sprite icon, float grown, bool hasName)
@@ -91,8 +92,7 @@ namespace ReplayViewer
                 Color colour = _icon.color;
                 colour.a = slot.IsGrey ? Grey : 1;
                 _icon.color = colour;
-                _grown = _size * Mathf.Lerp(1, _growth, grown);
-                Grow(true);
+                _frame.sizeDelta = _size * Mathf.Lerp(1, _growth, grown);
                 _selected.alpha = grown;
                 ShowUses(slot);
                 if (_name == null)
@@ -158,7 +158,7 @@ namespace ReplayViewer
             ScreenCanvas.Part<Image>(copy, "cycleRightButtonPrompt").gameObject.SetActive(false);
             ScreenCanvas.Part<CanvasGroup>(copy, "swingButtonPromptsGroup").alpha = 0;
             kit.Canvas.Show(Shown, original.transform.parent, original.transform.GetSiblingIndex());
-            _place = new MovedPart(kit.Canvas, Shown.transform, BottomOfSlots, ViewerLook.SlotsBottom);
+            Moved = new[] { new MovedPart(kit.Canvas, Shown.transform, BottomOfSlots, ViewerLook.SlotsBottom) };
             // Asked for behind the loading screen, so that they are usually there when somebody looks. Last, as nobody lets go of
             // them when this fails.
             if (kit.Others.HasItems)
@@ -175,21 +175,22 @@ namespace ReplayViewer
             return keys;
         }
 
-        /// <summary>Of the lowest of them, before any is grown. The game lays them out one next to the other.</summary>
+        /// <summary>
+        /// Of the lowest of them. One that is selected has grown, and may stand lower for it, so another one counts if there is
+        /// one, and else the size that it had.
+        /// </summary>
         private Vector2 BottomOfSlots()
         {
             var lowest = new Vector2(float.NaN, float.NaN);
-            if (!Array.Exists(_large, key => key.IsThere))
-                return lowest;
-            foreach (Key key in _large)
-                key.Grow(false);
-            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)Shown.transform);
+            bool isGrown = true;
             foreach (Key key in _large)
             {
-                Vector2 bottom = _kit.Canvas.PointOf(key.Frame, new Vector2(.5f, 1));
-                if (key.IsThere && !(bottom.y <= lowest.y))
+                if (!key.IsThere || key.IsGrown && !isGrown)
+                    continue;
+                Vector2 bottom = key.Bottom(_kit.Canvas);
+                if (isGrown && !key.IsGrown || !(bottom.y <= lowest.y))
                     lowest = bottom;
-                key.Grow(true);
+                isGrown = key.IsGrown;
             }
             return lowest;
         }
@@ -226,7 +227,7 @@ namespace ReplayViewer
                 _small[i].Show(slot, IconOf(slot, i, player), 0, false);
             }
             // Once it is known which slots there are.
-            _place.Step(_kit.HasPanels);
+            MakeRoom(_kit.HasPanels);
         }
 
         /// <summary>False for an item that this version of the game doesn't have.</summary>
