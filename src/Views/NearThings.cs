@@ -5,21 +5,21 @@ namespace ReplayViewer
 {
     /// <summary>
     /// For the check report: what is drawn so near to somebody's eyes that it may be in the way. There can be thousands of things in
-    /// a hole, so it looks at a few in each frame, and at each of them every two seconds at most.
+    /// a hole, so it looks at a few in each frame. All of them are looked for seldom, as that takes a moment, which would seem like an unsteady view.
     /// </summary>
     internal sealed class NearThings
     {
         /// <summary>So near, in metres, by the box around it. What is larger than the second is around everything, such as the ground.</summary>
         private const float Near = .4f, Largest = 8;
-        /// <summary>From one time that it looks at everything to the next, in seconds.</summary>
-        private const double Between = 2;
+        /// <summary>From one time that it goes over them to the next, and that it looks for all of them, in seconds.</summary>
+        private const double Between = 2, Anew = 20;
         private const int EachFrame = 100;
 
         private readonly EyesReport _report;
         private readonly GuardedStep _look;
         private Renderer[] _all = { };
         private int _next;
-        private double _now, _began = double.NegativeInfinity;
+        private double _now, _began = double.NegativeInfinity, _found = double.NegativeInfinity;
         private Vector3 _eyes;
 
         internal NearThings(EyesReport report)
@@ -43,7 +43,11 @@ namespace ReplayViewer
                     return;
                 _began = _now;
                 _next = 0;
-                _all = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+                if (_now - _found >= Anew)
+                {
+                    _found = _now;
+                    _all = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+                }
             }
             for (int end = Mathf.Min(_next + EachFrame, _all.Length); _next < end; _next++)
             {

@@ -72,7 +72,7 @@ namespace ReplayViewer
         internal const float RestingPitch = 4;
         private const float Steepest = FreeFly.Steepest;
         /// <summary>What comes after something else has gone most of the way in so many seconds.</summary>
-        private const float HeadSoftness = .12f, BodySoftness = .15f, DistanceSoftness = .15f;
+        private const float HeadSoftness = .12f, BodySoftness = .3f, DistanceSoftness = .15f;
         /// <summary>How long it takes to go from one way of looking to another.</summary>
         private const float AimSeconds = .2f, KnockoutSeconds = .3f;
         /// <summary>What the crosshair is on is at least so far ahead of the eyes, in metres. Nearer it would be beside them.</summary>
@@ -230,17 +230,18 @@ namespace ReplayViewer
 
         /// <summary>
         /// To the spot that the crosshair of their camera was on. How far away that is changes at once when the crosshair goes over
-        /// an edge, so it is softened: as one by the distance, which is 0 for what is far away.
+        /// an edge, so it is softened: as one by the distance from the eyes, which is 0 for what is far away.
         /// </summary>
         private void LookAt(in EyeSight now, Vector3 eyes, float share, out float yaw, out float pitch)
         {
             Vector3 way = Rotation.FromAngles(now.Yaw, now.Pitch) * Vector3.forward;
-            float past = Mathf.Max(Vector3.Dot(eyes - now.CameraAt, way), 0) + Nearest * now.Size;
-            float ahead = _ahead(now.CameraAt + way * past, way);
+            // Beside the eyes, on the way from the camera to the spot. The camera can go to and fro behind them.
+            Vector3 beside = now.CameraAt + way * Mathf.Max(Vector3.Dot(eyes - now.CameraAt, way), 0);
+            float nearest = Nearest * now.Size, ahead = _ahead(beside + way * nearest, way);
             // Written so that a number that is none is far away.
-            float nearness = ahead >= 0 ? 1 / (past + ahead) : 0;
+            float nearness = ahead >= 0 ? 1 / (nearest + ahead) : 0;
             _nearness += (nearness - _nearness) * share;
-            Vector3 to = way + (now.CameraAt - eyes) * _nearness;
+            Vector3 to = way + (beside - eyes) * _nearness;
             yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
             pitch = Mathf.Clamp(-Mathf.Atan2(to.y, Mathf.Sqrt(to.x * to.x + to.z * to.z)) * Mathf.Rad2Deg, -Steepest, Steepest);
         }

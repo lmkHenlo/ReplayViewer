@@ -22,6 +22,8 @@ namespace ReplayViewer.Dev
             LooksWhileKnockedOut();
             OnTheCrosshair();
             OverAnEdge();
+            CameraThatComesFree();
+            RunningBack();
             EyesOfOthers();
             EyesOfAHole();
             UprightPeople();
@@ -178,14 +180,14 @@ namespace ReplayViewer.Dev
             EyeSight hidden = Stands(1.5, Somewhere + Vector3.right);
             hidden.Head = null;
             Check(Near(Height(eyes.Move(hidden, false, 1)), soon, .001), "while there is no head to be found, it stays as it was");
-            EyeSight turned = Stands(1.15, Somewhere, 40);
+            EyeSight turned = Stands(1.3, Somewhere, 40);
             turned.Yaw = 0;
             Check(Near(LooksTo(Moved().Move(turned, false)).Yaw, 0, .01), "a body that turns under a camera that doesn't leaves the view alone");
             EyeSight blind = Stands(1, Somewhere);
             blind.HasCamera = turned.HasCamera = false;
             eyes = Eyes();
             eyes.Move(blind, true);
-            Check(Near(LooksTo(eyes.Move(turned, false)).Yaw, 40 * .632, .1), "without a camera the view turns with the body, softly");
+            Check(Near(LooksTo(eyes.Move(turned, false)).Yaw, 40 * .632, .1), "without a camera the view turns with the body, softly: " + LooksTo(eyes.Move(turned, false)).Yaw);
         }
 
         private static void EyesThatCut()
@@ -254,7 +256,7 @@ namespace ReplayViewer.Dev
             Check(most < 8, "and turn there softly: " + most);
             most = LargestTurn(Eyes(), At, 2.5, 6, out view);
             Check(Faces(LooksTo(view).Yaw, 9.4, .1) && most < 30, "and softly back: " + most + " to " + LooksTo(view));
-            most = LargestTurn(Eyes(), At, 6, 0, out view);
+            most = LargestTurn(Eyes(), At, 6, -2, out view);
             Check(Faces(LooksTo(view).Yaw, 9.4, .3) && most < 30, "in reverse as well: " + most + " to " + LooksTo(view));
         }
 
@@ -305,6 +307,39 @@ namespace ReplayViewer.Dev
             EyeLook paused = Looks();
             LargestTurn(paused, Clocked, 0, 1.05, out view);
             Check(Rotation.Angle(paused.Move(Clocked(1.05), false).R, view.R) < 1e-3, "in a pause in between it stands still");
+        }
+
+        /// <summary>The camera was against a wall behind you, and goes back as far as it may while you aim at something near.</summary>
+        private static void CameraThatComesFree()
+        {
+            foreach ((float from, float wall) in new[] { (3f, 2f), (2, 2), (1, 1.2f), (5, 2) })
+            {
+                Vector3 way = Rotation.FromAngles(0, 10) * Vector3.forward;
+                EyeSight At(double time)
+                {
+                    EyeSight now = Stands(time, Somewhere);
+                    now.AimsItem = true;
+                    now.CameraAt = Somewhere + Vector3.up * 1.8f - way * Mathf.Min(6, from + (float)Math.Max(time - 1, 0) * 24);
+                    now.Pitch = 10;
+                    return now;
+                }
+                EyeLook eyes = Eyes((start, along) => (Somewhere.z + wall - start.z) / along.z);
+                float most = LargestTurn(eyes, At, .9, 2, out CameraPose view);
+                Check(most < .5f && Faces(LooksTo(view).Yaw, 0, .1) && LooksTo(view).Pitch > -20, $"a camera that goes from {from} m back to 6 m leaves the aim alone: {most} to {LooksTo(view)}");
+            }
+        }
+
+        /// <summary>Somebody turns round in a fifth of a second and runs towards their camera.</summary>
+        private static void RunningBack()
+        {
+            EyeSight At(double time)
+            {
+                EyeSight now = Stands(time, Somewhere, Mathf.Clamp01((float)(time - 1) / .2f) * 180);
+                CameraFrom(ref now, 0, 20);
+                return now;
+            }
+            float most = LargestTurn(Eyes(), At, .5, 4, out CameraPose view);
+            Check(most < 6 && Faces(LooksTo(view).Yaw, 180, 1), "the view comes round calmly: " + most + " to " + LooksTo(view));
         }
 
         private static void EyesOfOthers()

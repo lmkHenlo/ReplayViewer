@@ -340,7 +340,8 @@ namespace ReplayViewer
             if (!_toldProblem && _aims.Problem is Exception problem)
                 TellOf(problem);
             _report?.Views.Pass(Choice.Kind, Choice.IsOwn, realSeconds);
-            if (EyesOf != 0)
+            // Somebody who never shows in the hole has no eyes to be at.
+            if (EyesOf != 0 && _isAtEyes)
                 _eyes.Check(_at, realSeconds);
         }
 
@@ -348,6 +349,9 @@ namespace ReplayViewer
         private void DrawNear(bool isAtEyes)
         {
             if (isAtEyes == (_nearBefore != null))
+                return;
+            // It can be gone with its scene.
+            if (_camera == null)
                 return;
             float near = _nearBefore ?? _camera.nearClipPlane;
             _nearBefore = isAtEyes ? near : (float?)null;

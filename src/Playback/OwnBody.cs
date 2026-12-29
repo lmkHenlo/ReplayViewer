@@ -26,6 +26,8 @@ namespace ReplayViewer
         private readonly List<Part> _parts = new List<Part>();
         private readonly List<Renderer> _found = new List<Renderer>();
         private bool _isWhole;
+        /// <summary>That all of it is hidden, as the head can't be told from it.</summary>
+        private bool _told;
 
         internal OwnBody(GameObject body, Func<List<Renderer>, bool> addHead, Gaps gaps)
         {
@@ -81,6 +83,9 @@ namespace ReplayViewer
         {
             _found.Clear();
             HasHead = _addHead != null && FindHead();
+            if (!HasHead && !_told)
+                Notices.ShowMissing(GameAccess.HeadParts);
+            _told |= !HasHead;
             if (_isWhole || !HasHead)
                 AddMeshes();
             foreach (Renderer one in _found)
