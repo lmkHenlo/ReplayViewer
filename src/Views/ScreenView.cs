@@ -6,7 +6,7 @@ namespace ReplayViewer
 {
     /// <summary>
     /// All that is on the display in a hole: effects over the screen, crosshair, swing meter, item slots, the wind, the texts
-    /// over heads and the extras. One that fails is taken away and the rest goes on.
+    /// over heads, names and the extras. One that fails is taken away and the rest goes on.
     /// </summary>
     internal sealed class ScreenView
     {
@@ -51,15 +51,16 @@ namespace ReplayViewer
                 new One { Feature = GameAccess.ShowSlots, IsWanted = true, Make = kit => new ItemSlots(kit) },
                 new One { Feature = GameAccess.ShowLockOns, IsWanted = LockOns.Any(hole), Make = kit => new LockOnMarks(kit) },
                 new One { Feature = GameAccess.ShowCrosshairs, IsWanted = true, Make = kit => new Crosshairs(kit) },
+                new One { Feature = GameAccess.ShowNames, IsWanted = true, IsAskedFor = () => Settings.ShowNames.Value, Make = kit => new NameTags(kit) },
                 new One { Feature = GameAccess.ShowOverhead, IsWanted = OverheadTexts.Any(hole), Make = kit => new Popups(kit) },
                 new One { Feature = GameAccess.ShowProgress, IsWanted = true, IsAskedFor = () => Settings.ShowProgressBar.Value, Make = kit => new ProgressBar(kit) },
                 new One { Feature = GameAccess.ShowMarkers, IsWanted = true, IsAskedFor = () => Settings.ShowDistanceMarkers.Value, Make = kit => new DistanceMarkers(kit) },
                 new One { Feature = GameAccess.ShowPreview, IsWanted = Has(ScreenSlots.PreviewShown), IsAskedFor = () => Settings.ShowShotPreview.Value, Make = kit => new ShotPreview(kit) },
             };
             foreach (One one in _all)
-                if (one.IsWanted && one.IsAskedFor == null)
+                // Behind the loading screen, so that no change of view has to wait for it.
+                if (one.IsWanted && (one.IsAskedFor == null || one.IsAskedFor()))
                     Make(one);
-            // Behind the loading screen, so that no change of view has to wait for it.
             _kit.Others.MakeAll();
             // The engine's own layout listens since before the first canvas, so it is done by then.
             Canvas.willRenderCanvases += Settle;

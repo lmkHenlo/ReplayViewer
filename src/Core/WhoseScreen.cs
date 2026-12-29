@@ -43,6 +43,9 @@ namespace ReplayViewer
             Team = isOwn ? viewer.TeamAt(time) : viewer.TeamOf(Player, time);
         }
 
+        /// <summary>The player whose own view it is, however they were busy then. Null in all other views.</summary>
+        internal EntityTrack Own => _kind == ViewKind.Player ? _who?.Track : null;
+
         /// <summary>The recorded screen, where it is about the one who is followed. Null in all other views.</summary>
         internal ScreenTrack Saved => _isSaved ? _hole.Screen : null;
 

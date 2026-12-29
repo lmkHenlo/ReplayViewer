@@ -38,6 +38,12 @@ namespace ReplayViewer
 
         private RectTransform Root => (RectTransform)_root.transform;
 
+        /// <summary>The game's own display.</summary>
+        internal Transform Original => _original;
+
+        /// <summary>Whether something of the game's is on it.</summary>
+        internal bool Has(Transform original) => original.IsChildOf(_original);
+
         /// <summary>Where a point of a part is, from the top left of the display and in its units.</summary>
         /// <param name="at">0 for the part's left and top, 1 for its right and bottom.</param>
         internal Vector2 PointOf(RectTransform part, Vector2 at)

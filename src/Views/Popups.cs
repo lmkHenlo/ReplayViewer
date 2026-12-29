@@ -10,9 +10,6 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class Popups : ScreenPart
     {
-        /// <summary>How high a head is, for a player who has no double.</summary>
-        private const float HeadHeight = 1.28f;
-
         /// <summary>The texts of one kind: those for points, or those for a penalty.</summary>
         private sealed class Kind
         {
@@ -110,18 +107,12 @@ namespace ReplayViewer
         /// <summary>Where a player's texts begin: over the head, higher for a giant. False for one who isn't anywhere.</summary>
         private bool StandsAt(EntityTrack player, int time, out Vector3 place)
         {
-            float size = 1;
-            NodeTrack bones = player.Node(PlayerNodes.Bones);
-            if (bones != null)
-            {
-                bones.At(time, out NodePose pose);
-                size = pose.S.y;
-            }
+            float size = Followed.SizeOf(player, time);
             Transform head = _kit.HeadOf(player.Id);
             if (head != null)
                 place = head.position + head.TransformVector(_fromHead);
             else if (_kit.Hole.PlaceOf(player, time, out place, out _))
-                place += (HeadHeight * Vector3.up + _fromHead) * size;
+                place += (HeadNames.HeadHeight * Vector3.up + _fromHead) * size;
             else
                 return false;
             place += size * _above;

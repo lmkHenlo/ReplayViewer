@@ -38,6 +38,7 @@ namespace ReplayViewer.Dev
             Check(Settings.Spots.Keys.Select(k => k.Main).SequenceEqual(Enumerable.Range(0, 9).Select(i => Key.Digit1 + i)), "1 to 9 are the camera spots, in order");
             Check(Only(Settings.FlyForward) == Key.W && Only(Settings.FlyLeft) == Key.A && Only(Settings.FlyBack) == Key.S && Only(Settings.FlyRight) == Key.D, "flying is on WASD");
             Check(Settings.PlayPause.Keys.Length == 1 && Settings.PlayPause.Keys[0].Modifier == Key.LeftCtrl && Settings.PlayPause.Keys[0].Main == Key.P, "play or pause is Ctrl+P");
+            Check(!Settings.ShowNames.Description.Description.Contains("version"), "nothing says any more that names don't work yet");
             Check(Settings.CutButtons.SequenceEqual(new[] { MouseButton.Back, MouseButton.Forward }), "the side buttons cut by default");
 
             Check(Settings.TryParseButtons(" leftbutton, RIGHTBUTTON ,MiddleButton", out MouseButton[] buttons)

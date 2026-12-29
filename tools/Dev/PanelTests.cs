@@ -30,6 +30,8 @@ namespace ReplayViewer.Dev
             ReadingFails();
             LongMenus();
             HeldLines();
+            NamesOverHeads();
+            NamesFarAway();
             KeyHints();
             WordsOnButtons();
             Symbols();
@@ -701,6 +703,50 @@ namespace ReplayViewer.Dev
             list.Release(500);
             list.Add("y", 500);
             Check(Now(505) == "y" && Now(506.1) == "", "letting go of nothing changes nothing");
+        }
+
+        // ---- names above players ----
+
+        private static readonly NameStyle OverHead = new NameStyle { FadeStart = 40, FadeEnd = 60, MinScale = .5f, MaxSizeDistance = 10, MinSizeDistance = 30, Local = new Vector3(0, 0, 1), World = new Vector3(0, 2, 0) };
+
+        private static void NamesOverHeads()
+        {
+            const int You = 1, Other = 2, Third = 3, Cart = 9, Smoked = (int)Look.SmokeHidden, Shown = (int)Look.Visible;
+            HoleTimeline hole = new HoleOf().InTeams().Player(You, "Henlo", true).Player(Other, "Mossy").Player(Third, "Pip").Player(4, "Watcher", spectator: true)
+                .Here(You, EntityKind.Player).Here(Other, EntityKind.Player).Here(Third, EntityKind.Player, 0, 8).Here(4, EntityKind.Player).Here(Cart, EntityKind.Spawned)
+                .Pose(You, 0, Vector3.zero).Pose(Other, 0, new Vector3(5, 1, 0), 90).Pose(Third, 0, new Vector3(0, 0, 7)).Pose(4, 0, Vector3.zero).Pose(Cart, 0, new Vector3(20, 0, 0)).Pose(Third, 5, new Vector3(1, 1, 0), 0, Mark.Jump, Cart)
+                .Size(Other, 0, 1).Size(Other, 5, 3)
+                .Step(You, StepKind.Look, 0, Shown).Step(Other, StepKind.Look, 0, Shown).Step(Other, StepKind.Look, 2, 0).Step(Other, StepKind.Look, 3, Smoked).Step(Other, StepKind.Look, 4, Shown).Step(Third, StepKind.Look, 0, Shown).Step(4, StepKind.Look, 0, Shown)
+                .Step(You, StepKind.Team, 0, 1).Step(Other, StepKind.Team, 0, 2).Step(Other, StepKind.Team, 6, 1).Step(Third, StepKind.Team, 0, 77).Step(4, StepKind.Team, 0, 1).Make(10);
+            EntityTrack you = hole.Entity(You), other = hole.Entity(Other), third = hole.Entity(Third);
+            string Names(EntityTrack own, double at) => string.Join(" ", hole.Info.Players.Where(one => HeadNames.Shows(hole.Entity(one.Id), own, Ticks.From(at))).Select(one => one.Name));
+            Check(Names(null, 1) == "Henlo Mossy Pip Watcher" && Names(you, 1) == "Mossy Pip Watcher", "everyone on the hole, but for the one whose own view it is: " + Names(you, 1));
+            var views = new ScreensOf(Pair().Make(10));
+            Check(views.At(ViewKind.Player, 1).Own == views.Hole.Entity(1) && views.At(ViewKind.Player, 2).Own == views.Hole.Entity(2) && new[] { ViewKind.ThirdPerson, ViewKind.Ball, ViewKind.Free }.All(kind => views.At(kind, 2).Own == null) && default(WhoseScreen).Own == null, "whose own view it is");
+            Check(views.At(ViewKind.Player, 1, 6).Own == views.Hole.Entity(1), "your view is yours also while you watched somebody, whose name you saw then");
+            Check(!HeadNames.Rides(third, Ticks.From(1)) && HeadNames.Rides(third, Ticks.From(6)) && !HeadNames.Rides(you, 5), "who sits in a cart");
+            Check(Names(null, 2.5) == "Henlo Pip Watcher" && Names(null, 3.5) == "Henlo Mossy Pip Watcher" && Names(null, 9) == "Henlo Mossy Watcher", "not who is hidden or has left, but one whom smoke hides, as they show, too");
+
+            bool At(EntityTrack who, double time, Vector3? head, out Vector3 place) => HeadNames.StandsAt(hole, who, Ticks.From(time), head, OverHead, out place);
+            bool Close(Vector3 a, Vector3 b) => (a - b).magnitude < .01f;
+            Check(At(you, 1, null, out Vector3 at) && Close(at, new Vector3(0, 2, 1)), "over the feet, and a little to the front: " + at);
+            Check(At(other, 1, new Vector3(9, 9, 9), out at) && Close(at, new Vector3(6, 3, 0)), "to where the player faces, wherever the head is: " + at);
+            Check(At(other, 5, null, out at) && Close(at, new Vector3(8, 7, 0)), "a giant's is as much higher: " + at);
+            Check(At(third, 6, new Vector3(21, 2, 0), out at) && Close(at, new Vector3(21, 4, 0)), "in a cart it goes by the head: " + at);
+            Check(At(third, 6, null, out at) && at.x > 20.5f && at.y > 3.5f, "or by about where that is, without a body: " + at);
+
+            string Teams(double time) => string.Join(" ", hole.Info.Players.Select(one => HeadNames.TeamOf(hole, one, hole.Entity(one.Id), Ticks.From(time))));
+            Check(Teams(1) == "1 2 0 0" && Teams(7) == "1 1 0 0", "in the team that they are in then, and one who watches in none: " + Teams(1) + ", " + Teams(7));
+            HoleTimeline alone = new HoleOf().Player(You, "Henlo", true).Here(You, EntityKind.Player).Pose(You, 0, Vector3.zero).Step(You, StepKind.Team, 0, 1).Make(2);
+            Check(HeadNames.TeamOf(alone, alone.Info.Players[0], alone.Entity(You), 5) == 0, "without teams there are none");
+        }
+
+        private static void NamesFarAway()
+        {
+            NameState At(float distance) => NameState.At(OverHead, distance);
+            Check(At(5).Scale == 1 && Near(At(20).Scale, .75, 1e-4) && Near(At(30).Scale, .5, 1e-4) && Near(At(500).Scale, .5, 1e-4), "a name is smaller further away");
+            Check(At(5).Alpha == 1 && At(40).Alpha == 1 && Near(At(50).Alpha, .5, 1e-4) && At(60).Alpha == 0 && At(500).Alpha == 0, "and fades");
+            Check(NameState.At(default, 5) is NameState odd && odd.Alpha == 0 && !float.IsNaN(odd.Scale), "a style with nothing in it shows nothing");
         }
 
         private static void WordsOnButtons()

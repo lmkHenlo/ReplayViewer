@@ -43,14 +43,19 @@ namespace ReplayViewer
             return hole.PlaceOf(found.Thing, found.Kind == FollowedKind.Cart ? hole.CarrierTime(found.Thing.Id, found.Seen) : found.Seen, out found.P, out found.R);
         }
 
+        /// <summary>How many times as big as others a player is.</summary>
+        internal static float SizeOf(EntityTrack player, int time)
+        {
+            if (!(player.Node(PlayerNodes.Bones) is NodeTrack bones))
+                return 1;
+            bones.At(time, out NodePose size);
+            return Mathf.Clamp(size.S.y, Smallest, Largest);
+        }
+
         private void LookAt(HoleTimeline hole)
         {
             EntityTrack player = Thing;
-            if (player.Node(PlayerNodes.Bones) is NodeTrack bones)
-            {
-                bones.At(Seen, out NodePose size);
-                Size = Mathf.Clamp(size.S.y, Smallest, Largest);
-            }
+            Size = SizeOf(player, Seen);
             player.Pose.At(Seen, out _, out _, out int carrier, out _);
             if (hole.Entity(carrier) is EntityTrack cart && cart.HasPlace)
             {
