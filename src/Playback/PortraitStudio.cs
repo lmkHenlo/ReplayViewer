@@ -14,6 +14,18 @@ namespace ReplayViewer
         internal readonly List<Renderer> Parts = new List<Renderer>();
     }
 
+    /// <summary>How a portrait is taken.</summary>
+    internal enum PortraitWay
+    {
+        /// <summary>On black and on white, by a camera that the game's ambient occlusion leaves alone.</summary>
+        Shots,
+        /// <summary>
+        /// On black by a camera like the game's own, and a mask in place of white. An effect that darkens all where nobody is does
+        /// no harm there.
+        /// </summary>
+        Mask
+    }
+
     /// <summary>
     /// Takes the shots that portraits are made of, with a camera and a light of its own. A double is made ready in one frame and
     /// pictured in the next, as the engine draws some things by copies of their places and layers that it only renews at the end
@@ -60,12 +72,18 @@ namespace ReplayViewer
         private (int Opaque, int Transparent)? _drawn;
         /// <summary>What was changed of the double who is ready.</summary>
         private readonly PutBack _ready = new PutBack();
+        private Sitter _sitter;
         private PortraitView _view;
+        private readonly MaskPainter _painter = new MaskPainter();
+        /// <summary>What the engine says that the camera was, for each kind of shot.</summary>
+        private readonly List<CameraType> _cameras = new List<CameraType>();
         private bool _atSecond;
 
         /// <summary>What isn't as it was before. Null when all is, as it should be.</summary>
         internal string NotPutBack { get; private set; }
 
+        /// <summary>For the check report: what there is to say of the last mask. Empty after two shots.</summary>
+        internal string HowMasked { get; private set; } = "";
         internal byte[] OnBlack => _onBlack;
         internal byte[] OnWhite => _onWhite;
 
@@ -87,7 +105,7 @@ namespace ReplayViewer
         {
             try
             {
-                _drawn = LayersDrawn();
+                _drawn = RendererFacts.Layers();
             }
             catch (Exception)
             {
@@ -151,17 +169,6 @@ namespace ReplayViewer
             throw new InvalidOperationException(drawn == -1 ? "Every layer is in use." : "The game's renderer draws no layer that is free.");
         }
 
-        /// <summary>Whatever a camera sees, its renderer leaves out what isn't on these. A new camera has the usual renderer.</summary>
-        private static (int, int)? LayersDrawn()
-        {
-            if (!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset asset))
-                return null;
-            int usual = Array.IndexOf(asset.renderers.ToArray(), asset.scriptableRenderer);
-            if (usual < 0 || !(asset.rendererDataList.ToArray()[usual] is UniversalRendererData data))
-                return null;
-            return (data.opaqueLayerMask, data.transparentLayerMask);
-        }
-
         /// <summary>
         /// The game gives the grass that is due to whichever camera is drawn next, unless it has this tag (TerrainGrassRenderer). The
         /// hole's own would be without for a frame.
@@ -194,10 +201,10 @@ namespace ReplayViewer
             try
             {
                 _ready.Add(who.GetUp);
-                Sitter sitter = who.Sit();
-                Place(sitter.Root);
-                _view = Aim(sitter);
-                foreach (Renderer part in sitter.Parts)
+                _sitter = who.Sit();
+                Place(_sitter.Root);
+                _view = Aim(_sitter);
+                foreach (Renderer part in _sitter.Parts)
                     Set(part);
             }
             catch
@@ -207,16 +214,25 @@ namespace ReplayViewer
             }
         }
 
-        /// <summary>Pictures the double who is ready. After it they are as before, too.</summary>
-        internal PortraitPicture Take()
+        /// <summary>
+        /// Pictures the double who is ready. They stay so, for another way, until they are released. The hole is as before after
+        /// each.
+        /// </summary>
+        internal PortraitPicture Take(PortraitWay way)
         {
             SphericalHarmonicsL2 around = RenderSettings.ambientProbe;
             var hole = new PutBack();
             try
             {
                 Light(hole);
+                // The game's ambient occlusion comes over the whole picture, and is black where nothing is drawn. It leaves out the
+                // cameras of reflections, and what is drawn then doesn't look for it, either.
+                Be(way == PortraitWay.Shots ? CameraType.Reflection : CameraType.Game);
                 Shoot(Color.black, Color.white, _black);
-                Shoot(Color.white, Color.black, _white);
+                if (way == PortraitWay.Shots)
+                    Shoot(Color.white, Color.black, _white);
+                else
+                    Mask();
             }
             finally
             {
@@ -224,15 +240,30 @@ namespace ReplayViewer
                 // Nothing here touches it, but a hole in another light would be the worst that can happen.
                 if (RenderSettings.ambientProbe != around)
                     NotPutBack ??= "the light of the surroundings";
-                Release();
             }
             Read(_black, _onBlack);
             Read(_white, _onWhite);
-            return PortraitPicture.Make(_onBlack, _onWhite, _view, _isLinear);
+            HowMasked = "";
+            if (way == PortraitWay.Shots)
+                return PortraitPicture.Make(_onBlack, _onWhite, _view, _isLinear);
+            PortraitMask mask = PortraitMask.Fill(_onBlack, _onWhite, _isLinear);
+            HowMasked = FormattableString.Invariant($", {_painter.Words()}, the mask fits by {mask.Fit * 100:F0}%{(mask.IsUpsideDown ? " and was upside down" : "")}");
+            return PortraitPicture.Make(_onBlack, _onWhite, _view, _isLinear, mask.Problem);
+        }
+
+        private void Be(CameraType type)
+        {
+            _camera.cameraType = type;
+            if (!_cameras.Contains(_camera.cameraType))
+                _cameras.Add(_camera.cameraType);
         }
 
         /// <summary>The double who is ready is as before.</summary>
-        private void Release() => Undo(_ready);
+        internal void Release()
+        {
+            _sitter = null;
+            Undo(_ready);
+        }
 
         private void Undo(PutBack changes)
         {
@@ -372,16 +403,24 @@ namespace ReplayViewer
         /// <param name="wrong">
         /// What is there before: if the engine draws nothing, without a word, nobody gets the picture of the one before them.
         /// </param>
-        private void Shoot(Color ground, Color wrong, RenderTexture film)
+        private void Shoot(Color ground, Color wrong, RenderTexture film) => Draw(film, wrong, () =>
+        {
+            _camera.backgroundColor = ground;
+            _camera.targetTexture = film;
+            _camera.Render();
+        });
+
+        /// <summary>After the shot on black, for which the engine has worked out how they stand.</summary>
+        private void Mask() => Draw(_white, Color.black, () => _painter.Draw(_camera, _sitter.Parts, _white));
+
+        private void Draw(RenderTexture film, Color before, Action draw)
         {
             RenderTexture active = RenderTexture.active;
             try
             {
                 RenderTexture.active = film;
-                GL.Clear(true, true, wrong);
-                _camera.backgroundColor = ground;
-                _camera.targetTexture = film;
-                _camera.Render();
+                GL.Clear(true, true, before);
+                draw();
             }
             finally
             {
@@ -411,15 +450,29 @@ namespace ReplayViewer
             var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             string engine = asset == null ? "not URP"
                 : FormattableString.Invariant($"{_camera.GetUniversalAdditionalCameraData().scriptableRenderer?.GetType().Name}, scale {asset.renderScale:F2}, GPU resident drawer {asset.gpuResidentDrawerMode}, light probes {asset.lightProbeSystem}, main light {asset.mainLightRenderingMode}");
-            return $"on layer {_layer}, {(_isLinear ? "linear" : "gamma")} colors, {engine}, {_lightsOff} lights off, the hole's light around {FormattableString.Invariant($"{_around:F2}")}, {Drawn()}{(_hasTag ? "" : ", the grass has no tag")}";
+            return $"on layer {_layer}, {(_isLinear ? "linear" : "gamma")} colors, {engine}, {_lightsOff} lights off, the hole's light around {FormattableString.Invariant($"{_around:F2}")}, {Drawn()}, camera {string.Join(" and ", _cameras)}, {Effects()}{(_hasTag ? "" : ", the grass has no tag")}";
         }
 
         private string Drawn() => _drawn.HasValue ? $"layers drawn {_drawn.Value.Opaque:X8} and {_drawn.Value.Transparent:X8}" : "it can't be told which layers are drawn";
+
+        /// <summary>It is asked by names that an update can change, and the rest is worth more.</summary>
+        private static string Effects()
+        {
+            try
+            {
+                return RendererFacts.Effects();
+            }
+            catch (Exception e)
+            {
+                return $"no word of its effects ({MessageTally.Causes(e)})";
+            }
+        }
 
         /// <summary>Can be called any time, also while somebody is ready.</summary>
         internal void LetGo()
         {
             Release();
+            _painter.LetGo();
             foreach (Object one in new Object[] { _rig, _black, _white, _read })
                 if (one != null)
                     Object.Destroy(one);

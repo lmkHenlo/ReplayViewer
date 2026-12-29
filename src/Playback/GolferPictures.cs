@@ -31,6 +31,12 @@ namespace ReplayViewer
         private Gaps _gaps;
         private int _failures;
         private bool _hasWorked, _isOff;
+        /// <summary>Two shots have been good once, or they haven't been and a mask was, so that the others start with that.</summary>
+        private bool _shotsWork, _maskFirst;
+        /// <summary>What there is to say of each way that was tried for the one who is pictured now, and what was wrong with it.</summary>
+        private readonly List<string> _tries = new List<string>(), _problems = new List<string>();
+        /// <summary>One of the ways broke off. It may go well in the next hole.</summary>
+        private bool _hasBroken;
 
         internal GolferPictures(WatchReport report)
         {
@@ -115,7 +121,7 @@ namespace ReplayViewer
                 string problem = MessageTally.Causes(e);
                 Fail(problem, studio == null);
                 Check(studio);
-                Tell(player, problem, null, studio);
+                TellTaken(player, "none, " + problem, studio);
                 return false;
             }
         }
@@ -123,33 +129,78 @@ namespace ReplayViewer
         private void Make(int player, string looks, PortraitStudio studio)
         {
             _taken.Start();
-            PortraitPicture picture = null;
+            _tries.Clear();
+            _problems.Clear();
+            _hasBroken = false;
+            bool wasMaskFirst = _maskFirst;
             Sprite portrait = null;
-            string problem;
             try
             {
-                picture = studio.Take();
-                problem = picture.Problem;
-                if (problem == null)
-                {
+                PortraitWay first = _maskFirst ? PortraitWay.Mask : PortraitWay.Shots, second = _maskFirst ? PortraitWay.Shots : PortraitWay.Mask;
+                PortraitPicture picture = Take(studio, first);
+                // Whatever isn't put back would be so once more.
+                if (picture == null && studio.NotPutBack == null)
+                    picture = Take(studio, second);
+                if (picture != null)
                     portrait = Print(picture);
-                    _hasWorked = true;
-                    _failures = 0;
-                }
             }
             catch (Exception e)
             {
-                problem = MessageTally.Causes(e);
-                Fail(problem, false);
+                _hasBroken = true;
+                _problems.Add(MessageTally.Causes(e));
+                _tries.Add(MessageTally.Causes(e));
+            }
+            finally
+            {
+                studio.Release();
             }
             _taken.Stop();
-            if (picture?.Problem != null)
-                _gaps.Add(One(problem));
-            // What went wrong otherwise may go well in the next hole.
-            if ((portrait != null || picture?.Problem != null) && _book.Keep(looks, portrait))
+            if (portrait != null)
+            {
+                _hasWorked = true;
+                _failures = 0;
+            }
+            else if (_hasBroken)
+                Fail(string.Join("; ", _problems), false);
+            else
+                _gaps.Add(One(string.Join("; ", _problems)));
+            if ((portrait != null || !_hasBroken) && _book.Keep(looks, portrait))
                 _now[player] = portrait;
             Check(studio);
-            Tell(player, problem, picture, studio);
+            TellTaken(player, $"{(portrait != null ? "made" : "none")}, {string.Join("; ", _tries)}", studio);
+            if (_maskFirst != wasMaskFirst)
+                _watched?.Portraits.Add("two shots haven't been good so far and a mask was, so from now on a mask is tried first");
+        }
+
+        /// <summary>Tries one way. Null when nothing came of it that can be shown.</summary>
+        private PortraitPicture Take(PortraitStudio studio, PortraitWay way)
+        {
+            string name = way == PortraitWay.Shots ? "two shots" : "mask";
+            PortraitPicture picture;
+            try
+            {
+                picture = studio.Take(way);
+            }
+            catch (Exception e)
+            {
+                _hasBroken = true;
+                _problems.Add($"{name}: {MessageTally.Causes(e)}");
+                _tries.Add(_problems[_problems.Count - 1]);
+                return null;
+            }
+            string result = picture.Problem == null ? name : $"{name}: {picture.Problem}";
+            if (_report != null)
+                _tries.Add($"{result} ({(_report.Sheet.Add(picture, studio.OnBlack, studio.OnWhite) ? $"number {_report.Sheet.Count} on the sheet, " : "")}{picture.Words()}{studio.HowMasked})");
+            if (picture.Problem != null)
+            {
+                _problems.Add(result);
+                return null;
+            }
+            if (way == PortraitWay.Shots)
+                _shotsWork = true;
+            else if (!_shotsWork)
+                _maskFirst = true;
+            return picture;
         }
 
         /// <summary>Whatever isn't put back would be so again with the next one.</summary>
@@ -190,16 +241,10 @@ namespace ReplayViewer
             }
         }
 
-        /// <param name="problem">Null when it was made.</param>
-        /// <param name="picture">Null when there is none, not even one that can't be shown.</param>
         /// <param name="studio">Null when there is none.</param>
-        private void Tell(int player, string problem, PortraitPicture picture, PortraitStudio studio)
+        private void TellTaken(int player, string what, PortraitStudio studio)
         {
-            if (_report == null)
-                return;
-            string place = picture != null && _report.Sheet.Add(picture, studio.OnBlack, studio.OnWhite) ? $"number {_report.Sheet.Count} on the sheet, " : "";
-            string words = picture != null ? picture.Words() + ", " : "";
-            Tell(player, FormattableString.Invariant($"{(problem == null ? "made" : "none, " + problem)}: {place}{words}{_taken.Elapsed.TotalMilliseconds:F1} ms"));
+            Tell(player, FormattableString.Invariant($"{what}, {_taken.Elapsed.TotalMilliseconds:F1} ms"));
             if (studio != null)
                 TellOnce(studio);
         }
