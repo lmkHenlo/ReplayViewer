@@ -36,19 +36,21 @@ namespace ReplayViewer
 
         /// <param name="notches">Of the wheel. Up goes closer.</param>
         /// <param name="shown">What is seen now.</param>
-        /// <param name="widest">How far out it goes at most.</param>
+        /// <param name="widest">How far out it goes at most. From further out it only goes closer.</param>
         internal void Scroll(float notches, float shown, float widest = Widest)
         {
-            double to = (IsOn ? _fov : shown) * Math.Pow(Notch, notches);
+            float from = IsOn ? _fov : shown;
+            double to = from * Math.Pow(Notch, notches);
             if (!double.IsNaN(to))
-                GoTo((float)Math.Min(Math.Max(to, Closest), widest), IsOn ? Of(_fov) : shown);
+                GoTo((float)Math.Min(Math.Max(to, Closest), Math.Max(widest, from)), IsOn ? Of(_fov) : shown);
         }
 
-        /// <summary>One that is further out than this comes in as far. The view's own stays.</summary>
-        internal void Limit(float widest)
+        /// <summary>What is further out than this comes in as far.</summary>
+        /// <param name="own">What the view has by itself.</param>
+        internal void Limit(float own, float widest)
         {
-            if (_fov > widest)
-                GoTo(widest, Of(_fov));
+            if ((IsOn ? _fov : own) > widest)
+                GoTo(widest, Of(own));
         }
 
         private void GoTo(float fov, float shown)
@@ -71,16 +73,17 @@ namespace ReplayViewer
 
         /// <summary>The key goes down. The second time soon after the first, it goes back to the view's own, and this is true.</summary>
         /// <param name="own">What the view has by itself.</param>
-        internal bool Tap(double now, float own)
+        /// <param name="widest">Where it goes instead when that is further out.</param>
+        internal bool Tap(double now, float own, float widest = Most)
         {
             bool twice = now - _lastTap <= DoubleTap;
             _lastTap = twice ? double.NegativeInfinity : now;
-            if (twice && IsOn)
-            {
-                _left = Math.Log(Of(own) / own);
+            if (!twice || !IsOn)
+                return twice;
+            GoTo(Math.Min(own, widest), Of(own));
+            if (own <= widest)
                 _fov = 0;
-            }
-            return twice;
+            return true;
         }
 
         /// <summary>Stays at this, whatever the view has.</summary>

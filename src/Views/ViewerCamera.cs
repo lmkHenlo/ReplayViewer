@@ -235,7 +235,7 @@ namespace ReplayViewer
         internal void TapZoom(double now)
         {
             if (!Choice.IsOwn)
-                _zoom.Tap(now, _ownFov);
+                _zoom.Tap(now, _ownFov, Choice.Kind == ViewKind.Free ? Settings.WidestFreeCamera.Value : Zoom.Most);
         }
 
         /// <summary>To be called at the start of every frame, before anybody can choose another view.</summary>
@@ -267,7 +267,7 @@ namespace ReplayViewer
             float widest = Settings.WidestFreeCamera.Value;
             // Only when it is set to less: a view that was wider when the camera was let go of stays as it is.
             if (widest < _widest && Choice.Kind == ViewKind.Free)
-                _zoom.Limit(widest);
+                _zoom.Limit(_usualFov, widest);
             _widest = widest;
             _zoom.Pass(realSeconds, Settings.ZoomSmoothness.Value);
             if (Choice.Kind == ViewKind.Free)
