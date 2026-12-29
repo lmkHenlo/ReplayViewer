@@ -7,7 +7,8 @@ namespace ReplayViewer
     /// <summary>
     /// A golfer's head and shoulders on nothing, cut out of two shots by the same camera, one on black and one on white. What
     /// is the same in both is solid, and what is as different as the two grounds isn't there. So it doesn't matter what the
-    /// game's shaders leave as alpha. It says itself whether it is good enough to be shown.
+    /// game's shaders leave as alpha. The one on white can be worked out, too (<see cref="PortraitMask"/>). It says itself
+    /// whether it is good enough to be shown.
     /// </summary>
     internal sealed class PortraitPicture
     {
@@ -57,6 +58,8 @@ namespace ReplayViewer
         internal float Raised { get; private set; } = 1;
         /// <summary>How much of a shot it is, in its pixels.</summary>
         internal float High { get; private set; }
+        /// <summary>How much of the shots' edge isn't clear, around the head, where only a hat can reach.</summary>
+        internal float Edge { get; private set; }
 
         private readonly byte[] _black, _white;
         private readonly bool _linear;
@@ -69,13 +72,14 @@ namespace ReplayViewer
         }
 
         /// <param name="linear">The screen mixes light, and not the numbers that are saved.</param>
-        internal static PortraitPicture Make(byte[] onBlack, byte[] onWhite, in PortraitView view, bool linear)
+        /// <param name="wrong">What is known to be wrong with the shots, or null.</param>
+        internal static PortraitPicture Make(byte[] onBlack, byte[] onWhite, in PortraitView view, bool linear, string wrong = null)
         {
             var picture = new PortraitPicture(onBlack, onWhite, linear);
             Rect frame = picture.Find(view, out string problem);
             picture.High = frame.height;
             picture.Cut(frame);
-            picture.Problem = problem ?? picture.Judge();
+            picture.Problem = problem ?? wrong ?? picture.Judge();
             if (picture.Problem == null)
                 picture.Raise();
             picture.Spread();
@@ -83,7 +87,7 @@ namespace ReplayViewer
         }
 
         /// <summary>For the check report.</summary>
-        internal string Words() => Invariant($"{Filled * 100:F0}% filled, brightness {Brightness * 100:F0}% (at most {Brightest * 100:F0}%){(Raised > 1 ? Invariant($", raised by {Raised:F1}") : "")}, {High:F0} of {Shot} high, {Odd * 100:F0}% odd, {SeeThrough * 100:F0}% see-through");
+        internal string Words() => Invariant($"{Filled * 100:F0}% filled, brightness {Brightness * 100:F0}% (at most {Brightest * 100:F0}%){(Raised > 1 ? Invariant($", raised by {Raised:F1}") : "")}, {High:F0} of {Shot} high, {Odd * 100:F0}% odd, {SeeThrough * 100:F0}% see-through, {Edge * 100:F0}% of its edge isn't clear");
 
         // ---- which part of the shots ----
 
@@ -115,9 +119,10 @@ namespace ReplayViewer
                         left = Math.Min(left, x);
                         right = Math.Max(right, x);
                     }
+            Edge = EdgeFrom(head);
             if (top < 0)
                 problem = "it is empty";
-            else if (IsClosedIn(head))
+            else if (Edge > .5f)
                 problem = "its background isn't clear";
             if (problem != null || right < 0)
             {
@@ -133,15 +138,14 @@ namespace ReplayViewer
             return new Rect(middle - wide / 2, bottom, wide, high);
         }
 
-        /// <summary>Whether something is around the head on most of the shot's edge, where only a hat can reach.</summary>
-        private bool IsClosedIn(int head)
+        private float EdgeFrom(int head)
         {
             int solid = 0, all = 0;
             for (int x = 0; x < Shot; x += 4, all++)
                 solid += IsSolid(x, Shot - 1) ? 1 : 0;
             for (int y = head; y < Shot; y += 4, all += 2)
                 solid += (IsSolid(0, y) ? 1 : 0) + (IsSolid(Shot - 1, y) ? 1 : 0);
-            return solid * 2 > all;
+            return (float)solid / all;
         }
 
         // ---- the picture ----
@@ -278,13 +282,18 @@ namespace ReplayViewer
 
         // ---- light ----
 
-        private float Decoded(byte value) => _linear ? Light[value] : value / 255f;
+        /// <summary>As much as it counts for when things are mixed.</summary>
+        internal static float Decoded(byte value, bool linear) => linear ? Light[value] : value / 255f;
 
-        private byte Encoded(float light)
+        internal static byte Encoded(float light, bool linear)
         {
             light = Mathf.Clamp01(light);
-            return _linear ? Bytes[(int)(light * (Bytes.Length - 1) + .5f)] : (byte)(light * 255 + .5f);
+            return linear ? Bytes[(int)(light * (Bytes.Length - 1) + .5f)] : (byte)(light * 255 + .5f);
         }
+
+        private float Decoded(byte value) => Decoded(value, _linear);
+
+        private byte Encoded(float light) => Encoded(light, _linear);
 
         private static float[] MakeLight()
         {

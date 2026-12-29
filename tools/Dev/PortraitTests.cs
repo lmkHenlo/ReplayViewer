@@ -16,6 +16,9 @@ namespace ReplayViewer.Dev
             PortraitsAreCutOut();
             PortraitsShowTheHat();
             PortraitsAreChecked();
+            PortraitsTellTheirEdge();
+            PortraitsByMask();
+            MasksAreChecked();
             PortraitsAreSolid();
             DarkPortraitsAreRaised();
             PortraitsAreKept();
@@ -70,6 +73,40 @@ namespace ReplayViewer.Dev
             }
 
             internal PortraitPicture Picture(bool linear = true) => PortraitPicture.Make(On(0), On(1), View, linear);
+
+            /// <summary>White where nothing is and black where they are, as the engine draws it.</summary>
+            /// <param name="rim">What it is in the outermost pixels of what isn't clear.</param>
+            /// <param name="hasHat">A hat of glass isn't in it.</param>
+            internal byte[] Mask(byte rim = 0, bool hasHat = true)
+            {
+                var there = new bool[PortraitPicture.Shot * PortraitPicture.Shot];
+                float perMetre = View.Unit / Head.y;
+                for (int i = 0; i < there.Length; i++)
+                {
+                    float x = (i % PortraitPicture.Shot + .5f - View.Head.x) / perMetre, y = Head.y + (i / PortraitPicture.Shot + .5f - View.Head.y) / perMetre;
+                    there[i] = At(x, y) is (Vector3, float) part && (hasHat || part.Colour != Hat);
+                }
+                var mask = new byte[PortraitPicture.ShotBytes];
+                for (int i = 0; i < there.Length; i++)
+                {
+                    bool isRim = there[i] && (!there[i - 1] || !there[i + 1]);
+                    for (int c = 0; c < 4; c++)
+                        mask[i * 4 + c] = there[i] ? isRim ? rim : (byte)0 : (byte)255;
+                }
+                return mask;
+            }
+        }
+
+        private static byte[] UpsideDown(byte[] shot)
+        {
+            const int row = PortraitPicture.Shot * 4;
+            return Enumerable.Range(0, PortraitPicture.Shot).SelectMany(y => shot.Skip((PortraitPicture.Shot - 1 - y) * row).Take(row)).ToArray();
+        }
+
+        private static PortraitPicture ByMask(byte[] onBlack, byte[] mask, out PortraitMask by, bool linear = true)
+        {
+            by = PortraitMask.Fill(onBlack, mask, linear);
+            return PortraitPicture.Make(onBlack, mask, MadeUpGolfer.View, linear, by.Problem);
         }
 
         private static byte Encoded(float light) => (byte)Math.Round(255 * (light <= .0031308f ? light * 12.92 : 1.055 * Math.Pow(light, 1 / 2.4) - .055));
@@ -192,6 +229,66 @@ namespace ReplayViewer.Dev
             // The second one was taken of something else.
             byte[] other = new MadeUpGolfer { Skin = new Vector3(.1f, .9f, .1f), Shirt = new Vector3(.9f, .1f, .1f) }.On(1);
             Check(PortraitPicture.Make(new MadeUpGolfer().On(0), other, MadeUpGolfer.View, true).Problem == "the two shots don't match", "two that don't belong together");
+        }
+
+        /// <summary>In the report it tells a ground that is black from one that is only dirty.</summary>
+        private static void PortraitsTellTheirEdge()
+        {
+            PortraitPicture clean = new MadeUpGolfer().Picture(), closed = new MadeUpGolfer { Clear = 0 }.Picture();
+            Check(clean.Edge == 0 && closed.Edge == 1 && clean.Words().EndsWith("0% of its edge isn't clear") && closed.Words().EndsWith("100% of its edge isn't clear"), $"how much of the edge is something: {clean.Words()} / {closed.Words()}");
+            byte[] white = new MadeUpGolfer().On(1);
+            // As the game's ambient occlusion left it: white only in the middle, where somebody stood before.
+            for (int i = 0; i < white.Length; i += 4)
+                if (i / 4 % PortraitPicture.Shot < 100)
+                    white[i] = white[i + 1] = white[i + 2] = 0;
+            PortraitPicture dirty = PortraitPicture.Make(new MadeUpGolfer().On(0), white, MadeUpGolfer.View, true);
+            Check(dirty.Edge > .3f && dirty.Edge < .5f && dirty.Problem != "it is empty", $"a part of it: {dirty.Words()}");
+        }
+
+        /// <summary>Without a shot on white: a mask says where they are, and the one on black what they look like.</summary>
+        private static void PortraitsByMask()
+        {
+            var golfer = new MadeUpGolfer { HatTop = 1.9f };
+            PortraitPicture shots = golfer.Picture(), picture = ByMask(golfer.On(0), golfer.Mask(), out PortraitMask by);
+            Check(picture.Problem == null && !by.IsUpsideDown && by.Fit == 1, $"a golfer by a mask can be shown: {picture.Problem}, {by.Fit}");
+            Check(Enumerable.Range(0, shots.Pixels.Length).All(i => Math.Abs(shots.Pixels[i] - picture.Pixels[i]) <= 1) && picture.High == shots.High, "and is the same as by two shots");
+            PortraitPicture numbers = ByMask(golfer.On(0), golfer.Mask(), out _, false);
+            Check(numbers.Problem == null && PixelAt(numbers, 88, 60).A == 255 && PixelAt(numbers, 2, 2).A == 0, "also where the screen mixes numbers");
+
+            // The rim of a mask can be in between, and stands for light.
+            byte[] soft = golfer.Mask(Encoded(.5f)), black = golfer.On(0);
+            PortraitMask.Fill(black, soft, true);
+            int rim = Enumerable.Range(0, PortraitPicture.Shot).Select(x => (330 * PortraitPicture.Shot + x) * 4).First(i => black[i] > 0);
+            Check(Math.Abs(soft[rim + 2] - Encoded(golfer.Skin.z + .5f)) <= 2 && soft[rim - 4] == 255 && soft[rim + 8] == black[rim + 8], $"half of it is half of the white, as light: {soft[rim + 2]}");
+
+            // Glass isn't in the mask. What light it has is seen.
+            var glass = new MadeUpGolfer { HatTop = 1.9f, Hat = new Vector3(.5f, .5f, .5f) };
+            PortraitPicture halo = ByMask(glass.On(0), glass.Mask(hasHat: false), out by);
+            var seen = PixelAt(halo, 88, 12);
+            Check(halo.Problem == null && Math.Abs(seen.A - 128) <= 3 && seen.R > 250 && PixelAt(halo, 88, 70).A == 255 && by.Fit < 1 && !by.IsUpsideDown, $"what isn't in the mask is as solid as it is bright: {seen}, {halo.Problem}");
+        }
+
+        /// <summary>Nobody can say before the game runs it which way up a mask comes out, or whether it does at all.</summary>
+        private static void MasksAreChecked()
+        {
+            var golfer = new MadeUpGolfer();
+            PortraitPicture right = ByMask(golfer.On(0), golfer.Mask(), out _), turned = ByMask(golfer.On(0), UpsideDown(golfer.Mask()), out PortraitMask by);
+            Check(by.IsUpsideDown && by.Fit == 1 && turned.Problem == null && turned.Pixels.SequenceEqual(right.Pixels), $"one that is upside down is turned: {by.IsUpsideDown}, {turned.Problem}");
+            string Why(byte[] black, byte[] mask) => ByMask(black, mask, out _).Problem;
+            byte[] nothing = Enumerable.Repeat((byte)255, PortraitPicture.ShotBytes).ToArray(), all = new byte[PortraitPicture.ShotBytes];
+            Check(Why(golfer.On(0), (byte[])nothing.Clone()) == "the mask doesn't fit", "one with nobody in it");
+            Check(Why(golfer.On(0), all) == "its background isn't clear", "one that is all somebody");
+            Check(Why(new MadeUpGolfer { IsThere = false }.On(0), (byte[])nothing.Clone()) == "it is empty", "nobody in either");
+            Check(Why(new MadeUpGolfer { IsThere = false }.On(0), golfer.Mask()) == "the mask doesn't fit", "somebody without any light");
+            // As wide as a golfer, and beside them.
+            var beside = new byte[PortraitPicture.ShotBytes];
+            byte[] mask = golfer.Mask();
+            for (int i = 0; i < beside.Length; i++)
+                beside[i] = mask[i / (PortraitPicture.Shot * 4) * (PortraitPicture.Shot * 4) + (i + 90 * 4) % (PortraitPicture.Shot * 4)];
+            PortraitPicture off = ByMask(golfer.On(0), beside, out by);
+            Check(off.Problem == "the mask doesn't fit" && by.Fit < .5f && !by.IsUpsideDown, $"one that is somewhere else: {off.Problem}, {by.Fit}");
+            PortraitPicture dark = ByMask(new MadeUpGolfer { Shirt = Vector3.one * .02f }.On(0), golfer.Mask(), out by);
+            Check(dark.Problem == null && by.Fit == 1, $"dark clothes have light enough to tell: {by.Fit}, {dark.Problem}");
         }
 
         /// <summary>The two shots differ a little everywhere, as the game's shade in the creases has noise in it, and nobody can be seen through for that.</summary>
