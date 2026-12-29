@@ -247,9 +247,23 @@ namespace ReplayViewer
             else if (IsPressed(Settings.NextEvent))
                 _session.GoToEvent(false);
 
+#if DEV_BUILD
+            if (IsTried(Key.J))
+                Say(EyeTrial.Now.SwitchBody());
+            if (IsTried(Key.K))
+                Say(EyeTrial.Now.NextShare());
+            if (IsTried(Key.M))
+                Say(EyeTrial.Now.SwitchFalls());
+#endif
+
             float speed = Settings.FreeCameraSpeed.Value * (IsHeld(Settings.FlyFaster) ? Faster : 1) * (IsHeld(Settings.FlySlower) ? Slower : 1);
             Flying = Vector3.ClampMagnitude(new Vector3(Way(Settings.FlyLeft, Settings.FlyRight), Way(Settings.FlyDown, Settings.FlyUp), Way(Settings.FlyBack, Settings.FlyForward)), 1) * speed;
         }
+
+#if DEV_BUILD
+        /// <summary>Those that only a build made for checking has give way to every action.</summary>
+        private static bool IsTried(Key key) => WentDown(key) && !HasAction(key);
+#endif
 
         private void ReadWheel(Mouse mouse)
         {
