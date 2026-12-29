@@ -72,8 +72,7 @@ namespace ReplayViewer
                 _cell.color = palette.Touched(palette.CardCell, touch);
                 _tile.color = isFaint ? palette.FaintTile : palette.Tile;
                 _letterTile.color = isFaint ? palette.FaintLetterTile : palette.LetterTile;
-                var seen = new Color(1, 1, 1, isFaint ? ViewerPalette.FaintPicture : 1);
-                _picture.color = _letter.color = seen;
+                _picture.color = _letter.color = isFaint ? palette.PictureOfGone : Color.white;
                 _strokes.color = palette.Text;
                 _word.color = _longWord.color = palette.Dim;
                 _flag.color = palette.Finish;

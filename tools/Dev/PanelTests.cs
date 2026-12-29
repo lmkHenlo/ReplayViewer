@@ -857,10 +857,12 @@ namespace ReplayViewer.Dev
                 ViewerPalette numbers = new ViewerPalette(from, false), light = new ViewerPalette(from, true);
                 bool isDark = from.Lift > 1;
                 Check(Near(numbers.Ground.a, isDark ? .84 : .93, .001) && Near(numbers.GroundOfMore.a, isDark ? .9 : .99, .001) && numbers.Hot == (isDark ? from.Selected : from.WatchText), preset + ": as much is seen through as in the picture");
+                Check(numbers.PictureOfGone == new Color(1, 1, 1, .55f), preset + ": the picture of somebody who has left is faint, in its own colors");
                 Color ground = numbers.OnHot;
                 foreach ((string what, Color a, Color b, float behind, double off) in new[]
                          {
                              ("a panel over the match", numbers.Ground, light.Ground, .5f, .02), ("over something dark", numbers.Ground, light.Ground, .2f, .06), ("over something bright", numbers.Ground, light.Ground, .85f, .1), ("a part of it", numbers.Cell, light.Cell, ground.g, .02), ("a line", numbers.Edge, light.Edge, ground.g, .02), ("a mark", numbers.RestMark, light.RestMark, ground.g, .02),
+                             ("a letter or something bright in the picture of somebody who has left", numbers.PictureOfGone, light.PictureOfGone, numbers.PictureOfGone.a * from.Tile.g + (1 - numbers.PictureOfGone.a) * ground.g, .02),
                          })
                     Check(Near(On(a.g, a.a, behind, false), On(b.g, b.a, behind, true), off), FormattableString.Invariant($"{preset}: {what} looks the same however the screen mixes: {On(a.g, a.a, behind, false):F3} and {On(b.g, b.a, behind, true):F3}"));
             }

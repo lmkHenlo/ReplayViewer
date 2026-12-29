@@ -33,8 +33,10 @@ namespace ReplayViewer
         /// <summary>The marks of events that the list leaves out.</summary>
         internal readonly Color RestMark;
         internal readonly Color Hit, Finish, Other, Record;
-        /// <summary>How much is seen of the picture of somebody who isn't on the hole.</summary>
-        internal const float FaintPicture = .55f;
+        /// <summary>What the picture of somebody who isn't on the hole is colored with, or the letter in its place.</summary>
+        internal readonly Color PictureOfGone;
+        /// <summary>How much is seen of all that is on their card.</summary>
+        private const float Faint = .55f;
         private readonly Color _over, _pressed;
 
         /// <param name="mixesLight">The screen mixes colours as light, and not as the numbers that they are saved as.</param>
@@ -53,9 +55,10 @@ namespace ReplayViewer
             FaintCell = Over(of.Row, isDark ? .48f : .6f, ground);
             CardCell = Over(of.Row, isDark ? .45f : .55f, ground);
             Tile = Over(of.Tile, isDark ? .55f : .75f, ground);
-            FaintTile = Over(of.Tile, (isDark ? .55f : .75f) * FaintPicture, ground);
+            FaintTile = Over(of.Tile, (isDark ? .55f : .75f) * Faint, ground);
             LetterTile = of.Tile;
-            FaintLetterTile = Over(of.Tile, FaintPicture, ground);
+            FaintLetterTile = Over(of.Tile, Faint, ground);
+            PictureOfGone = Over(Color.white, Faint, Color.Lerp(ground, of.Tile, Faint));
             Edge = Over(thin, line, ground);
             Divider = Over(thin, line * 1.8f, ground);
             Rail = Over(thin, isDark ? .22f : .24f, ground);
@@ -63,7 +66,7 @@ namespace ReplayViewer
             OnHot = ground;
             Text = of.Text;
             Dim = of.Dim;
-            FaintText = Over(of.Text, FaintPicture, ground);
+            FaintText = Over(of.Text, Faint, ground);
             OffText = of.OffText;
             OffArrow = of.ButtonOffText;
             Key = Over(of.Text, .9f, ground);
