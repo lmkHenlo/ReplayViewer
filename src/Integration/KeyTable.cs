@@ -138,7 +138,10 @@ namespace ReplayViewer
                 if (setting.Parses && AreSame(now, setting.Actions))
                     continue;
                 bool isUsual = Array.Exists(now, one => one.HasKey) && AreSame(now, setting.Defaults);
-                setting.Entry.Value = isUsual ? (string)setting.Entry.DefaultValue : setting.With(now);
+                string text = isUsual ? (string)setting.Entry.DefaultValue : setting.With(now);
+                if (!setting.Parses)
+                    Plugin.Log?.LogWarning($"Setting {setting.Name}: \"{setting.Text}\" couldn't be read, and a key of it was changed. It is now \"{text}\".");
+                setting.Entry.Value = text;
             }
         }
 

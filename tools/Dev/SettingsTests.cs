@@ -231,6 +231,8 @@ ShowShotPreview = false
                 Check(Settings.Players.Parses && Settings.Players.Actions.Select(k => k.First.Main.Key).SequenceEqual(new[] { Key.F1, Key.None, Key.F3 }), "an empty entry keeps its place");
                 Check(Settings.CutButtons.Parses && !Settings.CutButtons.HasKey && Settings.CutButtons.Actions.Length == 1, "nothing cuts when that is empty");
                 Check(lines.Count == 0, "nothing is logged for empty settings");
+                NullIsEmpty();
+                Check(lines.Count == 0, "nor for what is null");
 
                 Settings.Players.Entry.Value = "F1,,Bee";
                 Check(!Settings.Players.Parses && Settings.Players.Actions.Length == 12 && lines.Count == 1, "a bad name beside an empty entry still falls back");
@@ -240,6 +242,20 @@ ShowShotPreview = false
             finally
             {
                 Plugin.Log = null;
+            }
+        }
+
+        /// <summary>A file can't have a null in it, but another mod can set one.</summary>
+        private static void NullIsEmpty()
+        {
+            foreach (KeySetting setting in new[] { Settings.ThirdPerson, Settings.Players, Settings.CutButtons })
+            {
+                string was = setting.Entry.Value;
+                setting.Entry.Value = null;
+                Check(setting.Parses && !setting.HasKey && setting.Hint == "", $"no text at all for {setting.Name} is no key");
+                Check(Settings.Changed().Contains($"Keys.{setting.Name} = "), "the reports have it as that");
+                Check(With(setting, 0, "Q") == "Q", "and one can be put there: " + With(setting, 0, "Q"));
+                setting.Entry.Value = was;
             }
         }
 

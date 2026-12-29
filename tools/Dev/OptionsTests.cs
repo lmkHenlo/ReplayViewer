@@ -23,6 +23,7 @@ namespace ReplayViewer.Dev
             UsualKeys();
             AllAskedAtOnce();
             LeftWithout();
+            WrittenAnew();
             PressedButtons();
             CuttingLikeTheRest();
             ChangedFromElsewhere();
@@ -290,6 +291,23 @@ namespace ReplayViewer.Dev
                 rebind.UseHere();
                 Check(Keyless() == left, $"without {key}, what cuts {(left == "" ? "has others" : "has none")}: {Keyless()} {Says(Settings.CutButtons)}");
             }
+        }
+
+        /// <summary>A list with a wrong name in it goes by the usual keys. When it has to be written, it is those, and the log has what it was.</summary>
+        private static void WrittenAnew()
+        {
+            KeyRebind rebind = Rebind("Spots = G, Nine, J\n");
+            Check(PressFor(rebind, FirstOf(Settings.Reverse), Key.Digit2) == Rebound.Clash && Clashing(rebind) == "Spots[1]" && Settings.Spots.Entry.Value == "G, Nine, J", "the keys that count are in the way: " + Clashing(rebind));
+            List<string> lines = Logged(() => rebind.UseHere());
+            Check(Settings.Spots.Parses && Settings.Spots.Entry.Value == "Digit1, R, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9" && Only(Settings.Reverse) == Key.Digit2, "one of them changes, and the others are what they were: " + Settings.Spots.Entry.Value);
+            Check(lines.Count == 1 && lines[0].Contains("Spots") && lines[0].Contains("\"G, Nine, J\"") && lines[0].Contains("\"Digit1, R, Digit3,"), "what somebody had written is in the log, with what it is now: " + string.Join(" / ", lines));
+            lines = Logged(() =>
+            {
+                PressFor(rebind, FirstOf(Settings.Spots, 1), Key.G);
+                PressFor(rebind, FirstOf(Settings.Zoom), Key.F3);
+                rebind.UseHere();
+            });
+            Check(lines.Count == 0, "one that could be read is written without a word");
         }
 
         /// <summary>Buttons of the mouse are taken as keys are, but for the two that click.</summary>

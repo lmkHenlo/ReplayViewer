@@ -24,6 +24,8 @@ namespace ReplayViewer
         internal readonly bool TakesAny;
 
         internal string Name => Entry.Definition.Key;
+        /// <summary>What the setting says. Another mod can set none at all, which is as empty as no text.</summary>
+        internal string Text => Entry.Value ?? "";
         /// <summary>
         /// The keys of each action: of the only one, or of the first player, the second and so on. An action without a key keeps
         /// its place. Only an empty list has none. With <see cref="TakesAny"/> the first are the two keys of the action, and what
@@ -59,7 +61,7 @@ namespace ReplayViewer
 
         private void Read()
         {
-            Parses = TryRead(Entry.Value, out KeyPair[] keys, out string problem);
+            Parses = TryRead(Text, out KeyPair[] keys, out string problem);
             if (!Parses)
             {
                 Plugin.Log?.LogWarning($"Setting {Name}: {problem}. Using the default: {Entry.DefaultValue}.");
@@ -116,7 +118,7 @@ namespace ReplayViewer
                 return Listed(keys);
             if (!IsList)
                 return keys[0].ToString();
-            var parts = new List<string>((Parses ? Entry.Value : (string)Entry.DefaultValue).Split(Between));
+            var parts = new List<string>((Parses ? Text : (string)Entry.DefaultValue).Split(Between));
             for (int i = 0; i < keys.Length; i++)
             {
                 if (keys[i].Is(Of(i)))
