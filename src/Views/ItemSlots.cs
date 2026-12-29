@@ -10,8 +10,8 @@ using UnityEngine.UI;
 namespace ReplayViewer
 {
     /// <summary>
-    /// The item slots, or the seats of a cart, and the swing's angle. The keys beside them aren't shown, as they do something
-    /// else in a replay.
+    /// The item slots, or the seats of a cart, and the swing's angle, while the viewer's panels are away. The keys beside them
+    /// aren't shown, as they do something else in a replay.
     /// </summary>
     internal sealed class ItemSlots : CopiedPart
     {
@@ -19,7 +19,6 @@ namespace ReplayViewer
         /// <summary>What can't be used is at half strength.</summary>
         private const float Grey = .5f;
 
-        private readonly ScreenKit _kit;
         private readonly Key[] _large, _small;
         private readonly CanvasGroup _items, _swing, _angleBeside;
         private readonly TMP_Text _angle, _smallAngle;
@@ -66,16 +65,6 @@ namespace ReplayViewer
                     return;
                 _name = name.gameObject;
                 _nameText = name.GetComponent<TMP_Text>();
-            }
-
-            internal bool IsThere => _whole.activeSelf;
-            internal bool IsGrown => _frame.sizeDelta != _size;
-
-            /// <summary>Where it ends on the display when it isn't grown.</summary>
-            internal Vector2 Bottom(ScreenCanvas canvas)
-            {
-                Rect its = _frame.rect;
-                return canvas.PointIn(_frame, new Vector3(its.center.x, its.yMin + _frame.pivot.y * (_frame.sizeDelta.y - _size.y), 0));
             }
 
             /// <param name="grown">How far it has grown for being selected.</param>
@@ -139,7 +128,6 @@ namespace ReplayViewer
 
         internal ItemSlots(ScreenKit kit)
         {
-            _kit = kit;
             Hotkeys original = ScreenCanvas.Find<Hotkeys>(), copy = kit.Canvas.Copy(original);
             Shown = copy.gameObject;
             _large = Keys(original, copy, "hotkeyUis");
@@ -158,7 +146,6 @@ namespace ReplayViewer
             ScreenCanvas.Part<Image>(copy, "cycleRightButtonPrompt").gameObject.SetActive(false);
             ScreenCanvas.Part<CanvasGroup>(copy, "swingButtonPromptsGroup").alpha = 0;
             kit.Canvas.Show(Shown, original.transform.parent, original.transform.GetSiblingIndex());
-            Moved = new[] { new MovedPart(kit.Canvas, Shown.transform, BottomOfSlots, ViewerLook.SlotsBottom) };
             // Asked for behind the loading screen, so that they are usually there when somebody looks. Last, as nobody lets go of
             // them when this fails.
             if (kit.Others.HasItems)
@@ -173,26 +160,6 @@ namespace ReplayViewer
             for (int i = 0; i < to.Length; i++)
                 keys[i] = new Key(from[i], to[i]);
             return keys;
-        }
-
-        /// <summary>
-        /// Of the lowest of them. One that is selected has grown, and may stand lower for it, so another one counts if there is
-        /// one, and else the size that it had.
-        /// </summary>
-        private Vector2 BottomOfSlots()
-        {
-            var lowest = new Vector2(float.NaN, float.NaN);
-            bool isGrown = true;
-            foreach (Key key in _large)
-            {
-                if (!key.IsThere || key.IsGrown && !isGrown)
-                    continue;
-                Vector2 bottom = key.Bottom(_kit.Canvas);
-                if (isGrown && !key.IsGrown || !(bottom.y <= lowest.y))
-                    lowest = bottom;
-                isGrown = key.IsGrown;
-            }
-            return lowest;
         }
 
         internal override void Show(int time, in WhoseScreen whose)
@@ -226,8 +193,6 @@ namespace ReplayViewer
                 ItemSlot slot = HotbarState.SmallSlot(screen, time, i);
                 _small[i].Show(slot, IconOf(slot, i, player), 0, false);
             }
-            // Once it is known which slots there are.
-            MakeRoom(_kit.HasPanels);
         }
 
         /// <summary>False for an item that this version of the game doesn't have.</summary>

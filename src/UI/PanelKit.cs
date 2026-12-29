@@ -2,10 +2,11 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Object = UnityEngine.Object;
 
 namespace ReplayViewer
 {
-    /// <summary>What the viewer's panels share: their colours, the shapes that the game has no picture of, and how wide a text is.</summary>
+    /// <summary>What the viewer's panels share: their colours, the shapes that they draw themselves, and how wide a text is.</summary>
     internal sealed class PanelKit
     {
         private const int SymbolSide = 64;
@@ -13,12 +14,14 @@ namespace ReplayViewer
         internal readonly RectTransform Root;
         private readonly List<Object> _made = new List<Object>();
         private readonly Dictionary<Symbol, Sprite> _symbols = new Dictionary<Symbol, Sprite>();
+        private readonly Dictionary<Corners, Sprite> _boxes = new Dictionary<Corners, Sprite>();
         /// <summary>A text that is never seen for each kind of letters, to measure with.</summary>
         private readonly Dictionary<(Lettering, float), TextMeshProUGUI> _rulers = new Dictionary<(Lettering, float), TextMeshProUGUI>();
         private readonly RectTransform _rulersIn;
-        private Sprite _shadow;
 
-        internal ListPalette Palette;
+        internal ViewerPalette Palette;
+        /// <summary>The pixels to one unit of the panels.</summary>
+        internal float Scale = 1;
 
         internal PanelKit(RectTransform root)
         {
@@ -41,30 +44,29 @@ namespace ReplayViewer
             return ruler.GetPreferredValues(text, UiKit.Endless, UiKit.Endless).x + 1;
         }
 
+        /// <summary>As much of a text as has room, for what stands right after it. To be asked only when it changes.</summary>
+        internal string Shorten(TextLook look, string text, float room) => Shortened.To(text, room, one => WidthOf(look, one));
+
         /// <param name="at">How big the shape itself is to be.</param>
-        internal Image Shape(string name, Transform within, Place at, Symbol symbol) => UiKit.Picture(name, within, SymbolPixels.Around(at), Of(symbol));
-
-        internal static void PutShape(Image shape, Place at) => UiKit.Put(shape.rectTransform, SymbolPixels.Around(at));
-
-        private Sprite Of(Symbol symbol)
+        internal Image Shape(string name, Transform within, Place at, Symbol symbol)
         {
             if (!_symbols.TryGetValue(symbol, out Sprite sprite))
                 _symbols.Add(symbol, sprite = Make(SymbolPixels.Of(symbol, SymbolSide), SymbolSide, 0));
-            return sprite;
+            return UiKit.Picture(name, within, SymbolPixels.Around(at), sprite);
         }
 
-        /// <summary>A soft shadow under a box. It has to be made before the box, and put again when that is.</summary>
-        internal Image Shadow(Transform within)
-        {
-            if (_shadow == null)
-                _shadow = Make(SymbolPixels.Shadow(out int side, out int border), side, border);
-            return UiKit.Picture("Shadow", within, default, _shadow);
-        }
+        internal static void PutShape(Image shape, Place at) => UiKit.Put(shape.rectTransform, SymbolPixels.Around(at));
 
-        internal static void PutShadow(Image shadow, Place under)
+        /// <summary>A box, of which some corners can be round.</summary>
+        internal Image Box(string name, Transform within, Place at, float radius = 0, Corners corners = Corners.All)
         {
-            Place at = under.Inside(-ViewerLook.ShadowBeyond);
-            UiKit.Put(shadow.rectTransform, new Place(at.X, at.Y + ViewerLook.ShadowBelow, at.Width, at.Height));
+            if (radius <= 0)
+                return UiKit.Box(name, within, at, 0);
+            if (!_boxes.TryGetValue(corners, out Sprite sprite))
+                _boxes.Add(corners, sprite = Make(SymbolPixels.Box(corners), SymbolPixels.BoxSide, SymbolPixels.Round));
+            Image box = UiKit.Picture(name, within, at, sprite);
+            box.pixelsPerUnitMultiplier = SymbolPixels.Round / radius;
+            return box;
         }
 
         /// <param name="alpha">Of each pixel. All of them are white, and get their colour where they are used.</param>
@@ -84,6 +86,25 @@ namespace ReplayViewer
             return sprite;
         }
 
+        /// <summary>Shows a picture whose every pixel is one of the screen's, in place of what it showed before.</summary>
+        /// <param name="at">In pixels, from the top left of the screen.</param>
+        /// <param name="pixels">The rows go up, as the engine has them.</param>
+        internal void Paint(RawImage on, RectInt at, Color32[] pixels)
+        {
+            var texture = on.texture as Texture2D;
+            if (texture == null || texture.width != at.width || texture.height != at.height)
+            {
+                if (_made.Remove(texture))
+                    Object.Destroy(texture);
+                texture = new Texture2D(at.width, at.height, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
+                _made.Add(texture);
+                on.texture = texture;
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, false);
+            UiKit.Put(on.rectTransform, new Place(at.x / Scale, at.y / Scale, at.width / Scale, at.height / Scale));
+        }
+
         internal void LetGo()
         {
             foreach (Object one in _made)
@@ -93,76 +114,34 @@ namespace ReplayViewer
         }
     }
 
-    /// <summary>What a button of the panels is for: anything, the one that is meant most, or one that is on.</summary>
-    internal enum ButtonKind { Plain, Main, On }
-
     /// <summary>
-    /// A box with a line around it, and maybe a text on it. It is only drawn: the panels read the mouse themselves and say what
-    /// it does to the box. So no key can press it, and no other window of the game's can take the mouse from it.
+    /// A box, and maybe a text in the middle of it. It is only drawn: the panels read the mouse themselves and say what it does
+    /// to the box. So no key can press it, and no other window of the game's can take the mouse from it.
     /// </summary>
     internal sealed class PanelBox
     {
         internal readonly RectTransform Part;
         /// <summary>Null when it has none.</summary>
         internal readonly TextMeshProUGUI Label;
-        private readonly Image _line, _inside;
-        private readonly float _radius;
-        private float _thick = -1;
+        private readonly Image _box;
 
-        internal PanelBox(string name, Transform within, float radius)
+        internal PanelBox(PanelKit kit, string name, Transform within, float radius = 0, Corners corners = Corners.All)
         {
-            _radius = radius;
-            Part = UiKit.Part(name, within, default);
-            _line = UiKit.Box("Line", Part, default, radius);
-            UiKit.Fill(_line.rectTransform);
-            _inside = UiKit.Box("Inside", Part, default, radius - ViewerLook.Line);
+            _box = kit.Box(name, within, default, radius, corners);
+            Part = _box.rectTransform;
         }
 
-        internal PanelBox(string name, Transform within, float radius, in TextLook look, string text = "") : this(name, within, radius)
+        internal PanelBox(PanelKit kit, string name, Transform within, float radius, in TextLook look, string text = "") : this(kit, name, within, radius)
         {
             Label = UiKit.Label("Text", Part, default, look, text);
-            UiKit.Fill(Label.rectTransform);
+            UiKit.FillText(Label);
         }
 
         internal bool IsOn { set => Switch(Part, value); }
 
+        internal Color Colour { set => _box.color = value; }
+
         internal void Put(Place at) => UiKit.Put(Part, at);
-
-        internal void Paint(Color box, Color line, float thick = ViewerLook.Line)
-        {
-            _inside.color = box;
-            _line.color = line;
-            if (thick == _thick)
-                return;
-            _thick = thick;
-            UiKit.Fill(_inside.rectTransform, -thick);
-            UiKit.Round(_inside, _radius - thick);
-        }
-
-        /// <summary>Gives it the colours of a button.</summary>
-        /// <returns>The colour of what is written on it.</returns>
-        internal Color Paint(ListPalette palette, ButtonKind kind, Touch touch)
-        {
-            Color text;
-            if (kind == ButtonKind.Plain)
-            {
-                Paint(palette.Touched(palette.Button, touch), palette.ButtonLine);
-                text = palette.ButtonText;
-            }
-            else if (kind == ButtonKind.Main)
-            {
-                Paint(palette.Touched(palette.Watch, touch), palette.WatchLine, ViewerLook.Thick);
-                text = palette.WatchText;
-            }
-            else
-            {
-                Paint(palette.Touched(palette.FilterOn, touch), palette.Selected, ViewerLook.Thick);
-                text = palette.FilterOnText;
-            }
-            if (Label is object)
-                Label.color = text;
-            return text;
-        }
 
         internal static void Switch(Component part, bool on)
         {
@@ -170,6 +149,36 @@ namespace ReplayViewer
             if (its.activeSelf != on)
                 its.SetActive(on);
         }
+    }
+
+    /// <summary>A key as it is on a keyboard. Without a name it isn't there.</summary>
+    internal sealed class KeyCap
+    {
+        private readonly PanelBox _box;
+
+        internal KeyCap(PanelKit kit, Transform within, in TextLook look) => _box = new PanelBox(kit, "Key", within, ViewerLook.SmallRadius, look);
+
+        internal void Show(string key, Place at, ViewerPalette palette)
+        {
+            _box.IsOn = key.Length > 0;
+            if (key.Length == 0)
+                return;
+            _box.Put(at);
+            _box.Label.text = key;
+            _box.Colour = palette.Key;
+            _box.Label.color = palette.OnKey;
+        }
+    }
+
+    /// <summary>What is said of a part of a panel while the mouse is on it.</summary>
+    internal struct PanelTip
+    {
+        internal string Words;
+        /// <summary>Which key does the same. Empty for none.</summary>
+        internal string Key;
+        /// <summary>Where it stands: its middle, or its left end when it is beside what it belongs to, and its top.</summary>
+        internal float X, Y;
+        internal bool IsBeside;
     }
 
     /// <summary>
@@ -194,7 +203,7 @@ namespace ReplayViewer
             UiKit.Fill(Part);
         }
 
-        private protected ListPalette Palette => Kit.Palette;
+        private protected ViewerPalette Palette => Kit.Palette;
 
         /// <summary>The part that the mouse is on, and the one that it was pressed on and is still held down.</summary>
         private int _over = Nothing, _held = Nothing;
@@ -235,6 +244,17 @@ namespace ReplayViewer
 
         /// <summary>What of it is at a place.</summary>
         internal virtual int At(Vector2 at) => Nothing;
+
+        /// <summary>What it covers now, so that no name is drawn behind it. Nothing for one that may cover some.</summary>
+        internal virtual Place Covered => default;
+
+        /// <summary>What there is to say of one of its parts.</summary>
+        /// <returns>False when there is nothing.</returns>
+        internal virtual bool HasTip(int part, out PanelTip tip)
+        {
+            tip = default;
+            return false;
+        }
 
         internal virtual void Press(int part) { }
 

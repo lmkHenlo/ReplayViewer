@@ -111,6 +111,8 @@ namespace ReplayViewer
             Transport clock = _session.Clock;
             if (IsPressed(Settings.Panels))
                 _session.Shows.TogglePanels();
+            if (IsPressed(Settings.EventList))
+                _panels.ToggleList();
             if (IsPressed(Settings.CleanView))
                 _session.ToggleClean();
 

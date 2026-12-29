@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 
 namespace ReplayViewer
@@ -19,8 +20,8 @@ namespace ReplayViewer
         internal readonly PlayerPictures Pictures;
         /// <summary>The displays of everyone else.</summary>
         internal readonly RebuiltScreens Others;
-        /// <summary>The viewer's panels are on the screen, so what they would cover is somewhere else.</summary>
-        internal bool HasPanels;
+        /// <summary>What the viewer's panels take up of the screen, for whatever they would cover.</summary>
+        internal PanelRoom Panels = new PanelRoom();
         private ScreenCanvas _canvas;
         /// <summary>What was made since the last <see cref="Begin"/>. It isn't known yet to the part that it is for.</summary>
         private readonly List<GameObject> _made = new List<GameObject>();
@@ -74,6 +75,36 @@ namespace ReplayViewer
         /// </summary>
         internal static Vector3 OnScreen(Vector3 place) => CameraModuleController.WorldToScreenPoint(place);
 
+        /// <summary>
+        /// Where the letters of a text are, from the middle of the part that it is on and in that part's units. To be asked once,
+        /// when it has been written.
+        /// </summary>
+        internal static Rect Around(TextMeshProUGUI text, Transform part)
+        {
+            Rect place = text.rectTransform.rect;
+            Vector2 size = text.GetPreferredValues();
+            // It is cut where its place ends, unless it may go on beyond.
+            if (text.overflowMode != TextOverflowModes.Overflow)
+                size = Vector2.Min(size, place.size);
+            float x = text.horizontalAlignment == HorizontalAlignmentOptions.Left ? place.xMin : text.horizontalAlignment == HorizontalAlignmentOptions.Right ? place.xMax - size.x : place.center.x - size.x / 2;
+            float y = text.verticalAlignment == VerticalAlignmentOptions.Bottom ? place.yMin : text.verticalAlignment == VerticalAlignmentOptions.Top ? place.yMax - size.y : place.center.y - size.y / 2;
+            Transform its = text.transform;
+            Vector3 from = part.InverseTransformPoint(its.TransformPoint(new Vector3(x, y, 0))), to = part.InverseTransformPoint(its.TransformPoint(new Vector3(x + size.x, y + size.y, 0)));
+            return Rect.MinMaxRect(from.x, from.y, to.x, to.y);
+        }
+
+        /// <summary>Whether such a text would be behind the viewer's panels, where its letters would be among theirs.</summary>
+        /// <param name="at">Where the part is on the screen, in pixels.</param>
+        /// <param name="around">What <see cref="Around"/> says.</param>
+        /// <param name="scale">How big the part is.</param>
+        internal bool IsBehindPanels(Vector3 at, Rect around, float scale)
+        {
+            if (!Panels.IsTaken)
+                return false;
+            scale *= Canvas.Scale;
+            return Panels.Covers(new Place(at.x + around.xMin * scale, Screen.height - at.y - around.yMax * scale, around.width * scale, around.height * scale));
+        }
+
         internal void LetGo()
         {
             _canvas?.LetGo();
@@ -100,8 +131,8 @@ namespace ReplayViewer
     {
         /// <summary>The copy, once it is on the display.</summary>
         private protected GameObject Shown;
-        /// <summary>What of it the viewer's panels would cover, from the outside in.</summary>
-        private protected MovedPart[] Moved = { };
+        /// <summary>What of it the viewer's panels would cover. Null when nothing has to move for them.</summary>
+        private protected MovedPart Moved;
         private bool _isAway;
 
         /// <summary>Switches the whole of it on or off, and says which.</summary>
@@ -117,15 +148,14 @@ namespace ReplayViewer
         private protected void MakeRoom(bool hasPanels)
         {
             _isAway = hasPanels;
-            foreach (MovedPart part in Moved)
-                part.Step(hasPanels);
+            Moved.Step(hasPanels);
         }
 
-        /// <summary>Texts that got longer have moved what is beside them, or the whole row, so all of it is put right before anybody sees it.</summary>
+        /// <summary>A text that got longer may have moved what is beside it, so it is put right before anybody sees it.</summary>
         internal override void Settle()
         {
             // The scene can be gone already when somebody else has the canvases laid out.
-            if (Moved.Length > 0 && Shown != null && Shown.activeSelf)
+            if (Moved != null && Shown != null && Shown.activeSelf)
                 MakeRoom(_isAway);
         }
 

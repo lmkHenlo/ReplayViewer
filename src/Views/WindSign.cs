@@ -1,3 +1,4 @@
+using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -91,7 +92,10 @@ namespace ReplayViewer
         }
     }
 
-    /// <summary>The wind at the top left, which is the same for everyone, so it shows in every view. It is only shown when the setting says so.</summary>
+    /// <summary>
+    /// The wind, which is the same for everyone, so it shows in every view. The game has it at the top left. While the viewer's
+    /// panels show it is at the right, under the line of the hole. It is only shown when the setting says so.
+    /// </summary>
     internal sealed class WindDisplay : CopiedPart
     {
         private readonly ScreenKit _kit;
@@ -107,7 +111,8 @@ namespace ReplayViewer
             var wind = copy.GetComponentInChildren<WindInfoUi>(true);
             _sign = new WindSign(wind, kit.Hole.Info);
             // It is a part of the bar toward the hole, which isn't shown here. The number of strokes beside it keeps its place.
-            Transform sign = wind.transform, beside = sign.parent, bar = beside.parent;
+            var sign = (RectTransform)wind.transform;
+            Transform beside = sign.parent, bar = beside.parent;
             if (bar.TryGetComponent(out Image frame))
                 frame.enabled = false;
             foreach (Transform part in bar)
@@ -115,35 +120,19 @@ namespace ReplayViewer
                     part.gameObject.SetActive(false);
             ScreenCanvas.Part<TextMeshProUGUI>(copy, "strokesLabel").alpha = 0;
             kit.Canvas.Show(Shown, original.transform.parent, original.transform.GetSiblingIndex());
-            Moved = Corner(kit.Canvas, Shown.transform, sign);
+            Moved = Beside(kit.Canvas, Shown.transform, sign, () => kit.Panels);
         }
+
+        /// <param name="whole">The copy, of which only the sign is seen.</param>
+        internal static MovedPart Beside(ScreenCanvas canvas, Transform whole, RectTransform sign, Func<PanelRoom> panels) =>
+            new MovedPart(canvas, whole, () => canvas.PointOf(sign, new Vector2(1, 0)), screen => ViewerLook.Wind(screen, panels().WindTop));
 
         internal override void Show(int time, in WhoseScreen whose)
         {
             if (!Switch(whose.IsOn && Settings.ShowWind.Value))
                 return;
             _sign.Show(time, _camera);
-            MakeRoom(_kit.HasPanels);
-        }
-
-        /// <summary>
-        /// The top left of the display, which the players' names would cover: the bar toward the hole, and under it the wind with
-        /// the strokes beside it. The bar and the wind are two copies of the same part of the display, and both go the same way,
-        /// so that the strokes of one stand beside the wind of the other.
-        /// </summary>
-        /// <param name="whole">The copy.</param>
-        /// <param name="wind">The wind sign in it, which stands in a row with the strokes, and that in the bar.</param>
-        internal static MovedPart[] Corner(ScreenCanvas canvas, Transform whole, Transform wind)
-        {
-            Transform row = wind.parent;
-            var bar = (RectTransform)row.parent;
-            var sign = (RectTransform)wind;
-            return new[]
-            {
-                new MovedPart(canvas, whole, () => canvas.PointOf(bar, Vector2.zero), ViewerLook.ProgressBar),
-                // It goes along with the bar, and then the rest of the way.
-                new MovedPart(canvas, row, () => canvas.PointOf(sign, Vector2.zero), ViewerLook.WindRow),
-            };
+            MakeRoom(_kit.Panels.IsTaken);
         }
     }
 }

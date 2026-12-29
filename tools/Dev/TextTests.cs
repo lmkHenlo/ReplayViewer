@@ -22,28 +22,35 @@ namespace ReplayViewer.Dev
         /// </summary>
         private static Dictionary<string, (string, float)[][]> PlacesOfTexts() => new Dictionary<string, (string, float)[][]>
         {
-            ["ViewerLook.NameText"] = new[] { At(("card", ViewerLook.Name(100).Height)) },
-            ["ViewerLook.YouText"] = new[] { At(("card", ViewerLook.You(100, 50).Height)) },
-            ["ViewerLook.DoingText"] = new[] { At(("card", ViewerLook.Doing(100).Height)) },
-            ["ViewerLook.HoleText"] = new[] { At(("hole", HoleBox().Height)), At(("par", HoleBox().Height)) },
+            ["ViewerLook.StrokesText"] = new[] { At(("card", ViewerLook.Strokes(false).Height), ("your card", ViewerLook.Strokes(true).Height)) },
+            ["ViewerLook.WordText"] = new[] { At(("card", ViewerLook.CardWord.Height)) },
+            ["ViewerLook.LongWordText"] = new[] { At(("card", ViewerLook.CardLongWord.Height)) },
+            ["ViewerLook.NameText"] = new[] { At(("card", ViewerLook.CardName.Height)) },
+            ["ViewerLook.LetterText"] = new[] { At(("card", ViewerLook.CardSquare.Height)) },
+            ["ViewerLook.YouText"] = new[] { At(("card", ViewerLook.YouBox.Height)) },
+            ["ViewerLook.HoleText"] = new[] { At(("number", HoleLine().Height)), At(("par", HoleLine().Height)) },
+            ["ViewerLook.HoleNameText"] = new[] { At(("name", HoleLine().Height)) },
             ["ViewerLook.FilterText"] = new[] { At(("filter", ViewerLook.FilterWords.Height)) },
             ["ViewerLook.HeadingText"] = new[] { At(("heading", ViewerLook.HeadingWords.Height)) },
             ["ViewerLook.RefusalText"] = new[] { At(("heading", ViewerLook.Refusal.Height)) },
             ["ViewerLook.TimeText"] = new[] { At(("event", ViewerLook.EventTime.Height)) },
-            ["ViewerLook.EventText"] = new[] { At(("event", ViewerLook.EventWordsAt.Height)), At(("note", ViewerLook.NoteWords.Height)) },
-            ["ViewerLook.ChoiceText"] = new[] { At(("event's button", ViewerLook.EventButtons(100, 100, 0)[1].Height)) },
-            ["ViewerLook.ViewText"] = new[] { At(("view", ViewerLook.Views(new[] { 100f }, 1920, 1080, out _)[0].Height)) },
-            ["ViewerLook.ViewOnText"] = new (string, float)[0][],
-            ["ViewerLook.SaidText"] = new[] { At(("line of the mod's", ViewerLook.SaidHeightOf(5000, 1920) / 2)) },
-            ["ViewerLook.ButtonText"] = new[] { At(("button", ButtonHeight())) },
-            ["ViewerLook.LeftButtonText"] = new[] { At(("reverse", ViewerLook.ReverseWords.Height)), At(("speed", ViewerLook.SpeedWords.Height)) },
-            ["ViewerLook.NowText"] = new[] { At(("bar", ViewerLook.Now(50, 1920, 1080).Height)) },
-            ["ViewerLook.LengthText"] = new[] { At(("bar", ViewerLook.Length(1920, 1080).Height)) },
-            ["ViewerLook.KeyText"] = new[] { At(("hint", HintKey().Height)) },
-            ["ViewerLook.RecordKeyText"] = new[] { At(("recording button", ViewerLook.RecordKey(10).Height)) },
-            ["ViewerLook.HintText"] = new[] { At(("bar", HintKey().Height)) },
-            ["ViewerLook.MenuText"] = new[] { At(("row", ViewerLook.MenuRow)) },
-            ["ViewerLook.MenuOnText"] = new (string, float)[0][],
+            ["ViewerLook.EventText"] = new[] { At(("event", ViewerLook.EventWordsAt.Height)), At(("who", InLine(0).Height)), At(("whom", InLine(1).Height)) },
+            ["ViewerLook.ItemText"] = new[] { At(("event", InLine(2).Height)) },
+            ["ViewerLook.NoteText"] = new[] { At(("note", ViewerLook.NoteWords.Height)) },
+            ["ViewerLook.WayText"] = new[] { At(("one line below an event", ViewerLook.Way(1).Height), ("two", ViewerLook.Way(2).Height / 2)) },
+            ["ViewerLook.ChoiceText"] = new[] { At(("event's button", ViewerLook.EventButtons(100, 100, 1)[1].Height - 2)) },
+            ["ViewerLook.TabKeyText"] = new[] { At(("tab of the list", ViewerLook.ShowKey(10).Height)) },
+            ["ViewerLook.SkipBackText"] = new[] { At(("20", ViewerLook.SkipWords(BarButton.Back20).Height), ("5", ViewerLook.SkipWords(BarButton.Back5).Height)) },
+            ["ViewerLook.SkipOnText"] = new[] { At(("20", ViewerLook.SkipWords(BarButton.On20).Height), ("5", ViewerLook.SkipWords(BarButton.On5).Height)) },
+            ["ViewerLook.SpeedText"] = new[] { At(("speed", ViewerLook.SpeedWords.Height)) },
+            ["ViewerLook.NowText"] = new[] { At(("bar", ViewerLook.Now(50, 1080).Height)) },
+            ["ViewerLook.LengthText"] = new[] { At(("bar", ViewerLook.Length(50, 50, 1080).Height)) },
+            ["ViewerLook.ViewText"] = new[] { At(("view", ViewerLook.ViewWords(100).Height)) },
+            ["ViewerLook.KeyText"] = new[] { At(("bar", AtRight().Key.Height)), At(("words for a button", ViewerLook.TipKey(10, new Place(0, 0, 100, ViewerLook.TipHeight)).Height)) },
+            ["ViewerLook.RightText"] = new[] { At(("bar", AtRight().Words.Height)) },
+            ["ViewerLook.TipText"] = new[] { At(("words for a button", ViewerLook.TipWords(100).Height)) },
+            ["ViewerLook.SaidText"] = new[] { At(("line of the mod's", ViewerLook.SaidHeightOf(100, 1920)), ("two of them", ViewerLook.SaidHeightOf(5000, 1920) / 2)) },
+            ["ViewerLook.MenuText"] = new[] { At(("row", ViewerLook.MenuWords(100, false).Height), ("speed", ViewerLook.MenuWords(100, true).Height)) },
 
             ["ListLook.TitleText"] = new[] { At(("title", ListLook.Title.Height)) },
             ["ListLook.FilterText"] = new[] { At(("filter", ListLook.Filter(0, true).Height)) },
@@ -63,19 +70,20 @@ namespace ReplayViewer.Dev
             ["ListLook.LineText"] = new[] { At(("under the buttons", ListLook.Line(100, 1920, 1080).Height)) },
         };
 
-        private static Place HoleBox()
+        private static Place HoleLine()
         {
-            ViewerLook.HoleBoxes(100, 100, 1920, out Place hole, out _);
-            return hole;
+            var at = new Place[3];
+            ViewerLook.Hole(new float[] { 50, 100, 50 }, 500, 1920, at, new Place[3]);
+            return at[1];
         }
 
-        private static float ButtonHeight() => ViewerLook.BarButtonAt(new[] { BarButton.Back5 }, 0, 1080).Height;
-
-        private static Place HintKey()
+        private static Place InLine(int part)
         {
-            ViewerLook.Hint(50, 10, 1800, 1080, out _, out Place key);
-            return key;
+            ViewerLook.EventNamesAt(50, 50, 50, out Place first, out _, out Place second, out Place what);
+            return part == 0 ? first : part == 1 ? second : what;
         }
+
+        private static ViewerLook.RightButton AtRight() => ViewerLook.RightButtons(new float[] { 30 }, new float[] { 10 }, 1920, 1080)[0];
 
         private static void TextsHaveRoom()
         {
@@ -95,7 +103,7 @@ namespace ReplayViewer.Dev
             Check(Near(new TextLook(Lettering.Heading, 100).LineHeight, 126, .01) && Near(new TextLook(Lettering.Medium, 10, lines: 3).LineHeight, 12, .01) && Near(new TextLook(Lettering.Heavy, 10).LineHeight, 12, .01), "how high a line of each font is");
         }
 
-        /// <summary>How many texts the code makes with each look. Only asking for its font, or how wide it is, makes none.</summary>
+        /// <summary>How many texts the code makes with each look. Only asking for its font, or how wide a text is, makes none.</summary>
         private static Dictionary<string, int> TextsInTheCode([CallerFilePath] string here = null)
         {
             var found = new Dictionary<string, int>();
@@ -103,7 +111,7 @@ namespace ReplayViewer.Dev
             while (!Directory.Exists(Path.Combine(root, "src", "UI")))
                 root = Path.GetDirectoryName(root);
             foreach (string file in Directory.GetFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories))
-                foreach (Match match in Regex.Matches(File.ReadAllText(file), @"(?<!WidthOf\()\b(?:ViewerLook|ListLook)\.\w+Text\b(?!\.)"))
+                foreach (Match match in Regex.Matches(File.ReadAllText(file), @"(?<!(?:WidthOf|Shorten)\()\b(?:ViewerLook|ListLook)\.\w+Text\b(?!\.)"))
                     found[match.Value] = found.TryGetValue(match.Value, out int count) ? count + 1 : 1;
             return found;
         }

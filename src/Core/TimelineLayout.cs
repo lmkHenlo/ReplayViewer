@@ -1,9 +1,8 @@
 using System;
-using System.Collections.Generic;
 
 namespace ReplayViewer
 {
-    /// <summary>What an event's dot and its marker look like: hits and knockouts, finishes, and the rest.</summary>
+    /// <summary>What an event's marks look like, in the list and on the time line: hits and knockouts, finishes, and the rest.</summary>
     internal enum EventColour { Hit, Finish, Other }
 
     internal static class EventColours
@@ -25,7 +24,7 @@ namespace ReplayViewer
         }
     }
 
-    /// <summary>The time line at the bottom: which place on it is which time, and where its markers go.</summary>
+    /// <summary>The time line at the bottom: which place on it is which time.</summary>
     internal static class TimelineLayout
     {
         /// <param name="x">From the left end of the line. Past an end it is that end.</param>
@@ -45,55 +44,6 @@ namespace ReplayViewer
         {
             int seconds = Math.Max(time, 0) / Ticks.PerSecond;
             return seconds < 3600 ? FormattableString.Invariant($"{seconds / 60}:{seconds % 60:00}") : FormattableString.Invariant($"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}");
-        }
-
-        /// <summary>
-        /// Where the marker of each event goes: at its time, moved aside as little as it takes to keep all of them apart. When
-        /// there are more than fit, those next to each other share a marker.
-        /// </summary>
-        /// <param name="events">In order of time.</param>
-        /// <param name="minGap">How far two markers are apart at least.</param>
-        internal static float[] Markers(IReadOnlyList<MatchEvent> events, float width, int length, float minGap)
-        {
-            var places = new float[events.Count];
-            int most = (int)(width / minGap) + 1;
-            if (events.Count <= most)
-                Spread(events, width, length, minGap, places);
-            else
-            {
-                float step = most > 1 ? width / (most - 1) : 0;
-                for (int i = 0; i < places.Length; i++)
-                    places[i] = step == 0 ? 0 : (float)Math.Round(XOf(events[i].Time, width, length) / step) * step;
-            }
-            return places;
-        }
-
-        /// <summary>
-        /// With the gaps taken out, places may be equal but not go back. Neighbours that would are put together where they are
-        /// on average, which is the nearest that all of them can be to their own times.
-        /// </summary>
-        private static void Spread(IReadOnlyList<MatchEvent> events, float width, int length, float gap, float[] places)
-        {
-            int count = places.Length, groups = 0;
-            var sums = new double[count];
-            var sizes = new int[count];
-            for (int i = 0; i < count; i++)
-            {
-                sums[groups] = XOf(events[i].Time, width, length) - (double)i * gap;
-                sizes[groups++] = 1;
-                for (; groups > 1 && sums[groups - 2] / sizes[groups - 2] > sums[groups - 1] / sizes[groups - 1]; groups--)
-                {
-                    sums[groups - 2] += sums[groups - 1];
-                    sizes[groups - 2] += sizes[groups - 1];
-                }
-            }
-            double last = width - (count - 1) * (double)gap;
-            for (int group = 0, i = 0; group < groups; group++)
-            {
-                double at = Math.Min(Math.Max(sums[group] / sizes[group], 0), last);
-                for (int end = i + sizes[group]; i < end; i++)
-                    places[i] = (float)(at + (double)i * gap);
-            }
         }
     }
 }

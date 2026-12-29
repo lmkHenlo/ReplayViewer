@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -8,135 +9,168 @@ namespace ReplayViewer
     /// <summary>The players along the top: how each is doing at the time that is shown. A click watches one.</summary>
     internal sealed class PlayerRow : ViewerPanel
     {
-        private const string You = "(you)";
+        private const string You = "YOU";
         private const int Before = 1, After = 2, FirstPlayer = 3;
 
         /// <summary>What one card shows. It is given another player when the row is scrolled.</summary>
         private sealed class Card
         {
             private readonly RectTransform _part;
-            private readonly Image _line, _inside;
-            private readonly TextMeshProUGUI _name, _you, _doing;
+            private readonly Image _ground, _cell, _tile, _letterTile, _picture, _strip, _flag, _youBox, _team;
+            private readonly TextMeshProUGUI _strokes, _word, _longWord, _name, _letter, _you;
+            private int _player = Nothing;
 
-            internal Card(Transform within)
+            internal Card(PanelKit kit, Transform within)
             {
                 _part = UiKit.Part("Player", within, default);
-                _line = UiKit.Box("Line", _part, default, ViewerLook.CardRadius);
-                UiKit.Fill(_line.rectTransform);
-                _inside = UiKit.Box("Inside", _part, default, ViewerLook.CardRadius);
-                _name = UiKit.Label("Name", _part, default, ViewerLook.NameText);
-                _you = UiKit.Label("You", _part, default, ViewerLook.YouText, You);
-                _doing = UiKit.Label("Doing", _part, default, ViewerLook.DoingText);
+                _ground = kit.Box("Background", _part, new Place(0, 0, ViewerLook.CardWidth, ViewerLook.CardHeight), ViewerLook.Radius);
+                _cell = kit.Box("Cell", _part, ViewerLook.CardCell, ViewerLook.Radius, Corners.Top);
+                _tile = kit.Box("Tile", _part, ViewerLook.CardTile, ViewerLook.Radius, Corners.TopRight);
+                _letterTile = kit.Box("Letter's tile", _part, ViewerLook.CardSquare, ViewerLook.Radius, Corners.TopRight);
+                _letter = UiKit.Label("Letter", _part, ViewerLook.CardSquare, ViewerLook.LetterText);
+                _letter.color = Color.white;
+                _picture = UiKit.Picture("Picture", _part, default, null);
+                _strokes = UiKit.Label("Strokes", _part, default, ViewerLook.StrokesText);
+                _word = UiKit.Label("Word", _part, ViewerLook.CardWord, ViewerLook.WordText);
+                _longWord = UiKit.Label("Long word", _part, ViewerLook.CardLongWord, ViewerLook.LongWordText);
+                _flag = kit.Shape("Flag", _part, default, Symbol.Flag);
+                _youBox = kit.Box("You", _part, ViewerLook.YouBox, ViewerLook.SmallRadius);
+                _you = UiKit.Label("Text", _youBox.transform, default, ViewerLook.YouText, You);
+                UiKit.FillText(_you);
+                _strip = kit.Box("Strip", _part, ViewerLook.CardStrip, ViewerLook.Radius, Corners.Bottom);
+                _team = kit.Box("Team", _part, ViewerLook.CardTeam);
+                _name = UiKit.Label("Name", _part, ViewerLook.CardName, ViewerLook.NameText);
             }
 
             internal bool IsOn { set => PanelBox.Switch(_part, value); }
 
-            /// <param name="you">How wide "(you)" is, or 0 for everyone else.</param>
-            internal void Show(Place at, string name, float nameWidth, float you, Standing now, bool isWatched, Touch touch, ListPalette palette)
+            /// <param name="team">The colour of their team, or null without one.</param>
+            internal void Show(Place at, int player, string name, Watchable who, Standing now, bool isWatched, Color? team, Touch touch, IPortraits portraits, ViewerPalette palette)
             {
                 UiKit.Put(_part, at);
-                UiKit.Put(_inside.rectTransform, ViewerLook.CardInside(at.Width, isWatched));
-                UiKit.Round(_inside, isWatched ? ViewerLook.CardRadius : ViewerLook.CardRadius - ViewerLook.Line);
-                UiKit.Put(_name.rectTransform, ViewerLook.Name(nameWidth));
-                UiKit.Put(_doing.rectTransform, ViewerLook.Doing(at.Width - ViewerLook.CardTextX));
-                PanelBox.Switch(_you, you > 0);
-                if (you > 0)
-                    UiKit.Put(_you.rectTransform, ViewerLook.You(nameWidth, you));
-                _name.text = name;
-                _doing.text = now.Words;
-                _line.color = Faded(isWatched ? palette.Selected : palette.ButtonLine, now.IsDim ? ViewerLook.OffLine : 1);
-                _inside.color = Faded(palette.Touched(isWatched ? palette.RowSelected : palette.Side, touch), now.IsDim ? ViewerLook.OffBox : 1);
-                _name.color = now.IsDim ? palette.OffText : palette.Text;
-                _you.color = now.IsDim ? palette.OffText : palette.Dim;
-                _doing.color = now.IsDim ? palette.OffText : isWatched ? palette.Text : palette.Dim;
+                if (player != _player)
+                {
+                    _player = player;
+                    _name.text = name;
+                    ShowPicture(name, portraits.Of(who.Id));
+                }
+                bool isMe = player == Watchables.Me, isFaint = now.IsDim, isLong = now.Words.Length > ViewerLook.ShortWord;
+                PanelBox.Switch(_strokes, now.IsNumber);
+                PanelBox.Switch(_flag, now.IsHoled);
+                PanelBox.Switch(_word, !now.IsNumber && !now.IsHoled && !isLong);
+                PanelBox.Switch(_longWord, !now.IsNumber && !now.IsHoled && isLong);
+                TextMeshProUGUI words = now.IsNumber ? _strokes : isLong ? _longWord : _word;
+                if (!now.IsHoled)
+                    words.text = now.Words;
+                UiKit.PutText(_strokes, ViewerLook.Strokes(isMe));
+                PanelKit.PutShape(_flag, ViewerLook.CardFlag(isMe));
+                PanelBox.Switch(_youBox, isMe);
+                PanelBox.Switch(_strip, isWatched);
+                PanelBox.Switch(_team, team != null);
+
+                _ground.color = isFaint ? palette.GroundOfGone : palette.Ground;
+                _cell.color = palette.Touched(palette.CardCell, touch);
+                _tile.color = isFaint ? palette.FaintTile : palette.Tile;
+                _letterTile.color = isFaint ? palette.FaintLetterTile : palette.LetterTile;
+                var seen = new Color(1, 1, 1, isFaint ? ViewerPalette.FaintPicture : 1);
+                _picture.color = _letter.color = seen;
+                _strokes.color = palette.Text;
+                _word.color = _longWord.color = palette.Dim;
+                _flag.color = palette.Finish;
+                _youBox.color = _strip.color = palette.Hot;
+                _you.color = palette.OnHot;
+                _name.color = isWatched ? palette.OnHot : isFaint ? palette.FaintText : palette.Text;
+                if (team != null)
+                    _team.color = team.Value;
             }
 
-            private static Color Faded(Color colour, float alpha)
+            private void ShowPicture(string name, Portrait portrait)
             {
-                colour.a *= alpha;
-                return colour;
+                bool hasPicture = portrait.Picture != null;
+                PanelBox.Switch(_picture, hasPicture);
+                PanelBox.Switch(_letterTile, !hasPicture);
+                PanelBox.Switch(_letter, !hasPicture);
+                if (hasPicture)
+                {
+                    _picture.sprite = portrait.Picture;
+                    UiKit.Put(_picture.rectTransform, portrait.IsWide ? ViewerLook.CardTile : ViewerLook.CardSquare);
+                }
+                else
+                    _letter.text = StringInfo.GetNextTextElement(name.TrimStart()).ToUpperInvariant();
             }
         }
 
         private readonly List<Watchable> _people;
         private readonly Standings _standings;
+        private readonly IPortraits _portraits;
         private readonly CardRow _row = new CardRow();
         private readonly List<Card> _cards = new List<Card>();
+        private readonly RectTransform _cardsIn;
         private readonly PanelBox _before, _after;
         private readonly Image _beforeArrow, _afterArrow;
+        /// <summary>The line around the card that is watched, on each side.</summary>
+        private readonly Image[] _frame = new Image[4];
         private readonly string[] _names;
-        private readonly float[] _nameWidths, _widths;
+        /// <summary>The names that a card has no room for.</summary>
+        private readonly bool[] _isCut;
         private readonly Standing[] _now;
-        /// <summary>How wide the few things that stand under a name are.</summary>
-        private readonly Dictionary<string, float> _wordWidths = new Dictionary<string, float>();
-        private readonly float _youWidth;
+        private readonly int[] _teams;
+        private readonly PlayerRecord[] _records;
         private WheelSteps _wheel;
-        private float _room;
         private int _watched = Nothing;
 
-        internal PlayerRow(PanelKit kit, ViewerSession session) : base("Players", kit, session)
+        internal PlayerRow(PanelKit kit, ViewerSession session, IPortraits portraits) : base("Players", kit, session)
         {
+            _portraits = portraits;
             _people = session.View.People.All;
             _standings = new Standings(session.Hole, _people);
             _names = new string[_people.Count];
-            _nameWidths = new float[_people.Count];
-            _widths = new float[_people.Count];
+            _isCut = new bool[_people.Count];
             _now = new Standing[_people.Count];
+            _teams = new int[_people.Count];
+            _records = new PlayerRecord[_people.Count];
+            bool hasTeams = GameAccess.Works(GameAccess.ShowNames);
             for (int i = 0; i < _people.Count; i++)
             {
+                int id = _people[i].Id;
                 _names[i] = PanelWords.Named(_people[i].Name);
-                _nameWidths[i] = Mathf.Min(kit.WidthOf(ViewerLook.NameText, _names[i]), ViewerLook.MostName);
+                _isCut[i] = kit.WidthOf(ViewerLook.NameText, _names[i]) > ViewerLook.CardName.Width;
+                _records[i] = hasTeams && _people[i].Track != null ? session.Hole.Info.Players.Find(record => record.Id == id) : null;
             }
-            // Without a name, "You" says it already.
-            _youWidth = _people[Watchables.Me].Name == Watchables.Nobody ? 0 : kit.WidthOf(ViewerLook.YouText, You);
-            _before = Arrow("Earlier players", Symbol.Left, out _beforeArrow);
-            _after = Arrow("More players", Symbol.Right, out _afterArrow);
+            _cardsIn = UiKit.Part("Cards", Part, default);
+            _before = Arrow("Earlier players", ViewerLook.RowArrowAt, Symbol.Left, out _beforeArrow);
+            _after = Arrow("More players", ViewerLook.RowArrowOnAt, Symbol.Right, out _afterArrow);
+            for (int i = 0; i < _frame.Length; i++)
+                _frame[i] = kit.Box("Frame", Part, default);
         }
 
-        private PanelBox Arrow(string name, Symbol way, out Image arrow)
+        private PanelBox Arrow(string name, Place at, Symbol way, out Image arrow)
         {
-            var box = new PanelBox(name, Part, ViewerLook.ArrowRadius);
-            arrow = Kit.Shape("Arrow", box.Part, ViewerLook.Arrow(new Vector2(ViewerLook.ArrowWidth / 2, ViewerLook.CardHeight / 2), ViewerLook.ArrowSize, way), way);
+            var box = new PanelBox(Kit, name, Part, ViewerLook.Radius);
+            arrow = Kit.Shape("Arrow", box.Part, at, way);
             return box;
         }
 
+        internal override Place Covered => _row.All;
+
         internal override void Lay(float width, float height)
         {
-            HoleSign.Places(Kit, Session.Hole.Info, width, out Place hole, out _);
-            _room = ViewerLook.RowEnd(hole);
-            Measure();
-        }
-
-        private void Measure()
-        {
-            for (int i = 0; i < _widths.Length; i++)
-                _widths[i] = ViewerLook.CardText(_nameWidths[i], i == Watchables.Me ? _youWidth : 0, WidthOf(_now[i].Words)) + ViewerLook.CardPadding;
-            _row.Lay(_widths, _room);
+            _row.Lay(_people.Count, width);
             Repaint();
-        }
-
-        private float WidthOf(string words)
-        {
-            if (words == null)
-                return 0;
-            if (!_wordWidths.TryGetValue(words, out float width))
-                _wordWidths.Add(words, width = Kit.WidthOf(ViewerLook.DoingText, words));
-            return width;
         }
 
         private protected override void Update()
         {
-            bool isOther = false;
             for (int i = 0; i < _now.Length; i++)
             {
                 Standing now = _standings.At(i, Session.ShownTime);
-                isOther |= !ReferenceEquals(now.Words, _now[i].Words);
-                if (now.IsDim != _now[i].IsDim)
-                    Repaint();
+                int team = _records[i] == null ? 0 : HeadNames.TeamOf(Session.Hole, _records[i], _people[i].Track, Session.ShownTime);
+                if (ReferenceEquals(now.Words, _now[i].Words) && now.IsDim == _now[i].IsDim && team == _teams[i])
+                    continue;
                 _now[i] = now;
+                _teams[i] = team;
+                Repaint();
             }
-            if (isOther)
-                Measure();
             ViewChoice choice = Session.View.Choice;
             int watched = choice.Kind == ViewKind.Free ? Nothing : choice.Watched;
             if (watched != _watched)
@@ -153,27 +187,39 @@ namespace ReplayViewer
         {
             int seen = _row.End - _row.First;
             while (_cards.Count < seen)
-                _cards.Add(new Card(Part));
+                _cards.Add(new Card(Kit, _cardsIn));
             for (int i = 0; i < _cards.Count; i++)
             {
                 _cards[i].IsOn = i < seen;
                 if (i >= seen)
                     continue;
                 int player = _row.First + i;
-                _cards[i].Show(_row.PlaceOf(player), _names[player], _nameWidths[player], player == Watchables.Me ? _youWidth : 0, _now[player], player == _watched, TouchOf(FirstPlayer + player), Palette);
+                _cards[i].Show(_row.PlaceOf(player), player, _names[player], _people[player], _now[player], player == _watched, _teams[player] == 0 ? null : TeamColour(_teams[player]), TouchOf(FirstPlayer + player), _portraits, Palette);
             }
-            Paint(_before, _beforeArrow, _row.ArrowBefore, Before);
-            Paint(_after, _afterArrow, _row.ArrowAfter, After);
+            bool isSeen = _watched >= _row.First && _watched < _row.End;
+            for (int side = 0; side < _frame.Length; side++)
+            {
+                PanelBox.Switch(_frame[side], isSeen);
+                if (!isSeen)
+                    continue;
+                UiKit.Put(_frame[side].rectTransform, ViewerLook.Frame(_row.PlaceOf(_watched), side));
+                _frame[side].color = Palette.Hot;
+            }
+            Paint(_before, _beforeArrow, _row.ArrowBefore, Before, _row.First > 0);
+            Paint(_after, _afterArrow, _row.ArrowAfter, After, _row.End < _people.Count);
         }
 
-        private void Paint(PanelBox box, Image arrow, Place? at, int part)
+        /// <param name="leads">There are more players at that side.</param>
+        private void Paint(PanelBox box, Image arrow, Place at, int part, bool leads)
         {
-            box.IsOn = at != null;
-            if (at == null)
-                return;
-            box.Put(at.Value);
-            arrow.color = box.Paint(Palette, ButtonKind.Plain, TouchOf(part));
+            box.IsOn = _row.HasArrows;
+            box.Put(at);
+            box.Colour = leads ? Palette.Touched(Palette.Ground, TouchOf(part)) : Palette.Ground;
+            arrow.color = leads ? Palette.Text : Palette.OffArrow;
         }
+
+        /// <summary>Null for a team that this version of the game doesn't have.</summary>
+        private static Color? TeamColour(int team) => GameManager.TeamSettings.TryGetTeamData((Team)team, out TeamData look) ? look.NameColor : (Color?)null;
 
         internal override int At(Vector2 at)
         {
@@ -191,6 +237,17 @@ namespace ReplayViewer
                 default:
                     return FirstPlayer + hit;
             }
+        }
+
+        internal override bool HasTip(int part, out PanelTip tip)
+        {
+            tip = default;
+            int player = part - FirstPlayer;
+            if (player < 0 || !_isCut[player])
+                return false;
+            Place card = _row.PlaceOf(player);
+            tip = new PanelTip { Words = _names[player], Key = "", X = card.X + card.Width / 2, Y = ViewerLook.TipUnderCard };
+            return true;
         }
 
         internal override void Press(int part)
@@ -214,45 +271,63 @@ namespace ReplayViewer
         internal override void Rest() => _wheel.Clear();
     }
 
-    /// <summary>The number of the hole and its par, at the top right.</summary>
+    /// <summary>The number of the hole, its name and its par, in a line at the top right.</summary>
     internal sealed class HoleSign : ViewerPanel
     {
-        private readonly PanelBox _hole, _par;
-        private Place _holeAt, _parAt;
+        private readonly PanelBox _box;
+        private readonly TextMeshProUGUI[] _texts = new TextMeshProUGUI[3];
+        private readonly Image[] _dividers = new Image[3];
+        private readonly float[] _widths = new float[3];
+        private readonly Place[] _places = new Place[3], _dividersAt = new Place[3];
+        private Place _at;
 
         internal HoleSign(PanelKit kit, ViewerSession session) : base("Hole and par", kit, session)
         {
-            _hole = new PanelBox("Hole", Part, ViewerLook.HoleRadius, ViewerLook.HoleText, NameOf(session.Hole.Info.Number));
-            _par = new PanelBox("Par", Part, ViewerLook.HoleRadius, ViewerLook.HoleText, ParOf(session.Hole.Info));
+            HoleInfo hole = session.Hole.Info;
+            _box = new PanelBox(kit, "Hole", Part, ViewerLook.Radius);
+            string name = string.IsNullOrWhiteSpace(hole.Name) ? "" : kit.Shorten(ViewerLook.HoleNameText, hole.Name.Trim(), ViewerLook.MostHoleName);
+            Make(0, ViewerLook.HoleText, NameOf(hole.Number));
+            Make(1, ViewerLook.HoleNameText, name);
+            Make(2, ViewerLook.HoleText, hole.Par > 0 ? "Par " + hole.Par : "");
+        }
+
+        private void Make(int number, in TextLook look, string text)
+        {
+            _texts[number] = UiKit.Label("Text", _box.Part, default, look, text);
+            _widths[number] = Kit.WidthOf(look, text);
+            _dividers[number] = Kit.Box("Divider", _box.Part, default);
         }
 
         internal static string NameOf(int number) => "Hole " + number;
 
-        private static string ParOf(HoleInfo hole) => hole.Par > 0 ? "Par " + hole.Par : "";
-
-        /// <summary>Where the two are. The row of players ends beside them.</summary>
-        internal static void Places(PanelKit kit, HoleInfo info, float width, out Place hole, out Place par) =>
-            ViewerLook.HoleBoxes(kit.WidthOf(ViewerLook.HoleText, NameOf(info.Number)), kit.WidthOf(ViewerLook.HoleText, ParOf(info)), width, out hole, out par);
+        internal override Place Covered => _at;
 
         internal override void Lay(float width, float height)
         {
-            Places(Kit, Session.Hole.Info, width, out _holeAt, out _parAt);
-            _hole.Put(_holeAt);
-            _par.Put(_parAt);
-            _par.IsOn = _parAt.Width > 0;
+            _at = ViewerLook.Hole(_widths, CardRow.EndOf(Session.View.People.All.Count, width), width, _places, _dividersAt);
+            _box.Put(_at);
+            for (int i = 0; i < _texts.Length; i++)
+            {
+                PanelBox.Switch(_texts[i], _places[i].Width > 0);
+                PanelBox.Switch(_dividers[i], _dividersAt[i].Width > 0);
+                UiKit.PutText(_texts[i], InBox(_places[i]));
+                UiKit.Put(_dividers[i].rectTransform, InBox(_dividersAt[i]));
+            }
         }
+
+        private Place InBox(Place at) => new Place(at.X - _at.X, at.Y - _at.Y, at.Width, at.Height);
 
         private protected override void Update()
         {
             if (!IsStale)
                 return;
-            foreach (PanelBox box in new[] { _hole, _par })
-            {
-                box.Paint(Palette.Side, Palette.ButtonLine);
-                box.Label.color = Palette.Text;
-            }
+            _box.Colour = Palette.Ground;
+            foreach (Image divider in _dividers)
+                divider.color = Palette.Divider;
+            _texts[0].color = _texts[1].color = Palette.Text;
+            _texts[2].color = Palette.Dim;
         }
 
-        internal override int At(Vector2 at) => _holeAt.Contains(at) || _parAt.Contains(at) ? Itself : Nothing;
+        internal override int At(Vector2 at) => _at.Contains(at) ? Itself : Nothing;
     }
 }

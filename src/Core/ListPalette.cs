@@ -9,8 +9,8 @@ namespace ReplayViewer
     internal enum Touch { None, Over, Pressed }
 
     /// <summary>
-    /// Every colour of the replay list and of the viewer in one of their looks. Where things are and how big is in
-    /// <see cref="ListLook"/> and <see cref="ViewerLook"/>.
+    /// Every colour of the replay list and of the viewer in one of their looks. <see cref="ViewerPalette"/> says what the viewer
+    /// uses them for. Where things are and how big is in <see cref="ListLook"/> and <see cref="ViewerLook"/>.
     /// </summary>
     internal sealed class ListPalette
     {
@@ -59,20 +59,11 @@ namespace ReplayViewer
         /// <summary>How much of its light a box keeps under the mouse and when it is pressed, and what is left of <see cref="Lift"/> then.</summary>
         internal const float OverLight = .93f, PressedLight = .8f, PressedLift = .65f;
 
-        /// <summary>What a box looks like with the mouse on it, for those that the engine doesn't tint by itself.</summary>
-        internal Color Touched(Color colour, Touch touch)
-        {
-            float light = touch == Touch.None ? 1 : Lift > 1 ? touch == Touch.Over ? Lift : Lift * PressedLift : touch == Touch.Over ? OverLight : PressedLight;
-            return new Color(colour.r * light, colour.g * light, colour.b * light, colour.a);
-        }
-
         // Only in the viewer.
-        /// <summary>The dots and markers of events: hits and knockouts, finishes, and the rest.</summary>
+        /// <summary>The marks of events: hits and knockouts, finishes, and the rest.</summary>
         internal Color Hit = Of(0xff7d6e), Finish = Of(0x8fd3a8), Other = Of(0xb9a2ff);
-        /// <summary>The same in every look: the dot of the recording button, and what is behind panels and menus.</summary>
-        internal readonly Color Record = Of(0xe5382f), Shadow = Of(0x000000, .3f), MenuShadow = Of(0x000000, .45f);
-
-        internal Color Of(EventColour colour) => colour == EventColour.Hit ? Hit : colour == EventColour.Finish ? Finish : Other;
+        /// <summary>The dot of the recording button, the same in every look.</summary>
+        internal readonly Color Record = Of(0xe5382f);
 
         private static readonly ListPalette Graphite = new ListPalette
         {

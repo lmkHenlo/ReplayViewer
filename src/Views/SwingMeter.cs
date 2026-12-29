@@ -60,7 +60,7 @@ namespace ReplayViewer
                 _whole = Shown.AddComponent<CanvasGroup>();
             Shown.transform.localRotation = Quaternion.identity;
             kit.Canvas.Show(Shown, original.transform.parent, original.transform.GetSiblingIndex());
-            Moved = new[] { new MovedPart(kit.Canvas, Shown.transform, () => MiddleOf(kit.Canvas, Shown.transform, bar), ViewerLook.MeterMiddle) };
+            Moved = new MovedPart(kit.Canvas, Shown.transform, () => MiddleOf(kit.Canvas, Shown.transform, bar), ViewerLook.MeterMiddle);
         }
 
         /// <summary>As it is when nothing makes it bigger or tilts it.</summary>
@@ -76,7 +76,7 @@ namespace ReplayViewer
             MeterState now = screen == null ? default : MeterState.At(screen, time, _style);
             if (!Switch(now.IsThere && now.Alpha > 0))
                 return;
-            MakeRoom(_kit.HasPanels);
+            MakeRoom(_kit.Panels.IsTaken);
             _whole.alpha = now.Alpha;
             Shown.transform.localScale = Vector3.one * now.Scale;
             Shown.transform.localRotation = Quaternion.Euler(0, 0, now.Tilt);

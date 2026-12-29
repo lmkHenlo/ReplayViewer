@@ -35,23 +35,32 @@ namespace ReplayViewer
         private EventLines _lines;
         /// <summary>From the lowest to the one on top.</summary>
         private One[] _all = { };
+        /// <summary>The number of the hole's line among them.</summary>
+        private const int Hole = 0;
         private GameObject _root;
         private Canvas _canvas;
         private PanelKit _kit;
         private ViewerMenu _menu;
+        private TipBox _tip;
+        private EventPanel _events;
         private TimelineBar _bar;
+        private IPortraits _portraits;
         private ListPreset _preset;
         private int _pixelsWide, _pixelsHigh;
         private float _scale;
         /// <summary>The last press of the mouse was for them, so it isn't one on the match.</summary>
         private bool _took;
-        /// <summary>What the mouse is on.</summary>
+        /// <summary>What the mouse is on, and which part of it.</summary>
         private One _under;
+        private int _part;
 
         internal ViewerPanels(ViewerSession session) => _session = session;
 
-        /// <summary>They are on the screen now, and what would be under them has to be somewhere else.</summary>
-        internal bool IsShown { get; private set; }
+        /// <summary>They are on the screen now.</summary>
+        internal bool IsShown => Room.IsTaken;
+
+        /// <summary>What they take up of it.</summary>
+        internal readonly PanelRoom Room = new PanelRoom();
 
         /// <summary>One of their menus is open.</summary>
         internal bool HasMenu => IsShown && _menu.IsOpen;
@@ -91,22 +100,27 @@ namespace ReplayViewer
             // A text can only be measured once it is there.
             _root.SetActive(true);
             _preset = Settings.ViewerColors.Value;
-            _kit = new PanelKit((RectTransform)_root.transform) { Palette = ListPalette.Of(_preset) };
+            _kit = new PanelKit((RectTransform)_root.transform) { Palette = Colours() };
+            _portraits = new ProfilePictures(_session.Hole);
             // Made first, as others open it. It is on top of all.
             _menu = new ViewerMenu(_kit, _session);
             _all = new[]
             {
                 Make("the hole and its par", () => new HoleSign(_kit, _session)),
-                Make("the row of players", () => new PlayerRow(_kit, _session)),
+                Make("the row of players", () => new PlayerRow(_kit, _session, _portraits)),
                 Make("the mod's lines on the panels", () => new SaidLines(_kit, _session)),
-                Make("the view buttons", () => new ViewButtons(_kit, _session)),
-                Make("the list of events", () => new EventPanel(_kit, _session, _lines, _menu)),
-                Make("the bar at the bottom", () => _bar = new TimelineBar(_kit, _session, _menu)),
+                Make("the list of events", () => _events = new EventPanel(_kit, _session, _lines, _menu)),
+                Make("the bar at the bottom", () => _bar = new TimelineBar(_kit, _session, _menu, _lines)),
+                Make("the view buttons", () => new ViewTabs(_kit, _session)),
+                Make("the words for what the mouse is on", () => _tip = new TipBox(_kit, _session)),
                 new One("the menus of the panels", _menu),
             };
             _menu.Part.SetAsLastSibling();
             _root.SetActive(false);
         }
+
+        /// <summary>The screen mixes what can be seen through as light if the game has it so.</summary>
+        private ViewerPalette Colours() => new ViewerPalette(ListPalette.Of(_preset), QualitySettings.activeColorSpace == ColorSpace.Linear);
 
         private One Make(string name, Func<ViewerPanel> make)
         {
@@ -177,6 +191,10 @@ namespace ReplayViewer
                 Object.Destroy(panel.Part.gameObject);
             if (panel == _bar)
                 _bar = null;
+            if (panel == _tip)
+                _tip = null;
+            if (panel == _events)
+                _events = null;
         }
 
         // ---- the mouse ----
@@ -209,7 +227,7 @@ namespace ReplayViewer
                 return;
             Vector2 here = at / _scale;
             bool hadMenu = _menu.IsOpen;
-            _under = Find(here, pressed, down, out int part);
+            _under = Find(here, pressed, down, out _part);
             if (pressed)
             {
                 // It can have been let go of and pressed again since the last frame.
@@ -218,7 +236,7 @@ namespace ReplayViewer
                 if (hadMenu && !(_under?.Now is ViewerMenu))
                     _menu.Close();
                 else if (_under != null)
-                    Press(_under, part);
+                    Press(_under, _part);
             }
             // It goes to where it is pressed, also when the button is up again in the same frame.
             if (_bar?.IsHeld == true && (pressed || down))
@@ -295,6 +313,13 @@ namespace ReplayViewer
 
         internal void CloseMenu() => _menu?.Close();
 
+        /// <summary>The key for the list of events was pressed.</summary>
+        internal void ToggleList()
+        {
+            if (_events is object)
+                _session.Shows.ToggleList();
+        }
+
         // ---- what is seen ----
 
         /// <summary>To be called at the end of every frame while a hole is there to be watched.</summary>
@@ -319,30 +344,32 @@ namespace ReplayViewer
         private void ShowAll()
         {
             if (!IsShown)
-            {
-                IsShown = true;
                 _root.SetActive(true);
-            }
             Fit();
+            Room.Take(_scale);
             if (Settings.ViewerColors.Value != _preset)
             {
                 _preset = Settings.ViewerColors.Value;
-                _kit.Palette = ListPalette.Of(_preset);
+                _kit.Palette = Colours();
                 foreach (One one in _all)
                     one.Now?.Repaint();
             }
-            foreach (One one in _all)
+            for (int i = 0; i < _all.Length; i++)
             {
-                if (one.Now == null)
-                    continue;
+                One one = _all[i];
                 try
                 {
-                    one.Now.Show();
+                    if (one.Now == _tip)
+                        _tip?.Set(_under?.Now, _part);
+                    one.Now?.Show();
                 }
                 catch (Exception e)
                 {
                     Drop(one, e);
                 }
+                Room.Set(i, one.Now?.Covered ?? default);
+                if (i == Hole)
+                    Room.WindTop = ViewerLook.WindTop(one.Now?.Covered ?? default);
             }
         }
 
@@ -354,7 +381,7 @@ namespace ReplayViewer
                 return;
             _pixelsWide = Screen.width;
             _pixelsHigh = Screen.height;
-            _scale = scale;
+            _kit.Scale = _scale = scale;
             foreach (One one in _all)
             {
                 if (one.Now == null)
@@ -380,7 +407,7 @@ namespace ReplayViewer
             _under = null;
             if (!IsShown)
                 return;
-            IsShown = false;
+            Room.Leave();
             foreach (One one in _all)
             {
                 if (one.Now == null)
@@ -405,7 +432,11 @@ namespace ReplayViewer
             Rest();
             _all = new One[0];
             _menu = null;
+            _tip = null;
+            _events = null;
             _bar = null;
+            _portraits?.LetGo();
+            _portraits = null;
             _kit?.LetGo();
             _kit = null;
             _canvas = null;

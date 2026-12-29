@@ -4,13 +4,13 @@ using UnityEngine;
 
 namespace ReplayViewer
 {
-    /// <summary>The buttons of the bar at the bottom, in the order that they have there.</summary>
-    internal enum BarButton { Back20, Back5, Reverse, Play, On5, On20, Speed, PreviousEvent, NextEvent, Record }
+    /// <summary>The buttons of the bar at the bottom, in the order that they have there. The last three are at its right.</summary>
+    internal enum BarButton { Back20, Back5, Reverse, Play, On5, On20, Speed, PreviousEvent, NextEvent, Record, Hide, Back }
 
     /// <summary>
     /// Every place and size of the viewer's panels. The numbers are for a screen of 1920 x 1080. Another shape is wider or
     /// higher, never less: what is at the left stays there, what is at the right goes by the width, and the bar by the height.
-    /// The colours are in <see cref="ListPalette"/>.
+    /// The colours are in <see cref="ViewerPalette"/>.
     /// </summary>
     internal static class ViewerLook
     {
@@ -30,101 +30,179 @@ namespace ReplayViewer
         /// <param name="loading">Null when it can't be told.</param>
         internal static int Order(int display, int? loading) => (int)Math.Min(Math.Min(display + 1L, (loading ?? int.MaxValue) - 1L), short.MaxValue);
 
-        /// <summary>How wide the line around a box is, and around one that is in use.</summary>
-        internal const float Line = 2, Thick = 3;
+        /// <summary>How round the corners of a panel are, and those of what is in one.</summary>
+        internal const float Radius = 3, SmallRadius = 2;
 
-        /// <summary>How far a shadow goes on around a box, and how much lower it is.</summary>
-        internal const float ShadowBeyond = 42, ShadowBelow = 4;
+        /// <summary>What is free at the left and the right of the screen, and above the panels.</summary>
+        private const float Margin = 24, Top = 16;
 
-        // The players, along the top.
-        internal const float RowLeft = 24, RowTop = 21, CardHeight = 82, CardGap = 12, ArrowWidth = 38;
-        internal const float CardRadius = 15, ArrowRadius = 12, ArrowSize = 8;
-        /// <summary>What a card has beside its text, where that begins, and how wide a name may be.</summary>
-        internal const float CardPadding = 38, CardTextX = 19, MostName = 330;
-        private const float YouGap = 5, Underline = 6;
-        /// <summary>How far one who isn't on the hole is faded: the line around their card, and the card.</summary>
-        internal const float OffLine = .55f, OffBox = .8f;
-        internal static readonly TextLook NameText = new TextLook(Lettering.Heading, 31), YouText = new TextLook(Lettering.Medium, 19), DoingText = new TextLook(Lettering.Medium, 22);
+        // The players, along the top. The row has the whole width.
+        internal const float RowLeft = Margin, RowTop = Top, CardWidth = 100, CardHeight = 66, CardGap = 6, ArrowWidth = 20;
+        private const float PictureHeight = 46, StripHeight = CardHeight - PictureHeight, WidePicture = 66;
 
-        /// <summary>How wide what is in a card is.</summary>
-        /// <param name="you">The width of "(you)", or 0 without it.</param>
-        internal static float CardText(float name, float you, float doing) => Mathf.Max(name + (you > 0 ? you + YouGap : 0), doing);
+        /// <summary>Where the row has to end.</summary>
+        internal static float RowRight(float width) => width - Margin;
 
-        // In a card, from its top left.
-        internal static Place CardInside(float width, bool isWatched) => isWatched ? new Place(0, 0, width, CardHeight - Underline) : new Place(Line, Line, width - 2 * Line, CardHeight - 2 * Line);
+        // In a card, from its top left: at the left the strokes, at the right a picture, and the name under both.
+        internal static readonly Place CardCell = new Place(0, 0, CardWidth, PictureHeight), CardTile = new Place(CardWidth - WidePicture, 0, WidePicture, PictureHeight), CardSquare = new Place(CardWidth - PictureHeight, 0, PictureHeight, PictureHeight);
+        internal static readonly Place CardStrip = new Place(0, PictureHeight, CardWidth, StripHeight), CardName = new Place(5, PictureHeight, CardWidth - 10, StripHeight), CardTeam = new Place(0, PictureHeight, CardWidth, 2);
+        /// <summary>In place of the strokes. The picture gives way to a longer word, which is smaller.</summary>
+        internal static readonly Place CardWord = new Place(7, 14, 45, StripHeight), CardLongWord = new Place(4, 14, 49, StripHeight);
+        internal static readonly Place YouBox = new Place(5, 33.5f, 25, 11);
+        internal static readonly Place RowArrowAt = Arrow(new Vector2(ArrowWidth / 2, CardHeight / 2), 5, Symbol.Left), RowArrowOnAt = Arrow(new Vector2(ArrowWidth / 2, CardHeight / 2), 5, Symbol.Right);
+        internal static readonly TextLook StrokesText = new TextLook(Lettering.Heading, 25), WordText = new TextLook(Lettering.Medium, 14), LongWordText = new TextLook(Lettering.Medium, 11);
+        internal static readonly TextLook NameText = new TextLook(Lettering.Medium, 14, Side.Center), LetterText = new TextLook(Lettering.Heavy, 27, Side.Center), YouText = new TextLook(Lettering.Heavy, 9, Side.Center);
+        /// <summary>How long a word may be to stand there in the larger letters.</summary>
+        internal const int ShortWord = 4;
 
-        internal static Place Name(float width) => new Place(CardTextX, 3, width, 42);
+        /// <summary>In place of the strokes when they are done.</summary>
+        /// <param name="isMe">The small sign that says so is under it.</param>
+        internal static Place CardFlag(bool isMe) => Flag(new Vector2(13, isMe ? 30.5f : 34), SymbolPixels.FlagHeight);
 
-        internal static Place You(float name, float width) => new Place(CardTextX + name + YouGap, 6, width, 40);
+        /// <param name="isMe">The small sign that says so is under them.</param>
+        internal static Place Strokes(bool isMe) => isMe ? new Place(8, 1, 48, 34) : new Place(8, 4, 48, 38);
 
-        internal static Place Doing(float width) => new Place(CardTextX, 41, width, 32);
-
-        /// <summary>Where the row of players has to end.</summary>
-        internal static float RowEnd(Place hole) => hole.X - 24;
-
-        // Hole and par, at the top right.
-        private const float Right = 24, HolePadding = 50;
-        internal const float HoleRadius = 16;
-        internal static readonly TextLook HoleText = new TextLook(Lettering.Heading, 31, Side.Center);
-
-        /// <param name="holeText">How wide its text is.</param>
-        /// <param name="parText">0 when it isn't known. Then it has no box.</param>
-        internal static void HoleBoxes(float holeText, float parText, float width, out Place hole, out Place par)
+        /// <summary>The four sides of the line around the card that is watched.</summary>
+        internal static Place Frame(Place card, int side)
         {
-            float parWidth = parText > 0 ? parText + HolePadding : 0;
-            par = new Place(width - Right - parWidth, RowTop, parWidth, 74);
-            hole = new Place(par.X - (parWidth > 0 ? CardGap : 0) - holeText - HolePadding, RowTop, holeText + HolePadding, 74);
+            const float line = 2;
+            Place around = card.Inside(-line);
+            switch (side)
+            {
+                case 0:
+                    return new Place(around.X, around.Y, around.Width, line);
+                case 1:
+                    return new Place(around.X, around.Bottom - line, around.Width, line);
+                case 2:
+                    return new Place(around.X, card.Y, line, card.Height);
+                default:
+                    return new Place(card.Right, card.Y, line, card.Height);
+            }
         }
 
-        // The list of events, at the left. It goes on beyond the edge of the screen, where its round corners aren't seen.
-        private const float ListTop = 144, ListRight = 477, Beyond = 30, AboveBar = 16, UnderList = 16;
-        internal const float ListRadius = 28;
+        // The hole, its name and its par, in one line.
+        internal const float MostHoleName = 420;
+        private const float HoleHeight = 34, HolePadding = 12, Divider = 1;
+        internal static readonly TextLook HoleText = new TextLook(Lettering.Heading, 20), HoleNameText = new TextLook(Lettering.Medium, 17);
+
+        /// <summary>
+        /// Where the line of the hole is: at the top right if there is room beside the players, or else right under them. What
+        /// isn't known has no part in it.
+        /// </summary>
+        /// <param name="texts">How wide each of its texts is, from the left. 0 for one that isn't there.</param>
+        /// <param name="rowEnd">Where the players end.</param>
+        /// <param name="at">Gets the place of each text.</param>
+        /// <param name="dividers">Gets the line before each text. The first has none, nor has one that isn't there.</param>
+        internal static Place Hole(float[] texts, float rowEnd, float width, Place[] at, Place[] dividers)
+        {
+            float all = 0;
+            foreach (float text in texts)
+                all += text > 0 ? text + 2 * HolePadding + (all > 0 ? Divider : 0) : 0;
+            float x = width - Margin - all;
+            var box = new Place(x, x >= rowEnd + 16 ? Top : ListTop, all, HoleHeight);
+            for (int i = 0; i < texts.Length; i++)
+            {
+                bool isThere = texts[i] > 0;
+                dividers[i] = isThere && x > box.X ? new Place(x, box.Y + 9, Divider, 16) : default;
+                x += dividers[i].Width;
+                at[i] = isThere ? new Place(x + HolePadding, box.Y, texts[i], HoleHeight) : default;
+                x += isThere ? texts[i] + 2 * HolePadding : 0;
+            }
+            return box;
+        }
+
+        /// <summary>Where the wind begins under that line, or without it.</summary>
+        internal static float WindTop(Place hole) => hole.Width > 0 ? hole.Bottom + 6 : Top;
+
+        // The list of events, at the left.
+        private const float ListTop = 98, ListWidth = 380, InList = 8, UnderLines = 10, AboveBar = 16;
         /// <summary>Where the first of its lines begins.</summary>
-        internal const float LinesTop = 220;
-        /// <summary>The box around a line is so much higher up than the line.</summary>
-        internal const float LineRise = 3;
+        internal const float LinesTop = ListTop + 46;
 
         /// <param name="lines">How high all of its lines are together.</param>
         internal static Place Events(float lines, float height) =>
-            new Place(-Beyond, ListTop, ListRight + Beyond, Mathf.Min(LinesTop + lines + UnderList, height - BarHeight - AboveBar) - ListTop);
+            new Place(Margin, ListTop, ListWidth, Mathf.Min(LinesTop + lines + UnderLines, height - BarHeight - AboveBar) - ListTop);
 
         /// <summary>How much of the lines is seen, at most.</summary>
-        internal static float LinesRoom(float height) => height - BarHeight - AboveBar - UnderList - LinesTop;
+        internal static float LinesRoom(float height) => height - BarHeight - AboveBar - InList - LinesTop;
 
-        /// <summary>What is seen of the lines. It is a little higher than them, for the boxes around them.</summary>
-        internal static Place LinesView(Place list) => new Place(0, LinesTop - 6, ListRight, list.Bottom - 8 - (LinesTop - 6));
+        /// <summary>What is seen of the lines.</summary>
+        internal static Place LinesView(Place list) => new Place(list.X, LinesTop, list.Width, list.Bottom - InList - LinesTop);
 
-        internal static Place Filter(int number) => new Place(24 + 222 * number, 162, 210, 44);
+        internal static Place Filter(int number) => new Place(Margin + InList + 184 * number, ListTop + 8, 180, 30);
 
-        internal const float FilterRadius = 11, FilterArrow = 6.5f;
         // In a filter, from its top left.
-        internal static readonly Place FilterWords = new Place(15, 0, 160, 44);
-        internal static readonly Vector2 FilterArrowAt = new Vector2(189, 22);
-        internal static readonly TextLook FilterText = new TextLook(Lettering.Medium, 22);
+        internal static readonly Place FilterWords = new Place(10, 0, 145, 30), FilterArrow = Arrow(new Vector2(166, 15), 4.5f, Symbol.Down);
+        internal static readonly TextLook FilterText = new TextLook(Lettering.Medium, 16);
 
-        internal const int HeadingStep = 57, EventStep = 40, ButtonsStep = 50;
-        internal const float HeadingRadius = 12, EventRadius = 11, DotSize = 17, ChoiceRadius = 12;
+        internal const int HeadingStep = 36, EventStep = 28;
+        /// <summary>What is free below the last line of a hole that is open.</summary>
+        internal const int AfterLines = 4;
+        private const float HeadingHeight = 32, LineWidth = ListWidth - 2 * InList;
 
-        internal static Place Heading(float y) => new Place(24, y, 432, 49);
+        internal static Place Heading(float y) => new Place(Margin + InList, y, LineWidth, HeadingHeight);
 
-        // In the box of a heading or an event, from its top left.
-        internal static readonly Place HeadingWords = new Place(18, 0, 180, 49), Refusal = new Place(166, 0, 250, 49);
-        internal static readonly Place Minus = new Place(400, 22.75f, 14, 3.5f), Plus = new Place(405.25f, 17.5f, 3.5f, 14);
-        internal static readonly TextLook HeadingText = new TextLook(Lettering.Heading, 28), RefusalText = new TextLook(Lettering.Medium, 19, Side.Right);
+        internal static Place Event(float y, float height = EventStep) => new Place(Margin + InList, y, LineWidth, height);
 
-        internal static Place Event(float y) => new Place(24, y - LineRise, 432, EventStep);
+        // In a heading or an event, from its top left.
+        internal static readonly Place HeadingWords = new Place(12, 0, 120, HeadingHeight), Refusal = new Place(100, 0, 254, HeadingHeight);
+        internal static readonly Place Minus = new Place(342, 15, 11, 2), Plus = new Place(346.5f, 10.5f, 2, 11);
+        internal static readonly TextLook HeadingText = new TextLook(Lettering.Heading, 19), RefusalText = new TextLook(Lettering.Medium, 14, Side.Right);
 
-        internal static readonly Place EventTime = new Place(-22, 0, 78, EventStep), EventDot = new Place(86 - DotSize / 2, 20 - DotSize / 2, DotSize, DotSize), EventWordsAt = new Place(108, 0, 318, EventStep);
+        /// <summary>The line at the left of a hole that is open, and of the event that is chosen.</summary>
+        internal static Place Stripe(float height) => new Place(0, 0, 3, height);
+
+        private const float WordsX = 68, WordsWidth = 286;
+        internal static readonly Place EventTime = new Place(-7, 0, 53, EventStep), EventMark = new Place(55, 7, 3, 14), EventWordsAt = new Place(WordsX, 0, WordsWidth, EventStep);
         /// <summary>A line that says something of the hole.</summary>
-        internal static readonly Place NoteWords = new Place(18, 0, 408, EventStep);
-        internal static readonly TextLook TimeText = new TextLook(Lettering.Medium, 21, Side.Right), EventText = new TextLook(Lettering.Medium, 22), ChoiceText = new TextLook(Lettering.Heavy, 20, Side.Center);
+        internal static readonly Place NoteWords = new Place(12, 0, 342, EventStep);
+        internal static readonly TextLook TimeText = new TextLook(Lettering.Medium, 15, Side.Right), EventText = new TextLook(Lettering.Medium, 16), ItemText = new TextLook(Lettering.Medium, 15, Side.Right), NoteText = new TextLook(Lettering.Medium, 15);
 
-        /// <summary>The two buttons of the event that is chosen, by the widths of their texts. When they don't fit, a long one gets less.</summary>
-        /// <param name="second">0 when there is only one.</param>
-        internal static Place[] EventButtons(float first, float second, float y)
+        /// <summary>
+        /// Who did something and to whom, with an arrow between them, and at the right end what with. That is always there as a
+        /// whole; long names get less.
+        /// </summary>
+        /// <param name="actor">How wide each of the texts is.</param>
+        internal static void EventNames(float actor, float target, float item, out float actorRoom, out float targetRoom)
         {
-            const float left = 36, padding = 34, gap = 10, room = 456 - left;
-            float a = first + padding, b = second > 0 ? second + padding : 0, both = room - (b > 0 ? gap : 0);
+            float room = Mathf.Max(WordsWidth - item - BeforeItem - NamesArrow, 0), half = room / 2;
+            actorRoom = Mathf.Min(actor, Mathf.Max(half, room - target));
+            targetRoom = Mathf.Min(target, room - actorRoom);
+        }
+
+        private const float NamesArrow = 22, BeforeItem = 11;
+
+        /// <param name="actor">How wide the first name is by now.</param>
+        internal static void EventNamesAt(float actor, float target, float item, out Place first, out Place arrow, out Place second, out Place what)
+        {
+            first = new Place(WordsX, 0, actor, EventStep);
+            arrow = Arrow(new Vector2(first.Right + NamesArrow / 2, EventStep / 2), 4, Symbol.Right);
+            second = new Place(first.Right + NamesArrow, 0, target, EventStep);
+            what = new Place(WordsX + WordsWidth - item, 0, item, EventStep);
+        }
+
+        // Below the event that is chosen: how it happened, in one line or two, and whose view it can be watched from.
+        internal const float BelowWords = WordsWidth;
+        /// <summary>What is free at each side of a button's text.</summary>
+        internal const float ChoicePadding = 9;
+        private const float WayLine = 17, ChoiceHeight = 25, UnderBelow = 10;
+        internal static readonly TextLook WayText = new TextLook(Lettering.Medium, 14, lines: 2), ChoiceText = new TextLook(Lettering.Heavy, 14, Side.Center);
+
+        /// <summary>How high it is.</summary>
+        /// <param name="lines">Of words, up to 2.</param>
+        internal static int BelowStep(int lines, bool hasChoices) => lines == 0 && !hasChoices ? 0 : (int)((hasChoices ? ChoicesTop(lines) + ChoiceHeight : WayLine * lines) + (hasChoices ? UnderBelow : 6));
+
+        private static float ChoicesTop(int lines) => lines == 0 ? 2 : 6 + WayLine * lines;
+
+        // From the top left of what is below.
+        internal static Place Way(int lines) => new Place(WordsX, 0, WordsWidth, WayLine * lines);
+
+        /// <summary>Its buttons, by the widths of their texts. When they don't fit, a long one gets less.</summary>
+        /// <param name="second">0 when there is only one.</param>
+        internal static Place[] EventButtons(float first, float second, int lines)
+        {
+            const float gap = 6;
+            float a = first + 2 * ChoicePadding, b = second > 0 ? second + 2 * ChoicePadding : 0, both = WordsWidth - (b > 0 ? gap : 0);
             if (a + b > both)
             {
                 // A short one keeps its width.
@@ -136,111 +214,121 @@ namespace ReplayViewer
                 else
                     b = both - a;
             }
-            return new[] { new Place(left, y + 1, a, 42), new Place(left + a + gap, y + 1, b, 42) };
+            return new[] { new Place(WordsX, ChoicesTop(lines), a, ChoiceHeight), new Place(WordsX + a + gap, ChoicesTop(lines), b, ChoiceHeight) };
         }
 
-        // The view buttons, in the middle above the bar. A long name moves them to the right.
-        private const float ViewsHeight = 63, ViewsAboveBar = 21, ViewPadding = 48, ViewsEdge = 6;
-        internal const float ViewsRadius = 18, ViewRadius = 13;
-        /// <summary>How wide the text of one may be. With a longer one the row would get to the item slots.</summary>
-        internal const float MostView = 280;
-        /// <summary>Where they begin at the earliest: right of the swing meter and the wind under it, whether those show or not, so that nothing moves with them.</summary>
-        private const float ViewsLeft = 630;
-        internal static readonly TextLook ViewText = new TextLook(Lettering.Medium, 23, Side.Center), ViewOnText = new TextLook(Lettering.Heavy, 23, Side.Center);
+        // What hides the list, at its edge, and what is left of it then, at the edge of the screen.
+        internal static Place HideTab(Place list) => new Place(list.Right, list.Y + list.Height / 2 - 24, 16, 48);
 
-        /// <param name="texts">How wide each text is.</param>
-        /// <param name="around">The box that they are in.</param>
-        internal static Place[] Views(IReadOnlyList<float> texts, float width, float height, out Place around)
+        internal static readonly Place HideArrow = Arrow(new Vector2(7.5f, 24), 5, Symbol.Left);
+        private const float TabCapHeight = 16;
+
+        /// <param name="key">How wide the name of its key is. 0 without one.</param>
+        internal static Place ShowTab(float key, float height)
         {
-            float all = 2 * ViewsEdge;
-            for (int i = 0; i < texts.Count; i++)
-                all += texts[i] + ViewPadding;
-            around = new Place(Mathf.Max((width - all) / 2, ViewsLeft), ViewsTop(height), all, ViewsHeight);
-            var places = new Place[texts.Count];
-            float x = around.X + ViewsEdge;
-            for (int i = 0; i < places.Length; i++)
-            {
-                places[i] = new Place(x, around.Y + ViewsEdge, texts[i] + ViewPadding, ViewsHeight - 2 * ViewsEdge);
-                x += places[i].Width;
-            }
-            return places;
+            float high = key > 0 ? 68 : 48;
+            return new Place(0, (height - BarHeight) / 2 + 20 - high / 2, key > 0 ? KeyWidth(key, TabCapHeight) + 8 : 24, high);
         }
 
-        private static float ViewsTop(float height) => height - BarHeight - ViewsAboveBar - ViewsHeight;
+        internal static Place ShowArrow(Place tab, bool hasKey) => Arrow(new Vector2(tab.Width / 2, hasKey ? 25 : tab.Height / 2), 5.5f, Symbol.Right);
 
-        // The mod's own lines, above those.
-        internal const float SaidRadius = 12, SaidGap = 8, SaidPadding = 44;
-        /// <summary>How high a line is, and how much higher one that takes two.</summary>
-        private const float SaidHeight = 46, SecondLine = 28;
-        internal static readonly TextLook SaidText = new TextLook(Lettering.Medium, 23, Side.Center, 2);
+        internal static Place ShowKey(float key) => new Place(4, 42, KeyWidth(key, TabCapHeight), TabCapHeight);
 
-        /// <summary>How wide one may be: it stays beside the list of events.</summary>
-        internal static float MostSaid(float width) => width - 2 * ListRight - 2 * 24;
+        internal static readonly TextLook TabKeyText = new TextLook(Lettering.Heavy, TabCapHeight * .68f, Side.Center);
 
-        /// <param name="text">How wide its text would be in one line.</param>
-        internal static float SaidHeightOf(float text, float width) => text + SaidPadding > MostSaid(width) ? SaidHeight + SecondLine : SaidHeight;
+        // The bar at the bottom: the time line with its marks, and under it all buttons in one row.
+        private const float BarHeight = 88, RailTop = 27, ButtonTop = 43, ButtonHeight = 36;
 
-        /// <param name="below">How much room the newer ones take, which are below it.</param>
-        internal static Place Said(float text, float high, float below, float width, float height)
+        internal static Place Bar(float width, float height) => new Place(0, height - BarHeight, width, BarHeight);
+
+        internal static Place BarEdge(float width, float height) => new Place(0, height - BarHeight, width, 1);
+
+        internal static Place Rail(float width, float height) => new Place(Margin, height - BarHeight + RailTop, width - 2 * Margin, 4);
+
+        /// <summary>Where the mouse picks a time: as high as the marks and the knob.</summary>
+        internal static Place Scrub(float width, float height) => new Place(0, height - BarHeight, width, ButtonTop - 3);
+
+        /// <summary>How high the marks are: those of the events that the list has, and those of all others. Lines, and flags for finishes.</summary>
+        internal const float TallMark = 15, ShortMark = 7, TallFlag = 17, ShortFlag = 13;
+        /// <summary>How wide the lines are.</summary>
+        internal const float WideMark = 2.5f, ThinMark = 1.5f;
+
+        /// <summary>
+        /// What the marks are drawn on, in whole pixels, so that a thin line stays one: from the top left of the screen. A flag at
+        /// the end goes on beyond the rail.
+        /// </summary>
+        /// <param name="scale">The pixels to a unit.</param>
+        internal static RectInt Marks(Place rail, float scale)
         {
-            float wide = Mathf.Min(text, MostSaid(width));
-            return new Place((width - wide) / 2, ViewsTop(height) - 16 - below - high, wide, high);
+            int left = Mathf.FloorToInt((rail.X - 2) * scale), right = Mathf.CeilToInt((rail.Right + TallFlag) * scale), bottom = Mathf.RoundToInt((rail.Y - 1) * scale);
+            int high = Mathf.CeilToInt((TallFlag + 1.5f) * scale);
+            return new RectInt(left, bottom - high, right - left, high);
         }
 
-        // The bar at the bottom, with a line of colour on top of it.
-        private const float BarHeight = 201, BarEdge = 10, RailMargin = 48;
-        internal const float RailRadius = 7.5f, MarkerWidth = 14, MarkerRadius = 7;
-        /// <summary>So far apart, two markers don't touch.</summary>
-        internal const float MarkerGap = MarkerWidth + 2;
-
-        internal static Place BarLine(float width, float height) => new Place(0, height - BarHeight, width, BarEdge);
-
-        internal static Place Bar(float width, float height) => new Place(0, height - BarHeight + BarEdge, width, BarHeight - BarEdge);
-
-        internal static Place Rail(float width, float height) => new Place(RailMargin, height - 146, width - 2 * RailMargin, 15);
-
-        /// <summary>Where the mouse picks a time: as high as the markers and the knob.</summary>
-        internal static Place Scrub(float width, float height) => new Place(0, height - 172, width, 60);
-
-        /// <summary>The round lower end is behind the rail.</summary>
-        internal static Place Marker(float x, Place rail) => new Place(rail.X + x - MarkerWidth / 2, rail.Y - 23, MarkerWidth, 30);
-
-        /// <summary>The three discs of the knob, the biggest first.</summary>
-        internal static readonly float[] Knob = { 42, 36, 25 };
+        /// <summary>The two discs of the knob, the bigger first.</summary>
+        internal static readonly float[] Knob = { 16, 8 };
 
         /// <param name="size">How big one of its discs is.</param>
         internal static Place KnobAt(float x, float size, Place rail) => new Place(rail.X + x - size / 2, rail.Y + (rail.Height - size) / 2, size, size);
 
-        private const float ButtonsLeft = 46, ButtonGap = 13, ButtonHeight = 66;
-        internal const float ButtonRadius = 16;
-        private static readonly float[] Widths = { 96, 82, 164, 90, 82, 96, 122, 200, 156, 118 };
-        internal static readonly TextLook ButtonText = new TextLook(Lettering.Heavy, 25, Side.Center), LeftButtonText = new TextLook(Lettering.Heavy, 25);
+        /// <summary>How wide the buttons at the left are, and what is free before each. A line is in the middle of that.</summary>
+        private static readonly float[] ButtonWidths = { 50, 40, 40, 48, 40, 50, 68, 38, 38 }, ButtonGaps = { 0, 0, 0, 0, 0, 0, 10, 10, 0 };
+        private const float ButtonsLeft = 18, TimeGap = 22;
+        /// <summary>How many there are at the left.</summary>
+        internal static int LeftButtons => ButtonWidths.Length;
 
-        /// <summary>One of the buttons in a row, next to the one before.</summary>
-        internal static Place BarButtonAt(IReadOnlyList<BarButton> row, int number, float height)
+        private static float RowTopOf(float height) => height - BarHeight + ButtonTop;
+
+        internal static Place LeftButton(BarButton one, float height)
         {
             float x = ButtonsLeft;
-            for (int i = 0; i < number; i++)
-                x += Widths[(int)row[i]] + ButtonGap;
-            return new Place(x, height - 107, Widths[(int)row[number]], ButtonHeight);
+            for (int i = 0; i < (int)one; i++)
+                x += ButtonGaps[i] + ButtonWidths[i];
+            return new Place(x + ButtonGaps[(int)one], RowTopOf(height), ButtonWidths[(int)one], ButtonHeight);
         }
 
-        // In a button, from its top left.
-        internal static readonly Place ReverseArrow = Arrow(new Vector2(31, 33), 12, Symbol.Left), ReverseWords = new Place(53, 0, 105, ButtonHeight);
-        internal static readonly Place PlayArrow = new Place(34, 18, 27, 30), PauseLeft = new Place(32, 20, 9, 26), PauseRight = new Place(49, 20, 9, 26);
-        internal const float PauseRadius = 2.5f;
-        internal static readonly Place SpeedWords = new Place(20, 0, 76, ButtonHeight), SpeedArrow = Arrow(new Vector2(101, 33), 7, Symbol.Up);
-        internal static readonly Place RecordRing = Around(38, 36), RecordInside = Around(38, 30), RecordDot = Around(38, 19);
+        /// <summary>A line between two groups of what is in the row.</summary>
+        private static Place DividerAt(float x, float height) => new Place(x, RowTopOf(height) + 8, 1, 20);
 
-        /// <summary>The key beside that symbol.</summary>
-        /// <param name="keyText">How wide its name is.</param>
-        internal static Place RecordKey(float keyText) => new Place(66, 17, KeyWidth(keyText, 32), 32);
+        /// <summary>Those between the buttons at the left, and the one before the time.</summary>
+        internal static Place[] LeftDividers(float height) => new[]
+        {
+            DividerAt(LeftButton(BarButton.Speed, height).X - 5, height), DividerAt(LeftButton(BarButton.PreviousEvent, height).X - 5, height), DividerAt(LeftButton(BarButton.NextEvent, height).Right + 5, height),
+        };
 
-        /// <summary>How wide the recording button is. It is the last one, so no other goes by that.</summary>
-        /// <param name="keyText">0 without a key. Then the symbol is in the middle.</param>
-        internal static float RecordWidth(float keyText) => keyText > 0 ? RecordKey(keyText).Right + 15 : 2 * 38;
+        // In a button at the left, from its top left. All of them are drawn around their middle.
+        private const float ButtonMiddle = ButtonHeight / 2;
+        internal static readonly TextLook SkipBackText = new TextLook(Lettering.Medium, 16, Side.Right), SkipOnText = new TextLook(Lettering.Medium, 16), SpeedText = new TextLook(Lettering.Heavy, 17);
 
-        private static Place Around(float x, float size) => new Place(x - size / 2, (ButtonHeight - size) / 2, size, size);
+        /// <summary>How many seconds a button skips. The arrows are at the side that it goes to.</summary>
+        internal static Place SkipWords(BarButton one)
+        {
+            float middle = ButtonWidths[(int)one] / 2;
+            switch (one)
+            {
+                case BarButton.Back20:
+                    return new Place(middle - 10, 0, 30, ButtonHeight);
+                case BarButton.Back5:
+                    return new Place(middle - 7, 0, 20, ButtonHeight);
+                case BarButton.On5:
+                    return new Place(middle - 13, 0, 20, ButtonHeight);
+                default:
+                    return new Place(middle - 20, 0, 30, ButtonHeight);
+            }
+        }
+
+        /// <param name="number">0, and 1 for the second one of a button that skips far.</param>
+        internal static Place SkipArrow(BarButton one, int number)
+        {
+            float middle = ButtonWidths[(int)one] / 2;
+            float x = one == BarButton.Back20 ? middle - 9 - 7 * number : one == BarButton.Back5 ? middle - 8 : one == BarButton.On5 ? middle + 8 : middle + 9 + 7 * number;
+            return new Place(x - SymbolPixels.ChevronWidth / 2, ButtonMiddle - SymbolPixels.ChevronHeight / 2, SymbolPixels.ChevronWidth, SymbolPixels.ChevronHeight);
+        }
+
+        internal static readonly Place ReverseBox = new Place(3, 2, 34, 32), ReverseOff = new Place(13, ButtonMiddle - 8, 14, 16), ReverseOn = Arrow(new Vector2(20, ButtonMiddle), 8, Symbol.Left);
+        internal static readonly Place PlayBox = new Place(4, 0, 40, ButtonHeight), PlayArrow = new Place(18, ButtonMiddle - 9, 15, 18), PauseLeft = new Place(17, ButtonMiddle - 8, 5, 16), PauseRight = new Place(26, ButtonMiddle - 8, 5, 16);
+        internal static readonly Place SpeedWords = new Place(7, 0, 44, ButtonHeight), SpeedArrow = Arrow(new Vector2(57, ButtonMiddle), 4, Symbol.Up);
+        internal static readonly Place PreviousArrow = new Place(14, ButtonMiddle - 7, 11, 14), PreviousLine = new Place(10, ButtonMiddle - 8, 2.5f, 16), NextArrow = new Place(13, ButtonMiddle - 7, 11, 14), NextLine = new Place(25.5f, ButtonMiddle - 8, 2.5f, 16);
 
         /// <summary>An arrow around a point, as wide as twice its size across the way it points.</summary>
         internal static Place Arrow(Vector2 at, float size, Symbol way)
@@ -259,50 +347,164 @@ namespace ReplayViewer
             }
         }
 
-        // The time, and which keys do what, at the bar's right.
-        internal static readonly TextLook NowText = new TextLook(Lettering.Heading, 36, Side.Right), LengthText = new TextLook(Lettering.Heading, 26, Side.Right);
-
-        internal static Place Length(float width, float height) => new Place(width - RailMargin - 200, height - 108, 200, 42);
-
-        /// <param name="length">How wide the text of the length is.</param>
-        internal static Place Now(float length, float width, float height) => new Place(width - RailMargin - length - 9 - 220, height - 114, 220, 46);
-
-        internal const float KeyRadius = 8;
-        private const float KeyHeight = 31;
-        internal static readonly TextLook KeyText = new TextLook(Lettering.Heavy, 19, Side.Center), RecordKeyText = new TextLook(Lettering.Heavy, 20, Side.Center), HintText = new TextLook(Lettering.Medium, 21, Side.Right);
-
-        /// <summary>What a key does, and the key at its left. Returns where the next one ends.</summary>
-        /// <param name="right">Where it ends.</param>
-        internal static float Hint(float words, float keyText, float right, float height, out Place text, out Place key)
+        /// <summary>A flag whose pole stands on a point.</summary>
+        private static Place Flag(Vector2 foot, float high)
         {
-            float y = height - 59, wide = KeyWidth(keyText, KeyHeight);
-            text = new Place(right - words, y, words, KeyHeight);
-            key = new Place(text.X - 8 - wide, y, wide, KeyHeight);
-            return key.X - 20;
+            float size = high / SymbolPixels.FlagHeight;
+            Rect all = SymbolPixels.FlagBounds;
+            return new Place(foot.x + all.xMin * size, foot.y - all.yMax * size, all.width * size, all.height * size);
         }
 
-        internal static float HintsRight(float width) => width - RailMargin;
+        // The time, right of the buttons, and how long the hole is.
+        internal static readonly TextLook NowText = new TextLook(Lettering.Heading, 25), LengthText = new TextLook(Lettering.Heading, 18);
 
-        internal static float KeyWidth(float text, float height) => Mathf.Max(text + 20, height + 5);
+        /// <param name="now">How wide the time gets at most.</param>
+        internal static Place Now(float now, float height) => new Place(LeftButton(BarButton.NextEvent, height).Right + TimeGap, RowTopOf(height), now, ButtonHeight);
+
+        internal static Place Length(float now, float length, float height) => new Place(Now(now, height).Right + 7, RowTopOf(height) + 2, length, ButtonHeight);
+
+        // The views, as tabs in the middle of the row.
+        private const float ViewPadding = 30, ViewHeight = 32;
+        /// <summary>How wide the text of one may be.</summary>
+        internal const float MostView = 200;
+        internal static readonly TextLook ViewText = new TextLook(Lettering.Medium, 17, Side.Center);
+
+        /// <param name="texts">How wide each text is.</param>
+        internal static Place[] Views(IReadOnlyList<float> texts, float width, float height)
+        {
+            float all = 0;
+            for (int i = 0; i < texts.Count; i++)
+                all += texts[i] + ViewPadding;
+            var places = new Place[texts.Count];
+            float x = (width - all) / 2;
+            for (int i = 0; i < places.Length; i++)
+            {
+                places[i] = new Place(x, RowTopOf(height) + 2, texts[i] + ViewPadding, ViewHeight);
+                x += places[i].Width;
+            }
+            return places;
+        }
+
+        /// <summary>The line under the one in use, and the text, in a tab.</summary>
+        internal static Place ViewLine(float width) => new Place(0, ViewHeight - 2, width, 2);
+
+        internal static Place ViewWords(float width) => new Place(ViewPadding / 2, 0, width - ViewPadding, ViewHeight);
+
+        // The buttons at the right of the row: a word or a symbol, and the key that does the same at its left.
+        internal const float KeyHeight = 18;
+        /// <summary>How wide the name of a key may be there.</summary>
+        internal const float MostKey = 110;
+        private const float RecordSize = 18, BesideKey = 7, BesideDivider = 12;
+        internal static readonly TextLook KeyText = new TextLook(Lettering.Heavy, KeyHeight * .68f, Side.Center), RightText = new TextLook(Lettering.Medium, 16);
+
+        /// <summary>Where one of them is, and what is in it from its top left.</summary>
+        internal struct RightButton
+        {
+            internal Place All, Key, Words;
+            /// <summary>The line at its left. The first has none.</summary>
+            internal Place Divider;
+        }
+
+        /// <param name="words">How wide the word of each is, from the left, or 0 for the symbol of the recording button.</param>
+        /// <param name="keys">How wide the name of its key is, or 0 without one.</param>
+        internal static RightButton[] RightButtons(IReadOnlyList<float> words, IReadOnlyList<float> keys, float width, float height)
+        {
+            var made = new RightButton[words.Count];
+            float right = width - Margin + BesideDivider;
+            for (int i = made.Length - 1; i >= 0; i--)
+            {
+                float key = keys[i] > 0 ? KeyWidth(keys[i], KeyHeight) : 0, before = key > 0 ? key + BesideKey : 0, word = words[i] > 0 ? words[i] : RecordSize, all = before + word + 2 * BesideDivider;
+                made[i] = new RightButton
+                {
+                    All = new Place(right - all, RowTopOf(height), all, ButtonHeight),
+                    Key = new Place(BesideDivider, ButtonMiddle - KeyHeight / 2, key, KeyHeight),
+                    Words = new Place(BesideDivider + before, 0, word, ButtonHeight),
+                    Divider = i == 0 ? default : DividerAt(right - all, height),
+                };
+                right -= all;
+            }
+            return made;
+        }
+
+        /// <summary>The three discs of the recording button's symbol, in the place for its word.</summary>
+        internal static Place RecordDisc(Place words, int disc)
+        {
+            float size = disc == 0 ? RecordSize : disc == 1 ? 14 : 9;
+            return new Place(words.X + (words.Width - size) / 2, words.Y + (words.Height - size) / 2, size, size);
+        }
+
+        /// <param name="text">How wide its name is.</param>
+        private static float KeyWidth(float text, float height) => Mathf.Max(text + 8, height);
+
+        // What the mouse is on, in words.
+        internal const float TipHeight = 28;
+        private const float TipPadding = 9, TipGap = 11, AboveBarTip = 8;
+        internal static readonly TextLook TipText = new TextLook(Lettering.Medium, 15);
+
+        /// <param name="words">How wide the text is.</param>
+        /// <param name="key">0 without one.</param>
+        /// <param name="x">Where its middle is, or its left end when it stands beside something.</param>
+        /// <param name="y">Its top.</param>
+        internal static Place Tip(float words, float key, float x, bool isBeside, float y, float width)
+        {
+            float all = 2 * TipPadding + words + (key > 0 ? TipGap + KeyWidth(key, KeyHeight) : 0);
+            return new Place(Mathf.Max(Mathf.Min(isBeside ? x : x - all / 2, width - Margin - all), Margin), y, all, TipHeight);
+        }
+
+        internal static float TipOverBar(float height) => height - BarHeight - AboveBarTip - TipHeight;
+
+        internal const float TipUnderCard = RowTop + CardHeight + CardGap;
+
+        // In it, from its top left.
+        internal static Place TipWords(float words) => new Place(TipPadding, 0, words, TipHeight);
+
+        internal static Place TipKey(float key, Place tip) => new Place(tip.Width - TipPadding - KeyWidth(key, KeyHeight), (TipHeight - KeyHeight) / 2, KeyWidth(key, KeyHeight), KeyHeight);
+
+        // The mod's own lines, above the middle of the bar. What the mouse is on has its words between.
+        internal const float SaidGap = 6, SaidPadding = 28;
+        /// <summary>How high a line is, and how much higher one that takes two.</summary>
+        private const float SaidHeight = 32, SecondLine = 22;
+        internal static readonly TextLook SaidText = new TextLook(Lettering.Medium, 17, Side.Center, 2);
+
+        /// <summary>How wide one may be: it stays beside the swing meter.</summary>
+        internal static float MostSaid(float width) => width - 2 * 570;
+
+        /// <param name="text">How wide its text would be in one line.</param>
+        internal static float SaidHeightOf(float text, float width) => text + SaidPadding > MostSaid(width) ? SaidHeight + SecondLine : SaidHeight;
+
+        /// <param name="below">How much room the newer ones take, which are below it.</param>
+        internal static Place Said(float text, float high, float below, float width, float height)
+        {
+            float wide = Mathf.Min(text, MostSaid(width));
+            return new Place((width - wide) / 2, TipOverBar(height) - SaidGap - below - high, wide, high);
+        }
 
         // Menus.
-        internal const float MenuRadius = 14, MenuEdge = 7, MenuRow = 42, MenuRowRadius = 9, MenuTextX = 20, MenuGap = 5;
-        internal static readonly TextLook MenuText = new TextLook(Lettering.Medium, 22), MenuOnText = new TextLook(Lettering.Heavy, 22);
+        internal const float MenuEdge = 4, MenuRow = 28, MenuGap = 4;
+        private const float SpeedsWidth = 76;
+        internal static readonly TextLook MenuText = new TextLook(Lettering.Medium, 16);
+
+        /// <summary>The text of a row. In the middle of it, or in line with that of the filter which the menu belongs to.</summary>
+        internal static Place MenuWords(float width, bool isCentred) => isCentred ? new Place(0, 0, width, MenuRow) : new Place(FilterWords.X - MenuEdge, 0, width - FilterWords.X, MenuRow);
 
         /// <summary>Where a menu of a filter has to end at the latest.</summary>
         internal static float MenuLimit(float height) => height - BarHeight - AboveBar;
 
-        // The parts of the copied display that would be under the panels. A place that isn't a number leaves a part where it is.
+        /// <summary>The menu of the speeds, over its button.</summary>
+        internal static MenuRows Speeds(int count, int chosen, float height)
+        {
+            Place button = LeftButton(BarButton.Speed, height);
+            return MenuRows.Above(count, chosen, button.X + (button.Width - SpeedsWidth) / 2, height - BarHeight - 6, SpeedsWidth);
+        }
 
-        internal static Vector2 MeterMiddle(float height) => new Vector2(585, height - 495);
+        // The parts of the copied display that would be under the panels.
 
-        internal static Vector2 SlotsBottom(float height) => new Vector2(float.NaN, height - 234);
+        /// <summary>Beside the list, whether that shows or not.</summary>
+        internal static Vector2 MeterMiddle(Vector2 screen) => new Vector2(478, screen.y - BarHeight - 300);
 
-        /// <summary>The top left of the bar toward the hole.</summary>
-        internal static Vector2 ProgressBar(float height) => new Vector2(500, 124);
-
-        /// <summary>The top left of the wind sign, with the strokes beside it.</summary>
-        internal static Vector2 WindRow(float height) => new Vector2(500, 172);
+        /// <summary>The top right of the wind sign.</summary>
+        /// <param name="top">What <see cref="WindTop"/> says.</param>
+        internal static Vector2 Wind(Vector2 screen, float top) => new Vector2(screen.x - Margin, top);
 
         /// <summary>How far a part of the display goes to get to a place among the panels. The display has units of its own.</summary>
         /// <param name="own">Where it is by itself, from the display's top left.</param>

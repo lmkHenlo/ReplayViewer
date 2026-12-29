@@ -16,7 +16,7 @@ namespace ReplayViewer
         private readonly ScreenCanvas _canvas;
         private readonly RectTransform _part;
         private readonly Func<Vector2> _where;
-        private readonly Func<float, Vector2> _wanted;
+        private readonly Func<Vector2, Vector2> _wanted;
         /// <summary>Where it is by itself, and where it was put last.</summary>
         private Vector2 _home, _put;
 
@@ -24,8 +24,8 @@ namespace ReplayViewer
         /// Measures the point of it that counts, as <see cref="ScreenCanvas.PointOf"/> does, but without
         /// what the part does by itself, such as growing. What isn't a number can't be told now, and stays as it is.
         /// </param>
-        /// <param name="wanted">Where that point has to be on a screen so high, as <see cref="ViewerLook"/> says.</param>
-        internal MovedPart(ScreenCanvas canvas, Transform part, Func<Vector2> where, Func<float, Vector2> wanted)
+        /// <param name="wanted">Where that point has to be on a screen so big, as <see cref="ViewerLook"/> says.</param>
+        internal MovedPart(ScreenCanvas canvas, Transform part, Func<Vector2> where, Func<Vector2, Vector2> wanted)
         {
             _canvas = canvas;
             _part = (RectTransform)part;
@@ -50,7 +50,7 @@ namespace ReplayViewer
         /// <summary>How far it still has to go.</summary>
         private Vector2 Missing()
         {
-            Vector2 size = _canvas.Size, by = ViewerLook.Shift(_where(), _wanted(ViewerLook.Size(size.x, size.y).y), size);
+            Vector2 size = _canvas.Size, by = ViewerLook.Shift(_where(), _wanted(ViewerLook.Size(size.x, size.y)), size);
             if (Mathf.Abs(by.x) <= Slack && Mathf.Abs(by.y) <= Slack)
                 return Vector2.zero;
             by = _canvas.Within(_part.parent, by);

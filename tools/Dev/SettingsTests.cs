@@ -30,7 +30,7 @@ namespace ReplayViewer.Dev
             Settings.ReplaysToKeep.Value = 20000;
             Check(Settings.ReplaysToKeep.Value == 10000, "replays kept is clamped to 10000");
 
-            Check(Settings.AllKeys.Count == 29, "every key setting is listed");
+            Check(Settings.AllKeys.Count == 30, "every key setting is listed");
             Check(Settings.AllKeys.All(k => k.Parses), "every default key exists");
             Check(!Settings.AllKeys.Where(k => !k.Held).HasDuplicates(), "no two actions share a default key");
             Check(Settings.AllKeys.Where(k => k.Held).Select(k => k.Name).SequenceEqual(new[] { "SaveSpot", "Zoom", "SkipFurther" }), "the held keys");
@@ -39,6 +39,8 @@ namespace ReplayViewer.Dev
             Check(Only(Settings.FlyForward) == Key.W && Only(Settings.FlyLeft) == Key.A && Only(Settings.FlyBack) == Key.S && Only(Settings.FlyRight) == Key.D, "flying is on WASD");
             Check(Settings.PlayPause.Keys.Length == 1 && Settings.PlayPause.Keys[0].Modifier == Key.LeftCtrl && Settings.PlayPause.Keys[0].Main == Key.P, "play or pause is Ctrl+P");
             Check(Only(Settings.CleanView) == Key.C && Only(Settings.Panels) == Key.N && Only(Settings.Back) == Key.Escape, "the clean view is C, beside N and Esc");
+            Check(Only(Settings.EventList) == Key.L && Settings.AllKeys.Where(k => k != Settings.EventList).All(k => k.Keys.All(key => key.Main != Key.L)), "the list of events is on L, and nothing else is, with a modifier or without");
+            Check(Settings.Panels.Hint == "N" && Settings.Back.Hint == "Esc" && Settings.PlayPause.Hint == "Ctrl+P" && ReferenceEquals(Settings.Players.Hint, Settings.Players.Hint), "each says what its key is called on a keyboard");
             Check(!Settings.ShowNames.Description.Description.Contains("version"), "nothing says any more that names don't work yet");
             Check(Settings.CutButtons.SequenceEqual(new[] { MouseButton.Back, MouseButton.Forward }), "the side buttons cut by default");
 
@@ -148,7 +150,7 @@ ShowShotPreview = false
             string lost = string.Join(", ", before.Where(old => !after.TryGetValue(old.Key, out string value) || value != old.Value).Select(old => old.Key));
             Check(before.Count == 43 && lost == "", "the file keeps every value: " + lost);
             string gained = string.Join(", ", after.Where(entry => !before.ContainsKey(entry.Key)).Select(entry => entry.Key + " = " + entry.Value).OrderBy(line => line, System.StringComparer.Ordinal));
-            Check(gained == "Keys.CleanView = C, Viewer.ViewerColors = Graphite", "and gains only the new ones: " + gained);
+            Check(gained == "Keys.CleanView = C, Keys.EventList = L, Viewer.ViewerColors = Graphite", "and gains only the new ones: " + gained);
         }
 
         /// <summary>The list's colours and the viewer's are read apart, also when one of them is wrong.</summary>
@@ -193,7 +195,7 @@ ShowShotPreview = false
             try
             {
                 Settings.Bind(new ConfigFile(path, false));
-                Check(Settings.Ball.Parses && Settings.Ball.Keys.Length == 0, "an empty key setting means no key");
+                Check(Settings.Ball.Parses && Settings.Ball.Keys.Length == 0 && Settings.Ball.Hint == "", "an empty key setting means no key");
                 Check(Settings.Reverse.Parses && Settings.Reverse.Keys.Length == 0, "so does one of only spaces");
                 Check(Settings.Spots.Parses && Settings.Spots.Keys.Length == 0, "and an empty list");
                 Check(Settings.Players.Parses && Settings.Players.Keys.Select(k => k.Main).SequenceEqual(new[] { Key.F1, Key.None, Key.F3 }), "an empty entry keeps its place");

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace ReplayViewer
 {
-    internal enum LineKind { Heading, Start, Event, Buttons, Note }
+    internal enum LineKind { Heading, Start, Event, Below, Note }
 
     /// <summary>A line of the list of events.</summary>
     internal readonly struct EventLine
@@ -43,7 +43,7 @@ namespace ReplayViewer
         private readonly Func<int, bool> _canOpen;
         private readonly Func<int, HoleEvents> _known;
         private readonly List<EventLine> _lines = new List<EventLine>();
-        private bool _hasButtons;
+        private int _below;
         private float _room;
 
         /// <param name="canOpen">Whether a hole can be played.</param>
@@ -65,6 +65,8 @@ namespace ReplayViewer
         /// <summary>Only events of players with this name. Null for everyone's.</summary>
         internal string Player { get; private set; }
         internal EventGroup Group { get; private set; }
+        /// <summary>Another number whenever they are others.</summary>
+        internal int Filtered { get; private set; }
 
         /// <summary>The event that was clicked last.</summary>
         internal (int Hole, int Event)? Chosen { get; private set; }
@@ -83,14 +85,15 @@ namespace ReplayViewer
             }
         }
 
-        /// <summary>Whether there is a line of buttons below the chosen event.</summary>
-        internal bool HasButtons
+        /// <summary>How high what is below the chosen event is: more words about it, and its buttons. 0 for nothing.</summary>
+        internal int Below
         {
+            get => _below;
             set
             {
-                if (_hasButtons == value)
+                if (_below == value)
                     return;
-                _hasButtons = value;
+                _below = value;
                 Refresh();
             }
         }
@@ -141,6 +144,7 @@ namespace ReplayViewer
         {
             Player = player;
             Group = group;
+            Filtered++;
             Refresh();
         }
 
@@ -153,8 +157,10 @@ namespace ReplayViewer
             for (int hole = 0; hole < _isOpen.Length; hole++)
             {
                 Add(LineKind.Heading, hole, ref y, ViewerLook.HeadingStep);
-                if (IsOpen(hole))
-                    AddLines(hole, _known(hole), ref y);
+                if (!IsOpen(hole))
+                    continue;
+                AddLines(hole, _known(hole), ref y);
+                y += ViewerLook.AfterLines;
             }
             Height = y;
             Version++;
@@ -192,12 +198,12 @@ namespace ReplayViewer
             IReadOnlyList<MatchEvent> events = known.List.All;
             for (int i = 0; i < events.Count; i++)
             {
-                if (!IsSeen(events[i], known))
+                if (!Has(events[i], known))
                     continue;
                 isEmpty = false;
                 Add(LineKind.Event, hole, ref y, ViewerLook.EventStep, i);
-                if (_hasButtons && Chosen == (hole, i))
-                    Add(LineKind.Buttons, hole, ref y, ViewerLook.ButtonsStep, i);
+                if (_below > 0 && Chosen == (hole, i))
+                    Add(LineKind.Below, hole, ref y, _below, i);
             }
             if (isEmpty)
                 Add(LineKind.Note, hole, ref y, ViewerLook.EventStep, words: Nothing);
@@ -205,7 +211,9 @@ namespace ReplayViewer
                 Add(LineKind.Note, hole, ref y, ViewerLook.EventStep, words: Lost);
         }
 
-        private bool IsSeen(in MatchEvent e, HoleEvents known)
+        /// <summary>Whether the filters leave an event.</summary>
+        /// <param name="known">What is known of its hole.</param>
+        internal bool Has(in MatchEvent e, HoleEvents known)
         {
             // The texts over heads say the same once more.
             if (e.Kind == EventKind.Popup || Group != EventGroup.All && Group != EventList.GroupOf(e.Kind))
@@ -257,10 +265,9 @@ namespace ReplayViewer
             if (_lines.Count == 0)
                 return (0, 0);
             int from = LineAt(Scroll), to = from;
-            while (to < _lines.Count && _lines[to].Y < Scroll + _room + ViewerLook.LineRise)
+            while (to < _lines.Count && _lines[to].Y < Scroll + _room)
                 to++;
-            // The box around a line goes up a little.
-            return (Math.Max(from - 1, 0), to);
+            return (from, to);
         }
 
         /// <summary>The line at a height of what is seen, or -1.</summary>

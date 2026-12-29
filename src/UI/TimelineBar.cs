@@ -7,8 +7,8 @@ using UnityEngine.UI;
 namespace ReplayViewer
 {
     /// <summary>
-    /// The bar at the bottom: the time line with a marker for each event, a row of buttons, the time, and which keys hide the
-    /// panels and lead back.
+    /// The bar at the bottom: the time line with the marks of the events, and under it a row with all buttons but the views, and
+    /// the time.
     /// </summary>
     internal sealed class TimelineBar : ViewerPanel
     {
@@ -16,116 +16,98 @@ namespace ReplayViewer
         private static readonly string[] SpeedNames = { "0.25x", "0.5x", "0.75x", "1x", "1.5x", "2x", "4x" };
         /// <summary>The same as its menu has them, the fastest on top.</summary>
         private static readonly string[] SpeedRows = Reversed(SpeedNames);
-        private const string HidePanels = "Hide panels", Back = "Back";
         private const int Line = 1, FirstButton = 2;
-        /// <summary>How far the menu of the speeds is from its button: to the left, and up from its top.</summary>
-        private const float MenuLeft = 10, MenuUp = 8, MenuWidth = 142;
 
-        /// <summary>One of the buttons, with what is drawn on it beside its text.</summary>
-        private sealed class BarControl
+        /// <summary>One of the buttons at the left. All that is drawn on it is in a box that is only seen under the mouse.</summary>
+        private sealed class LeftOne
         {
             internal readonly BarButton What;
             internal readonly PanelBox Box;
-            /// <summary>What has the colour of the text.</summary>
-            internal readonly List<Image> Signs = new List<Image>();
+            /// <summary>What has the colour of texts.</summary>
+            internal readonly List<Graphic> Signs = new List<Graphic>();
             internal Place At;
 
-            internal BarControl(BarButton what, PanelBox box)
+            internal LeftOne(BarButton what, PanelBox box)
             {
                 What = what;
                 Box = box;
             }
         }
 
-        /// <summary>What a key does, with the key beside it as it is on a keyboard.</summary>
-        private sealed class KeyHint
+        /// <summary>One at the right: a word, or the symbol for recording, with its key.</summary>
+        private sealed class RightOne
         {
+            internal readonly BarButton What;
             internal readonly KeySetting Setting;
-            internal KeyChord[] Shown;
-            private readonly TextMeshProUGUI _words;
-            private readonly KeyCap _key;
-            private readonly string _text;
+            internal readonly PanelBox Box;
+            internal readonly KeyCap Cap;
+            internal readonly Image Divider;
+            /// <summary>Null for the symbol.</summary>
+            internal readonly string Words;
+            internal readonly TextMeshProUGUI Label;
+            /// <summary>What the key was when it was laid out.</summary>
+            internal string Key;
+            internal ViewerLook.RightButton At;
 
-            internal KeyHint(Transform within, KeySetting setting, string words)
+            internal RightOne(PanelKit kit, Transform within, BarButton what, KeySetting setting, string words)
             {
+                What = what;
                 Setting = setting;
-                _text = words;
-                _words = UiKit.Label("Hint", within, default, ViewerLook.HintText, words);
-                _key = new KeyCap(within, ViewerLook.KeyText);
-            }
-
-            /// <summary>Puts it where the one before begins, and says where the next has to end.</summary>
-            internal float Put(PanelKit kit, float right, float height)
-            {
-                Shown = Setting.Keys;
-                string key = Shown.Length == 0 ? "" : Shown[0].Hint;
-                bool isThere = key.Length > 0;
-                PanelBox.Switch(_words, isThere);
-                _key.IsOn = isThere;
-                if (!isThere)
-                    return right;
-                float next = ViewerLook.Hint(kit.WidthOf(ViewerLook.HintText, _text), kit.WidthOf(ViewerLook.KeyText, key), right, height, out Place words, out Place cap);
-                UiKit.Put(_words.rectTransform, words);
-                _key.Put(cap, key);
-                return next;
-            }
-
-            internal void Paint(ListPalette palette)
-            {
-                _words.color = palette.Dim;
-                _key.Paint(palette);
+                Words = words;
+                Box = new PanelBox(kit, what.ToString(), within, ViewerLook.SmallRadius);
+                Cap = new KeyCap(kit, Box.Part, ViewerLook.KeyText);
+                Divider = kit.Box("Divider", within, default);
+                if (words != null)
+                    Label = UiKit.Label("Text", Box.Part, default, ViewerLook.RightText, words);
             }
         }
 
-        /// <summary>A key as it is on a keyboard.</summary>
-        private sealed class KeyCap
+        /// <summary>The names of two keys together, put together only when one of them is another.</summary>
+        private sealed class TwoKeys
         {
-            private readonly Image _box;
-            private readonly TextMeshProUGUI _letters;
+            private readonly KeySetting _first, _second;
+            private readonly string _between;
+            private string _one, _other, _both;
 
-            internal KeyCap(Transform within, in TextLook look)
+            internal TwoKeys(KeySetting first, string between, KeySetting second)
             {
-                _box = UiKit.Box("Key", within, default, ViewerLook.KeyRadius);
-                _letters = UiKit.Label("Text", _box.transform, default, look);
-                UiKit.Fill(_letters.rectTransform);
+                _first = first;
+                _between = between;
+                _second = second;
             }
 
-            internal bool IsOn { set => PanelBox.Switch(_box, value); }
-
-            internal void Put(Place at, string key)
+            /// <summary>Empty when one of them has no key.</summary>
+            internal string Hint
             {
-                UiKit.Put(_box.rectTransform, at);
-                _letters.text = key;
-            }
-
-            internal void Paint(ListPalette palette)
-            {
-                _box.color = palette.Text;
-                _letters.color = palette.Side;
+                get
+                {
+                    if (ReferenceEquals(_first.Hint, _one) && ReferenceEquals(_second.Hint, _other))
+                        return _both;
+                    _one = _first.Hint;
+                    _other = _second.Hint;
+                    return _both = _one.Length == 0 || _other.Length == 0 ? "" : _one + _between + _other;
+                }
             }
         }
 
+        private readonly TwoKeys _farBack = new TwoKeys(Settings.SkipFurther, "+", Settings.SkipBack), _farOn = new TwoKeys(Settings.SkipFurther, "+", Settings.SkipForward), _speeds = new TwoKeys(Settings.Faster, " / ", Settings.Slower);
         private readonly ViewerMenu _menus;
+        private readonly EventLines _list;
         private readonly Image _edge, _back, _rail, _done;
-        private readonly RectTransform _markersIn;
-        private readonly Image[] _knob = new Image[ViewerLook.Knob.Length];
-        private readonly List<Image> _markers = new List<Image>();
-        /// <summary>The row of buttons from the left.</summary>
-        private readonly List<BarButton> _row = new List<BarButton>
-        {
-            BarButton.Back20, BarButton.Back5, BarButton.Reverse, BarButton.Play, BarButton.On5, BarButton.On20, BarButton.Speed, BarButton.PreviousEvent, BarButton.NextEvent, BarButton.Record,
-        };
-        private readonly List<BarControl> _buttons = new List<BarControl>();
-        private Image _play, _pauseLeft, _pauseRight, _recordInside, _recordDot;
-        private KeyCap _recordKey;
-        /// <summary>The keys of the clean view, of which the first is on its button.</summary>
-        private KeyChord[] _recordKeys;
+        private readonly RawImage _marks;
+        private readonly Image[] _knob = new Image[ViewerLook.Knob.Length], _dividers = new Image[3], _record = new Image[3];
+        private readonly LeftOne[] _left = new LeftOne[ViewerLook.LeftButtons];
+        private readonly RightOne[] _right;
+        private PanelBox _reverseBox, _playBox;
+        private Image _reverseOff, _reverseOn, _play, _pauseLeft, _pauseRight, _speedArrow, _previousLine, _nextLine;
+        private TextMeshProUGUI _speedText;
         private readonly TextMeshProUGUI _now, _length;
-        private readonly KeyHint _backKey, _panelsKey;
         private float _width, _height;
-        private Place _bar, _edgeAt, _railAt;
+        private Place _bar, _railAt;
         // What is shown, so that nothing is set that didn't change.
         private EventList _events;
+        private int _filtered;
+        private ViewerPalette _marksPalette;
         private double _shownTime = -1;
         private int _shownSecond = -1, _shownLength = -1;
         private bool _isReverse, _isPlaying;
@@ -134,27 +116,35 @@ namespace ReplayViewer
         /// <summary>The mouse holds the time line, and so the clock.</summary>
         internal bool IsHeld { get; private set; }
 
-        internal TimelineBar(PanelKit kit, ViewerSession session, ViewerMenu menus) : base("Bar", kit, session)
+        /// <param name="list">Its filters say which events have the larger marks.</param>
+        internal TimelineBar(PanelKit kit, ViewerSession session, ViewerMenu menus, EventLines list) : base("Bar", kit, session)
         {
             _menus = menus;
-            _edge = UiKit.Box("Edge", Part, default, 0);
-            _back = UiKit.Box("Background", Part, default, 0);
-            _markersIn = UiKit.Part("Markers", Part, default);
-            UiKit.Fill(_markersIn);
-            _rail = UiKit.Box("Rail", Part, default, ViewerLook.RailRadius);
+            _list = list;
+            _back = kit.Box("Background", Part, default);
+            _edge = kit.Box("Edge", Part, default);
+            _marks = UiKit.Part("Marks", Part, default).gameObject.AddComponent<RawImage>();
+            _marks.raycastTarget = false;
+            _rail = kit.Box("Rail", Part, default, ViewerLook.SmallRadius);
             // While it plays these change in every frame. On a canvas of their own only they are drawn up anew, and not all the panels.
             RectTransform moving = UiKit.Part("Moving", Part, default);
             UiKit.Fill(moving);
             moving.gameObject.AddComponent<Canvas>();
-            _done = UiKit.Box("Done", moving, default, ViewerLook.RailRadius);
+            _done = kit.Box("Done", moving, default, ViewerLook.SmallRadius);
             for (int i = 0; i < _knob.Length; i++)
                 _knob[i] = kit.Shape("Knob", moving, default, Symbol.Dot);
-            foreach (BarButton one in _row)
-                _buttons.Add(Make(one));
-            _length = UiKit.Label("Length", Part, default, ViewerLook.LengthText);
+            for (int i = 0; i < _left.Length; i++)
+                Fill(_left[i] = new LeftOne((BarButton)i, new PanelBox(kit, ((BarButton)i).ToString(), Part, ViewerLook.SmallRadius)));
+            for (int i = 0; i < _dividers.Length; i++)
+                _dividers[i] = kit.Box("Divider", Part, default);
             _now = UiKit.Label("Time", Part, default, ViewerLook.NowText);
-            _backKey = new KeyHint(Part, Settings.Back, Back);
-            _panelsKey = new KeyHint(Part, Settings.Panels, HidePanels);
+            _length = UiKit.Label("Length", Part, default, ViewerLook.LengthText);
+            _right = new[]
+            {
+                new RightOne(kit, Part, BarButton.Record, Settings.CleanView, null), new RightOne(kit, Part, BarButton.Hide, Settings.Panels, "Hide"), new RightOne(kit, Part, BarButton.Back, Settings.Back, "Back"),
+            };
+            for (int i = 0; i < _record.Length; i++)
+                _record[i] = kit.Shape("Disc", _right[0].Box.Part, default, Symbol.Dot);
         }
 
         private static string[] Reversed(string[] names)
@@ -164,106 +154,111 @@ namespace ReplayViewer
             return other;
         }
 
-        private BarControl Make(BarButton one)
+        /// <summary>Makes what is on one of the buttons at the left.</summary>
+        private void Fill(LeftOne one)
         {
-            string name = one.ToString();
-            BarControl made;
-            switch (one)
+            Transform within = one.Box.Part;
+            switch (one.What)
             {
+                case BarButton.Back20:
+                case BarButton.Back5:
+                case BarButton.On5:
+                case BarButton.On20:
+                    bool isBack = one.What == BarButton.Back20 || one.What == BarButton.Back5, isFar = one.What == BarButton.Back20 || one.What == BarButton.On20;
+                    one.Signs.Add(isBack ? UiKit.Label("Text", within, ViewerLook.SkipWords(one.What), ViewerLook.SkipBackText, isFar ? "20" : "5") : UiKit.Label("Text", within, ViewerLook.SkipWords(one.What), ViewerLook.SkipOnText, isFar ? "20" : "5"));
+                    for (int i = 0; i < (isFar ? 2 : 1); i++)
+                        one.Signs.Add(Kit.Shape("Arrow", within, ViewerLook.SkipArrow(one.What, i), isBack ? Symbol.ChevronLeft : Symbol.ChevronRight));
+                    break;
                 case BarButton.Reverse:
-                    made = new BarControl(one, new PanelBox(name, Part, ViewerLook.ButtonRadius, ViewerLook.LeftButtonText, "Reverse"));
-                    UiKit.Put(made.Box.Label.rectTransform, ViewerLook.ReverseWords);
-                    made.Signs.Add(Kit.Shape("Arrow", made.Box.Part, ViewerLook.ReverseArrow, Symbol.Left));
-                    return made;
+                    _reverseBox = new PanelBox(Kit, "On", within, ViewerLook.SmallRadius);
+                    _reverseBox.Put(ViewerLook.ReverseBox);
+                    _reverseOff = Kit.Shape("Arrow", within, ViewerLook.ReverseOff, Symbol.HollowLeft);
+                    _reverseOn = Kit.Shape("Arrow", within, ViewerLook.ReverseOn, Symbol.Left);
+                    one.Signs.Add(_reverseOff);
+                    break;
                 case BarButton.Play:
-                    made = new BarControl(one, new PanelBox(name, Part, ViewerLook.ButtonRadius));
-                    made.Signs.Add(_play = Kit.Shape("Play", made.Box.Part, ViewerLook.PlayArrow, Symbol.Right));
-                    made.Signs.Add(_pauseLeft = UiKit.Box("Pause", made.Box.Part, ViewerLook.PauseLeft, ViewerLook.PauseRadius));
-                    made.Signs.Add(_pauseRight = UiKit.Box("Pause", made.Box.Part, ViewerLook.PauseRight, ViewerLook.PauseRadius));
-                    return made;
+                    _playBox = new PanelBox(Kit, "Box", within, ViewerLook.SmallRadius);
+                    _playBox.Put(ViewerLook.PlayBox);
+                    _play = Kit.Shape("Play", within, ViewerLook.PlayArrow, Symbol.Right);
+                    _pauseLeft = Kit.Box("Pause", within, ViewerLook.PauseLeft, 1);
+                    _pauseRight = Kit.Box("Pause", within, ViewerLook.PauseRight, 1);
+                    break;
                 case BarButton.Speed:
-                    made = new BarControl(one, new PanelBox(name, Part, ViewerLook.ButtonRadius, ViewerLook.LeftButtonText));
-                    UiKit.Put(made.Box.Label.rectTransform, ViewerLook.SpeedWords);
-                    made.Signs.Add(Kit.Shape("Arrow", made.Box.Part, ViewerLook.SpeedArrow, Symbol.Up));
-                    return made;
-                case BarButton.Record:
-                    made = new BarControl(one, new PanelBox(name, Part, ViewerLook.ButtonRadius));
-                    made.Signs.Add(Kit.Shape("Ring", made.Box.Part, ViewerLook.RecordRing, Symbol.Dot));
-                    _recordInside = Kit.Shape("Inside", made.Box.Part, ViewerLook.RecordInside, Symbol.Dot);
-                    _recordDot = Kit.Shape("Dot", made.Box.Part, ViewerLook.RecordDot, Symbol.Dot);
-                    _recordKey = new KeyCap(made.Box.Part, ViewerLook.RecordKeyText);
-                    return made;
+                    _speedText = UiKit.Label("Text", within, ViewerLook.SpeedWords, ViewerLook.SpeedText);
+                    _speedArrow = Kit.Shape("Arrow", within, ViewerLook.SpeedArrow, Symbol.Up);
+                    break;
+                case BarButton.PreviousEvent:
+                    one.Signs.Add(Kit.Shape("Arrow", within, ViewerLook.PreviousArrow, Symbol.Left));
+                    _previousLine = Kit.Box("Event", within, ViewerLook.PreviousLine);
+                    break;
                 default:
-                    return new BarControl(one, new PanelBox(name, Part, ViewerLook.ButtonRadius, ViewerLook.ButtonText, WordsOf(one)));
+                    one.Signs.Add(Kit.Shape("Arrow", within, ViewerLook.NextArrow, Symbol.Right));
+                    _nextLine = Kit.Box("Event", within, ViewerLook.NextLine);
+                    break;
             }
         }
 
-        private static string WordsOf(BarButton one)
-        {
-            switch (one)
-            {
-                case BarButton.Back20:
-                    return "-20 s";
-                case BarButton.Back5:
-                    return "-5 s";
-                case BarButton.On5:
-                    return "+5 s";
-                case BarButton.On20:
-                    return "+20 s";
-                case BarButton.PreviousEvent:
-                    return "Previous event";
-                default:
-                    return "Next event";
-            }
-        }
+        internal override Place Covered => _bar;
 
         internal override void Lay(float width, float height)
         {
             _width = width;
             _height = height;
-            UiKit.Put(_edge.rectTransform, _edgeAt = ViewerLook.BarLine(width, height));
+            UiKit.Put(_edge.rectTransform, ViewerLook.BarEdge(width, height));
             UiKit.Put(_back.rectTransform, _bar = ViewerLook.Bar(width, height));
             UiKit.Put(_rail.rectTransform, _railAt = ViewerLook.Rail(width, height));
-            for (int i = 0; i < _buttons.Count; i++)
-                _buttons[i].Box.Put(_buttons[i].At = ViewerLook.BarButtonAt(_row, i, height));
-            UiKit.Put(_length.rectTransform, ViewerLook.Length(width, height));
+            foreach (LeftOne one in _left)
+            {
+                one.At = ViewerLook.LeftButton(one.What, height);
+                one.Box.Put(one.At);
+            }
+            Place[] dividers = ViewerLook.LeftDividers(height);
+            for (int i = 0; i < _dividers.Length; i++)
+                UiKit.Put(_dividers[i].rectTransform, dividers[i]);
             _shownTime = _shownLength = -1;
             _events = null;
-            PutHints();
-            PutRecord();
+            PutRight();
             Repaint();
         }
 
-        /// <summary>The recording button is as wide as the name of its key makes it.</summary>
-        private void PutRecord()
+        /// <summary>The buttons at the right are as wide as the names of their keys make them.</summary>
+        private void PutRight()
         {
-            _recordKeys = Settings.CleanView.Keys;
-            string key = _recordKeys.Length == 0 ? "" : _recordKeys[0].Hint;
-            float text = Kit.WidthOf(ViewerLook.RecordKeyText, key);
-            _recordKey.IsOn = text > 0;
-            if (text > 0)
-                _recordKey.Put(ViewerLook.RecordKey(text), key);
-            BarControl button = _buttons[_row.IndexOf(BarButton.Record)];
-            button.Box.Put(button.At = new Place(button.At.X, button.At.Y, ViewerLook.RecordWidth(text), button.At.Height));
-        }
-
-        private void PutHints()
-        {
-            float next = _backKey.Put(Kit, ViewerLook.HintsRight(_width), _height);
-            _panelsKey.Put(Kit, next, _height);
+            var words = new float[_right.Length];
+            var keys = new float[_right.Length];
+            for (int i = 0; i < _right.Length; i++)
+            {
+                _right[i].Key = _right[i].Setting.Hint;
+                words[i] = Kit.WidthOf(ViewerLook.RightText, _right[i].Words);
+                keys[i] = Mathf.Min(Kit.WidthOf(ViewerLook.KeyText, _right[i].Key), ViewerLook.MostKey);
+            }
+            ViewerLook.RightButton[] places = ViewerLook.RightButtons(words, keys, _width, _height);
+            for (int i = 0; i < _right.Length; i++)
+            {
+                _right[i].At = places[i];
+                _right[i].Box.Put(places[i].All);
+                UiKit.Put(_right[i].Divider.rectTransform, places[i].Divider);
+                if (_right[i].Label is object)
+                    UiKit.PutText(_right[i].Label, places[i].Words);
+            }
+            for (int i = 0; i < _record.Length; i++)
+                PanelKit.PutShape(_record[i], ViewerLook.RecordDisc(places[0].Words, i));
+            Repaint();
         }
 
         private protected override void Update()
         {
             Transport clock = Session.Clock;
-            if (_backKey.Shown != Settings.Back.Keys || _panelsKey.Shown != Settings.Panels.Keys)
-                PutHints();
-            if (_recordKeys != Settings.CleanView.Keys)
-                PutRecord();
-            if (!ReferenceEquals(_events, Session.Events))
-                PutMarkers();
+            foreach (RightOne one in _right)
+                if (!ReferenceEquals(one.Key, one.Setting.Hint))
+                {
+                    PutRight();
+                    break;
+                }
+            if (!ReferenceEquals(_events, Session.Events) || _filtered != _list.Filtered || !ReferenceEquals(_marksPalette, Palette))
+                PutMarks();
             // The clock can have been moved since this frame's time was taken.
-            if (clock.Time != _shownTime)
+            if (clock.Time != _shownTime || clock.Length != _shownLength)
                 ShowTime(clock);
             if (clock.Reverse != _isReverse || clock.Playing != _isPlaying || clock.Speed != _speed)
                 Repaint();
@@ -278,8 +273,7 @@ namespace ReplayViewer
         {
             _shownTime = clock.Time;
             float x = TimelineLayout.XOf((int)clock.Time, _railAt.Width, clock.Length);
-            // A little of it is there from the start, as round as its ends are.
-            UiKit.Put(_done.rectTransform, new Place(_railAt.X, _railAt.Y, Mathf.Max(x, _railAt.Height), _railAt.Height));
+            UiKit.Put(_done.rectTransform, new Place(_railAt.X, _railAt.Y, x, _railAt.Height));
             for (int i = 0; i < _knob.Length; i++)
                 PanelKit.PutShape(_knob[i], ViewerLook.KnobAt(x, ViewerLook.Knob[i], _railAt));
             int second = (int)clock.Time / Ticks.PerSecond;
@@ -291,102 +285,171 @@ namespace ReplayViewer
             if (clock.Length == _shownLength)
                 return;
             _shownLength = clock.Length;
-            _length.text = "/ " + TimelineLayout.Clock(clock.Length);
-            UiKit.Put(_now.rectTransform, ViewerLook.Now(Kit.WidthOf(ViewerLook.LengthText, _length.text), _width, _height));
+            string length = TimelineLayout.Clock(clock.Length);
+            _length.text = "/ " + length;
+            // As wide as it ever gets, so that what is beside it doesn't move with every second.
+            float now = Kit.WidthOf(ViewerLook.NowText, Widest(length));
+            UiKit.PutText(_now, ViewerLook.Now(now, _height));
+            UiKit.PutText(_length, ViewerLook.Length(now, Kit.WidthOf(ViewerLook.LengthText, _length.text), _height));
+        }
+
+        /// <summary>A 0 is the widest of the digits.</summary>
+        private static string Widest(string clock)
+        {
+            char[] all = clock.ToCharArray();
+            for (int i = 0; i < all.Length; i++)
+                if (char.IsDigit(all[i]))
+                    all[i] = '0';
+            return new string(all);
         }
 
         /// <summary>One for each event but the texts over heads, which say the same once more.</summary>
-        private void PutMarkers()
+        private void PutMarks()
         {
             _events = Session.Events;
-            var shown = new List<MatchEvent>();
+            _filtered = _list.Filtered;
+            _marksPalette = Palette;
+            HoleEvents known = Session.Book[Session.HoleNumber];
+            var marks = new List<EventMark>(_events.All.Count);
             foreach (MatchEvent e in _events.All)
                 if (e.Kind != EventKind.Popup)
-                    shown.Add(e);
-            float[] places = TimelineLayout.Markers(shown, _railAt.Width, Session.Clock.Length, ViewerLook.MarkerGap);
-            _markerColours.Clear();
-            for (int i = 0; i < places.Length; i++)
-            {
-                EventColour colour = EventColours.Of(shown[i]);
-                // Those that share a marker have the colour of a finish, or else of a hit.
-                if (i > 0 && places[i] == places[i - 1])
-                {
-                    EventColour last = _markerColours[_markerColours.Count - 1];
-                    if (colour == EventColour.Finish || last == EventColour.Other)
-                        _markerColours[_markerColours.Count - 1] = colour;
-                    continue;
-                }
-                if (_markers.Count == _markerColours.Count)
-                    _markers.Add(UiKit.Box("Marker", _markersIn, default, ViewerLook.MarkerRadius));
-                UiKit.Put(_markers[_markerColours.Count].rectTransform, ViewerLook.Marker(places[i], _railAt));
-                _markerColours.Add(colour);
-            }
-            Repaint();
+                    marks.Add(new EventMark(e.Time, EventColours.Of(e), _list.Has(e, known)));
+            RectInt at = ViewerLook.Marks(_railAt, Kit.Scale);
+            Kit.Paint(_marks, at, MarkPixels.Draw(marks, Session.Clock.Length, _railAt, Kit.Scale, at, Palette));
         }
-
-        private readonly List<EventColour> _markerColours = new List<EventColour>();
 
         private void Paint()
         {
-            _edge.color = Palette.Upright;
-            _back.color = Palette.Side;
+            _back.color = Palette.GroundOfMore;
+            _edge.color = Palette.Edge;
             _rail.color = Palette.Rail;
-            _done.color = Palette.Selected;
-            _knob[0].color = _knob[2].color = Palette.Text;
-            _knob[1].color = Palette.Side;
-            for (int i = 0; i < _markers.Count; i++)
+            _done.color = _knob[1].color = Palette.Hot;
+            _knob[0].color = Palette.Text;
+            foreach (Image divider in _dividers)
+                divider.color = Palette.Divider;
+            foreach (LeftOne one in _left)
             {
-                PanelBox.Switch(_markers[i], i < _markerColours.Count);
-                if (i < _markerColours.Count)
-                    _markers[i].color = Palette.Of(_markerColours[i]);
+                bool isOpen = one.What == BarButton.Speed && _menus.IsOf(this, FirstButton + (int)BarButton.Speed);
+                one.Box.Colour = Palette.Touched(isOpen ? Palette.Cell : Color.clear, TouchOf(FirstButton + (int)one.What));
+                foreach (Graphic sign in one.Signs)
+                    sign.color = Palette.Text;
             }
-            foreach (BarControl one in _buttons)
-            {
-                Touch touch = TouchOf(FirstButton + (int)one.What);
-                Color text = one.Box.Paint(Palette, KindOf(one.What), touch);
-                foreach (Image sign in one.Signs)
-                    sign.color = text;
-                if (one.What == BarButton.Play)
-                {
-                    PanelBox.Switch(_play, !_isPlaying);
-                    PanelBox.Switch(_pauseLeft, _isPlaying);
-                    PanelBox.Switch(_pauseRight, _isPlaying);
-                }
-                else if (one.What == BarButton.Speed)
-                    one.Box.Label.text = SpeedNames[SpeedNow];
-                else if (one.What == BarButton.Record)
-                {
-                    _recordInside.color = Palette.Touched(Palette.Button, touch);
-                    _recordDot.color = Palette.Record;
-                    _recordKey.Paint(Palette);
-                }
-            }
-            _length.color = Palette.Dim;
+            _reverseBox.IsOn = _isReverse;
+            _reverseBox.Colour = Palette.Hot;
+            PanelBox.Switch(_reverseOff, !_isReverse);
+            PanelBox.Switch(_reverseOn, _isReverse);
+            PanelBox.Switch(_play, !_isPlaying);
+            PanelBox.Switch(_pauseLeft, _isPlaying);
+            PanelBox.Switch(_pauseRight, _isPlaying);
+            _reverseOn.color = _play.color = _pauseLeft.color = _pauseRight.color = Palette.OnHot;
+            _playBox.Colour = Palette.Touched(Palette.Hot, TouchOf(FirstButton + (int)BarButton.Play));
+            _speedText.text = SpeedNames[SpeedNow];
+            _speedText.color = _speed == 1 ? Palette.Text : Palette.Hot;
+            _speedArrow.color = Palette.Dim;
+            _previousLine.color = _nextLine.color = Palette.Hit;
             _now.color = Palette.Text;
-            _backKey.Paint(Palette);
-            _panelsKey.Paint(Palette);
+            _length.color = Palette.Dim;
+            foreach (RightOne one in _right)
+            {
+                one.Box.Colour = Palette.Touched(Color.clear, TouchOf(FirstButton + (int)one.What));
+                one.Cap.Show(one.Key, one.At.Key, Palette);
+                one.Divider.color = Palette.Divider;
+                if (one.Label is object)
+                    one.Label.color = Palette.Text;
+            }
+            _record[0].color = Palette.Text;
+            _record[1].color = Palette.OnHot;
+            _record[2].color = Palette.Record;
         }
 
         private int SpeedNow => Array.IndexOf(Transport.Speeds, Session.Clock.Speed);
 
-        private ButtonKind KindOf(BarButton one)
-        {
-            if (one == BarButton.Play)
-                return ButtonKind.Main;
-            bool isOn = one == BarButton.Reverse && _isReverse || one == BarButton.Speed && _menus.IsOf(this, FirstButton + (int)BarButton.Speed);
-            return isOn ? ButtonKind.On : ButtonKind.Plain;
-        }
-
         internal override int At(Vector2 at)
         {
-            if (!_bar.Contains(at) && !_edgeAt.Contains(at))
+            if (!_bar.Contains(at))
                 return Nothing;
             if (ViewerLook.Scrub(_width, _height).Contains(at))
                 return Line;
-            foreach (BarControl one in _buttons)
+            foreach (LeftOne one in _left)
                 if (one.At.Contains(at))
                     return FirstButton + (int)one.What;
+            foreach (RightOne one in _right)
+                if (one.At.All.Contains(at))
+                    return FirstButton + (int)one.What;
             return Itself;
+        }
+
+        internal override bool HasTip(int part, out PanelTip tip)
+        {
+            tip = default;
+            if (part < FirstButton)
+                return false;
+            var what = (BarButton)(part - FirstButton);
+            Place at = (int)what < _left.Length ? _left[(int)what].At : _right[(int)what - _left.Length].At.All;
+            tip = new PanelTip { Words = WordsOf(what), Key = KeyOf(what), X = at.X + at.Width / 2, Y = ViewerLook.TipOverBar(_height) };
+            return true;
+        }
+
+        private string WordsOf(BarButton one)
+        {
+            switch (one)
+            {
+                case BarButton.Back20:
+                    return "Back 20 seconds";
+                case BarButton.Back5:
+                    return "Back 5 seconds";
+                case BarButton.Reverse:
+                    return _isReverse ? "Play forward" : "Play in reverse";
+                case BarButton.Play:
+                    return _isPlaying ? "Pause" : "Play";
+                case BarButton.On5:
+                    return "Ahead 5 seconds";
+                case BarButton.On20:
+                    return "Ahead 20 seconds";
+                case BarButton.Speed:
+                    return "Speed";
+                case BarButton.PreviousEvent:
+                    return "Previous event";
+                case BarButton.NextEvent:
+                    return "Next event";
+                case BarButton.Record:
+                    return "Clean view for recording";
+                case BarButton.Hide:
+                    return "Hide the panels";
+                default:
+                    return "Back to the list of replays";
+            }
+        }
+
+        private string KeyOf(BarButton one)
+        {
+            switch (one)
+            {
+                case BarButton.Back20:
+                    return _farBack.Hint;
+                case BarButton.On20:
+                    return _farOn.Hint;
+                case BarButton.Speed:
+                    return _speeds.Hint;
+                case BarButton.Back5:
+                    return Settings.SkipBack.Hint;
+                case BarButton.Reverse:
+                    return Settings.Reverse.Hint;
+                case BarButton.Play:
+                    return Settings.PlayPause.Hint;
+                case BarButton.On5:
+                    return Settings.SkipForward.Hint;
+                case BarButton.PreviousEvent:
+                    return Settings.PreviousEvent.Hint;
+                case BarButton.NextEvent:
+                    return Settings.NextEvent.Hint;
+                case BarButton.Record:
+                    return Settings.CleanView.Hint;
+                case BarButton.Hide:
+                    return Settings.Panels.Hint;
+                default:
+                    return Settings.Back.Hint;
+            }
         }
 
         internal override void Press(int part)
@@ -430,14 +493,19 @@ namespace ReplayViewer
                 case BarButton.Record:
                     Session.ToggleClean();
                     break;
+                case BarButton.Hide:
+                    Session.Shows.TogglePanels();
+                    break;
+                case BarButton.Back:
+                    Session.StepBack();
+                    break;
             }
         }
 
         private void OpenSpeeds()
         {
-            Place button = _buttons[_row.IndexOf(BarButton.Speed)].At;
             int last = SpeedRows.Length - 1, chosen = last - SpeedNow;
-            _menus.Open(this, FirstButton + (int)BarButton.Speed, MenuRows.Above(SpeedRows.Length, chosen, button.X - MenuLeft, button.Y - MenuUp, MenuWidth), SpeedRows, chosen, true, row => Session.Clock.Speed = Transport.Speeds[last - row]);
+            _menus.Open(this, FirstButton + (int)BarButton.Speed, ViewerLook.Speeds(SpeedRows.Length, chosen, _height), SpeedRows, chosen, true, row => Session.Clock.Speed = Transport.Speeds[last - row]);
         }
 
         /// <summary>The mouse is held down since it was pressed on the time line, wherever it is by now.</summary>

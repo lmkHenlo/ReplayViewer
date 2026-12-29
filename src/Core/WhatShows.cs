@@ -20,8 +20,12 @@ namespace ReplayViewer
         /// <summary>The panels are there, and the mouse is a pointer. Without them it turns the camera.</summary>
         internal bool HasPanels => !IsHidden && !IsClean;
 
+        /// <summary>The player has put the list of events away, until the replay closes.</summary>
+        internal bool IsListHidden { get; private set; }
+
         /// <param name="feature">A part of the display, by its feature's name.</param>
-        internal bool Has(string feature)
+        /// <param name="hasPanels">The panels are really on the screen. They can have failed.</param>
+        internal bool Has(string feature, bool hasPanels)
         {
             switch (feature)
             {
@@ -31,6 +35,10 @@ namespace ReplayViewer
                     return true;
                 case GameAccess.ShowNames:
                     return HasPanels;
+                // The cards say the strokes, and the time line is in the place of the slots.
+                case GameAccess.ShowSlots:
+                case GameAccess.ShowProgress:
+                    return !IsClean && !hasPanels;
                 default:
                     return !IsClean;
             }
@@ -41,6 +49,13 @@ namespace ReplayViewer
         {
             if (!IsClean)
                 IsHidden = !IsHidden;
+        }
+
+        /// <summary>The key for the list or the arrow at its edge was pressed. Without the panels there is no list to be seen.</summary>
+        internal void ToggleList()
+        {
+            if (HasPanels)
+                IsListHidden = !IsListHidden;
         }
 
         /// <summary>Its key or its button was pressed.</summary>

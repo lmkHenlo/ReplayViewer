@@ -296,7 +296,8 @@ namespace ReplayViewer
             _all = Now() - from;
         }
 
-        private void StepBack()
+        /// <summary>One step back: out of a menu, out of the clean view, or to the list of replays.</summary>
+        internal void StepBack()
         {
             switch (Shows.Back(_panels.HasMenu, Time.frameCount))
             {
@@ -355,7 +356,7 @@ namespace ReplayViewer
                 _stage.MoveWind();
                 if (IsShowing)
                     _panels.Show();
-                _screen?.Move(_time, _flow.State == State.Showing ? View : null, Shows, _panels.IsShown);
+                _screen?.Move(_time, _flow.State == State.Showing ? View : null, Shows, _panels.Room);
             }
             catch (Exception e)
             {

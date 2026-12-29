@@ -97,14 +97,14 @@ namespace ReplayViewer
         /// <summary>To be called every frame, once the camera and everyone on the hole are where they belong.</summary>
         /// <param name="view">Null while the hole isn't there to be watched. Then nothing of it may cover the loading screen or the menu.</param>
         /// <param name="shows">What of the display is to be seen at all.</param>
-        /// <param name="hasPanels">The viewer's panels are on the screen.</param>
-        internal void Move(int time, ViewerCamera view, WhatShows shows, bool hasPanels)
+        /// <param name="panels">What the viewer's panels take up of the screen.</param>
+        internal void Move(int time, ViewerCamera view, WhatShows shows, PanelRoom panels)
         {
-            _kit.HasPanels = hasPanels;
+            _kit.Panels = panels;
             WhoseScreen now = view == null ? default : view.Screen(_kit.Viewer, _kit.Others, time);
             foreach (One one in _all)
             {
-                WhoseScreen whose = shows.Has(one.Feature) ? now : default;
+                WhoseScreen whose = shows.Has(one.Feature, panels.IsTaken) ? now : default;
                 if (one.Now == null)
                 {
                     if (one.IsOff || !one.IsWanted || !whose.IsOn || one.IsAskedFor == null || !one.IsAskedFor())

@@ -1,9 +1,13 @@
 using System;
+using UnityEngine;
 
 namespace ReplayViewer
 {
     /// <summary>The shapes that the panels need and the game has no picture of.</summary>
-    internal enum Symbol { Dot, Left, Right, Up, Down }
+    internal enum Symbol { Dot, Left, Right, Up, Down, ChevronLeft, ChevronRight, HollowLeft, Flag }
+
+    /// <summary>Which corners of a box are round.</summary>
+    internal enum Corners { All, Top, TopRight, Right, Bottom }
 
     /// <summary>
     /// Draws them: how much of each pixel they cover, from 0 to 255. The rows go up, as the engine has them. A shape ends a
@@ -16,6 +20,13 @@ namespace ReplayViewer
         /// <summary>Points looked at in a pixel, along each side.</summary>
         private const int Points = 4;
 
+        /// <summary>How big a flag and a chevron are, in units of the panels. The chevron's lines are as thick as that.</summary>
+        internal const float FlagHeight = 19, ChevronWidth = 6 + Thick, ChevronHeight = 12 + Thick;
+        private const float Thick = 2.2f, Pole = .9f;
+
+        /// <summary>All of a flag, from the foot of its pole and up.</summary>
+        internal static readonly Rect FlagBounds = Rect.MinMaxRect(-Pole, -Pole, .72f * FlagHeight, FlagHeight + 1);
+
         /// <summary>How big the picture has to be drawn for its shape to be as big as a place.</summary>
         internal static Place Around(Place shape)
         {
@@ -24,14 +35,17 @@ namespace ReplayViewer
         }
 
         /// <param name="side">How many pixels a side has.</param>
-        internal static byte[] Of(Symbol symbol, int side)
+        internal static byte[] Of(Symbol symbol, int side) => Covered(side, side, (x, y) => IsIn(symbol, (x / side - Free) / (1 - 2 * Free), (y / side - Free) / (1 - 2 * Free)));
+
+        /// <param name="isIn">Whether a point is in the shape. Pixels are counted from the bottom left.</param>
+        internal static byte[] Covered(int width, int height, Func<float, float, bool> isIn)
         {
-            var all = new byte[side * side];
+            var all = new byte[width * height];
             for (int i = 0; i < all.Length; i++)
             {
                 int inside = 0;
                 for (int k = 0; k < Points * Points; k++)
-                    if (IsIn(symbol, Along(i % side + (k % Points + .5f) / Points, side), Along(i / side + (k / Points + .5f) / Points, side)))
+                    if (isIn(i % width + (k % Points + .5f) / Points, i / width + (k / Points + .5f) / Points))
                         inside++;
                 all[i] = (byte)(inside * 255 / (Points * Points));
             }
@@ -39,8 +53,6 @@ namespace ReplayViewer
         }
 
         /// <summary>From 0 to 1 within the shape.</summary>
-        private static float Along(float pixel, int side) => (pixel / side - Free) / (1 - 2 * Free);
-
         private static bool IsIn(Symbol symbol, float x, float y)
         {
             switch (symbol)
@@ -50,35 +62,57 @@ namespace ReplayViewer
                 case Symbol.Left:
                     return x <= 1 && Math.Abs(y - .5f) <= x / 2;
                 case Symbol.Right:
-                    return x >= 0 && Math.Abs(y - .5f) <= (1 - x) / 2;
+                    return IsIn(Symbol.Left, 1 - x, y);
                 case Symbol.Up:
-                    return y >= 0 && Math.Abs(x - .5f) <= (1 - y) / 2;
+                    return IsIn(Symbol.Left, 1 - y, x);
+                case Symbol.Down:
+                    return IsIn(Symbol.Left, y, x);
+                case Symbol.ChevronRight:
+                    // Two lines with round ends, of which one is the other seen in a mirror.
+                    return IsNearLine(x * ChevronWidth, (.5f - Math.Abs(y - .5f)) * ChevronHeight);
+                case Symbol.ChevronLeft:
+                    return IsIn(Symbol.ChevronRight, 1 - x, y);
+                case Symbol.HollowLeft:
+                    return IsIn(Symbol.Left, x, y) && !IsIn(Symbol.Left, (x - .314f) / .514f, (y - .25f) / .5f);
                 default:
-                    return y <= 1 && Math.Abs(x - .5f) <= y / 2;
+                    return IsInFlag(Mathf.LerpUnclamped(FlagBounds.xMin, FlagBounds.xMax, x), Mathf.LerpUnclamped(FlagBounds.yMin, FlagBounds.yMax, y));
             }
         }
 
-        /// <summary>How far a shadow blurs, in units of the panels, how round what it belongs to is, about, and how high at least.</summary>
-        private const float Blur = ViewerLook.ShadowBeyond / 3, Round = 18, LowestBox = 46;
-
-        /// <summary>A soft shadow for a box of any size: its middle can be stretched. One pixel is one unit of the panels.</summary>
-        /// <param name="border">How much at each side isn't stretched.</param>
-        internal static byte[] Shadow(out int side, out int border)
+        /// <summary>Whether a point is on the lower line of a chevron to the right, from its bottom left.</summary>
+        private static bool IsNearLine(float x, float y)
         {
-            const float reach = ViewerLook.ShadowBeyond;
-            // As far in as the lowest box with a shadow goes. The middle isn't all dark then, but nobody sees that under the box.
-            border = (int)(reach + LowestBox / 2);
-            side = 2 * border + 2;
-            float half = side / 2f, inner = half - reach - Round;
-            var all = new byte[side * side];
-            for (int i = 0; i < all.Length; i++)
-            {
-                float x = Math.Abs(i % side + .5f - half) - inner, y = Math.Abs(i / side + .5f - half) - inner, outX = Math.Max(x, 0), outY = Math.Max(y, 0);
-                // How far outside of the box's edge it is, and how dark a blurred edge is there.
-                double away = Math.Sqrt(outX * outX + outY * outY) + Math.Min(Math.Max(x, y), 0) - Round, dark = 1 / (1 + Math.Exp(1.7 * away / Blur));
-                all[i] = (byte)(255 * Math.Min(dark * 1.02, 1));
-            }
-            return all;
+            const float wide = ChevronWidth - Thick, high = ChevronHeight / 2 - Thick / 2;
+            x -= Thick / 2;
+            y -= Thick / 2;
+            float along = Mathf.Clamp01((x * wide + y * high) / (wide * wide + high * high)), offX = x - along * wide, offY = y - along * high;
+            return offX * offX + offY * offY <= Thick * Thick / 4;
         }
+
+        /// <summary>Whether a point is in a flag, in units of the panels from the foot of its pole and up.</summary>
+        internal static bool IsInFlag(float x, float y)
+        {
+            float pole = y - Mathf.Clamp(y, 0, FlagHeight);
+            if (x * x + pole * pole <= Pole * Pole)
+                return true;
+            // The cloth, which hangs from a little over the top of the pole and gets narrower toward its tip.
+            const float from = .6f, tip = .72f * FlagHeight, top = FlagHeight + 1, middle = .68f * FlagHeight, bottom = .34f * FlagHeight;
+            float along = (x - from) / (tip - from);
+            return along >= 0 && along <= 1 && y <= Mathf.Lerp(top, middle, along) && y >= Mathf.Lerp(bottom, middle, along);
+        }
+
+        /// <summary>How round the corners of the picture of a box are, in its pixels, which is also how much at each side isn't stretched.</summary>
+        internal const int Round = 6;
+        internal const int BoxSide = 2 * Round + 2;
+
+        /// <summary>A box of any size with round corners: its middle can be stretched.</summary>
+        internal static byte[] Box(Corners corners) => Covered(BoxSide, BoxSide, (x, y) =>
+        {
+            bool isTop = y > BoxSide / 2f, isRight = x > BoxSide / 2f;
+            if (corners == Corners.Top && !isTop || corners == Corners.Bottom && isTop || corners == Corners.Right && !isRight || corners == Corners.TopRight && !(isTop && isRight))
+                return true;
+            float fromX = Math.Max(Round - Math.Min(x, BoxSide - x), 0), fromY = Math.Max(Round - Math.Min(y, BoxSide - y), 0);
+            return fromX * fromX + fromY * fromY <= Round * Round;
+        });
     }
 }

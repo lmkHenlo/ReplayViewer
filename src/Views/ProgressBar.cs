@@ -7,7 +7,7 @@ namespace ReplayViewer
 {
     /// <summary>
     /// The bar toward the hole at the top left, with each player's picture, or a dot for one without, and the strokes of the
-    /// player who is followed. It is only shown when the setting says so.
+    /// player who is followed. It is only shown when the setting says so, and while the viewer's panels are away.
     /// </summary>
     internal sealed class ProgressBar : CopiedPart
     {
@@ -23,7 +23,6 @@ namespace ReplayViewer
             internal bool IsMe, Watches;
         }
 
-        private readonly ScreenKit _kit;
         /// <summary>Isn't seen, and null when there is none.</summary>
         private readonly WindSign _wind;
         private readonly HoleTimeline _hole;
@@ -37,7 +36,6 @@ namespace ReplayViewer
 
         internal ProgressBar(ScreenKit kit)
         {
-            _kit = kit;
             _hole = kit.Hole;
             _cup = kit.Cup;
             _hasTeams = _hole.Info.Mode == HoleInfo.Teams;
@@ -50,16 +48,12 @@ namespace ReplayViewer
             var model = ScreenCanvas.Part<HoleProgressBarPlayerEntryUi>(original, "playerEntryPrefab");
             // The strokes stand beside the wind. That shows in every view, so it is a copy of its own, and only its room is needed.
             var wind = copy.GetComponentInChildren<WindInfoUi>(true);
-            // Its script goes when the copy is shown.
-            Transform sign = wind == null ? null : wind.transform;
             if (wind != null)
             {
                 _wind = new WindSign(wind, _hole.Info);
                 Hide(wind.gameObject);
             }
             kit.Canvas.Show(Shown, original.transform.parent, original.transform.GetSiblingIndex());
-            if (sign != null)
-                Moved = WindDisplay.Corner(kit.Canvas, Shown.transform, sign);
 
             for (int i = 0; i < _hole.Info.Players.Count && _dots.Count < MostPlayers; i++)
             {
@@ -132,7 +126,6 @@ namespace ReplayViewer
             for (int i = 0; i < _dots.Count; i++)
                 _dots[i].Place.SetSiblingIndex(i);
             ShowStrokes(whose.Player, time);
-            MakeRoom(_kit.HasPanels);
         }
 
         private static int Compare(Dot a, Dot b) => a.IsMe != b.IsMe ? (a.IsMe ? 1 : -1) : a.Progress != b.Progress ? a.Progress.CompareTo(b.Progress) : a.Player.Id.CompareTo(b.Player.Id);

@@ -23,81 +23,88 @@ namespace ReplayViewer
             internal readonly string By;
             /// <summary>Goes after "Henlo", in place of being knocked out or eliminated. Null when there is nothing better to say.</summary>
             internal readonly string Alone;
+            /// <summary>The same in a word or two, to stand by itself. Null when nobody knows it.</summary>
+            internal readonly string Name;
 
-            internal Way(string with, string by, string alone = null)
+            internal Way(string with, string by, string alone, string name)
             {
                 With = with;
                 By = by;
                 Alone = alone;
+                Name = name;
             }
         }
 
-        private static Way Thing(string thing, string alone = null) => new Way(" with " + thing, " by " + thing, alone);
+        /// <param name="name">What it is called by itself. Null for the thing without its article.</param>
+        private static Way Thing(string thing, string name = null, string alone = null) =>
+            new Way(" with " + thing, " by " + thing, alone, name ?? Capital(thing.Substring(thing.IndexOf(' ') + 1)));
 
         /// <summary>For how a round ends for someone with nobody else to blame. That others had a part in it is never said of these.</summary>
-        private static Way End(string with, string alone) => new Way(with, "", alone);
+        private static Way End(string with, string alone, string name) => new Way(with, "", alone, name);
+
+        private static string Capital(string words) => char.ToUpperInvariant(words[0]) + words.Substring(1);
 
         // As numbers, so that this can be read whatever becomes of the game's own list.
         private static readonly Dictionary<int, Way> _ways = new Dictionary<int, Way>
         {
-            { (int)Icon.SwingHit, Thing("a golf club") },
+            { (int)Icon.SwingHit, Thing("a golf club", "Swing") },
             // Whatever was hit by a club and flew into somebody: mostly a ball.
             { (int)Icon.ProjectileHit, Thing("a shot") },
-            { (int)Icon.FallKnockout, new Way(" by making them fall", " by a fall") },
-            { (int)Icon.TimedOut, End(" as time ran out", "ran out of time") },
-            { (int)Icon.FellIntoWater, End(" in the water", "fell into the water") },
-            { (int)Icon.OutOfBounds, End(" out of bounds", "went out of bounds") },
-            { (int)Icon.ReturnedBallKnockout, new Way(" with a returning ball", " by their own ball coming back") },
+            { (int)Icon.FallKnockout, new Way(" by making them fall", " by a fall", null, "Fall") },
+            { (int)Icon.TimedOut, End(" as time ran out", "ran out of time", "Time") },
+            { (int)Icon.FellIntoWater, End(" in the water", "fell into the water", "Water") },
+            { (int)Icon.OutOfBounds, End(" out of bounds", "went out of bounds", "Out of bounds") },
+            { (int)Icon.ReturnedBallKnockout, new Way(" with a returning ball", " by their own ball coming back", null, "Returning ball") },
             { (int)Icon.DuelingPistol, Thing("a dueling pistol") },
             { (int)Icon.Dive, Thing("a dive") },
             { (int)Icon.ElephantGun, Thing("an elephant gun") },
             { (int)Icon.GolfCart, Thing("a golf cart") },
             { (int)Icon.Rocket, Thing("a rocket") },
-            { (int)Icon.RocketBackBlast, Thing("the back blast of a rocket launcher") },
+            { (int)Icon.RocketBackBlast, Thing("the back blast of a rocket launcher", "Back blast") },
             { (int)Icon.Landmine, Thing("a landmine") },
-            { (int)Icon.ReflectedSwingProjectile, Thing("a reflected shot") },
-            { (int)Icon.ReflectedRocket, Thing("a reflected rocket") },
-            { (int)Icon.DeflectedDuelingPistolShot, Thing("a deflected pistol shot") },
-            { (int)Icon.DeflectedElephantGunShot, Thing("a deflected elephant gun shot") },
-            { (int)Icon.FellIntoFog, End(" in the fog", "fell into the fog") },
+            { (int)Icon.ReflectedSwingProjectile, Thing("a reflected shot", "Shot") },
+            { (int)Icon.ReflectedRocket, Thing("a reflected rocket", "Rocket") },
+            { (int)Icon.DeflectedDuelingPistolShot, Thing("a deflected pistol shot", "Dueling pistol") },
+            { (int)Icon.DeflectedElephantGunShot, Thing("a deflected elephant gun shot", "Elephant gun") },
+            { (int)Icon.FellIntoFog, End(" in the fog", "fell into the fog", "Fog") },
             { (int)Icon.OrbitalLaserCenter, Thing("an orbital laser") },
-            { (int)Icon.OrbitalLaserPeriphery, Thing("the edge of an orbital laser") },
-            { (int)Icon.FellIntoHole, End(" in the hole", "fell into the hole") },
+            { (int)Icon.OrbitalLaserPeriphery, Thing("the edge of an orbital laser", "Orbital laser") },
+            { (int)Icon.FellIntoHole, End(" in the hole", "fell into the hole", "Hole") },
             { (int)Icon.RocketDriverSwing, Thing("a rocket driver") },
             // The driver goes on turning whoever holds it.
-            { (int)Icon.RocketDriverSwingPostHitSpin, Thing("the spin of a rocket driver") },
+            { (int)Icon.RocketDriverSwingPostHitSpin, Thing("the spin of a rocket driver", "Rocket driver") },
             { (int)Icon.FreezeBomb, Thing("a freeze bomb") },
-            { (int)Icon.RocketDriverSwingProjectile, Thing("a rocket driver shot") },
+            { (int)Icon.RocketDriverSwingProjectile, Thing("a rocket driver shot", "Rocket driver") },
             { (int)Icon.FlashCamera, Thing("a flash camera") },
             { (int)Icon.Airhorn, Thing("an airhorn") },
-            { (int)Icon.ReflectedFreezeBomb, Thing("a reflected freeze bomb") },
+            { (int)Icon.ReflectedFreezeBomb, Thing("a reflected freeze bomb", "Freeze bomb") },
             { (int)Icon.ThunderstormDirectHit, Thing("a thunderstorm") },
-            { (int)Icon.ThunderstormPeripheralHit, Thing("lightning striking nearby") },
+            { (int)Icon.ThunderstormPeripheralHit, Thing("lightning striking nearby", "Lightning") },
             { (int)Icon.RailgunDirectHit, Thing("a railgun") },
-            { (int)Icon.TrafficVehicle, Thing("traffic", "was hit by traffic") },
+            { (int)Icon.TrafficVehicle, Thing("traffic", alone: "was hit by traffic") },
             // The shield is that of whoever was hit, and so with being a giant: it turns what would eliminate them into a knockout.
-            { (int)Icon.RailgunElectromagnetShieldHit, Thing("a railgun, through a shield") },
-            { (int)Icon.JumboBurgerGiantSwing, Thing("a giant's swing") },
-            { (int)Icon.JumboBurgerGiantSwingProjectile, Thing("a giant's shot") },
-            { (int)Icon.JumboBurgerGiantCollision, new Way(" by running into them as a giant", " by a giant running into them") },
-            { (int)Icon.OrbitalLaserElectromagnetShieldDirectHit, Thing("an orbital laser, through a shield") },
-            { (int)Icon.ThunderstormElectromagnetShieldDirectHit, Thing("a thunderstorm, through a shield") },
-            { (int)Icon.ElectromagnetShieldExplosion, Thing("an exploding shield") },
-            { (int)Icon.OrbitalLaserJumboBurgerGiantDirectHit, Thing("an orbital laser, giant and all") },
-            { (int)Icon.ThunderstormJumboBurgerGiantDirectHit, Thing("a thunderstorm, giant and all") },
-            { (int)Icon.RailgunJumboBurgerGiantDirectHit, Thing("a railgun, giant and all") },
-            { (int)Icon.RailgunOverloadedExplosionHit, Thing("an overloaded railgun") },
+            { (int)Icon.RailgunElectromagnetShieldHit, Thing("a railgun, through a shield", "Railgun") },
+            { (int)Icon.JumboBurgerGiantSwing, Thing("a giant's swing", "Giant") },
+            { (int)Icon.JumboBurgerGiantSwingProjectile, Thing("a giant's shot", "Giant") },
+            { (int)Icon.JumboBurgerGiantCollision, new Way(" by running into them as a giant", " by a giant running into them", null, "Giant") },
+            { (int)Icon.OrbitalLaserElectromagnetShieldDirectHit, Thing("an orbital laser, through a shield", "Orbital laser") },
+            { (int)Icon.ThunderstormElectromagnetShieldDirectHit, Thing("a thunderstorm, through a shield", "Thunderstorm") },
+            { (int)Icon.ElectromagnetShieldExplosion, Thing("an exploding shield", "Shield") },
+            { (int)Icon.OrbitalLaserJumboBurgerGiantDirectHit, Thing("an orbital laser, giant and all", "Orbital laser") },
+            { (int)Icon.ThunderstormJumboBurgerGiantDirectHit, Thing("a thunderstorm, giant and all", "Thunderstorm") },
+            { (int)Icon.RailgunJumboBurgerGiantDirectHit, Thing("a railgun, giant and all", "Railgun") },
+            { (int)Icon.RailgunOverloadedExplosionHit, Thing("an overloaded railgun", "Railgun") },
             { (int)Icon.Fireball, Thing("a fireball") },
-            { (int)Icon.ReflectedFireball, Thing("a reflected fireball") },
+            { (int)Icon.ReflectedFireball, Thing("a reflected fireball", "Fireball") },
             { (int)Icon.Switcheroo, Thing("a switcheroo") },
-            { (int)Icon.ReflectedSwitcheroo, Thing("a reflected switcheroo") },
+            { (int)Icon.ReflectedSwitcheroo, Thing("a reflected switcheroo", "Switcheroo") },
             { (int)Icon.Wall, Thing("a wall") },
-            { (int)Icon.FellIntoLava, End(" in the lava", "fell into the lava") },
-            { (int)Icon.GolfCartExplosion, Thing("an exploding golf cart") },
+            { (int)Icon.FellIntoLava, End(" in the lava", "fell into the lava", "Lava") },
+            { (int)Icon.GolfCartExplosion, Thing("an exploding golf cart", "Golf cart") },
             { (int)Icon.PendulumHazard, Thing("a pendulum") },
             { (int)Icon.LavaHazard, Thing("lava") },
             { (int)Icon.LavaSpitterHazardProjectile, Thing("a lava spitter") },
-            { (int)Icon.ReflectedLandmine, Thing("a reflected landmine") },
+            { (int)Icon.ReflectedLandmine, Thing("a reflected landmine", "Landmine") },
             // The rest are for balls that were knocked off their way.
             { (int)Icon.DuelingPistolBallDeflection, Thing("a dueling pistol") },
             { (int)Icon.LandmineBallDeflection, Thing("a landmine") },
@@ -107,17 +114,17 @@ namespace ReplayViewer
             { (int)Icon.GolfCartHitBallDeflection, Thing("a golf cart") },
             { (int)Icon.ElephantGunBallDeflection, Thing("an elephant gun") },
             { (int)Icon.RocketLauncherBallDeflection, Thing("a rocket") },
-            { (int)Icon.RocketLauncherBackblastBallDeflection, Thing("the back blast of a rocket launcher") },
+            { (int)Icon.RocketLauncherBackblastBallDeflection, Thing("the back blast of a rocket launcher", "Back blast") },
             { (int)Icon.RailgunBallDeflection, Thing("a railgun") },
             { (int)Icon.ThunderstormBallDeflection, Thing("a thunderstorm") },
             { (int)Icon.OrbitalLaserBallDeflection, Thing("an orbital laser") },
-            { (int)Icon.RocketDriverPirouetteBallDeflection, Thing("the spin of a rocket driver") },
+            { (int)Icon.RocketDriverPirouetteBallDeflection, Thing("the spin of a rocket driver", "Rocket driver") },
             { (int)Icon.FireballBallDeflection, Thing("a fireball") },
             { (int)Icon.PlayerPlacedWallCollisionBallDeflection, Thing("a wall") },
             { (int)Icon.BallCollisionBallDeflection, Thing("another ball") },
             { (int)Icon.ItemCollisionBallDeflection, Thing("an item") },
             { (int)Icon.FreezingBallDeflection, Thing("ice") },
-            { (int)Icon.GolfCartExplosionBallDeflection, Thing("an exploding golf cart") },
+            { (int)Icon.GolfCartExplosionBallDeflection, Thing("an exploding golf cart", "Golf cart") },
         };
 
         /// <summary>Where "deflected with" would be odd: for somebody else's ball, {1}, and for their own.</summary>
@@ -145,7 +152,7 @@ namespace ReplayViewer
             string actor = NameOf(e.Actor, name), target = NameOf(e.Target, name);
             string pattern = Pattern(e), words = string.Format(CultureInfo.InvariantCulture, pattern, actor ?? Nobody, target ?? Nobody, e.Text);
             bool startsWithNobody = pattern.StartsWith("{0}", StringComparison.Ordinal) ? actor == null : pattern.StartsWith("{1}", StringComparison.Ordinal) && target == null;
-            return startsWithNobody ? char.ToUpperInvariant(words[0]) + words.Substring(1) : words;
+            return startsWithNobody ? Capital(words) : words;
         }
 
         /// <summary>A player's round just ends, or they fall, and nobody and nothing hit them.</summary>
@@ -155,6 +162,27 @@ namespace ReplayViewer
         /// <summary>One line for going to a place: when its first event is, what it is, and how many more there are.</summary>
         internal static string Line(EventPlace place, Func<int, string> name) =>
             Ticks.Clock(place.First.Time) + "  " + For(place.First, name) + (place.Others > 0 ? ", and " + place.Others.ToString(CultureInfo.InvariantCulture) + " more" : "");
+
+        /// <summary>
+        /// The parts of an event in which somebody did something to somebody with something, for whoever shows them apart from
+        /// each other. An event of another kind has only its sentence, and so has one that lacks a part.
+        /// </summary>
+        /// <param name="actor">Who did it, and to whom.</param>
+        /// <param name="with">What with, in a word or two.</param>
+        /// <param name="way">How it happened, as a sentence that names neither of them.</param>
+        internal static bool Parts(in MatchEvent e, Func<int, string> name, out string actor, out string target, out string with, out string way)
+        {
+            actor = target = way = null;
+            Way how = WayOf(e.Icon);
+            with = how.Name;
+            string did = e.Kind == EventKind.ItemHit ? "Hit" : e.Kind == EventKind.Knockout ? "Knocked out" : e.Kind == EventKind.Elimination ? "Eliminated" : null;
+            if (did == null || with == null || e.Actor <= 0 || e.Target <= 0)
+                return false;
+            actor = NameOf(e.Actor, name) ?? Capital(Nobody);
+            target = NameOf(e.Target, name) ?? Capital(Nobody);
+            way = did + how.With;
+            return true;
+        }
 
         private static string NameOf(int id, Func<int, string> name)
         {
@@ -186,7 +214,7 @@ namespace ReplayViewer
         }
 
         /// <summary>One that only a newer version knows adds nothing.</summary>
-        private static Way WayOf(int icon) => _ways.TryGetValue(icon, out Way way) ? way : new Way("", "");
+        private static Way WayOf(int icon) => _ways.TryGetValue(icon, out Way way) ? way : new Way("", "", null, null);
 
         private static string Finish(in MatchEvent e)
         {
@@ -210,7 +238,7 @@ namespace ReplayViewer
     internal static class PanelWords
     {
         /// <summary>For a button that shows an event through somebody's eyes.</summary>
-        internal static string WatchFrom(string name, bool isMe, bool isFirst) => (isFirst ? "Watch from " : "From ") + (isMe ? "you" : Named(name, "them"));
+        internal static string WatchFrom(string name, bool isMe) => "Watch from " + (isMe ? "you" : Named(name, "them"));
 
         /// <summary>For the button of a player's own view.</summary>
         /// <param name="name">Null when nobody is followed.</param>
