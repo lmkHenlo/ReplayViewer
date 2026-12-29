@@ -23,6 +23,8 @@ namespace ReplayViewer
             internal Transform Place;
             internal CanvasGroup Group;
             internal TextMeshProUGUI Label;
+            /// <summary>Where its letters are, from its middle.</summary>
+            internal Rect Around;
             /// <summary>Whose colour it has now, by the game's number. -1 for none yet.</summary>
             internal int Team = -1;
         }
@@ -59,7 +61,6 @@ namespace ReplayViewer
                 _kit.Canvas.Show(made.Object, within);
             else
                 _kit.Canvas.Show(made.Object, _kit.Canvas.Original, int.MinValue);
-            made.Object.SetActive(false);
             made.Label.fontSize = size;
             // The name comes from a file, so nothing in it is formatting. One that is too long is cut as the game does it.
             made.Label.richText = false;
@@ -67,6 +68,8 @@ namespace ReplayViewer
             made.Label.textWrappingMode = TextWrappingModes.Normal;
             made.Label.overflowMode = TextOverflowModes.Ellipsis;
             made.Label.text = player.Name ?? "";
+            made.Around = ScreenKit.Around(made.Label, made.Place);
+            made.Object.SetActive(false);
             return made;
         }
 
@@ -91,7 +94,7 @@ namespace ReplayViewer
             return HeadNames.StandsAt(_kit.Hole, tag.Player, time, head == null ? (Vector3?)null : head.position, _style, out place);
         }
 
-        /// <returns>False when it is behind the camera or too far away.</returns>
+        /// <returns>False when it is behind the camera or the panels, or too far away.</returns>
         private bool Put(Tag tag, Vector3 place, int time)
         {
             NameState now = NameState.At(_style, Vector3.Distance(place, _kit.Camera.transform.position));
@@ -99,7 +102,7 @@ namespace ReplayViewer
                 return false;
             Vector3 at = ScreenKit.OnScreen(place);
             // Behind the camera it would be mirrored.
-            if (at.z < 0)
+            if (at.z < 0 || _kit.IsBehindPanels(at, tag.Around, now.Scale))
                 return false;
             Colour(tag, time);
             tag.Group.alpha = now.Alpha;

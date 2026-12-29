@@ -37,6 +37,8 @@ namespace ReplayViewer
             /// <summary>What it says now.</summary>
             internal string Text;
             internal Kind Kind;
+            /// <summary>Where its letters are, from its middle.</summary>
+            internal Rect Around;
         }
 
         private readonly ScreenKit _kit;
@@ -96,7 +98,7 @@ namespace ReplayViewer
                 Copy copy = _copies[used++];
                 copy.Object.SetActive(true);
                 Write(copy, text.Text, kind);
-                copy.Label.alpha = now.Alpha;
+                copy.Label.alpha = _kit.IsBehindPanels(at, copy.Around, now.Scale) ? 0 : now.Alpha;
                 copy.Place.localScale = now.Scale * Vector3.one;
                 copy.Place.position = at;
             }
@@ -130,6 +132,7 @@ namespace ReplayViewer
             copy.Label.text = GameManager.RichTextNoParse(text);
             copy.Label.fontSize = kind.Size;
             copy.Label.color = kind.Colour;
+            copy.Around = ScreenKit.Around(copy.Label, copy.Place);
         }
 
         internal override void LetGo()
