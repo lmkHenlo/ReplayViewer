@@ -771,6 +771,7 @@ namespace ReplayViewer.Dev
             Check(Names(null, 1) == "Henlo Mossy Pip Watcher" && Names(you, 1) == "Mossy Pip Watcher", "everyone on the hole, but for the one whose own view it is: " + Names(you, 1));
             var views = new ScreensOf(Pair().Make(10));
             Check(views.At(ViewKind.Player, 1).Own == views.Hole.Entity(1) && views.At(ViewKind.Player, 2).Own == views.Hole.Entity(2) && new[] { ViewKind.ThirdPerson, ViewKind.Ball, ViewKind.Free }.All(kind => views.At(kind, 2).Own == null) && default(WhoseScreen).Own == null, "whose own view it is");
+            Check(views.At(ViewKind.FirstPerson, 1).Own == views.Hole.Entity(1) && views.At(ViewKind.FirstPerson, 2).Own == views.Hole.Entity(2), "nor anybody's through their own eyes");
             Check(views.At(ViewKind.Player, 1, 6).Own == views.Hole.Entity(1), "your view is yours also while you watched somebody, whose name you saw then");
             Check(!HeadNames.Rides(third, Ticks.From(1)) && HeadNames.Rides(third, Ticks.From(6)) && !HeadNames.Rides(you, 5), "who sits in a cart");
             Check(Names(null, 2.5) == "Henlo Pip Watcher" && Names(null, 3.5) == "Henlo Mossy Pip Watcher" && Names(null, 9) == "Henlo Mossy Watcher", "not who is hidden or has left, but one whom smoke hides, as they show, too");

@@ -46,6 +46,13 @@ namespace ReplayViewer
             return true;
         }
 
+        /// <summary>Where these two end in the bar, for a hole of that length.</summary>
+        internal static float EndInBar(PanelKit kit, int length, float height)
+        {
+            string all = TimelineLayout.Clock(length);
+            return ViewerLook.Length(kit.WidthOf(ViewerLook.NowText, Widest(all)), kit.WidthOf(ViewerLook.LengthText, "/ " + all), height).Right;
+        }
+
         /// <summary>A 0 is the widest of the digits.</summary>
         private static string Widest(string clock)
         {

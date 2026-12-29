@@ -84,6 +84,10 @@ namespace ReplayViewer.Dev
                 now = views.At(kind, Other);
                 Check(now.IsOn && !now.IsExact && now.Slots == theirs && now.Meter == theirs && now.Crosshair == null && now.Saved == null && now.Player.Id == Other && now.HasBall == (kind != ViewKind.Ball), $"{kind} of another has their slots and meter");
             }
+            now = views.At(ViewKind.FirstPerson, You);
+            Check(now.IsOn && now.IsExact && now.Slots == saved && now.Meter == saved && now.Crosshair == saved && now.Saved == saved && now.Player.Id == You && now.Team == 1 && now.HasBall, "through your eyes there is all that was on your screen");
+            now = views.At(ViewKind.FirstPerson, Other);
+            Check(now.IsOn && !now.IsExact && now.Slots == theirs && now.Meter == theirs && now.Crosshair == theirs && now.Saved == null && now.Player.Id == Other && now.Team == 2 && now.HasBall, "through another's the same as in their view");
             foreach (int player in new[] { You, Other })
             {
                 now = views.At(ViewKind.Free, player);
@@ -106,6 +110,9 @@ namespace ReplayViewer.Dev
                 Check(views.At(kind, You, 4.999).Slots == saved && views.At(kind, You, 7).Meter == saved, "before and after that, all as it was saved");
                 Check(views.At(kind, Other, 6).Meter == views.Of(Other), "and the one you watched has theirs as ever");
             }
+            now = views.At(ViewKind.FirstPerson, You, 6);
+            Check(!now.IsExact && now.Slots == views.Of(You) && now.Meter == null && now.Saved == null && now.Player.Id == You, "nor through your eyes, where what was over your screen then isn't either");
+            Check(views.At(ViewKind.FirstPerson, You, 4.999).IsExact && views.At(ViewKind.FirstPerson, You, 7).IsExact, "but before and after that it is");
         }
 
         private static void OnTheWayThere()
@@ -117,6 +124,8 @@ namespace ReplayViewer.Dev
                 WhoseScreen own = views.At(ViewKind.Player, You, time, glides: true);
                 Check(!own.IsExact && own.Crosshair == null && own.Slots == saved && own.Meter == saved, "while the camera glides to your view your slots and meter are there, and what belongs to the exact view waits");
             }
+            WhoseScreen eyes = views.At(ViewKind.FirstPerson, You, glides: true);
+            Check(!eyes.IsExact && eyes.Crosshair == null && eyes.Slots == saved, "so they do on the way to your eyes");
             WhoseScreen other = views.At(ViewKind.Player, Other, glides: true);
             Check(other.Crosshair == null && other.Slots == views.Of(Other) && other.Meter == views.Of(Other) && other.Player.Id == Other, "gliding to another it is the same, with theirs");
             Check(views.At(ViewKind.ThirdPerson, Other, glides: true).Slots == views.Of(Other) && views.At(ViewKind.Free, Other, glides: true).Slots == null, "and in every other view");
@@ -128,6 +137,7 @@ namespace ReplayViewer.Dev
             Vector3? From(ViewKind kind, int player, double time = 1) => views.At(kind, player, time).MeasuresFrom(Ticks.From(time), AtCamera, out Vector3 from) ? from : (Vector3?)null;
             Check(From(ViewKind.Player, You) == AtYou && From(ViewKind.Player, You, 6) == AtThem, "distances are from you, or from whom you watched");
             Check(From(ViewKind.Player, Other) == AtThem && From(ViewKind.ThirdPerson, Other) == AtThem && From(ViewKind.ThirdPerson, You, 6) == AtYou, "or from the player who is followed");
+            Check(From(ViewKind.FirstPerson, Other) == AtThem && From(ViewKind.FirstPerson, You, 6) == AtYou, "or whose eyes it is through");
             Check(From(ViewKind.Ball, You) == AtYourBall && From(ViewKind.Ball, Other) == AtTheirBall && From(ViewKind.Ball, Other, 9) == AtTheirBall, "from the ball, also where it was last");
             Check(From(ViewKind.Free, Other) == AtCamera, "and from the free camera itself");
             var alone = new ScreensOf(new HoleOf().Player(You, "Henlo", true, true).Make(10));

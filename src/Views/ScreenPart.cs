@@ -63,11 +63,10 @@ namespace ReplayViewer
         }
 
         /// <summary>The head of a player's double, or null like the chest.</summary>
-        internal Transform HeadOf(int player)
-        {
-            Transform chest = ChestOf(player);
-            return chest == null ? null : chest.Find(HeadFromChest);
-        }
+        internal Transform HeadOf(int player) => HeadOn(ChestOf(player));
+
+        /// <param name="chest">What <see cref="ChestOf"/> gives.</param>
+        internal static Transform HeadOn(Transform chest) => chest == null ? null : chest.Find(HeadFromChest);
 
         /// <summary>
         /// Where something is on the screen, in pixels, and how far ahead of the camera. The game's own answer, which goes by the

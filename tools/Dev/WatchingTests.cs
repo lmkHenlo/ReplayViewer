@@ -96,6 +96,13 @@ namespace ReplayViewer.Dev
             report.Views.Pass(ViewKind.Player, false, 3.4);
             report.Views.Pass(ViewKind.Ball, false, 60);
             report.Camera(0);
+            report.Views.Pass(ViewKind.FirstPerson, false, 5);
+            Check(report.Views.Line() == "another player's view 3 s, first person 5 s, the ball 60 s, your own view 12 s", "each by its own name: " + report.Views.Line());
+            report = new WatchReport("a", "0.1.0", "1.5.1-868");
+            report.Views.Pass(ViewKind.Player, true, 12);
+            report.Views.Pass(ViewKind.Player, false, 3.4);
+            report.Views.Pass(ViewKind.Ball, false, 60);
+            report.Camera(0);
             Check(report.Text().Contains("\nViews: another player's view 3 s, the ball 60 s, your own view 12 s. The camera took 0.000 ms a frame on average, 0.00 ms at worst.\n"), "which views, for how long, and what they cost: " + report.Text());
             report.Aims(7, 91.4);
             report.Aims(8, 100);

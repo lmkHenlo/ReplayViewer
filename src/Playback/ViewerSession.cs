@@ -461,6 +461,7 @@ namespace ReplayViewer
             View.Follow(_time);
             _shownView.IsOwn = View.IsOwn;
             _shownView.Of = View.Of;
+            _shownView.EyesOf = View.EyesOf;
             long from = Now();
             _effects.Begin(Clock, _time, _played, passed);
             foreach (OnStage one in _onStage)
@@ -777,7 +778,7 @@ namespace ReplayViewer
             _events = new EventList(hole.Events, hole.Length);
             Clock.Length = hole.Length;
             Clock.Seek(time);
-            View = new ViewerCamera(hole, _stage.Camera, _stage.Cup, (int)Clock.Time, _before, Reporter?.Report);
+            View = new ViewerCamera(hole, _stage.Camera, _stage.Cup, (int)Clock.Time, _before, Reporter?.Report, ChestOf);
             _surface = GameAccess.Works(GameAccess.ShowSurface) ? LookUnderWater(_stage.Camera) : null;
             MoveAll(0);
             if (_screen?.Hole != hole)

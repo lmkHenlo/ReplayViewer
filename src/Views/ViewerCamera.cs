@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ReplayViewer
 {
     /// <summary>
-    /// The camera of a hole that is shown: what you saw, another player's view rebuilt, third person, their ball, or free.
+    /// The camera of a hole that is shown: what you saw, another player's view rebuilt, first person, third person, their ball, or free.
     /// What it does by itself, such as gliding and flying, takes real time, however the replay plays.
     /// </summary>
     internal sealed class ViewerCamera
@@ -15,7 +15,10 @@ namespace ReplayViewer
         private const float FromHole = 8, AboveHole = 3.5f;
         /// <summary>What the free camera sees, in degrees from top to bottom, when the game's own setting can't be read.</summary>
         private const float UsualFov = 60;
+        /// <summary>At somebody's eyes the camera draws what is as near as this, in metres: their hands and what is in them.</summary>
+        private const float NearEyes = .05f;
         private const string NoAim = "It can't be told where a player looked. Their view goes by where they face.";
+        private const string NoEyes = "First person can't be shown in this hole. Third person is shown instead.";
         private const string Simpler = "Other views use a simpler camera, as the game's own can't be used.";
 
         internal readonly Watchables People;
@@ -27,6 +30,7 @@ namespace ReplayViewer
         private readonly Camera _camera;
         private readonly Transform _at;
         private readonly Vector3 _cup;
+        private readonly Viewer _viewer;
         /// <summary>Null when reports are off.</summary>
         private readonly WatchReport _report;
         private readonly CameraGlide _glide = new CameraGlide();
@@ -39,6 +43,16 @@ namespace ReplayViewer
         private float _widest;
         /// <summary>Where all the others looked.</summary>
         private readonly RebuiltAims _aims;
+        /// <summary>Null once it has failed.</summary>
+        private EyeCamera _eyes;
+        /// <summary>You looked through a scope then, which the game shows in first person itself.</summary>
+        private bool _hasScope;
+        /// <summary>For a try: whoever is looked through is down, and seen from outside until they are up again.</summary>
+        private bool _isOutside;
+        /// <summary>What is shown was worked out for somebody's eyes, and not for a camera behind them.</summary>
+        private bool _isAtEyes;
+        /// <summary>How near the camera drew before it was at somebody's eyes. Null while it isn't.</summary>
+        private float? _nearBefore;
         /// <summary>That isn't known yet for the one who is to be watched. Until it is, the camera stays where it is.</summary>
         private bool _waits;
         private bool _toldProblem;
@@ -53,7 +67,8 @@ namespace ReplayViewer
         private int _time;
 
         /// <param name="before">The one of the hole before, whose view goes on here. Null for the first.</param>
-        internal ViewerCamera(HoleTimeline hole, Camera camera, Vector3 cup, int time, LastView before, WatchReport report)
+        /// <param name="chestOf">Gives the chest of a player's double, or null when they have none now.</param>
+        internal ViewerCamera(HoleTimeline hole, Camera camera, Vector3 cup, int time, LastView before, WatchReport report, Func<int, Transform> chestOf)
         {
             _hole = hole;
             _camera = camera;
@@ -61,6 +76,7 @@ namespace ReplayViewer
             _cup = cup;
             _time = time;
             _report = report;
+            _viewer = new Viewer(hole);
             People = new Watchables(hole);
             Choice = new ViewChoice(People.All.Count, Watchables.Me, i => IsHere(People.All[i]), i => HasLeft(People.All[i]), i => People.All[i].HasBall);
             float fov = UsualFov;
@@ -81,6 +97,7 @@ namespace ReplayViewer
                 GoOnFrom(before);
             _aims = new RebuiltAims(hole, People, _restingPitch);
             _aims.Begin();
+            _eyes = new EyeCamera(hole, People, _restingPitch, chestOf, report);
         }
 
         private static float FovSetting() => GameSettings.All.Graphics.FieldOfView;
@@ -106,7 +123,16 @@ namespace ReplayViewer
         };
 
         /// <summary>It shows what the player who recorded the replay saw. While the camera is on its way there, it doesn't yet.</summary>
-        internal bool IsOwn => Choice.IsOwn && !_glide.IsOn;
+        internal bool IsOwn => IsRecorded && !_glide.IsOn;
+
+        /// <summary>The camera is the recorded one. In first person that is so while you looked through a scope, whose crosshair and zoom belong to it.</summary>
+        private bool IsRecorded => Choice.IsOwn || Choice.Kind == ViewKind.FirstPerson && Choice.Watched == Watchables.Me && _hasScope;
+
+        /// <summary>The camera belongs at the eyes of the one who is watched.</summary>
+        private bool HasEyes => Choice.Kind == ViewKind.FirstPerson && !_isOutside && _eyes != null && !IsRecorded;
+
+        /// <summary>The player through whose eyes the view is, or 0. While the camera is on its way there, they are still seen from outside.</summary>
+        internal int EyesOf => HasEyes && !_glide.IsOn && (Choice.Watched == Watchables.Me || _aims.TryGet(Choice.Watched, out _)) ? Of : 0;
 
         /// <summary>Whose display goes with this view.</summary>
         /// <remarks>While it isn't known where somebody looked, the camera isn't there yet either, even after a cut.</remarks>
@@ -117,7 +143,7 @@ namespace ReplayViewer
         internal int Of => Choice.Kind == ViewKind.Free ? 0 : People.All[Choice.Watched].Id;
 
         /// <summary>The mouse can turn this view.</summary>
-        internal bool IsTurned => Choice.Kind != ViewKind.Player;
+        internal bool IsTurned => Choice.Kind != ViewKind.Player && Choice.Kind != ViewKind.FirstPerson;
 
         /// <summary>Somebody other than the one who is watched shows on the hole now.</summary>
         internal bool AreOthersHere()
@@ -143,6 +169,8 @@ namespace ReplayViewer
 
         internal bool ThirdPerson() => Change(Choice.ThirdPerson);
 
+        internal bool FirstPerson() => Change(Choice.FirstPerson);
+
         internal bool Ball() => Change(Choice.Ball);
 
         internal bool Watch(int player) => Change(() => Choice.Watch(player));
@@ -166,12 +194,21 @@ namespace ReplayViewer
                 return true;
             }
             // It begins as the camera is turned now. From then on it keeps the way it is turned to, also around another player.
-            if (kind == ViewKind.Player || kind == ViewKind.Free)
-                Rotation.Angles(_shown.R, out _yaw, out _pitch);
+            if (kind == ViewKind.Player || kind == ViewKind.FirstPerson || kind == ViewKind.Free)
+                TurnAsShown();
             _zoom.Reset();
             _afresh = true;
             Glide();
             return true;
+        }
+
+        /// <summary>The cameras of third person and the ball look the same way as what is shown.</summary>
+        private void TurnAsShown()
+        {
+            Rotation.Angles(_shown.R, out _yaw, out _pitch);
+            // Eyes that look about level are those of a player whose own camera rests.
+            if (_isAtEyes)
+                _pitch = EyeLook.Behind(_pitch, _restingPitch);
         }
 
         private void Glide() => _glide.Begin(_shown, Cuts ? 0 : Settings.GlideSeconds.Value);
@@ -230,14 +267,14 @@ namespace ReplayViewer
         /// <summary>Your own view is as you saw it, so it can't be zoomed.</summary>
         internal void ZoomBy(float notches)
         {
-            if (!Choice.IsOwn)
+            if (!IsRecorded)
                 _zoom.Scroll(notches * Settings.ZoomStep.Value, _shown.Fov, Widest);
         }
 
         /// <summary>The zoom key goes down.</summary>
         internal void TapZoom(double now)
         {
-            if (!Choice.IsOwn)
+            if (!IsRecorded)
                 _zoom.Tap(now, _ownFov);
         }
 
@@ -251,14 +288,33 @@ namespace ReplayViewer
         /// <summary>To be called once it is known which time a frame shows, before anyone is put where they were then.</summary>
         internal void Follow(int time)
         {
-            if (Math.Abs((long)time - _time) > Jump)
+            bool jumps = Math.Abs((long)time - _time) > Jump;
+            if (jumps)
             {
                 _glide.Stop();
                 _afresh = true;
             }
             _time = time;
+            _hasScope = Recorded(out CameraPose recorded) && recorded.FirstPerson && !_viewer.Watches(time);
             if (Choice.Refresh())
                 FlyFromHere();
+            StepOut(jumps);
+        }
+
+        /// <summary>For a try: out of the eyes of somebody who is down, and back once they are up again.</summary>
+        private void StepOut(bool jumps)
+        {
+            bool isOutside = Choice.Kind == ViewKind.FirstPerson && EyeTrial.Now.StepsOut && Falls.IsDown(People.All[Choice.Watched].Track, _time);
+            if (isOutside == _isOutside)
+                return;
+            _isOutside = isOutside;
+            // The change to another view has done all this.
+            if (Choice.Kind != ViewKind.FirstPerson)
+                return;
+            TurnAsShown();
+            _afresh = true;
+            if (!jumps)
+                Glide();
         }
 
         /// <summary>To be called at the end of every frame.</summary>
@@ -273,6 +329,7 @@ namespace ReplayViewer
                 _zoom.Limit(Widest);
             _widest = widest;
             _zoom.Pass(realSeconds, Settings.ZoomSmoothness.Value);
+            DrawNear(EyesOf != 0);
             if (Choice.Kind == ViewKind.Free)
                 _fly.Move(flying, realSeconds, Settings.FreeCameraSoftness.Value);
             // Without anything to follow it stays where it is.
@@ -283,18 +340,39 @@ namespace ReplayViewer
             if (!_toldProblem && _aims.Problem is Exception problem)
                 TellOf(problem);
             _report?.Views.Pass(Choice.Kind, Choice.IsOwn, realSeconds);
+            if (EyesOf != 0)
+                _eyes.Check(_at, realSeconds);
+        }
+
+        /// <summary>How near the camera draws is as it was in every view but this one.</summary>
+        private void DrawNear(bool isAtEyes)
+        {
+            if (isAtEyes == (_nearBefore != null))
+                return;
+            float near = _nearBefore ?? _camera.nearClipPlane;
+            _nearBefore = isAtEyes ? near : (float?)null;
+            _camera.nearClipPlane = isAtEyes ? Mathf.Min(near, NearEyes) : near;
+            _report?.Eyes.NearPlane(near);
         }
 
         private bool Find(float speed, float realSeconds, out CameraPose view)
         {
-            if (Choice.IsOwn)
+            if (IsRecorded)
+            {
+                // Whatever comes after it is a cut, as it was in the match.
+                _afresh = true;
+                _isAtEyes = false;
                 return Recorded(out view);
+            }
             if (Choice.Kind == ViewKind.Free)
             {
                 view = _fly.Pose(_zoom.Of(_ownFov = _usualFov));
+                _isAtEyes = false;
                 return true;
             }
             view = default;
+            if (HasEyes && FindEyes(out view, out bool isThere))
+                return isThere;
             if (!Followed.Find(_hole, People.All[Choice.Watched], Choice.Kind == ViewKind.Ball, _time, out Followed now))
                 return false;
             bool aims = Choice.Kind == ViewKind.Player;
@@ -318,9 +396,51 @@ namespace ReplayViewer
                 _orbit = Plain(e);
                 view = _orbit.Move(now, yaw, pitch, aims, cut, rounds, realSeconds);
             }
+            _isAtEyes = false;
             _ownFov = view.Fov;
             view.Fov = _zoom.Of(_ownFov);
             return true;
+        }
+
+        /// <summary>The view through the eyes of the one who is watched.</summary>
+        /// <param name="isThere">False when the camera stays where it is for now.</param>
+        /// <returns>False when that has failed. Then there is no first person any more, and the camera is behind them.</returns>
+        private bool FindEyes(out CameraPose view, out bool isThere)
+        {
+            view = default;
+            isThere = false;
+            try
+            {
+                if (!Followed.Find(_hole, People.All[Choice.Watched], false, _time, out Followed now))
+                    return true;
+                AimTrack aim = null;
+                if (Choice.Watched != Watchables.Me)
+                {
+                    if (!_aims.TryGet(Choice.Watched, out aim))
+                    {
+                        _waits = true;
+                        return true;
+                    }
+                    if (aim == null)
+                        Notices.SayOnce(NoAim, NoAim);
+                }
+                view = _eyes.Move(Choice.Watched, now.Seen, aim, _afresh || Followed.IsCut(_followed, now));
+                view.Fov = _zoom.Of(_ownFov = _usualFov);
+                _followed = now;
+                _afresh = false;
+                return _isAtEyes = isThere = true;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError($"Failed: first person ({MessageTally.Causes(e)}).\n{e.StackTrace}");
+                _report?.Off($"first person ({MessageTally.Causes(e)})");
+                Notices.SayOnce(NoEyes, NoEyes);
+                TurnAsShown();
+                _eyes = null;
+                _afresh = true;
+                DrawNear(false);
+                return false;
+            }
         }
 
         /// <summary>Your view as it was recorded. With nothing recorded, the camera stays where it is.</summary>
@@ -389,6 +509,7 @@ namespace ReplayViewer
         internal void End()
         {
             _aims.Stop();
+            DrawNear(false);
             if (_aims.Count > 0)
                 _report?.Aims(_aims.Count, _aims.Milliseconds);
             _orbit?.LetGo();

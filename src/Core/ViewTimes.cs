@@ -6,8 +6,9 @@ namespace ReplayViewer
     /// <summary>For the check report: how long each view was watched, in seconds of real time.</summary>
     internal sealed class ViewTimes
     {
-        private static readonly string[] Names = { "another player's view", "third person", "the ball", "the free camera", "your own view" };
-        private const int Own = 4;
+        /// <summary>In the order of <see cref="ViewKind"/>, and your own after them.</summary>
+        private static readonly string[] Names = { "another player's view", "first person", "third person", "the ball", "the free camera", "your own view" };
+        private const int Own = 5;
 
         private readonly double[] _seconds = new double[Names.Length];
 

@@ -16,7 +16,7 @@ namespace ReplayViewer
 
         /// <summary>A hole is there to be watched.</summary>
         internal readonly bool IsOn;
-        /// <summary>It is what the player who recorded the replay saw, with all that was over it.</summary>
+        /// <summary>It is what the player who recorded the replay saw, or through their eyes, with all that was over it.</summary>
         internal readonly bool IsExact;
         /// <summary>The player it is about. Null for the free camera, and when nobody is known.</summary>
         internal readonly EntityTrack Player;
@@ -36,15 +36,19 @@ namespace ReplayViewer
             _glides = glides;
             IsOn = true;
             bool isOwn = isMe && kind == ViewKind.Player;
-            IsExact = isOwn && !glides;
-            // While you watched somebody your screen was about them. Seen from outside, you are who is followed.
+            // While you watched somebody your screen was about them. In all other views you are who is followed.
             _isSaved = isOwn || isMe && kind != ViewKind.Free && !viewer.Watches(time);
+            // What was over your screen was over your eyes.
+            IsExact = _isSaved && !glides && IsTheirs(kind);
             Player = kind == ViewKind.Free ? null : isOwn ? viewer.PlayerAt(time) : who.Track;
             Team = isOwn ? viewer.TeamAt(time) : viewer.TeamOf(Player, time);
         }
 
-        /// <summary>The player whose own view it is, however they were busy then. Null in all other views.</summary>
-        internal EntityTrack Own => _kind == ViewKind.Player ? _who?.Track : null;
+        /// <summary>The player whose own view it is, or whose eyes it is through, however they were busy then. Null in all other views.</summary>
+        internal EntityTrack Own => IsTheirs(_kind) ? _who?.Track : null;
+
+        /// <summary>A view shows the player's own display, and not them from outside.</summary>
+        private static bool IsTheirs(ViewKind kind) => kind == ViewKind.Player || kind == ViewKind.FirstPerson;
 
         /// <summary>The recorded screen, where it is about the one who is followed. Null in all other views.</summary>
         internal ScreenTrack Saved => _isSaved ? _hole.Screen : null;
@@ -55,7 +59,7 @@ namespace ReplayViewer
         internal ScreenTrack Meter => Saved ?? (_isMe ? null : Theirs);
 
         /// <summary>One belongs to the middle of the picture that a player saw, so it waits until the camera is there.</summary>
-        internal ScreenTrack Crosshair => _glides || _kind != ViewKind.Player ? null : Saved ?? Theirs;
+        internal ScreenTrack Crosshair => _glides || !IsTheirs(_kind) ? null : Saved ?? Theirs;
 
         private ScreenTrack Theirs => Player == null ? null : _others.Of(Player);
 

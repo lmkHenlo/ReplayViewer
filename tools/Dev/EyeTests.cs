@@ -10,6 +10,8 @@ namespace ReplayViewer.Dev
     {
         private static void EyeTests()
         {
+            ThereAndBack();
+            KeptFromHoleToHole();
             BesideTheBody();
             UpAndDown();
             EyesAboveTheFeet();
@@ -26,6 +28,54 @@ namespace ReplayViewer.Dev
             WhoIsDown();
             Tries();
             EyesReported();
+        }
+
+        private static void ThereAndBack()
+        {
+            ViewChoice v = Views(3);
+            Check(v.FirstPerson() && Shows(v, ViewKind.FirstPerson, 0) && !v.IsOwn, "F: through your eyes, which isn't what you saw on your screen");
+            Check(v.FirstPerson() && v.IsOwn, "and F again: back");
+            Check(v.ThirdPerson() && v.FirstPerson() && v.FirstPerson() && Shows(v, ViewKind.ThirdPerson, 0), "back to third person when it was that");
+            Check(v.FirstPerson() && v.ThirdPerson() && Shows(v, ViewKind.ThirdPerson, 0) && v.ThirdPerson() && v.IsOwn, "Space goes from it to third person, and from there to the player's view as ever");
+            Check(v.FirstPerson() && v.Ball() && Shows(v, ViewKind.Ball, 0) && v.Ball() && Shows(v, ViewKind.FirstPerson, 0), "V goes to the ball and back to it");
+            Check(v.FirstPerson() && v.IsOwn, "and F still goes back to where it came from");
+            Check(v.Ball() && v.FirstPerson() && Shows(v, ViewKind.FirstPerson, 0) && v.FirstPerson() && Shows(v, ViewKind.Ball, 0) && v.Ball() && v.IsOwn, "from the ball, too");
+            v.FirstPerson();
+            v.Ball();
+            Check(v.FirstPerson() && Shows(v, ViewKind.FirstPerson, 0) && v.FirstPerson() && v.IsOwn, "F and V never lead round and round between the two");
+            v.Ball();
+            v.FirstPerson();
+            Check(v.Ball() && Shows(v, ViewKind.Ball, 0) && v.Ball() && v.IsOwn, "nor V and F");
+            v.LetGo();
+            Check(v.FirstPerson() && Shows(v, ViewKind.FirstPerson, 0) && v.FirstPerson() && v.IsOwn, "from the free camera, and back to the player's view");
+            Check(v.Show(ViewKind.FirstPerson) && v.Watch(2) && Shows(v, ViewKind.FirstPerson, 2) && v.Cycle(+1) && Shows(v, ViewKind.FirstPerson, 0) && v.Cycle(-1) && Shows(v, ViewKind.FirstPerson, 2), "switching players keeps it");
+            v.Show(ViewKind.Player);
+            Check(v.Show(ViewKind.FirstPerson) && v.FirstPerson() && Shows(v, ViewKind.Player, 2), "its button and then F: the player's view");
+
+            v = Views(3, ball: i => i == 0);
+            Check(v.Ball() && v.FirstPerson() && v.Cycle(+1) && Shows(v, ViewKind.FirstPerson, 1) && v.FirstPerson() && Shows(v, ViewKind.Player, 1), "back from somebody who has no ball it is their view");
+
+            v = Views(3, here: i => i != 0);
+            Check(v.FirstPerson() && v.Cycle(+1) && v.Cycle(+1) && v.Cycle(+1) && v.Watched == 1, "you are skipped in it while you aren't there");
+            Check(v.Watch(0) && v.IsOwn, "and your key goes to what you saw");
+            v = Views(2, left: i => i == 0);
+            Check(!v.FirstPerson() && !v.Show(ViewKind.FirstPerson) && v.IsOwn, "somebody who has left has no eyes, you as well");
+        }
+
+        private static void KeptFromHoleToHole()
+        {
+            bool gone = false;
+            ViewChoice v = Views(3, left: i => i == 2 || i == 1 && gone);
+            v.Begin(ViewKind.FirstPerson, 1);
+            Check(Shows(v, ViewKind.FirstPerson, 1) && !v.Refresh() && v.FirstPerson() && Shows(v, ViewKind.Player, 1), "the next hole goes on with it, and F goes to the player's view there");
+            v.Begin(ViewKind.FirstPerson, 0);
+            Check(Shows(v, ViewKind.FirstPerson, 0) && !v.Refresh(), "with you, too");
+            v.Begin(ViewKind.FirstPerson, 2);
+            Check(v.IsOwn, "without them it is what you saw");
+            v.Begin(ViewKind.FirstPerson, 1);
+            gone = true;
+            Check(v.Refresh() && Shows(v, ViewKind.Free, 1), "when they leave, it is the free camera");
+            Check(Enum.GetValues(typeof(ViewKind)).Cast<ViewKind>().SequenceEqual(new[] { ViewKind.Player, ViewKind.FirstPerson, ViewKind.ThirdPerson, ViewKind.Ball, ViewKind.Free }), "the order of the tabs");
         }
 
         private static void BesideTheBody()

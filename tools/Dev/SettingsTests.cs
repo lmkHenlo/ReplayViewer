@@ -30,7 +30,7 @@ namespace ReplayViewer.Dev
             Settings.ReplaysToKeep.Value = 20000;
             Check(Settings.ReplaysToKeep.Value == 10000, "replays kept is clamped to 10000");
 
-            Check(Settings.AllKeys.Count == 32, "every key setting is listed");
+            Check(Settings.AllKeys.Count == 33, "every key setting is listed");
             Check(Settings.AllKeys.All(k => k.Parses), "every default key exists");
             Check(Settings.AllKeys.Where(k => k.Held).Select(k => k.Name).SequenceEqual(new[] { "FlyFaster", "FlySlower", "SaveSpot", "Zoom", "SkipFurther", "CutButtons" }), "the held keys, which Ctrl, Shift or Alt can be by themselves");
             Check(Settings.Players.Actions.Select(k => k.First.Main.Key).SequenceEqual(Enumerable.Range(0, 12).Select(i => Key.F1 + i)), "F1 to F12 watch players, in order");
@@ -156,7 +156,7 @@ ShowShotPreview = false
             string lost = string.Join(", ", before.Where(old => !after.TryGetValue(old.Key, out string value) || value != old.Value).Select(old => old.Key));
             Check(before.Count == 43 && lost == "", "the file keeps every value: " + lost);
             string gained = string.Join(", ", after.Where(entry => !before.ContainsKey(entry.Key)).Select(entry => entry.Key + " = " + entry.Value).OrderBy(line => line, System.StringComparer.Ordinal));
-            Check(gained == "Keys.CleanView = C, Keys.EventList = L, Keys.Options = B, Viewer.FinerSpeeds = false, Viewer.LongSkipSeconds = 20, Viewer.ShowCrosshairs = true, Viewer.ShowHoleSign = true, Viewer.ShowItemSlots = true, Viewer.ShowPlayerRow = true, Viewer.ShowScreenEffects = true, Viewer.ShowSwingMeter = true, Viewer.ShowTexts = true, Viewer.ShowTime = false, Viewer.StartWithEventList = true, Viewer.ViewerColors = Graphite, Viewer.WidestFreeCamera = 100, Viewer.ZoomSmoothness = 0, Viewer.ZoomStep = 1", "and gains only the new ones: " + gained);
+            Check(gained == "Keys.CleanView = C, Keys.EventList = L, Keys.FirstPerson = F, Keys.Options = B, Viewer.FinerSpeeds = false, Viewer.LongSkipSeconds = 20, Viewer.ShowCrosshairs = true, Viewer.ShowHoleSign = true, Viewer.ShowItemSlots = true, Viewer.ShowPlayerRow = true, Viewer.ShowScreenEffects = true, Viewer.ShowSwingMeter = true, Viewer.ShowTexts = true, Viewer.ShowTime = false, Viewer.StartWithEventList = true, Viewer.ViewerColors = Graphite, Viewer.WidestFreeCamera = 100, Viewer.ZoomSmoothness = 0, Viewer.ZoomStep = 1", "and gains only the new ones: " + gained);
         }
 
         /// <summary>The reports name every setting that somebody has changed, with what it is now.</summary>

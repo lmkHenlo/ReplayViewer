@@ -209,6 +209,8 @@ namespace ReplayViewer
 
             if (IsPressed(Settings.ThirdPerson))
                 Try(View.ThirdPerson(), false);
+            if (IsPressed(Settings.FirstPerson))
+                Try(View.FirstPerson(), false);
             if (IsPressed(Settings.Ball))
                 Try(View.Ball(), true);
             if (IsPressed(Settings.PreviousPlayer))
@@ -407,10 +409,10 @@ namespace ReplayViewer
         private static bool IsHeld(KeyChord key) => IsHeld(key.Main) && (key.Modifier == Key.None || IsHeld(key.Modifier));
 
         /// <summary>A key is down that some action has.</summary>
-        private static bool IsPressedForSomething(KeyOrButton key)
+        private static bool IsPressedForSomething(KeyOrButton key) => IsHeld(key) && HasAction(key);
+
+        private static bool HasAction(KeyOrButton key)
         {
-            if (!IsHeld(key))
-                return false;
             for (int i = 0; i < Settings.AllKeys.Count; i++)
                 foreach (KeyPair keys in Settings.AllKeys[i].Actions)
                     if (keys.First.Main == key || keys.Second.Main == key)

@@ -28,6 +28,7 @@ namespace ReplayViewer
             {
                 new HeadingRow("Views", hasColumns: true),
                 new KeyRow(this, "Player's view or third person", Settings.ThirdPerson),
+                new KeyRow(this, "First person", Settings.FirstPerson, "Through the player's own eyes. Press it again to go back to the view before."),
                 new KeyRow(this, "Player or ball", Settings.Ball),
                 new KeyListRow(this, "Watch players 1 to {0}", "Player", Settings.Players, 12, MostPlayers, "In their order along the top. Click for a key for each of them."),
                 new KeyRow(this, "Previous player", Settings.PreviousPlayer),

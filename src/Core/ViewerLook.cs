@@ -407,17 +407,20 @@ namespace ReplayViewer
         internal const float MostView = 200;
         internal static readonly TextLook ViewText = new TextLook(Lettering.Medium, 17, Side.Center);
 
-        /// <param name="texts">How wide each text is.</param>
-        internal static Place[] Views(IReadOnlyList<float> texts, float width, float height)
+        /// <param name="texts">How wide each text is. The first is a name, which gets less when there is no room for all of it.</param>
+        /// <param name="left">Where the time ends that is before them. Only one of many hours is ever in the way.</param>
+        internal static Place[] Views(IReadOnlyList<float> texts, float width, float height, float left)
         {
             float all = 0;
             for (int i = 0; i < texts.Count; i++)
                 all += texts[i] + ViewPadding;
+            float less = Mathf.Clamp(all - 2 * (width / 2 - left - BesideViews), 0, texts[0]);
+            all -= less;
             var places = new Place[texts.Count];
             float x = (width - all) / 2;
             for (int i = 0; i < places.Length; i++)
             {
-                places[i] = new Place(x, RowTopOf(height) + 2, texts[i] + ViewPadding, ViewHeight);
+                places[i] = new Place(x, RowTopOf(height) + 2, texts[i] - (i == 0 ? less : 0) + ViewPadding, ViewHeight);
                 x += places[i].Width;
             }
             return places;
@@ -433,7 +436,7 @@ namespace ReplayViewer
         /// <summary>How wide the name of a key may be. In the bar long ones get less when there is no room for all.</summary>
         internal const float MostKey = 110;
         /// <summary>How wide the views get, about, with <see cref="MostView"/>, and how far away the buttons stay from them.</summary>
-        private const float WidestViews = 540, BesideViews = 8;
+        private const float WidestViews = 670, BesideViews = 8;
         private const float RecordSize = 18, BesideKey = 7, BesideDivider = 12;
         internal static readonly TextLook KeyText = new TextLook(Lettering.Heavy, KeyHeight * .68f, Side.Center), RightText = new TextLook(Lettering.Medium, 16);
 

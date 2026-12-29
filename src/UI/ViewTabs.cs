@@ -4,19 +4,19 @@ using UnityEngine.UI;
 
 namespace ReplayViewer
 {
-    /// <summary>The four views, as tabs in the middle of the bar. The one that is shown is marked.</summary>
+    /// <summary>The five views, as tabs in the middle of the bar. The one that is shown is marked.</summary>
     internal sealed class ViewTabs : ViewerPanel
     {
         private const int First = 1;
         /// <summary>In the order of <see cref="ViewKind"/>. The first goes by who is watched.</summary>
-        private readonly string[] _names = { null, "Third person", "Ball", "Free camera" };
+        private readonly string[] _names = { null, "First person", "Third person", "Ball", "Free camera" };
         private readonly float[] _widths;
         private readonly PanelBox[] _tabs;
         private readonly Image[] _lines;
         private Place[] _places = { };
         private float _width, _height;
         private ViewKind _kind;
-        private int _watched = Nothing;
+        private int _watched = Nothing, _length;
 
         internal ViewTabs(PanelKit kit, ViewerSession session) : base("Views", kit, session)
         {
@@ -40,8 +40,9 @@ namespace ReplayViewer
         private protected override void Update()
         {
             ViewChoice choice = Session.View.Choice;
-            if (choice.Kind != _kind || choice.Watched != _watched)
+            if (choice.Kind != _kind || choice.Watched != _watched || Session.Clock.Length != _length)
             {
+                _length = Session.Clock.Length;
                 _kind = choice.Kind;
                 _watched = choice.Watched;
                 Put();
@@ -57,7 +58,7 @@ namespace ReplayViewer
             _tabs[0].Label.text = _names[0];
             for (int i = 0; i < _names.Length; i++)
                 _widths[i] = Mathf.Min(Kit.WidthOf(ViewerLook.ViewText, _names[i]), ViewerLook.MostView);
-            _places = ViewerLook.Views(_widths, _width, _height);
+            _places = ViewerLook.Views(_widths, _width, _height, TimeTexts.EndInBar(Kit, _length, _height));
             for (int i = 0; i < _places.Length; i++)
             {
                 _tabs[i].Put(_places[i]);
@@ -94,10 +95,24 @@ namespace ReplayViewer
                 return false;
             var kind = (ViewKind)(part - First);
             Place at = _places[part - First];
-            // Space goes from either of the first two to the other.
-            string key = kind == ViewKind.Ball ? Settings.Ball.Hint : kind == ViewKind.Free ? "" : Settings.ThirdPerson.Hint;
-            tip = new PanelTip { Words = _names[part - First], Key = key, X = at.X + at.Width / 2, Y = ViewerLook.TipOverBar(_height) };
+            tip = new PanelTip { Words = _names[part - First], Key = KeyOf(kind), X = at.X + at.Width / 2, Y = ViewerLook.TipOverBar(_height) };
             return true;
+        }
+
+        private static string KeyOf(ViewKind kind)
+        {
+            switch (kind)
+            {
+                case ViewKind.FirstPerson:
+                    return Settings.FirstPerson.Hint;
+                case ViewKind.Ball:
+                    return Settings.Ball.Hint;
+                case ViewKind.Free:
+                    return "";
+                default:
+                    // It goes from either of these two to the other.
+                    return Settings.ThirdPerson.Hint;
+            }
         }
 
         internal override void Press(int part)

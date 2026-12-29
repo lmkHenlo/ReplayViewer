@@ -1,0 +1,121 @@
+using System;
+using System.Diagnostics;
+using UnityEngine;
+
+namespace ReplayViewer
+{
+    /// <summary>
+    /// First person in a hole: gives <see cref="EyeLook"/> what it needs of the engine, which is where the heads of the doubles
+    /// are and what is in front of a crosshair.
+    /// </summary>
+    internal sealed class EyeCamera
+    {
+        /// <summary>What the crosshair is on further away than this, in metres, is as good as nothing.</summary>
+        private const float Furthest = 500;
+
+        private readonly HoleTimeline _hole;
+        private readonly Watchables _people;
+        private readonly Func<int, Transform> _chestOf;
+        private readonly Viewer _viewer;
+        private readonly EyeLook _look;
+        /// <summary>Finds the ground and the walls. Null when this version of the game can't tell which those are.</summary>
+        private readonly GuardedStep _find;
+        /// <summary>The two are null when reports are off.</summary>
+        private readonly EyesReport _report;
+        private readonly NearThings _near;
+        /// <summary>Who is looked through now.</summary>
+        private Watchable _who;
+        private EyeSight _now;
+        /// <summary>For that: where it begins, which way, and how far away the first thing is.</summary>
+        private Vector3 _from, _way;
+        private float _found;
+        /// <summary>Of the last frame, for the report.</summary>
+        private CameraPose _before;
+        private Vector3 _feetBefore;
+        private int _timeBefore;
+
+        /// <param name="chestOf">Gives the chest of a player's double, or null when they have none now.</param>
+        internal EyeCamera(HoleTimeline hole, Watchables people, float restingPitch, Func<int, Transform> chestOf, WatchReport report)
+        {
+            _hole = hole;
+            _people = people;
+            _chestOf = chestOf;
+            _viewer = new Viewer(hole);
+            _look = new EyeLook(restingPitch, Ahead);
+            if (GameAccess.Works(GameAccess.CrosshairSpots))
+                _find = new GuardedStep(GameAccess.CrosshairSpots, FindWall, () => Notices.ShowMissing(GameAccess.CrosshairSpots));
+            if (report == null)
+                return;
+            _report = report.Eyes;
+            _near = new NearThings(_report);
+        }
+
+        /// <summary>Where the camera is and looks, but not how much it sees.</summary>
+        /// <param name="aim">Where their camera pointed. Null for you, whose camera was recorded, and when it can't be told.</param>
+        /// <param name="cut">It was somewhere else before.</param>
+        internal CameraPose Move(int player, int seen, AimTrack aim, bool cut)
+        {
+            _who = _people.All[player];
+            _now = EyeSight.Of(_hole, _who.Track, seen);
+            if (player != Watchables.Me)
+            {
+                if (aim != null)
+                {
+                    aim.At(seen, out float yaw, out float pitch);
+                    _now.Sees(yaw, pitch);
+                }
+            }
+            // While you watched somebody your camera was with them.
+            else if (_hole.Camera.Count > 0 && !_viewer.Watches(seen))
+            {
+                _hole.Camera.At(seen, out CameraPose recorded);
+                _now.Sees(recorded);
+            }
+            Transform head = ScreenKit.HeadOn(_chestOf(_who.Id));
+            if (head != null)
+                _now.Head = head.position;
+            CameraPose view = _look.Move(_now, cut, EyeTrial.Now.Share);
+            if (_report != null)
+                Compare(view, cut);
+            return view;
+        }
+
+        private float Ahead(Vector3 from, Vector3 way)
+        {
+            _found = float.PositiveInfinity;
+            _from = from;
+            _way = way;
+            _find?.Run();
+            return Mathf.Min(_found, UprightBodies.Ahead(_hole, _people.All, _who, _now.Time, from, way));
+        }
+
+        /// <summary>What the game's camera doesn't go through is what a crosshair stops at. It names types of the game's.</summary>
+        private void FindWall()
+        {
+            if (Physics.Raycast(_from, _way, out RaycastHit hit, Furthest, GameManager.LayerSettings.CameraCollidablesMask, QueryTriggerInteraction.Ignore))
+                _found = hit.distance;
+        }
+
+        private void Compare(in CameraPose view, bool cut)
+        {
+            float passed = Math.Abs(_now.Time - _timeBefore) / (float)Ticks.PerSecond;
+            if (!cut && passed > 0)
+                _report.Moved(EyesReport.DoingAt(_who.Track, _now), ((view.P - _now.Place) - (_before.P - _feetBefore)).magnitude / passed, (float)Rotation.Angle(_before.R, view.R) / passed);
+            _before = view;
+            _feetBefore = _now.Place;
+            _timeBefore = _now.Time;
+        }
+
+        /// <summary>For the check report, in every frame that shows what the last move said. The camera is there by now.</summary>
+        internal void Check(Transform camera, float realSeconds)
+        {
+            if (_report == null)
+                return;
+            _report.Pass(EyesReport.DoingAt(_who.Track, _now), (_now.Head?.y - _now.Place.y) / _now.Size, (camera.position.y - _now.Place.y) / _now.Size, realSeconds);
+            _report.Tried(EyeTrial.Now, realSeconds);
+            long from = Stopwatch.GetTimestamp();
+            _near.Look(camera.position, Time.realtimeSinceStartupAsDouble);
+            _report.Looked(Stopwatch.GetTimestamp() - from);
+        }
+    }
+}

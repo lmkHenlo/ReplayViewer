@@ -22,7 +22,7 @@ namespace ReplayViewer
         internal static ConfigEntry<bool> ShowNames, ShowTexts, ShowCrosshairs, ShowSwingMeter, ShowItemSlots, ShowScreenEffects;
         internal static ConfigEntry<bool> ShowWind, ShowProgressBar, ShowDistanceMarkers, ShowShotPreview;
 
-        internal static KeySetting ThirdPerson, Ball, Players, PreviousPlayer, NextPlayer;
+        internal static KeySetting ThirdPerson, FirstPerson, Ball, Players, PreviousPlayer, NextPlayer;
         internal static KeySetting FlyForward, FlyLeft, FlyBack, FlyRight, FlyDown, FlyUp, FlyFaster, FlySlower;
         internal static KeySetting GoToHole, Spots, SaveSpot, Zoom;
         internal static KeySetting PlayPause, Reverse, Faster, Slower, SkipBack, SkipForward, SkipFurther;
@@ -86,6 +86,7 @@ namespace ReplayViewer
 
             _allKeys.Clear();
             ThirdPerson = Key(cfg, "ThirdPerson", "Space", "Switches between the player's view and third person. Clear a key setting to turn that key off. Any of them can have a second key that does the same, after a bar: Space | Tab. MiddleButton, BackButton and ForwardButton are the middle and side buttons of the mouse, for any of them.");
+            FirstPerson = Key(cfg, "FirstPerson", "F", "Switches between first person, through the player's own eyes, and the view before.");
             // Not "Ball" in the file: early builds saved B as that, which is for something else.
             Ball = Key(cfg, "BallView", "V", "Switches between the player and their ball.");
             Players = Keys(cfg, "Players", "F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12", "Watch a player, one key each in the order along the top, separated by commas. Each can have a second key: F1 | Numpad1, F2 | Numpad2.");

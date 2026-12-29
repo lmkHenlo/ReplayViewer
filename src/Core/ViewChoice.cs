@@ -2,7 +2,8 @@ using System;
 
 namespace ReplayViewer
 {
-    internal enum ViewKind { Player, ThirdPerson, Ball, Free }
+    /// <summary>In the order of the tabs.</summary>
+    internal enum ViewKind { Player, FirstPerson, ThirdPerson, Ball, Free }
 
     /// <summary>
     /// Which view is shown, and of whom. Players go by their place in the order along the top. What can't be chosen now
@@ -12,8 +13,8 @@ namespace ReplayViewer
     {
         private readonly int _players, _me;
         private readonly Func<int, bool> _here, _left, _ball;
-        /// <summary>The view that the ball was looked at from.</summary>
-        private ViewKind _before;
+        /// <summary>The view that the ball was looked at from, and the one that first person was.</summary>
+        private ViewKind _beforeBall, _beforeEyes;
 
         /// <param name="me">Who recorded the replay. What they saw was saved, so it is there whatever became of them.</param>
         /// <param name="here">Whether somebody shows on the hole now.</param>
@@ -39,25 +40,54 @@ namespace ReplayViewer
         /// <summary>To third person, and from there back to the player's view.</summary>
         internal bool ThirdPerson() => Show(Kind == ViewKind.ThirdPerson ? ViewKind.Player : ViewKind.ThirdPerson);
 
+        /// <summary>To the player's own eyes, and from there back to the view before. That is the player's when it was the free camera.</summary>
+        internal bool FirstPerson()
+        {
+            // Who is watched by now may have no such view.
+            if (Kind == ViewKind.FirstPerson)
+                return Go(_beforeEyes) || Go(ViewKind.Player);
+            ViewKind from = Before;
+            if (!Go(ViewKind.FirstPerson))
+                return false;
+            // Else it is back where the ball was looked at from, and two keys would lead round and round.
+            if (from != ViewKind.Ball || _beforeBall != ViewKind.FirstPerson)
+                _beforeEyes = from;
+            return true;
+        }
+
         /// <summary>To the player's ball, and from there back to the view before. That is the player's when it was the free camera.</summary>
         internal bool Ball()
         {
             if (Kind == ViewKind.Ball)
-                return Show(_before);
-            ViewKind from = Kind == ViewKind.Free ? ViewKind.Player : Kind;
-            if (!Show(ViewKind.Ball))
+                return Go(_beforeBall);
+            ViewKind from = Before;
+            if (!Go(ViewKind.Ball))
                 return false;
-            _before = from;
+            if (from != ViewKind.FirstPerson || _beforeEyes != ViewKind.Ball)
+                _beforeBall = from;
             return true;
         }
 
-        /// <summary>One view of the player who is watched, or the free camera.</summary>
+        /// <summary>What a key for a view would lead back to from there.</summary>
+        private ViewKind Before => Kind == ViewKind.Free ? ViewKind.Player : Kind;
+
+        /// <summary>One view of the player who is watched, or the free camera. The keys that lead back from it go to the player's.</summary>
         internal bool Show(ViewKind kind)
+        {
+            ViewKind from = Kind;
+            if (!Go(kind))
+                return false;
+            if (kind == ViewKind.Ball && from != kind)
+                _beforeBall = ViewKind.Player;
+            if (kind == ViewKind.FirstPerson && from != kind)
+                _beforeEyes = ViewKind.Player;
+            return true;
+        }
+
+        private bool Go(ViewKind kind)
         {
             if (kind != ViewKind.Free && !(kind == ViewKind.Player && Watched == _me) && _left(Watched) || kind == ViewKind.Ball && !_ball(Watched))
                 return false;
-            if (kind == ViewKind.Ball && Kind != ViewKind.Ball)
-                _before = ViewKind.Player;
             Kind = kind;
             return true;
         }
@@ -104,7 +134,7 @@ namespace ReplayViewer
                 kind = ViewKind.Player;
             Kind = kind;
             Watched = player;
-            _before = ViewKind.Player;
+            _beforeBall = _beforeEyes = ViewKind.Player;
             if (kind == ViewKind.Free || IsOwn || !_left(player))
                 return;
             Kind = ViewKind.Player;

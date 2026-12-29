@@ -10,6 +10,8 @@ namespace ReplayViewer
         internal bool IsOwn = true;
         /// <summary>The player whom it is of, or 0.</summary>
         internal int Of;
+        /// <summary>The player through whose eyes it is, or 0.</summary>
+        internal int EyesOf;
     }
 
     /// <summary>
