@@ -270,6 +270,8 @@ namespace ReplayViewer
             long from = Now();
             try
             {
+                if (ViewerKeys.IsElsewhere)
+                    Shows.Block(Time.frameCount);
                 if (!_leaving && ViewerKeys.IsBackPressed())
                     StepBack();
                 _work ??= NextWork();

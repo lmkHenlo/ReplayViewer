@@ -53,6 +53,9 @@ namespace ReplayViewer
             return true;
         }
 
+        /// <summary>A window of the game's is open in this frame. It may close with the key that leads back, and that press is only for it.</summary>
+        internal void Block(int frame) => _steps.Block(frame);
+
         /// <summary>The key that leads back was pressed: one step for each press.</summary>
         /// <param name="hasMenu">One of the panels' menus is open.</param>
         internal BackStep Back(bool hasMenu, int frame)

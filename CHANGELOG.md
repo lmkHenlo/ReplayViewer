@@ -17,6 +17,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The mod's messages show above the view buttons while the panels are there.
 - N hides the panels and the names.
 
+### Fixed
+
+- An Esc that closes a message of the game's no longer closes the replay as well.
+
 ## [0.1.0-beta.2] - 2026-12-26
 
 ### Changed

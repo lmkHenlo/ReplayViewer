@@ -758,6 +758,20 @@ namespace ReplayViewer.Dev
             Check(!shows.ToggleClean(30) && !shows.IsClean, "a press that ended it doesn't begin it again");
             Check(shows.ToggleClean(40) && shows.Back(false, 40) == BackStep.None && shows.IsClean, "nor the other way round");
             Check(shows.Back(false, 41) == BackStep.None && shows.Back(false, 50) == BackStep.CleanView, "nor a frame later");
+
+            // A message of the game's closes with the same press, before we look or after.
+            foreach (bool clean in new[] { true, false })
+            {
+                string where = clean ? " in the clean view" : " with the panels";
+                shows = new WhatShows();
+                if (clean)
+                    shows.ToggleClean(1);
+                for (int frame = 10; frame <= 20; frame++)
+                    shows.Block(frame);
+                Check(shows.Back(false, 20) == BackStep.None && shows.IsClean == clean, "a press for a window of the game's does nothing here" + where);
+                Check(shows.Back(false, 21) == BackStep.None && shows.IsClean == clean, "nor when that has gone just before" + where);
+                Check(shows.Back(false, 23) == (clean ? BackStep.CleanView : BackStep.Replay), "but the first one after that does" + where);
+            }
         }
 
         private static void RecordButton()
