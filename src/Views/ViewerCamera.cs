@@ -35,7 +35,7 @@ namespace ReplayViewer
         private readonly float _usualFov, _restingPitch = Orbit.UsualPitch;
         /// <summary>What the view would show without the zoom.</summary>
         private float _ownFov;
-        /// <summary>How far the free camera zoomed out at most in the last frame.</summary>
+        /// <summary>What the setting for the free camera said in the last frame.</summary>
         private float _widest;
         /// <summary>Where all the others looked.</summary>
         private readonly RebuiltAims _aims;
@@ -224,18 +224,21 @@ namespace ReplayViewer
             }
         }
 
+        /// <summary>How far the wheel zooms out at most. Never less than the view has by itself, which can be set in the game to anything.</summary>
+        private float Widest => Choice.Kind == ViewKind.Free ? Mathf.Max(Settings.WidestFreeCamera.Value, _usualFov) : Mathf.Max(Zoom.Widest, _ownFov);
+
         /// <summary>Your own view is as you saw it, so it can't be zoomed.</summary>
         internal void ZoomBy(float notches)
         {
             if (!Choice.IsOwn)
-                _zoom.Scroll(notches * Settings.ZoomStep.Value, _shown.Fov, Choice.Kind == ViewKind.Free ? Settings.WidestFreeCamera.Value : Zoom.Widest);
+                _zoom.Scroll(notches * Settings.ZoomStep.Value, _shown.Fov, Widest);
         }
 
         /// <summary>The zoom key goes down.</summary>
         internal void TapZoom(double now)
         {
             if (!Choice.IsOwn)
-                _zoom.Tap(now, _ownFov, Choice.Kind == ViewKind.Free ? Settings.WidestFreeCamera.Value : Zoom.Most);
+                _zoom.Tap(now, _ownFov);
         }
 
         /// <summary>To be called at the start of every frame, before anybody can choose another view.</summary>
@@ -267,7 +270,7 @@ namespace ReplayViewer
             float widest = Settings.WidestFreeCamera.Value;
             // Only when it is set to less: a view that was wider when the camera was let go of stays as it is.
             if (widest < _widest && Choice.Kind == ViewKind.Free)
-                _zoom.Limit(_usualFov, widest);
+                _zoom.Limit(Widest);
             _widest = widest;
             _zoom.Pass(realSeconds, Settings.ZoomSmoothness.Value);
             if (Choice.Kind == ViewKind.Free)

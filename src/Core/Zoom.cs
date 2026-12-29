@@ -45,12 +45,11 @@ namespace ReplayViewer
                 GoTo((float)Math.Min(Math.Max(to, Closest), Math.Max(widest, from)), IsOn ? Of(_fov) : shown);
         }
 
-        /// <summary>What is further out than this comes in as far.</summary>
-        /// <param name="own">What the view has by itself.</param>
-        internal void Limit(float own, float widest)
+        /// <summary>What was zoomed further out than this comes in as far. The view's own stays, whatever it is.</summary>
+        internal void Limit(float widest)
         {
-            if ((IsOn ? _fov : own) > widest)
-                GoTo(widest, Of(own));
+            if (IsOn && _fov > widest)
+                GoTo(widest, Of(_fov));
         }
 
         private void GoTo(float fov, float shown)
@@ -73,16 +72,14 @@ namespace ReplayViewer
 
         /// <summary>The key goes down. The second time soon after the first, it goes back to the view's own, and this is true.</summary>
         /// <param name="own">What the view has by itself.</param>
-        /// <param name="widest">Where it goes instead when that is further out.</param>
-        internal bool Tap(double now, float own, float widest = Most)
+        internal bool Tap(double now, float own)
         {
             bool twice = now - _lastTap <= DoubleTap;
             _lastTap = twice ? double.NegativeInfinity : now;
             if (!twice || !IsOn)
                 return twice;
-            GoTo(Math.Min(own, widest), Of(own));
-            if (own <= widest)
-                _fov = 0;
+            GoTo(own, Of(own));
+            _fov = 0;
             return true;
         }
 
