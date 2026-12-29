@@ -59,6 +59,12 @@ namespace ReplayViewer.Dev
             ["OptionsLook.HeadingText"] = new[] { At(("row", OptionsLook.HeadingWords.Height)) },
             ["OptionsLook.RowText"] = new[] { At(("row", OptionsLook.RowWords.Height)) },
             ["OptionsLook.ValueText"] = new[] { At(("switch", OptionsLook.SwitchWords.Height), ("colors", OptionsLook.SquareWords.Height), ("slider", OptionsLook.SliderWords.Height)) },
+            ["OptionsLook.ColumnText"] = new[] { At(("over the boxes", OptionsLook.Column(true).Height)) },
+            ["OptionsLook.KeyText"] = new[] { At(("box", OptionsLook.KeyWords(false).Height), ("with the mouse on it", OptionsLook.KeyWords(true).Height)), At(("all keys of a list", OptionsLook.KeyBox(false).Height)) },
+            ["OptionsLook.WaitText"] = new[] { At(("box", OptionsLook.KeyWords(false).Height)) },
+            ["OptionsLook.BesideKeyText"] = new[] { At(("what puts a row back", OptionsLook.DefaultWords.Height)), At(("what opens a row", OptionsLook.OneByOne.Height)) },
+            ["OptionsLook.QuestionText"] = new[] { At(("two lines at the foot", OptionsLook.Question(OptionsLook.Window(1920, 1080), new Place(300, 0, 0, 0)).Height / 2)) },
+            ["OptionsLook.AnswerText"] = new[] { At(("answer", OptionsLook.Answers(OptionsLook.Window(1920, 1080), new float[] { 50 })[0].Height)), At(("the other", OptionsLook.Answers(OptionsLook.Window(1920, 1080), new float[] { 50 })[0].Height - 2)) },
             ["OptionsLook.FootText"] = new[] { At(("two lines at the foot", OptionsLook.FootWords(OptionsLook.Window(1920, 1080)).Height / 2)) },
 
             ["ListLook.TitleText"] = new[] { At(("title", ListLook.Title.Height)) },

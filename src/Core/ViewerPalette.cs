@@ -25,6 +25,10 @@ namespace ReplayViewer
         internal readonly Color Edge, Divider, Rail;
         /// <summary>A switch that is off.</summary>
         internal readonly Color SwitchOff;
+        /// <summary>The box of a key in the options, the same in a row that stands out, and with the mouse on it.</summary>
+        internal readonly Color KeyBox, KeyBoxInRow, KeyBoxOver;
+        /// <summary>The line around a box that is empty.</summary>
+        internal readonly Color EmptyLine;
         /// <summary>What is in use, and what is written on that.</summary>
         internal readonly Color Hot, OnHot;
         /// <summary>The last is for the name of somebody who isn't on the hole.</summary>
@@ -65,6 +69,10 @@ namespace ReplayViewer
             Edge = Over(thin, line, ground);
             Divider = Over(thin, line * 1.8f, ground);
             SwitchOff = Over(thin, line * 1.5f, ground);
+            KeyBox = of.Row;
+            KeyBoxInRow = Color.Lerp(of.Row, Color.white, .09f);
+            KeyBoxOver = Color.Lerp(KeyBoxInRow, Color.white, .05f);
+            EmptyLine = Over(thin, .2f, ground);
             Rail = Over(thin, isDark ? .22f : .24f, ground);
             Hot = isDark ? of.Selected : of.WatchText;
             OnHot = ground;

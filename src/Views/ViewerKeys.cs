@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -42,6 +44,11 @@ namespace ReplayViewer
         /// <summary>What was said when the panels were hidden, if there was something to say.</summary>
         private string _howBack;
         private bool _hinted;
+        /// <summary>All that can be pressed for an action, but for the two buttons that click. Some keys have several names.</summary>
+        private static readonly KeyOrButton[] All = Enum.GetValues(typeof(Key)).Cast<Key>().Where(key => key != Key.None).Distinct().Select(key => (KeyOrButton)key)
+            .Concat(new KeyOrButton[] { MouseButton.Middle, MouseButton.Back, MouseButton.Forward }).ToArray();
+        /// <summary>What was pressed while the options waited for a key. It does nothing else until it is up, whatever came of it.</summary>
+        private static readonly List<KeyOrButton> Used = new List<KeyOrButton>();
         /// <summary>What was said about them last, also in the replay before.</summary>
         private static Exception _spotProblem;
 
@@ -65,7 +72,9 @@ namespace ReplayViewer
             Mouse mouse = Mouse.current;
             // While the options are open they have all keys, so that one can be pressed there for an action.
             View.Cuts = IsHeld(Settings.CutButtons) && !_session.Shows.HasOptions;
-            if (!elsewhere && !IsTyping())
+            if (_panels.IsWaiting)
+                ReadForOptions(elsewhere);
+            else if (!elsewhere && !IsTyping())
                 ReadKeys();
             TellOfSpots();
             _pointer.Set(!_session.Shows.HasPointer && !elsewhere);
@@ -115,6 +124,57 @@ namespace ReplayViewer
             if ((isEscEnough || !back.HasKey || back.Actions[0].Has(Escape)) && WentDown(Escape.Main))
                 return true;
             return !IsElsewhere && !IsTyping() && IsPressed(back);
+        }
+
+        /// <summary>To be called first in every frame of a replay: what was pressed for the options and is up now can be pressed for something else.</summary>
+        internal static void Follow()
+        {
+            for (int i = Used.Count - 1; i >= 0; i--)
+                if (IsUpAgain(Used[i]))
+                    Used.RemoveAt(i);
+        }
+
+        private static bool IsUpAgain(KeyOrButton key)
+        {
+            ButtonControl control = ControlOf(key);
+            // It can have gone up and down again since the last frame.
+            return control == null || !control.isPressed || control.wasPressedThisFrame;
+        }
+
+        /// <summary>A box in the options waits for a key: whatever is pressed is told to it, and to nothing else.</summary>
+        private void ReadForOptions(bool isElsewhere)
+        {
+            // Alt+Tab isn't meant for it either.
+            if (isElsewhere || !Application.isFocused)
+            {
+                _panels.StopChoosing();
+                return;
+            }
+            // What is typed goes to a text field. Esc ends the waiting all the same, so that nobody is stuck in it.
+            bool isTyping = IsTyping();
+            Key modifier = KeyRebind.ModifierOf(key => ControlOf(key)?.isPressed == true);
+            foreach (KeyOrButton key in All)
+            {
+                ButtonControl control = ControlOf(key);
+                if (control == null)
+                    continue;
+                bool isPressed = control.wasPressedThisFrame;
+                if ((isPressed || control.isPressed) && !IsUsed(key))
+                    Used.Add(key);
+                if (isPressed && _panels.IsWaiting && (!isTyping || key == Escape.Main))
+                    _panels.PressKey(key, modifier);
+            }
+            foreach (KeyOrButton key in All)
+                if (_panels.IsWaiting && !isTyping && ControlOf(key)?.wasReleasedThisFrame == true)
+                    _panels.LetGoOfKey(key);
+        }
+
+        private static bool IsUsed(KeyOrButton key)
+        {
+            foreach (KeyOrButton one in Used)
+                if (one == key)
+                    return true;
+            return false;
         }
 
         private void ReadKeys()
@@ -181,7 +241,7 @@ namespace ReplayViewer
             if (notches == 0)
                 return;
             // It often turns a little when it is pressed, which is only meant to turn it with the zoom.
-            bool isPressed = IsPressedForSomething(MouseButton.Middle);
+            bool isPressed = IsPressedForSomething(MouseButton.Middle) || _panels.IsWaiting || IsUsed(MouseButton.Middle);
             if (!_pointer.IsOn && _panels.HasMouse)
             {
                 if (!isPressed)
@@ -344,9 +404,9 @@ namespace ReplayViewer
             return false;
         }
 
-        private static bool WentDown(KeyOrButton key) => ControlOf(key)?.wasPressedThisFrame == true;
+        private static bool WentDown(KeyOrButton key) => !IsUsed(key) && ControlOf(key)?.wasPressedThisFrame == true;
 
-        private static bool IsHeld(KeyOrButton key) => ControlOf(key)?.isPressed == true;
+        private static bool IsHeld(KeyOrButton key) => !IsUsed(key) && ControlOf(key)?.isPressed == true;
 
         /// <summary>Null for none, and without a keyboard or a mouse.</summary>
         private static ButtonControl ControlOf(KeyOrButton key)

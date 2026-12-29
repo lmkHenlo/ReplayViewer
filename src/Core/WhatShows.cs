@@ -97,7 +97,7 @@ namespace ReplayViewer
         internal void Block(int frame) => _steps.Block(frame);
 
         /// <summary>The key that leads back was pressed: one step for each press.</summary>
-        /// <param name="hasMenu">One of the panels' menus is open.</param>
+        /// <param name="hasMenu">One of the panels' menus is open, or the options ask something.</param>
         /// <param name="hasKey">
         /// There is a key for the panels. Without one nothing else brings them back. Also when they couldn't be seen now anyway.
         /// </param>

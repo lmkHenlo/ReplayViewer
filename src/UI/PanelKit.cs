@@ -15,6 +15,7 @@ namespace ReplayViewer
         private readonly List<Object> _made = new List<Object>();
         private readonly Dictionary<Symbol, Sprite> _symbols = new Dictionary<Symbol, Sprite>();
         private readonly Dictionary<Corners, Sprite> _boxes = new Dictionary<Corners, Sprite>();
+        private Sprite _frame;
         /// <summary>A text that is never seen for each kind of letters, to measure with.</summary>
         private readonly Dictionary<(Lettering, float), TextMeshProUGUI> _rulers = new Dictionary<(Lettering, float), TextMeshProUGUI>();
         private readonly RectTransform _rulersIn;
@@ -67,6 +68,16 @@ namespace ReplayViewer
             Image box = UiKit.Picture(name, within, at, sprite);
             box.pixelsPerUnitMultiplier = SymbolPixels.Round / radius;
             return box;
+        }
+
+        /// <summary>The line around a box, and nothing in it. Its corners are as round as those of small boxes.</summary>
+        internal Image Frame(string name, Transform within, Place at)
+        {
+            if (_frame is null)
+                _frame = Make(SymbolPixels.Frame(), SymbolPixels.BoxSide, SymbolPixels.Round);
+            Image frame = UiKit.Picture(name, within, at, _frame);
+            frame.pixelsPerUnitMultiplier = SymbolPixels.Round / ViewerLook.SmallRadius;
+            return frame;
         }
 
         /// <param name="alpha">Of each pixel. All of them are white, and get their colour where they are used.</param>

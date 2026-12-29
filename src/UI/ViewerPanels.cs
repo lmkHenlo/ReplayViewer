@@ -77,7 +77,13 @@ namespace ReplayViewer
         private bool AreForMouse => _isUp && _session.Shows.HasPointer;
 
         /// <summary>One of their menus is open.</summary>
-        internal bool HasMenu => IsShown && _menu.IsOpen;
+        private bool HasMenu => IsShown && _menu.IsOpen;
+
+        /// <summary>That, or a question in the options: what the key that leads back closes first.</summary>
+        internal bool HasSomethingOpen => HasMenu || _options is object && _options.IsAsking;
+
+        /// <summary>The options wait for a key, so whatever is pressed is only for that.</summary>
+        internal bool IsWaiting => _options is object && _options.IsWaiting;
 
         /// <summary>A hole is there to be watched: makes the panels for it. The loading screen is still in front.</summary>
         internal void Begin()
@@ -261,8 +267,14 @@ namespace ReplayViewer
                 return;
             Vector2 here = at / _scale;
             bool hadMenu = _menu.IsOpen;
-            _under = Find(here, pressed, down, out _part);
-            if (pressed)
+            bool isWaiting = IsWaiting;
+            _under = Find(here, pressed && !isWaiting, down, out _part);
+            if (pressed && isWaiting)
+            {
+                _took = true;
+                DoWithOptions(options => options.PressWhileWaiting(_under?.Now == options ? _part : ViewerPanel.Nothing));
+            }
+            else if (pressed)
             {
                 // It can have been let go of and pressed again since the last frame.
                 LetGoOfHeld();
@@ -367,7 +379,37 @@ namespace ReplayViewer
             }
         }
 
-        internal void CloseMenu() => _menu?.Close();
+        /// <summary>Closes what <see cref="HasSomethingOpen"/> is about.</summary>
+        internal void CloseWhatIsOpen()
+        {
+            if (HasMenu)
+                _menu.Close();
+            else
+                StopChoosing();
+        }
+
+        /// <summary>A key or a button of the mouse goes down or up while <see cref="IsWaiting"/>.</summary>
+        /// <param name="modifier">Which of Ctrl, Shift and Alt is down with it.</param>
+        internal void PressKey(KeyOrButton key, Key modifier) => DoWithOptions(options => options.PressKey(key, modifier));
+
+        internal void LetGoOfKey(KeyOrButton key) => DoWithOptions(options => options.LetGoOfKey(key));
+
+        /// <summary>The options don't wait for a key any more, nor ask about one.</summary>
+        internal void StopChoosing() => DoWithOptions(options => options.StopChoosing());
+
+        private void DoWithOptions(Action<OptionsWindow> what)
+        {
+            if (_options is null)
+                return;
+            try
+            {
+                what(_options);
+            }
+            catch (Exception e)
+            {
+                Drop(Array.Find(_all, one => one.Now == _options), e);
+            }
+        }
 
         /// <summary>The key for the list of events was pressed.</summary>
         internal void ToggleList()

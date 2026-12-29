@@ -14,6 +14,8 @@ namespace ReplayViewer.Dev
         {
             WindowPlaces();
             RowPlaces();
+            KeyPlaces();
+            Answers();
             Handle();
             RowsOfTheViewer();
             FootOfTheRows();
@@ -75,6 +77,44 @@ namespace ReplayViewer.Dev
             Check(OptionsLook.SliderPart(-50) == 0 && OptionsLook.SliderPart(5000) == 1, "beyond the ends is the end");
             foreach ((string what, Place words, Place right) in new[] { ("switch", OptionsLook.SwitchWords, OptionsLook.SwitchBox), ("squares", OptionsLook.SquareWords, squares[0].Inside(-OptionsLook.SquareRing)), ("slider", OptionsLook.SliderWords, OptionsLook.SliderKnob(0)) })
                 Check(AreApart(new[] { OptionsLook.RowWords, words, right }), "the words, the value and the " + what + " are beside each other");
+        }
+
+        private static void KeyPlaces()
+        {
+            Place first = OptionsLook.KeyBox(false), second = OptionsLook.KeyBox(true), lit = OptionsLook.RowBox;
+            Check(Same(first, new Place(344, 3, 92, 26)) && Same(second, new Place(442, 3, 92, 26)) && IsIn(first, lit) && IsIn(second, lit), "the two boxes of the picture: " + Say(first) + Say(second));
+            foreach (Place words in new[] { OptionsLook.RowWords, OptionsLook.InnerWords })
+                Check(IsIn(words, lit) == false && AreApart(new[] { words, OptionsLook.DefaultWords, first, second }) && words.Right == OptionsLook.RowWords.Right, "beside the words and what puts the row back");
+            Check(AreApart(new[] { OptionsLook.DefaultArea, first }) && OptionsLook.DefaultArea.X <= OptionsLook.DefaultWords.X && OptionsLook.DefaultArea.Right >= OptionsLook.DefaultWords.Right, "which is hit where it is seen");
+            foreach (bool isSecond in new[] { false, true })
+            {
+                Place column = OptionsLook.Column(isSecond), box = OptionsLook.KeyBox(isSecond);
+                Check(column.X == box.X && column.Width == box.Width && column.Y >= 0 && column.Bottom <= OptionsLook.HeadingStep, "each has a word over it");
+            }
+            var inside = new Place(0, 0, first.Width, first.Height);
+            Place rests = OptionsLook.KeyWords(false), over = OptionsLook.KeyWords(true), cross = OptionsLook.KeyCross, plus = OptionsLook.KeyPlus;
+            Check(new[] { rests, over, cross, plus }.All(one => IsIn(one, inside)) && Near(rests.X + rests.Width / 2, 46, .01) && Near(plus.X + plus.Width / 2, 46, .01), "in a box the key and the plus are in its middle");
+            Check(Near(over.X + over.Width / 2, 39, .01) && AreApart(new[] { over, cross }) && OptionsLook.ClearFrom > over.X + over.Width / 2 && OptionsLook.ClearFrom < cross.X, "with the mouse on it the key moves over for the cross");
+            Check(IsIn(OptionsLook.RowMark, lit) && OptionsLook.RowMark.Right < OptionsLook.RowWords.X, "the mark is at the row's left");
+            Place arrow = OptionsLook.OpensArrow(false);
+            Check(AreApart(new[] { first, OptionsLook.OneByOne, arrow }) && IsIn(arrow, lit) && IsIn(OptionsLook.OpensArrow(true), lit), "a row that opens has words and an arrow in place of the second box");
+            Check(PartsAreFew(), "the window has numbers for all parts of a row");
+        }
+
+        /// <summary>The window counts with 8 for each row, the row itself among them.</summary>
+        private static bool PartsAreFew() => new[] { KeyRow.Key, KeyRow.Alternative, KeyRow.ClearKey, KeyRow.ClearAlternative, RowOfKeys.Default }.Distinct().Count(part => part > 0 && part < 8) == 5;
+
+        private static void Answers()
+        {
+            foreach ((float width, float height) in Screens)
+            {
+                Vector2 size = ViewerLook.Size(width, height);
+                Place window = OptionsLook.Window(size.x, size.y);
+                Place[] answers = OptionsLook.Answers(window, new float[] { 76, 49 });
+                Place question = OptionsLook.Question(window, answers[0]);
+                Check(AreApart(answers.Append(question)) && answers.Append(question).All(one => IsIn(one, new Place(0, 0, window.Width, window.Height)) && one.Y >= OptionsLook.FootLine(window).Y), $"at the foot are the question and its answers, beside each other on {width} x {height}");
+                Check(Near(answers[1].Right, 546, .01) && Near(answers[1].Width, 75, .01) && Near(answers[1].X - answers[0].Right, 8, .01) && Near(answers[0].Y, window.Height - 40, .01) && question.X == 20 && question.Width > 300, "as in the picture: " + Say(answers[0]) + Say(question));
+            }
         }
 
         private static void Handle()
@@ -258,7 +298,7 @@ namespace ReplayViewer.Dev
         private static void PutBackTheTab()
         {
             OptionTab tab = ViewerTab("[General]\nRecordMatches = false\nReplayListColors = Cream\n[Viewer]\nViewerColors = Charcoal\nShowWind = true\nLongSkipSeconds = 35\nGlideSeconds = 0\n[Keys]\nReverse = Y\n[Advanced]\nReports = true\n");
-            Check(Settings.Change(tab.PutBack) == null, "it is written");
+            Check(tab.PutBack() == null, "it is written");
             string left = string.Join(", ", Settings.Changed().OrderBy(line => line, StringComparer.Ordinal));
             Check(left == "Advanced.Reports = true, General.RecordMatches = false, General.ReplayListColors = Cream, Keys.Reverse = Y", "only this tab's settings are put back: " + left);
             Dictionary<string, string> file = InFile(_optionsFile);

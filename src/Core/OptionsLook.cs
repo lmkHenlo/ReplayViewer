@@ -108,11 +108,60 @@ namespace ReplayViewer
         /// <summary>How far along a place is that is picked with the mouse, from 0 to 1.</summary>
         internal static float SliderPart(float x) => Mathf.Clamp01((x - SliderRail.X) / SliderRail.Width);
 
+        // The two boxes for the keys of an action, what is in one of them, and what is beside them.
+        private const float KeyWidth = 92, KeyTop = 3, KeyHeight = RowStep - 2 * KeyTop;
+        internal static readonly TextLook ColumnText = new TextLook(Lettering.Medium, 13.5f, Side.Center), KeyText = new TextLook(Lettering.Heavy, 14, Side.Center), WaitText = new TextLook(Lettering.Medium, 13.5f, Side.Center), BesideKeyText = new TextLook(Lettering.Medium, 14, Side.Right);
+
+        internal static Place KeyBox(bool isSecond) => new Place(End - (isSecond ? KeyWidth : 2 * KeyWidth + 6), KeyTop, KeyWidth, KeyHeight);
+
+        /// <summary>What stands over the boxes, in a heading.</summary>
+        internal static Place Column(bool isSecond) => new Place(KeyBox(isSecond).X, HeadingWords.Y, KeyWidth, HeadingWords.Height);
+
+        /// <summary>The name of the key, which moves over for the cross while the mouse is on the box.</summary>
+        internal static Place KeyWords(bool isOver) => isOver ? new Place(4, 0, 70, KeyHeight) : new Place(5, 0, KeyWidth - 10, KeyHeight);
+
+        /// <summary>From here on to the right a click on a box takes the key out.</summary>
+        internal const float ClearFrom = 71;
+        internal static readonly Place KeyCross = new Place(KeyWidth - 12, KeyHeight / 2, 0, 0).Inside(-4.5f), KeyPlus = new Place(KeyWidth / 2, KeyHeight / 2, 0, 0).Inside(-4);
+        /// <summary>How thick the line around a box is that waits for a key or asks.</summary>
+        internal const float KeyLine = 1.5f;
+
+        internal static readonly Place DefaultWords = new Place(KeyBox(false).X - 14 - 60, 0, 60, RowStep), DefaultArea = new Place(DefaultWords.X, 0, DefaultWords.Width + 8, RowStep);
+        /// <summary>At the left of a row that waits for a key or asks.</summary>
+        internal static readonly Place RowMark = new Place(RowBox.X, RowBox.Y, 3, RowBox.Height);
+        /// <summary>The words of a row that is one of many, and stands under those.</summary>
+        internal static readonly Place InnerWords = new Place(RowWords.X + 16, 0, RowWords.Width - 16, RowStep);
+        /// <summary>At the right of a row that opens.</summary>
+        internal static readonly Place OneByOne = new Place(End - 22 - 74, 0, 74, RowStep);
+
+        internal static Place OpensArrow(bool isOpen) => ViewerLook.Arrow(new Vector2(End - 10, RowStep / 2), 4.5f, isOpen ? Symbol.Up : Symbol.Down);
+
         // The foot: a line or two about what the mouse is on.
         internal static readonly TextLook FootText = new TextLook(Lettering.Medium, 14.5f, lines: 2);
 
         internal static Place FootLine(Place window) => new Place(0, window.Height - FootHeight, Width, 1);
 
         internal static Place FootWords(Place window) => new Place(WordsLeft, window.Height - FootHeight, Width - 44, FootHeight);
+
+        // Or a question, with its answers at the right.
+        private const float AnswerPadding = 26, AnswerHeight = 30, AnswerGap = 8;
+        internal static readonly TextLook QuestionText = new TextLook(Lettering.Medium, 15.5f, lines: 2), AnswerText = new TextLook(Lettering.Heavy, 15, Side.Center);
+
+        /// <param name="texts">How wide the words of each answer are, from the left.</param>
+        internal static Place[] Answers(Place window, IReadOnlyList<float> texts)
+        {
+            var answers = new Place[texts.Count];
+            float right = HeaderRight;
+            for (int i = answers.Length - 1; i >= 0; i--)
+            {
+                float wide = texts[i] + AnswerPadding;
+                answers[i] = new Place(right - wide, window.Height - FootHeight / 2 - AnswerHeight / 2, wide, AnswerHeight);
+                right -= wide + AnswerGap;
+            }
+            return answers;
+        }
+
+        /// <param name="answer">The first of the answers.</param>
+        internal static Place Question(Place window, Place answer) => new Place(WordsLeft, window.Height - FootHeight, answer.X - AnswerGap - WordsLeft, FootHeight);
     }
 }

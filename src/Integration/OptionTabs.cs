@@ -4,21 +4,31 @@ using UnityEngine;
 namespace ReplayViewer
 {
     /// <summary>One tab of the options window: its rows, where they are, and how far it is scrolled.</summary>
-    internal sealed class OptionTab
+    internal class OptionTab
     {
         internal readonly string Name;
         /// <summary>What is on the button that puts all of its settings back, and what is said of that.</summary>
         internal readonly string ResetWords, ResetFoot;
-        internal readonly OptionRow[] Rows;
+        /// <summary>What is said while there is nothing else to say.</summary>
+        internal readonly string General;
+        /// <summary>Another list when there are others.</summary>
+        internal OptionRow[] Rows { get; private set; }
         /// <summary>Of all rows together.</summary>
-        internal readonly float Height;
+        internal float Height { get; private set; }
         internal readonly Scrolling Scroll = new Scrolling();
 
-        internal OptionTab(string name, string resetWords, string resetFoot, params OptionRow[] rows)
+        internal OptionTab(string name, string resetWords, string resetFoot, string general, params OptionRow[] rows)
         {
             Name = name;
             ResetWords = resetWords;
             ResetFoot = resetFoot;
+            General = general;
+            Put(rows);
+        }
+
+        /// <summary>Puts them one under the other.</summary>
+        private protected void Put(OptionRow[] rows)
+        {
             Rows = rows;
             float y = OptionsLook.FirstRow;
             foreach (OptionRow row in rows)
@@ -42,20 +52,39 @@ namespace ReplayViewer
             return row;
         }
 
+        /// <summary>To be called in every frame that it shows.</summary>
+        /// <param name="now">In seconds of real time.</param>
+        internal virtual void Follow(double now) { }
+
+        /// <summary>A part of a row was clicked.</summary>
+        /// <returns>Why the file couldn't be written, or null.</returns>
+        internal virtual Exception Press(OptionRow row, int part) => Settings.Change(() => row.Press(part));
+
         /// <summary>Only what has a row here is put back.</summary>
-        internal void PutBack()
+        /// <returns>Why the file couldn't be written, or null.</returns>
+        internal virtual Exception PutBack() => Settings.Change(() =>
         {
             foreach (OptionRow row in Rows)
                 row.PutBack();
-        }
+        });
+
+        /// <summary>What it says at the foot whatever the mouse is on, or null.</summary>
+        internal virtual string Says => null;
+
+        /// <summary><see cref="Says"/> is a question, which <see cref="UseHere"/> or <see cref="Cancel"/> answers.</summary>
+        internal virtual bool IsAsking => false;
+
+        /// <returns>Why the file couldn't be written, or null.</returns>
+        internal virtual Exception UseHere() => null;
+
+        /// <summary>Whatever it has begun ends, and nothing is changed. Can be called any time.</summary>
+        internal virtual void Cancel() { }
     }
 
     /// <summary>What is in the options window. It stays on its tab and its place from hole to hole, until the replay closes.</summary>
     internal sealed class OptionTabs
     {
-        internal const string General = "Changes show right away and are saved.";
-
-        internal readonly OptionTab[] All = { Viewer() };
+        internal readonly OptionTab[] All = { Viewer(), new KeyTab() };
 
         /// <summary>The number of the one that is open.</summary>
         internal int Number;
@@ -65,7 +94,7 @@ namespace ReplayViewer
         /// <summary>The file can't be written, and that has been said.</summary>
         internal bool HasSaidProblem;
 
-        private static OptionTab Viewer() => new OptionTab("Viewer", "Reset this tab", "Puts everything in this tab back to how it was at first. Your keys stay.",
+        private static OptionTab Viewer() => new OptionTab("Viewer", "Reset this tab", "Puts everything in this tab back to how it was at first. Your keys stay.", "Changes show right away and are saved.",
             new HeadingRow("Look"),
             new ColoursRow("Colors", Settings.ViewerColors, "The colors of the viewer. The list of replays has its own."),
 

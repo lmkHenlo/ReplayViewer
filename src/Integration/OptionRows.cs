@@ -50,7 +50,7 @@ namespace ReplayViewer
 
         private readonly FootWords _foot;
 
-        internal readonly string Words;
+        internal virtual string Words { get; }
         /// <summary>How far below the first row it begins.</summary>
         internal float Y;
 
@@ -62,6 +62,9 @@ namespace ReplayViewer
 
         /// <summary>Null when there is nothing to say of it.</summary>
         internal string Foot => _foot?.Now;
+
+        /// <summary>The same with the mouse on one of its parts.</summary>
+        internal virtual string FootAt(int part) => Foot;
 
         internal virtual float Step => OptionsLook.RowStep;
 
@@ -86,7 +89,10 @@ namespace ReplayViewer
 
     internal sealed class HeadingRow : OptionRow
     {
-        internal HeadingRow(string words) : base(words, null) { }
+        /// <summary>It says over the boxes for keys which is which.</summary>
+        internal readonly bool HasColumns;
+
+        internal HeadingRow(string words, bool hasColumns = false) : base(words, null) => HasColumns = hasColumns;
 
         internal override float Step => OptionsLook.HeadingStep;
     }
