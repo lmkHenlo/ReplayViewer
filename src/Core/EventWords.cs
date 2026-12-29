@@ -148,6 +148,10 @@ namespace ReplayViewer
             return startsWithNobody ? char.ToUpperInvariant(words[0]) + words.Substring(1) : words;
         }
 
+        /// <summary>A player's round just ends, or they fall, and nobody and nothing hit them.</summary>
+        internal static bool IsNobodysDoing(in MatchEvent e) =>
+            (e.Kind == EventKind.SelfKnockout || e.Kind == EventKind.SelfElimination) && WayOf(e.Icon) is Way way && way.Alone != null && way.By.Length == 0;
+
         /// <summary>One line for going to a place: when its first event is, what it is, and how many more there are.</summary>
         internal static string Line(EventPlace place, Func<int, string> name) =>
             Ticks.Clock(place.First.Time) + "  " + For(place.First, name) + (place.Others > 0 ? ", and " + place.Others.ToString(CultureInfo.InvariantCulture) + " more" : "");

@@ -117,7 +117,7 @@ namespace ReplayViewer
             Color plain = lift > 1 ? Grey(1 / lift) : Color.white;
             return new ColorBlock
             {
-                normalColor = plain, highlightedColor = lift > 1 ? Color.white : Grey(0.93f), pressedColor = Grey(lift > 1 ? 0.65f : 0.8f), selectedColor = plain, disabledColor = plain,
+                normalColor = plain, highlightedColor = lift > 1 ? Color.white : Grey(ListPalette.OverLight), pressedColor = Grey(lift > 1 ? ListPalette.PressedLift : ListPalette.PressedLight), selectedColor = plain, disabledColor = plain,
                 colorMultiplier = 1, fadeDuration = 0.1f,
             };
         }

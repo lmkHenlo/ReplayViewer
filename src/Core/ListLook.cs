@@ -18,6 +18,8 @@ namespace ReplayViewer
         internal float Right => X + Width;
         internal float Bottom => Y + Height;
 
+        internal bool Contains(Vector2 at) => at.x >= X && at.x < Right && at.y >= Y && at.y < Bottom;
+
         /// <summary>The same, smaller by so much on every side.</summary>
         internal Place Inside(float by) => new Place(X + by, Y + by, Width - 2 * by, Height - 2 * by);
     }

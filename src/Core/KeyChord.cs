@@ -27,6 +27,48 @@ namespace ReplayViewer
 
         public override string ToString() => Modifier == Key.None ? Main.ToString() : Modifier + "+" + Main;
 
+        /// <summary>The key as it is printed on a keyboard, short enough for a button. Empty for none.</summary>
+        internal string Hint => Main == Key.None ? "" : Modifier == Key.None ? NameOf(Main) : NameOf(Modifier) + "+" + NameOf(Main);
+
+        private static string NameOf(Key key)
+        {
+            switch (key)
+            {
+                case Key.Escape: return "Esc";
+                case Key.LeftCtrl:
+                case Key.RightCtrl: return "Ctrl";
+                case Key.LeftShift:
+                case Key.RightShift: return "Shift";
+                case Key.LeftAlt:
+                case Key.RightAlt: return "Alt";
+                case Key.LeftArrow: return "Left";
+                case Key.RightArrow: return "Right";
+                case Key.UpArrow: return "Up";
+                case Key.DownArrow: return "Down";
+                case Key.Comma: return ",";
+                case Key.Period: return ".";
+                case Key.Slash: return "/";
+                case Key.Backslash: return "\\";
+                case Key.Semicolon: return ";";
+                case Key.Quote: return "'";
+                case Key.Backquote: return "`";
+                case Key.LeftBracket: return "[";
+                case Key.RightBracket: return "]";
+                case Key.Minus: return "-";
+                case Key.Equals: return "=";
+            }
+            string name = key.ToString();
+            if (name.StartsWith("Digit", StringComparison.Ordinal))
+                return name.Substring("Digit".Length);
+            if (name.StartsWith("Numpad", StringComparison.Ordinal))
+                return "Num " + name.Substring("Numpad".Length);
+            // "PageUp" is two words. "F12" is one.
+            for (int i = name.Length - 1; i > 0; i--)
+                if (char.IsUpper(name[i]) && char.IsLower(name[i - 1]))
+                    name = name.Insert(i, " ");
+            return name;
+        }
+
         private static bool TryKey(string text, out Key key)
         {
             key = Key.None;

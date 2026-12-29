@@ -1,0 +1,716 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace ReplayViewer.Dev
+{
+    /// <summary>The viewer's panels: where everything is, what a click hits, and what is in them at a moment.</summary>
+    internal static partial class Tests
+    {
+        private static void PanelTests()
+        {
+            TimeLine();
+            ManyMarkers();
+            MarkerColours();
+            PanelPlaces();
+            BarRow();
+            DisplayMovesAway();
+            CardsInARow();
+            ManyCards();
+            WhatPlayersAreDoing();
+            LinesOfHoles();
+            LinesFiltered();
+            LinesChosen();
+            LinesScroll();
+            EventsOfOtherHoles();
+            ReadingMakesRoom();
+            LongMenus();
+            HeldLines();
+            KeyHints();
+            Symbols();
+            TouchedColours();
+            ViewerColours();
+        }
+
+        // ---- the time line ----
+
+        private const float RailWidth = 1824, MarkerGap = 10;
+
+        private static void TimeLine()
+        {
+            int length = At("4:09.0");
+            foreach (string time in new[] { "0:00.0", "1:42.0", "2:31.5", "4:09.0" })
+                Check(Near(TimelineLayout.TimeAt(TimelineLayout.XOf(At(time), RailWidth, length), RailWidth, length), At(time), Ticks.From(.2)), "a click lands where the knob was: " + time);
+            Check(TimelineLayout.TimeAt(-50, RailWidth, length) == 0 && TimelineLayout.TimeAt(9999, RailWidth, length) == length, "dragging past the ends stops at them");
+            Check(TimelineLayout.TimeAt(float.NaN, RailWidth, length) == 0 && TimelineLayout.TimeAt(5, 0, length) == 0 && TimelineLayout.XOf(5, RailWidth, 0) == 0, "a bar or a hole without any length has only a start");
+            Check(TimelineLayout.XOf(length * 2, RailWidth, length) == RailWidth && TimelineLayout.XOf(-5, RailWidth, length) == 0, "no time is outside of the bar");
+            Check(Near(TimelineLayout.TimeAt(RailWidth, RailWidth, int.MaxValue), int.MaxValue, 1) && Near(TimelineLayout.XOf(int.MaxValue / 2, RailWidth, int.MaxValue), RailWidth / 2, .01), "nor does a length that only a made-up file has go wrong");
+            foreach ((string clock, double seconds) in new[] { ("0:00", 0.0), ("0:00", .99), ("0:58", 58.4), ("1:42", 102.0), ("59:59", 3599.9), ("1:01:05", 3665.0), ("0:00", -4) })
+                Check(TimelineLayout.Clock(Ticks.From(seconds)) == clock, $"{seconds} seconds are {clock}: {TimelineLayout.Clock(Ticks.From(seconds))}");
+        }
+
+        private static MatchEvent[] Happen(params string[] times) => times.Select(time => Event(time, EventKind.Knockout, Mossy, Henlo)).ToArray();
+
+        private static void ManyMarkers()
+        {
+            int length = At("4:09.0");
+            float[] Places(IReadOnlyList<MatchEvent> events) => TimelineLayout.Markers(events, RailWidth, length, MarkerGap);
+            Check(Places(new MatchEvent[0]).Length == 0, "nothing happened");
+            Check(Places(Happen("1:44.0", "1:44.0")).Distinct().Count() == 2, "markers don't cover each other");
+            Check(Places(Happen("0:58.0", "2:05.0")).Zip(Happen("0:58.0", "2:05.0"), (x, e) => Near(x, TimelineLayout.XOf(e.Time, RailWidth, length), .01)).All(x => x), "one with room around it is at its time");
+            float[] three = Places(Happen("2:00.0", "2:00.0", "2:00.0"));
+            Check(Near(three[1], TimelineLayout.XOf(At("2:00.0"), RailWidth, length), .01) && Near(three[1] - three[0], MarkerGap, .01) && Near(three[2] - three[1], MarkerGap, .01), "several at one time are around it: " + string.Join(" ", three));
+
+            foreach ((int count, string where) in new[] { (30, "0:00.0"), (30, "4:09.0"), (183, "1:00.0"), (184, "1:00.0"), (5000, "1:00.0") })
+            {
+                float[] all = Places(Enumerable.Repeat(where, count).SelectMany(time => Happen(time)).ToArray());
+                Check(all.Length == count && all.All(x => x >= 0 && x <= RailWidth), $"{count} at {where} stay on the bar");
+                double least = all.Zip(all.Skip(1), (a, b) => (double)b - a).Min();
+                Check(count > RailWidth / MarkerGap + 1 ? least >= 0 : least >= MarkerGap - .01, $"{count} at {where} are apart as long as they fit: {least}");
+                Check(all.Distinct().Count() <= RailWidth / MarkerGap + 1.01, $"{count} at {where} take no more markers than there is room for: {all.Distinct().Count()}");
+            }
+
+            // More than fit: each stays close to its time, on a marker that it shares.
+            MatchEvent[] many = Enumerable.Range(0, 3000).Select(i => new MatchEvent { Time = (int)(length * (long)i / 3000), Kind = EventKind.QuickChat }).ToArray();
+            float[] shared = Places(many);
+            Check(shared.Zip(many, (x, e) => Math.Abs(x - TimelineLayout.XOf(e.Time, RailWidth, length))).Max() <= MarkerGap, "of thousands each is still near its time");
+            Check(shared.Distinct().OrderBy(x => x).ToArray() is float[] places && places.Zip(places.Skip(1), (a, b) => b - a).Min() >= MarkerGap - .01, "and the markers don't cover each other");
+        }
+
+        private static void MarkerColours()
+        {
+            (MatchEvent What, EventColour Colour)[] all =
+            {
+                (Event("1:00", EventKind.ItemHit, Mossy, Henlo, InfoFeedIconType.Rocket), EventColour.Hit), (Event("1:00", EventKind.Knockout, Mossy, Henlo), EventColour.Hit),
+                (Event("1:00", EventKind.SelfKnockout, Mossy, 0, InfoFeedIconType.Landmine), EventColour.Hit), (Event("1:00", EventKind.Elimination, Mossy, Henlo, InfoFeedIconType.FellIntoWater), EventColour.Hit),
+                (Event("1:00", EventKind.SelfElimination, Pip, 0, InfoFeedIconType.FellIntoWater), EventColour.Other), (Event("1:00", EventKind.SelfElimination, Pip, 0, InfoFeedIconType.TimedOut), EventColour.Other),
+                (Event("1:00", EventKind.Finished), EventColour.Finish), (Event("1:00", EventKind.QuickChat), EventColour.Other), (Event("1:00", EventKind.Joined), EventColour.Other), (Event("1:00", EventKind.Left), EventColour.Other),
+            };
+            foreach ((MatchEvent what, EventColour colour) in all)
+                Check(EventColours.Of(what) == colour, $"{EventWords.For(what, Name)} is {colour}: {EventColours.Of(what)}");
+        }
+
+        // ---- places ----
+
+        private static readonly (float Width, float Height)[] Screens = { (1920, 1080), (2560, 1440), (2520, 1080), (3440, 1440), (1920, 1200), (1280, 1024), (3840, 1080) };
+
+        private static bool IsIn(Place inner, Place outer) => inner.X >= outer.X - .01 && inner.Y >= outer.Y - .01 && inner.Right <= outer.Right + .01 && inner.Bottom <= outer.Bottom + .01;
+
+        private static bool Overlap(Place a, Place b) => a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom;
+
+        private static void PanelPlaces()
+        {
+            Check(new Place(10, 20, 30, 40) is Place p && p.Contains(new Vector2(10, 20)) && p.Contains(new Vector2(39, 59)) && !p.Contains(new Vector2(40, 30)) && !p.Contains(new Vector2(20, 19)), "what is in a place");
+            foreach ((float width, float height) in Screens)
+            {
+                string on = $" on {width} x {height}";
+                Vector2 size = ViewerLook.Size(width, height);
+                Check(size.x >= 1919.9 && size.y >= 1079.9 && (Near(size.x, 1920, .1) || Near(size.y, 1080, .1)) && Near(size.x / size.y, width / height, .001), "more room and never less" + on + $": {size}");
+                float w = size.x, h = size.y;
+                var screen = new Place(0, 0, w, h);
+                Place bar = ViewerLook.Bar(w, h), line = ViewerLook.BarLine(w, h), rail = ViewerLook.Rail(w, h);
+                Check(Near(bar.Bottom, h, .01) && bar.Width == w && Near(line.Bottom, bar.Y, .01) && Near(rail.X, 48, .01) && Near(rail.Right, w - 48, .01) && IsIn(rail, bar), "the bar is at the bottom, as wide as the screen" + on);
+                ViewerLook.HoleBoxes(80, 74, w, out Place hole, out Place par);
+                Check(Near(par.Right, w - 24, .01) && Near(par.X - hole.Right, 12, .01) && par.Y == 21, "hole and par are at the right" + on);
+                Place list = ViewerLook.Events(5000, h);
+                Check(Near(list.Right, 477, .01) && list.Y == 144 && Near(list.Bottom, line.Y - 16, .01), "a long list ends 16 above the bar" + on);
+                Check(ViewerLook.Events(100, h).Bottom < list.Bottom, "a short one before that");
+                Place[] views = ViewerLook.Views(new[] { 134f, 130, 40, 124 }, w, h, out Place around);
+                Check(Near((around.X + around.Right) / 2, w / 2, .6) && Near(around.Bottom, line.Y - 21, .01) && views.All(v => IsIn(v, around)) && !views.Where((v, i) => views.Skip(i + 1).Any(o => Overlap(v, o))).Any(), "the view buttons are in the middle, one next to the other" + on);
+                Place said = ViewerLook.Said(300, 46, 0, w, h);
+                Check(Near((said.X + said.Right) / 2, w / 2, .6) && Near(around.Y - said.Bottom, 16, .01), "the mod's lines are above them" + on);
+                Check(ViewerLook.MostSaid(w) + 2 * 477 <= w, "however long, beside the list" + on);
+                Check(IsIn(ViewerLook.Filter(0), screen) && !Overlap(ViewerLook.Filter(0), ViewerLook.Filter(1)) && ViewerLook.Filter(1).Right <= list.Right, "both filters are in the list" + on);
+            }
+            // The numbers of the approved picture.
+            Check(Same(ViewerLook.Events(6 * 40 + 50 + 4 * 57, 1080), new Place(-30, 144, 507, 610)), "the list of the picture: " + Say(ViewerLook.Events(6 * 40 + 50 + 4 * 57, 1080)));
+            Check(Same(ViewerLook.Bar(1920, 1080), new Place(0, 889, 1920, 191)) && Same(ViewerLook.Rail(1920, 1080), new Place(48, 934, 1824, 15)), "the bar of the picture");
+            Check(Same(ViewerLook.Said(300, 46, 0, 1920, 1080), new Place(810, 733, 300, 46)), "the line of the picture: " + Say(ViewerLook.Said(300, 46, 0, 1920, 1080)));
+            Check(ViewerLook.Views(new[] { 134f, 130, 40, 124 }, 1920, 1080, out Place box)[0].Y == 801 && box.Y == 795 && box.Height == 63, "the view buttons of the picture");
+
+            Place[] two = ViewerLook.EventButtons(168, 102, 500);
+            Check(Same(two[0], new Place(36, 501, 202, 42)) && Same(two[1], new Place(248, 501, 136, 42)), "the buttons of an event: " + Say(two[0]) + Say(two[1]));
+            two = ViewerLook.EventButtons(900, 700, 0);
+            Check(two[1].Right <= 456.1 && two[0].Width > 150 && two[1].Width > 150 && !Overlap(two[0], two[1]), "with long names both still fit: " + Say(two[0]) + Say(two[1]));
+            two = ViewerLook.EventButtons(900, 60, 0);
+            Check(two[1].Right <= 456.1 && Near(two[1].Width, 94, .01) && two[0].Width > 300, "and a short one leaves its room to the other: " + Say(two[0]));
+
+            foreach ((int display, int? loading, int ours) in new (int, int?, int)[] { (0, 100, 1), (5, 6, 5), (0, null, 1), (10, 5, 4), (0, 32767, 1), (32767, null, 32767) })
+                Check(ViewerLook.Order(display, loading) == ours, $"over a display at {display} and under a loading screen at {loading}: {ViewerLook.Order(display, loading)}");
+        }
+
+        private static bool Same(Place a, Place b) => Near(a.X, b.X, .01) && Near(a.Y, b.Y, .01) && Near(a.Width, b.Width, .01) && Near(a.Height, b.Height, .01);
+
+        private static string Say(Place p) => FormattableString.Invariant($"({p.X} {p.Y} {p.Width} {p.Height})");
+
+        private static void BarRow()
+        {
+            var row = new List<BarButton> { BarButton.Back20, BarButton.Back5, BarButton.Reverse, BarButton.Play, BarButton.On5, BarButton.On20, BarButton.Speed, BarButton.PreviousEvent, BarButton.NextEvent };
+            float[] x = { 46, 155, 250, 427, 530, 625, 734, 869, 1082 };
+            Check(row.Select((one, i) => Near(ViewerLook.BarButtonAt(row, i, 1080).X, x[i], .01) && ViewerLook.BarButtonAt(row, i, 1080).Y == 973).All(at => at), "the buttons are where the picture has them");
+            float end = ViewerLook.BarButtonAt(row, row.Count - 1, 1080).Right;
+            row.Add(BarButton.Record);
+            Check(Near(ViewerLook.BarButtonAt(row, row.Count - 1, 1080).X, end + 13, .01), "one more goes after the last");
+        }
+
+        private static void DisplayMovesAway()
+        {
+            foreach ((float width, float height) in Screens)
+            {
+                Vector2 panels = ViewerLook.Size(width, height);
+                float middle = panels.y - 495;
+                foreach (float units in new[] { 1080f, 1440 })
+                {
+                    // The display's own units: so many to its height.
+                    var display = new Vector2(units * width / height, units);
+                    Vector2 own = new Vector2(520, 720) * units / 1080, by = ViewerLook.Shift(own, ViewerLook.MeterMiddle(panels.y), display);
+                    Vector2 there = (own + by) * (panels.y / units);
+                    Check(Near(there.x, 585, .1) && Near(there.y, middle, .1), $"the meter goes to its place on {width} x {height}, {units}: {there}");
+                }
+            }
+            Check(ViewerLook.MeterMiddle(1080) == new Vector2(585, 585) && ViewerLook.SlotsBottom(1080).y == 846 && ViewerLook.ProgressBar(1080) == new Vector2(500, 124) && ViewerLook.WindRow(1080) == new Vector2(500, 172), "the places of the picture");
+            Vector2 slots = ViewerLook.Shift(new Vector2(1700, 1020), ViewerLook.SlotsBottom(1080), new Vector2(1920, 1080));
+            Check(slots.x == 0 && Near(slots.y, -174, .01), "the slots only go up: " + slots);
+            Check(ViewerLook.Shift(new Vector2(float.NaN, 585), ViewerLook.MeterMiddle(1080), new Vector2(1920, 1080)) == Vector2.zero && ViewerLook.Shift(new Vector2(5, 5), ViewerLook.MeterMiddle(1080), Vector2.zero) == Vector2.zero, "with nothing to go by they stay");
+        }
+
+        // ---- the players ----
+
+        private static void CardsInARow()
+        {
+            var row = new CardRow();
+            row.Lay(new float[] { 172, 127, 124, 140, 135 }, 1596);
+            Check(row.First == 0 && row.End == 5 && row.ArrowBefore == null && row.ArrowAfter == null, "five fit");
+            Check(row.PlaceOf(0).X == 24 && row.PlaceOf(1).X == 24 + 172 + 12 && row.PlaceOf(4).Right <= 1596 && row.PlaceOf(0).Y == 21 && row.PlaceOf(0).Height == 82, "one next to the other");
+            Check(row.At(new Vector2(30, 30)) == 0 && row.At(new Vector2(210, 100)) == 1 && row.At(new Vector2(200, 50)) == CardRow.Between && row.At(new Vector2(30, 110)) == CardRow.Nothing && row.At(new Vector2(1000, 50)) == CardRow.Nothing, "what a click hits");
+            row.Page(true);
+            row.Scroll(3);
+            Check(row.First == 0, "nothing to scroll");
+            row.Lay(new float[0], 1596);
+            Check(row.End == 0 && row.At(new Vector2(30, 30)) == CardRow.Nothing, "nobody");
+        }
+
+        private static void ManyCards()
+        {
+            foreach (int count in new[] { 13, 16, 64, 1000 })
+                foreach (float room in new[] { 1596f, 2196 })
+                {
+                    float[] widths = Enumerable.Range(0, count).Select(i => 110f + i * 37 % 230).ToArray();
+                    var row = new CardRow();
+                    row.Lay(widths, room);
+                    if (row.End == count)
+                        continue;
+                    string of = $" of {count} in {room}";
+                    var seen = new HashSet<int>();
+                    bool isRight = true;
+                    int pages = 0;
+                    void Look()
+                    {
+                        for (int i = row.First; i < row.End; i++)
+                            seen.Add(i);
+                        float right = (row.ArrowAfter ?? row.PlaceOf(row.End - 1)).Right, left = (row.ArrowBefore ?? row.PlaceOf(row.First)).X;
+                        isRight &= right <= room && left == 24 && row.End > row.First && (row.ArrowBefore == null) == (row.First == 0) && (row.ArrowAfter == null) == (row.End == count);
+                        // No more would fit.
+                        isRight &= row.End == count || row.PlaceOf(row.End - 1).Right + 12 + widths[row.End] + (row.End + 1 < count ? 50 : 0) > room;
+                    }
+                    Look();
+                    while (row.ArrowAfter is Place after && pages++ < 2000)
+                    {
+                        int end = row.End;
+                        Check(row.At(new Vector2(after.X + 5, after.Y + 5)) == CardRow.After, "the arrow is hit" + of);
+                        row.Page(true);
+                        isRight &= row.First == end || row.End == count;
+                        Look();
+                    }
+                    Check(isRight && seen.Count == count, "pages of whole players, and everyone is on one" + of);
+                    seen.Clear();
+                    while (row.ArrowBefore is Place && pages++ < 4000)
+                    {
+                        int first = row.First;
+                        row.Page(false);
+                        isRight &= row.First < first && row.End >= first;
+                        Look();
+                    }
+                    Check(isRight && seen.Count >= count - 30 && row.First == 0, "and back" + of);
+                    foreach (int i in new[] { count - 1, 0, count / 2, count / 2 + 1 })
+                    {
+                        row.Reveal(i);
+                        Check(row.First <= i && i < row.End, $"player {i} comes into view" + of);
+                    }
+                    int before = row.First;
+                    row.Reveal(row.First);
+                    row.Reveal(row.End - 1);
+                    Check(row.First == before, "who is in view already moves nothing" + of);
+                    row.Scroll(1);
+                    Check(row.First == before + 1, "the wheel goes one on" + of);
+                    row.Scroll(-5000);
+                    Check(row.First == 0, "and stops at the first" + of);
+                    row.Scroll(5000);
+                    Look();
+                    Check(row.End == count && isRight, "and at the last" + of);
+                    row.Lay(widths.Select(x => x + 20).ToArray(), room);
+                    Check(row.First > 0 && row.End > row.First, "with other widths it stays about where it was" + of);
+                    row.Lay(widths.Take(3).ToArray(), room);
+                    Check(row.First == 0 && row.End == 3, "until there are fewer" + of);
+                }
+            var wide = new CardRow();
+            wide.Lay(new float[] { 5000, 5000, 5000 }, 1596);
+            Check(wide.End == 1 && wide.ArrowAfter is Place, "one that is wider than all the room is still shown");
+        }
+
+        private static void WhatPlayersAreDoing()
+        {
+            var info = new HoleInfo
+            {
+                Players =
+                {
+                    new PlayerRecord { Id = 1, Name = "Henlo", Me = true }, new PlayerRecord { Id = 2, Name = "Mossy" }, new PlayerRecord { Id = 3, Name = "Pip" },
+                    new PlayerRecord { Id = 4, Name = "Waffle" }, new PlayerRecord { Id = 5, Name = "Biscuit" }, new PlayerRecord { Id = 6, Name = "Zoe" },
+                },
+            };
+            void Starts(SegmentData d, int id, double at)
+            {
+                d.Comes(id, at, EntityKind.Player);
+                d.Is(id, at, id);
+                d.Looks(id, at, Look.Visible);
+                d.Steps(id, at, StepKind.Strokes, 0);
+                d.Steps(id, at, StepKind.Result, 0);
+            }
+            HoleTimeline hole = HoleTimeline.Build(info, Recorded(
+                Part(0, 0, d =>
+                {
+                    for (int id = 1; id <= 5; id++)
+                        Starts(d, id, 0);
+                }),
+                Part(0, 60, d =>
+                {
+                    d.Steps(1, 3, StepKind.Strokes, 1);
+                    d.Steps(1, 8, StepKind.Strokes, 3);
+                    d.Looks(2, 10, 0);
+                    d.Looks(2, 12, Look.Visible);
+                    d.Steps(3, 20, StepKind.Result, 1);
+                    d.Steps(4, 30, StepKind.Result, 2);
+                    d.Looks(4, 31, 0);
+                    d.Steps(5, 40, StepKind.Result, 2);
+                    d.Looks(5, 41, 0);
+                    Starts(d, 6, 15);
+                    d.Goes(2, 50, EntityKind.Player);
+                    d.Events.AddRange(new[]
+                    {
+                        new MatchEvent { Time = Ticks.From(5), Kind = EventKind.SelfElimination, Actor = 4, Icon = (int)InfoFeedIconType.TimedOut, Text = "" },
+                        new MatchEvent { Time = Ticks.From(30.1), Kind = EventKind.SelfElimination, Actor = 4, Icon = (int)InfoFeedIconType.FellIntoLava, Text = "" },
+                        new MatchEvent { Time = Ticks.From(40.4), Kind = EventKind.SelfElimination, Actor = 5, Icon = (int)InfoFeedIconType.TimedOut, Text = "" },
+                    });
+                })));
+            var all = new Watchables(hole).All;
+            var standings = new Standings(hole, all);
+            string Of(string name, double at)
+            {
+                Standing now = standings.At(all.FindIndex(one => one.Name == name), Ticks.From(at));
+                return now.Words + (now.IsDim ? ", dim" : "");
+            }
+            void Is(string name, double at, string words) => Check(Of(name, at) == words, $"{name} at {at} s: {Of(name, at)}, not {words}");
+            Is("Henlo", 0, "0 strokes");
+            Is("Henlo", 3, "1 stroke");
+            Is("Henlo", 9, "3 strokes");
+            Is("Mossy", 11, "0 strokes");
+            Is("Pip", 19.9, "0 strokes");
+            Is("Pip", 21, "In the hole");
+            Is("Waffle", 30.5, "Eliminated");
+            Is("Waffle", 35, "Eliminated, dim");
+            Is("Biscuit", 45, "Out of time, dim");
+            Is("Zoe", 2, "Not here yet, dim");
+            Is("Zoe", 16, "0 strokes");
+            Is("Mossy", 51, "Left, dim");
+            Is("Mossy", 49, "0 strokes");
+            Is("Henlo", 4, "1 stroke");
+            Check(ReferenceEquals(standings.At(0, Ticks.From(9)).Words, standings.At(0, Ticks.From(10)).Words), "the same words are the same text");
+
+            // One who recorded it without playing.
+            var watched = HoleTimeline.Build(new HoleInfo { Players = { new PlayerRecord { Id = 1, Name = "Henlo", Me = true, Spectator = true } } }, new[] { Part(0, 0), Part(0, 5) });
+            Standing me = new Standings(watched, new Watchables(watched).All).At(0, 5);
+            Check(me.Words == "Watching" && me.IsDim, "one who only watched: " + me.Words);
+            HoleTimeline odd = HoleTimeline.Build(new HoleInfo { Players = { new PlayerRecord { Id = 1, Name = "Henlo", Me = true } } }, Recorded(Part(0, 0, d => Starts(d, 1, 0)), Part(0, 9, d => { d.Steps(1, 1, StepKind.Strokes, int.MinValue); d.Steps(1, 2, StepKind.Strokes, int.MaxValue); d.Steps(1, 3, StepKind.Result, 77); d.Steps(1, 4, StepKind.Result, 4); })));
+            var one = new Standings(odd, new Watchables(odd).All);
+            Check(one.At(0, 15000).Words == "0 strokes" && one.At(0, 25000).Words == "999 strokes" && one.At(0, 35000).Words == "999 strokes" && one.At(0, 45000).Words == "Watching", "numbers that only a made-up file has");
+        }
+
+        // ---- the list of events ----
+
+        /// <summary>Three holes: the first with two events, the second still being read, the third not in this version.</summary>
+        private static EventLines TheHoles(out HoleEvents[] known)
+        {
+            HoleEvents[] all =
+            {
+                new HoleEvents(Events(Event("0:58", EventKind.SelfElimination, Pip, 0, InfoFeedIconType.FellIntoWater), Event("1:00", EventKind.Popup, Pip), Event("1:44", EventKind.ItemHit, Mossy, Henlo), Event("2:31", EventKind.Finished, Mossy), Event("2:40", EventKind.QuickChat, Henlo)), People(), false),
+                null, null, new HoleEvents("This hole is damaged."), new HoleEvents(Events(), People(), true),
+            };
+            known = all;
+            return new EventLines(5, hole => hole != 2, hole => all[hole]);
+        }
+
+        private static List<PlayerRecord> People() => new List<PlayerRecord> { new PlayerRecord { Id = Mossy, Name = "Mossy" }, new PlayerRecord { Id = Henlo, Name = "Henlo", Me = true }, new PlayerRecord { Id = Pip, Name = "Pip" } };
+
+        private static string Lines(EventLines list) => string.Join(" ", list.All.Select(line => line.Kind switch
+        {
+            LineKind.Heading => "H" + (line.Hole + 1), LineKind.Start => "start", LineKind.Event => line.Event.ToString(), LineKind.Buttons => "buttons", _ => "\"" + line.Words + "\"",
+        }));
+
+        private static void LinesOfHoles()
+        {
+            EventLines list = TheHoles(out HoleEvents[] known);
+            Check(Lines(list) == "H1 H2 H3 H4 H5" && list.Height == 5 * 57, "all closed: " + Lines(list));
+            Check(list.Toggle(0) && Lines(list) == "H1 start 0 2 3 4 H2 H3 H4 H5", "open: " + Lines(list));
+            Check(list.All[1].Y == 57 && list.All[2].Y == 97 && list.All[6].Y == 57 + 5 * 40 && list.Height == 5 * 57 + 5 * 40, "each below the other");
+            Check(list.Toggle(1) && Lines(list) == "H1 start 0 2 3 4 H2 start \"Reading...\" H3 H4 H5" && list.IsWanted(1) && !list.IsWanted(0) && !list.IsWanted(3), "two at once, and one that is still being read: " + Lines(list));
+            known[1] = new HoleEvents(Events(), People(), false);
+            list.Refresh();
+            Check(Lines(list) == "H1 start 0 2 3 4 H2 start \"No events\" H3 H4 H5" && !list.IsWanted(1), "with nothing in it: " + Lines(list));
+            Check(!list.Toggle(2) && !list.IsOpen(2) && !list.Toggle(7) && !list.Toggle(-1), "one that can't be played doesn't open");
+            list.Toggle(0);
+            list.Toggle(1);
+            list.Toggle(3);
+            list.Toggle(4);
+            Check(Lines(list) == "H1 H2 H3 H4 \"This hole is damaged.\" H5 start \"No events\" \"Parts of this hole are damaged.\"", "damage is said in the list: " + Lines(list));
+            list.Open(0);
+            list.Open(0);
+            Check(list.IsOpen(0) && Lines(list).StartsWith("H1 start"), "opening one that is open keeps it open");
+        }
+
+        private static void LinesFiltered()
+        {
+            EventLines list = TheHoles(out _);
+            list.Open(0);
+            foreach ((string name, EventGroup group, string lines) in new[]
+                     {
+                         (null, EventGroup.Hits, "2"), (null, EventGroup.Knockouts, "0"), (null, EventGroup.Scores, "3"), (null, EventGroup.Chat, "4"), ("Mossy", EventGroup.All, "2 3"), ("Henlo", EventGroup.All, "2 4"),
+                         ("Henlo", EventGroup.Scores, "\"No events\""), ("Nobody here", EventGroup.All, "\"No events\""), (null, EventGroup.All, "0 2 3 4"),
+                     })
+            {
+                list.Show(name, group);
+                Check(Lines(list) == "H1 start " + lines + " H2 H3 H4 H5", $"{name ?? "everyone"}, {group}: {Lines(list)}");
+            }
+            // Two with one name, and one without any.
+            var people = new List<PlayerRecord> { new PlayerRecord { Id = 1, Name = "Two" }, new PlayerRecord { Id = 2, Name = "Two" }, new PlayerRecord { Id = 3, Name = "" } };
+            var same = new HoleEvents(Events(Event("0:10", EventKind.Finished, 1), Event("0:20", EventKind.Finished, 2), Event("0:30", EventKind.Finished, 3)), people, false);
+            list = new EventLines(1, _ => true, _ => same);
+            list.Open(0);
+            list.Show("Two", EventGroup.All);
+            Check(Lines(list) == "H1 start 0 1", "a name that two have is both: " + Lines(list));
+            Check(same.NameOf(3) == "" && same.NameOf(9) == null && EventWords.For(same.List.All[2], same.NameOf) == "Someone finished", "nobody knows some names");
+            Check(string.Join(",", EventLines.Names(new[] { known("Pip", "Mossy"), null, known("Mossy", "Zoe", " ") }, "Gone")) == "Pip,Mossy,Zoe,Gone", "the names to choose from, each once, with the one that is chosen");
+
+            HoleEvents known(params string[] names) => new HoleEvents(Events(), names.Select((name, i) => new PlayerRecord { Id = i + 1, Name = name }).ToList(), false);
+        }
+
+        private static void LinesChosen()
+        {
+            EventLines list = TheHoles(out _);
+            list.Open(0);
+            list.Choose(0, 2);
+            Check(Lines(list) == "H1 start 0 2 3 4 H2 H3 H4 H5" && list.IsChosen(list.All[3]) && !list.IsChosen(list.All[2]), "one that is chosen");
+            list.HasButtons = true;
+            Check(Lines(list) == "H1 start 0 2 buttons 3 4 H2 H3 H4 H5" && list.All[5].Y - list.All[4].Y == 50, "with buttons for its players: " + Lines(list));
+            list.Show("Pip", EventGroup.All);
+            Check(Lines(list) == "H1 start 0 H2 H3 H4 H5", "a filter that leaves it out hides the buttons too: " + Lines(list));
+            list.Show(null, EventGroup.All);
+            Check(Lines(list).Contains("buttons"), "and they come back with it");
+            list.Comes(0);
+            Check(list.Chosen == (0, 2), "it stays chosen when its hole shows");
+            list.Comes(1);
+            Check(list.Chosen == null && list.IsOpen(1) && list.IsOpen(0) && !Lines(list).Contains("buttons"), "another hole forgets it, and opens: " + Lines(list));
+        }
+
+        private static void LinesScroll()
+        {
+            var many = new HoleEvents(new EventList(Enumerable.Range(0, 5000).Select(i => new MatchEvent { Time = i * 100, Kind = EventKind.QuickChat, Actor = 1, Text = "" }).ToArray(), At("5:00")), People(), false);
+            var list = new EventLines(3, _ => true, hole => many);
+            list.Room = 600;
+            list.Open(1);
+            Check(list.Scroll == 0 && list.All.Count == 3 + 1 + 5000, "thousands of events");
+            (int from, int to) = list.Seen();
+            Check(from == 0 && to - from < 20, "only those that are seen take a line: " + (to - from));
+            list.ScrollBy(3000);
+            (from, to) = list.Seen();
+            Check(from > 0 && list.All[from].Y <= 3000 && list.All[from + 1].Y > 2900 && list.All[to - 1].Y < 3600 && to - from < 20, $"further down: {from} to {to}");
+            Check(list.At(0) >= from - 1 && list.At(599) <= to && list.At(700) == -1 && list.At(-3) == -1, "what is at a height");
+            int at = list.At(100);
+            Check(list.All[at].Y <= 3100 && list.All[at + 1].Y > 3100, "a click hits the line that is there");
+            list.ScrollBy(1e9f);
+            Check(list.Scroll == list.Height - 600, "it stops at the end");
+            list.Toggle(1);
+            Check(list.Scroll == 0, "closed there is nothing to scroll");
+            list.Open(0);
+            list.ScrollBy(5000);
+            list.Comes(2);
+            int heading = list.All.ToList().FindIndex(line => line.Kind == LineKind.Heading && line.Hole == 2);
+            Check(list.All[heading].Y >= list.Scroll && list.All[heading].Y < list.Scroll + 600, "the hole that comes is in view");
+            float was = list.Scroll;
+            list.Refresh();
+            Check(list.Scroll == was, "and nothing else moves it");
+        }
+
+        // ---- reading the events of holes that aren't shown ----
+
+        /// <summary>A replay with two whole holes in it, and what each has when it is unpacked for playing.</summary>
+        private static string TwoHoles(out HoleTimeline[] holes, Action<List<byte[]>, int> spoil = null)
+        {
+            string path = Sample.TempPath("sbgreplay");
+            using (var file = new ReplayWriter(new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.Read), Sample.Info("", 2, 4)))
+            {
+                for (int hole = 0; hole < 2; hole++)
+                {
+                    var match = new SampleMatch(hole + 1, 4, 30);
+                    var blocks = new List<byte[]>();
+                    foreach (SegmentData part in match.Parts())
+                    {
+                        var to = new ByteWriter();
+                        if (blocks.Count == 0)
+                            match.Hole.Write(to);
+                        SegmentCodec.Pack(part, to);
+                        blocks.Add(to.Buffer.Take(to.Length).ToArray());
+                    }
+                    spoil?.Invoke(blocks, hole);
+                    for (int i = 0; i < blocks.Count; i++)
+                        file.Append(i == 0 ? ChunkType.HoleStart : ChunkType.Segment, hole, blocks[i], blocks[i].Length);
+                    var end = new ByteWriter();
+                    end.I32(Ticks.From(30));
+                    file.Append(ChunkType.HoleEnd, hole, end.Buffer, end.Length);
+                }
+            }
+            holes = new HoleTimeline[2];
+            using ReplayReader reader = ReplayReader.Open(path);
+            List<HoleIndex> index = reader.ReadIndex(out _);
+            for (int i = 0; i < 2; i++)
+                try
+                {
+                    holes[i] = HoleTimeline.Load(reader, index[i]);
+                }
+                catch (ReplayFormatException)
+                {
+                    // That is what it is for.
+                }
+            return path;
+        }
+
+        private static HoleEvents ReadAll(string path, int hole, MemoryBudget kept = null)
+        {
+            using ReplayReader reader = ReplayReader.Open(path);
+            var reading = new EventReading(reader, reader.ReadIndex(out _)[hole], kept ?? new MemoryBudget());
+            for (int steps = 0; steps < 10000; steps++)
+                if (reading.Step() is HoleEvents read)
+                    return read;
+            return null;
+        }
+
+        private static bool SameEvents(HoleEvents read, HoleTimeline hole)
+        {
+            var whole = new EventList(hole.Events, hole.Length);
+            return read.Problem == null && whole.All.Count > 0 && read.List.All.Select(e => (e.Time, e.Kind, e.Actor, e.Target, e.Icon, e.Number, e.Text)).SequenceEqual(whole.All.Select(e => (e.Time, e.Kind, e.Actor, e.Target, e.Icon, e.Number, e.Text)))
+                   && hole.Info.Players.All(player => read.NameOf(player.Id) == player.Name) && read.IsPartial == hole.LostBlocks > 0
+                   && whole.All.All(e => new[] { false, true }.All(reverse => read.List.Landing(e, new Transport { Reverse = reverse }) == whole.Landing(e, new Transport { Reverse = reverse })));
+        }
+
+        private static void EventsOfOtherHoles()
+        {
+            string path = TwoHoles(out HoleTimeline[] holes);
+            for (int i = 0; i < 2; i++)
+                Check(SameEvents(ReadAll(path, i), holes[i]), $"hole {i + 1}: the same events, names and length as when it is unpacked for playing");
+
+            path = TwoHoles(out holes, (blocks, hole) =>
+            {
+                if (hole == 0)
+                    blocks[4][10] ^= 0xff;
+                else
+                    blocks[0] = new byte[] { 1, 2, 3 };
+            });
+            HoleEvents read = ReadAll(path, 0);
+            Check(holes[0].LostBlocks > 0 && read.IsPartial && SameEvents(read, holes[0]), "a damaged segment is left out of both, and said");
+            Check(holes[1] == null && ReadAll(path, 1).Problem == ReplayFormatException.HoleDamaged, "a hole that can't be read says so: " + ReadAll(path, 1).Problem);
+            var little = new MemoryBudget();
+            little.Take(MemoryBudget.Bytes - 1000);
+            Check(ReadAll(path, 0, little).Problem == ReplayFormatException.HoleTooBig, "what is kept of all holes together has a limit");
+            var random = new System.Random(5);
+            byte[] whole = File.ReadAllBytes(TwoHoles(out _));
+            for (int i = 0; i < 40; i++)
+            {
+                byte[] bad = (byte[])whole.Clone();
+                bad[random.Next(ReplayLimits.FrontSize, bad.Length)] ^= (byte)(1 << random.Next(8));
+                File.WriteAllBytes(path, bad);
+                using ReplayReader reader = ReplayReader.Open(path);
+                List<HoleIndex> index = reader.ReadIndex(out _);
+                foreach (HoleIndex one in index)
+                {
+                    HoleTimeline hole = null;
+                    try
+                    {
+                        hole = HoleTimeline.Load(reader, one);
+                    }
+                    catch (ReplayFormatException)
+                    {
+                    }
+                    var reading = new EventReading(reader, one, new MemoryBudget());
+                    do
+                        read = reading.Step();
+                    while (read == null);
+                    Check(hole == null ? read.Problem != null : SameEvents(read, hole), "however a file is damaged, both ways of reading it agree");
+                }
+            }
+        }
+
+        /// <summary>What is wanted for playing doesn't wait for a hole whose events are being read.</summary>
+        private static void ReadingMakesRoom()
+        {
+            string path = TwoHoles(out HoleTimeline[] holes);
+            using var replay = new OpenReplay(path);
+            replay.Open().Wait();
+            var book = new EventBook(2, replay);
+            bool Wanted(int hole) => hole == 1;
+            int turns = 0;
+            while (book[1] == null && turns++ < 100000)
+                if (!book.Step(Wanted))
+                    System.Threading.Thread.Sleep(1);
+            Check(book[1] != null && SameEvents(book[1], holes[1]) && book[0] == null && !replay.Busy, "only the hole that is wanted is read, and what isn't urgent doesn't make the replay busy");
+            HoleEvents first = book[1];
+            for (int i = 0; i < 20; i++)
+                book.Step(_ => true);
+            Check(ReferenceEquals(book[1], first), "and once");
+
+            // One that never ends by itself: a step that waits stands for a long block.
+            EventReading reading = replay.EventsOf(0, new MemoryBudget());
+            System.Threading.Tasks.Task<HoleEvents> turn = replay.ReadOn(reading);
+            System.Threading.Tasks.Task<HoleTimeline> urgent = replay.Unpack(0);
+            Check(replay.Busy, "a hole to play is urgent");
+            urgent.Wait();
+            Check(turn.IsCompleted && urgent.Result.Events.Count == holes[0].Events.Count, "it comes after at most a turn");
+            HoleEvents read = turn.Result;
+            for (int i = 0; read == null && i < 1000; i++)
+                read = replay.ReadOn(reading).Result;
+            Check(read != null && SameEvents(read, holes[0]), "and the reading goes on where it stopped");
+            var kept = new HoleEvents("kept");
+            book = new EventBook(2, replay);
+            book.Step(_ => true);
+            book.Keep(0, kept);
+            for (int i = 0; i < 2000 && book[1] == null; i++)
+                if (!book.Step(_ => true))
+                    System.Threading.Thread.Sleep(1);
+            Check(ReferenceEquals(book[0], kept) && book[1] != null, "a hole that is shown meanwhile keeps what it brought");
+            replay.Dispose();
+            book = new EventBook(2, replay);
+            for (int i = 0; i < 50; i++)
+            {
+                book.Step(_ => true);
+                System.Threading.Thread.Sleep(1);
+            }
+            Check(true, "after the replay is closed nothing goes wrong");
+        }
+
+        // ---- menus, lines and small things ----
+
+        private static void LongMenus()
+        {
+            var menu = new MenuRows(5, 0, 24, 211, 210, 847);
+            Check(Same(menu.Box, new Place(24, 211, 210, 5 * 42 + 14)) && Same(menu.PlaceOf(0), new Place(31, 218, 196, 42)) && menu.First == 0 && menu.End == 5, "a short one is as high as its rows: " + Say(menu.Box));
+            Check(menu.At(new Vector2(40, 220)) == 0 && menu.At(new Vector2(40, 218 + 42 * 4 + 5)) == 4 && menu.At(new Vector2(27, 213)) == MenuRows.Edge && menu.At(new Vector2(300, 220)) == MenuRows.Outside, "what a click hits");
+            menu.Scroll(4);
+            Check(menu.First == 0, "it doesn't scroll");
+            menu = new MenuRows(65, 40, 24, 211, 210, 847);
+            Check(menu.Box.Bottom <= 847 && menu.End - menu.First == 14 && menu.First <= 40 && menu.End > 40, $"a long one ends above the bar, and begins with the one that is chosen in view: {menu.First} to {menu.End}, {Say(menu.Box)}");
+            menu.Scroll(500);
+            Check(menu.End == 65, "to its end");
+            Check(menu.At(new Vector2(40, 220)) == menu.First, "a click hits what is there now");
+            menu.Scroll(-500);
+            Check(menu.First == 0, "and back");
+            var speeds = MenuRows.Above(7, 0, 724, 965, 142);
+            Check(Same(speeds.Box, new Place(724, 657, 142, 308)), "the one of the speeds goes up: " + Say(speeds.Box));
+            Check(new MenuRows(0, -1, 0, 0, 10, 100).At(new Vector2(5, 5)) == MenuRows.Edge, "one with nothing in it");
+        }
+
+        private static void HeldLines()
+        {
+            var list = new NoticeList();
+            string Now(double now) => string.Join("|", list.At(now));
+            list.Add("one", 0);
+            int version = list.Version;
+            Check(Now(1) == "one" && list.Version == version, "looking changes nothing");
+            Check(Now(7) == "" && list.Version != version, "a line that goes is a change");
+            list.Add("two", 10);
+            list.Hold(12);
+            Check(Now(12) == "" && Now(100) == "", "held back, nothing shows");
+            foreach (string line in new[] { "a", "b", "a", "c", "d" })
+                list.Add(line, 50);
+            list.Add("e", 60, "b");
+            list.Release(200);
+            Check(Now(200) == "a|c|d|e" && Now(205.9) == "a|c|d|e" && Now(206.1) == "", "let go, the newest have their full time, in order and each once: " + Now(200));
+            list.Add("x", 300);
+            list.Hold(303);
+            list.Hold(304);
+            list.Release(400);
+            Check(Now(405) == "x", "so has one that was showing when it began");
+            list.Release(500);
+            list.Add("y", 500);
+            Check(Now(505) == "y" && Now(506.1) == "", "letting go of nothing changes nothing");
+        }
+
+        private static void KeyHints()
+        {
+            foreach ((string key, string hint) in new[]
+                     {
+                         ("N", "N"), ("Escape", "Esc"), ("Digit1", "1"), ("Numpad1", "Num 1"), ("LeftCtrl+P", "Ctrl+P"), ("RightShift+Comma", "Shift+,"), ("Period", "."), ("LeftArrow", "Left"), ("PageUp", "Page Up"), ("F12", "F12"),
+                         ("Space", "Space"), ("Backspace", "Backspace"), ("NumpadEnter", "Num Enter"), ("LeftBracket", "["),
+                     })
+                Check(KeyChord.TryParse(key, out KeyChord chord) && chord.Hint == hint, $"{key} is {hint}: {chord.Hint}");
+            Check(default(KeyChord).Hint == "", "no key has no hint");
+            foreach (Key key in Enum.GetValues(typeof(Key)))
+                if (key != Key.None && new KeyChord { Main = key }.Hint.Length == 0)
+                    Check(false, key + " has no name");
+        }
+
+        private static void Symbols()
+        {
+            byte[] Alpha(Symbol symbol) => SymbolPixels.Of(symbol, 64);
+            byte At(byte[] all, int x, int y) => all[y * 64 + x];
+            byte[] dot = Alpha(Symbol.Dot), right = Alpha(Symbol.Right), left = Alpha(Symbol.Left), up = Alpha(Symbol.Up), down = Alpha(Symbol.Down);
+            Check(dot.Length == 64 * 64 && At(dot, 32, 32) == 255 && At(dot, 1, 1) == 0 && At(dot, 32, 6) == 255 && At(dot, 11, 11) == 0, "a round one");
+            Check(new[] { dot, right, left, up, down }.All(all => all.Any(a => a > 20 && a < 235)), "with soft edges");
+            Check(new[] { dot, right, left, up, down }.All(all => Enumerable.Range(0, 64).All(i => At(all, i, 0) == 0 && At(all, i, 63) == 0 && At(all, 0, i) == 0 && At(all, 63, i) == 0)), "and nothing at the very edge of the picture");
+            // The rows go up, as the engine has them.
+            Check(At(right, 6, 40) == 255 && At(right, 58, 55) == 0 && At(right, 56, 32) > 100 && At(left, 57, 40) == 255 && At(left, 5, 55) == 0, "to the right and the left");
+            Check(At(up, 40, 6) == 255 && At(up, 55, 58) == 0 && At(down, 40, 57) == 255 && At(down, 55, 5) == 0, "up and down");
+            Place around = SymbolPixels.Around(new Place(10, 20, 56, 28));
+            Check(Near(around.X, 6, .01) && Near(around.Width, 64, .01) && Near(around.Y, 18, .01) && Near(around.Height, 32, .01), "it is drawn so much bigger that it is as big as it should be: " + Say(around));
+            byte[] shadow = SymbolPixels.Shadow(out int side, out int border);
+            Check(shadow.Length == side * side && shadow[side / 2 * side + side / 2] == 255 && shadow[0] == 0 && shadow[side / 2] <= 8 && border * 2 < side, "a shadow, dark in the middle and gone at its edge");
+            Check(Enumerable.Range(0, side / 2 - 1).All(x => shadow[side / 2 * side + x] <= shadow[side / 2 * side + x + 1]), "getting darker all the way in");
+        }
+
+        private static void TouchedColours()
+        {
+            foreach (ListPreset preset in Enum.GetValues(typeof(ListPreset)))
+            {
+                ListPalette palette = ListPalette.Of(preset);
+                Color plain = palette.Button, over = palette.Touched(plain, Touch.Over), pressed = palette.Touched(plain, Touch.Pressed);
+                Check(palette.Touched(plain, Touch.None) == plain && over != plain && pressed != plain && pressed != over && over.a == plain.a, preset + ": a button shows that the mouse is on it");
+                Check(palette.Lift > 1 == over.r > plain.r && pressed.r < over.r, preset + ": dark ones get lighter, as in the list");
+            }
+        }
+
+        private static void ViewerColours()
+        {
+            Settings.Bind(new BepInEx.Configuration.ConfigFile(Sample.TempPath("cfg"), false));
+            Check(Settings.ViewerColors.Value == ListPreset.Graphite && Settings.ViewerColors.Definition.Section == "Viewer", "the viewer has colours of its own, Graphite at first");
+            Settings.ViewerColors.Value = ListPreset.Cream;
+            Check(Settings.ReplayListColors.Value == ListPreset.Graphite, "they are apart from the list's");
+            Settings.ReplayListColors.Value = ListPreset.Charcoal;
+            Check(Settings.ViewerColors.Value == ListPreset.Cream, "both ways");
+            foreach (ListPreset preset in Enum.GetValues(typeof(ListPreset)))
+            {
+                ListPalette palette = ListPalette.Of(preset);
+                Check(new[] { palette.Hit, palette.Finish, palette.Other }.Distinct().Count() == 3 && palette.Record.r > .8f && palette.Shadow.a > 0, preset + " has all the colours of the viewer");
+            }
+        }
+    }
+}

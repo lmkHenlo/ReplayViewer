@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -15,8 +16,12 @@ namespace ReplayViewer
         private ReplayReader _reader;
         private bool _cutOff, _letGo;
         private PictureBook _pictures;
-        /// <summary>What was asked for last.</summary>
-        private Task _last = Task.CompletedTask;
+        /// <summary>What was asked for last, and the last of it that somebody waits for.</summary>
+        private Task _last = Task.CompletedTask, _urgent = Task.CompletedTask;
+        /// <summary>How much of that hasn't begun yet. What isn't urgent makes room for it.</summary>
+        private int _waiting;
+        /// <summary>What isn't urgent goes on for no longer than this without looking whether it is still wanted, in milliseconds.</summary>
+        private const int LongestTurn = 100;
 
         internal OpenReplay(string path)
         {
@@ -24,8 +29,8 @@ namespace ReplayViewer
             HeldReplays.Watch(path);
         }
 
-        /// <summary>Something is still being read.</summary>
-        internal bool Busy => !_last.IsCompleted;
+        /// <summary>A hole is still being unpacked, or the file opened.</summary>
+        internal bool Busy => !_urgent.IsCompleted;
 
         // Known once the file is open.
 
@@ -35,7 +40,7 @@ namespace ReplayViewer
         internal bool CutOff => _cutOff;
 
         /// <summary>Opens the file and finds its holes.</summary>
-        internal Task Open() => Next(() =>
+        internal Task Open() => Urgently(() =>
         {
             _reader = ReplayReader.Open(_path);
             List<HoleIndex> holes = _reader.ReadIndex(out _cutOff);
@@ -43,15 +48,33 @@ namespace ReplayViewer
             return Holes = holes;
         });
 
-        internal Task<HoleTimeline> Unpack(int hole) => Next(() =>
+        internal Task<HoleTimeline> Unpack(int hole) => Urgently(() =>
         {
-            HoleTimeline unpacked = HoleTimeline.Load(_reader, Holes.Find(h => h.Hole == hole) ?? new HoleIndex());
+            HoleTimeline unpacked = HoleTimeline.Load(_reader, IndexOf(hole));
             unpacked.Pictures = _pictures.Of(hole);
             return unpacked;
         });
 
+        private HoleIndex IndexOf(int hole) => Holes.Find(h => h.Hole == hole) ?? new HoleIndex();
+
+        /// <summary>For reading the events of a hole alone, with <see cref="ReadOn"/>.</summary>
+        internal EventReading EventsOf(int hole, MemoryBudget kept) => new EventReading(_reader, IndexOf(hole), kept);
+
+        /// <summary>
+        /// Reads on for a moment, or less when something urgent is asked for: a block that has begun is the most that waits for.
+        /// The result is null while there is more to read.
+        /// </summary>
+        internal Task<HoleEvents> ReadOn(EventReading reading) => Next(() =>
+        {
+            var time = Stopwatch.StartNew();
+            HoleEvents read = null;
+            while (read == null && !_letGo && Volatile.Read(ref _waiting) == 0 && time.ElapsedMilliseconds < LongestTurn)
+                read = reading.Step();
+            return read;
+        });
+
         /// <summary>Lets go of the file: right away, or when what is being read is done.</summary>
-        public void Dispose() => Next(() =>
+        public void Dispose() => Urgently(() =>
         {
             _reader?.Dispose();
             if (!_letGo)
@@ -59,6 +82,18 @@ namespace ReplayViewer
             _letGo = true;
             return true;
         }, TaskContinuationOptions.ExecuteSynchronously);
+
+        private Task<T> Urgently<T>(Func<T> read, TaskContinuationOptions how = TaskContinuationOptions.None)
+        {
+            Interlocked.Increment(ref _waiting);
+            Task<T> next = Next(() =>
+            {
+                Interlocked.Decrement(ref _waiting);
+                return read();
+            }, how);
+            _urgent = next;
+            return next;
+        }
 
         private Task<T> Next<T>(Func<T> read, TaskContinuationOptions how = TaskContinuationOptions.None)
         {

@@ -69,7 +69,7 @@ namespace ReplayViewer
     {
         internal static ConfigEntry<bool> RecordMatches;
         internal static ConfigEntry<int> ReplaysToKeep;
-        internal static ConfigEntry<ListPreset> ReplayListColors;
+        internal static ConfigEntry<ListPreset> ReplayListColors, ViewerColors;
 
         internal static ConfigEntry<float> FreeCameraSpeed;
         internal static ConfigEntry<float> FreeCameraSoftness;
@@ -109,6 +109,7 @@ namespace ReplayViewer
             ReplaysToKeep = cfg.Bind("General", "ReplaysToKeep", 99, new ConfigDescription("How many replays to keep; older ones are deleted. 0 keeps all. Pinned replays and replays recorded by someone else are never deleted.", new AcceptableValueRange<int>(0, 10000)));
             ReplayListColors = cfg.Bind("General", "ReplayListColors", ListPreset.Graphite, "The colors of the replay list. The squares at its bottom left change them, too.");
 
+            ViewerColors = cfg.Bind("Viewer", "ViewerColors", ListPreset.Graphite, "The colors of the viewer. The lower squares at the bottom left of the replay list change them, too.");
             FreeCameraSpeed = cfg.Bind("Viewer", "FreeCameraSpeed", 12f, new ConfigDescription("How fast the free camera flies, in meters per second.", new AcceptableValueRange<float>(1f, 100f)));
             FreeCameraSoftness = cfg.Bind("Viewer", "FreeCameraSoftness", 0.8f, new ConfigDescription("How softly the free camera starts, stops and turns: about how many seconds it takes to reach its speed. Higher floats more. 0 follows the keys and the mouse exactly.", new AcceptableValueRange<float>(0f, 3f)));
             LookSensitivity = cfg.Bind("Viewer", "LookSensitivity", 1f, new ConfigDescription("How far the mouse turns the camera in a replay. 1 is as far as in a match, with the game's own mouse setting. Higher turns further.", new AcceptableValueRange<float>(0.1f, 5f)));

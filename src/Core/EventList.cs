@@ -104,7 +104,7 @@ namespace ReplayViewer
         }
 
         /// <summary>The group that a kind is in beside <see cref="EventGroup.All"/>, or that when it is in no other.</summary>
-        private static EventGroup GroupOf(EventKind kind)
+        internal static EventGroup GroupOf(EventKind kind)
         {
             switch (kind)
             {

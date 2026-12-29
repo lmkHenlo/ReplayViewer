@@ -5,7 +5,13 @@ namespace ReplayViewer
     /// <summary>The looks of the replay list that a player can pick from, in the order of their squares. The names are in the settings file.</summary>
     internal enum ListPreset { Graphite, Cream, Charcoal, LightGray }
 
-    /// <summary>Every colour of the replay list in one of its looks. Where things are and how big is in <see cref="ListLook"/>.</summary>
+    /// <summary>What the mouse is doing with something.</summary>
+    internal enum Touch { None, Over, Pressed }
+
+    /// <summary>
+    /// Every colour of the replay list and of the viewer in one of their looks. Where things are and how big is in
+    /// <see cref="ListLook"/> and <see cref="ViewerLook"/>.
+    /// </summary>
     internal sealed class ListPalette
     {
         /// <summary>Behind it all, and the part at the left with the upright line at its edge.</summary>
@@ -48,6 +54,23 @@ namespace ReplayViewer
         internal float Lift = 1;
 
         private const float DarkLift = 1.15f;
+        /// <summary>How much of its light a box keeps under the mouse and when it is pressed, and what is left of <see cref="Lift"/> then.</summary>
+        internal const float OverLight = .93f, PressedLight = .8f, PressedLift = .65f;
+
+        /// <summary>What a box looks like with the mouse on it, for those that the engine doesn't tint by itself.</summary>
+        internal Color Touched(Color colour, Touch touch)
+        {
+            float light = touch == Touch.None ? 1 : Lift > 1 ? touch == Touch.Over ? Lift : Lift * PressedLift : touch == Touch.Over ? OverLight : PressedLight;
+            return new Color(colour.r * light, colour.g * light, colour.b * light, colour.a);
+        }
+
+        // Only in the viewer.
+        /// <summary>The dots and markers of events: hits and knockouts, finishes, and the rest.</summary>
+        internal Color Hit = Of(0xff7d6e), Finish = Of(0x8fd3a8), Other = Of(0xb9a2ff);
+        /// <summary>The same in every look: the dot of the recording button, and what is behind panels and menus.</summary>
+        internal readonly Color Record = Of(0xe5382f), Shadow = Of(0x000000, .3f), MenuShadow = Of(0x000000, .45f);
+
+        internal Color Of(EventColour colour) => colour == EventColour.Hit ? Hit : colour == EventColour.Finish ? Finish : Other;
 
         private static readonly ListPalette Graphite = new ListPalette
         {
@@ -78,6 +101,7 @@ namespace ReplayViewer
             ButtonOff = Of(0xd6cda9), ButtonOffLine = Of(0xb9ae85), ButtonOffText = Of(0x908a75),
             Focus = Of(0xfcfadd), FocusInside = Of(0x2f3e57), SquareFocus = Of(0xd9561c),
             Square = Of(0xfcfadd), Dot = Of(0xef6a2e), SquareLine = Of(0xc9bd8f), SquareRing = Of(0x2f3e57),
+            Hit = Of(0xd9453a), Finish = Of(0x4f8f3f), Other = Of(0x7d5fd0),
         };
 
         private static readonly ListPalette Charcoal = new ListPalette
@@ -108,6 +132,7 @@ namespace ReplayViewer
             ButtonOff = Of(0x6a7177), ButtonOffLine = Of(0x7e868c), ButtonOffText = Of(0xa5acb1),
             Focus = Of(0xffe65b), FocusInside = Of(0x2a2e31), SquareFocus = Of(0xd9561c),
             Square = Of(0xeceeef), Dot = Of(0x5fa63f), SquareLine = Of(0x9aa1a6), SquareRing = Of(0x5fa63f),
+            Hit = Of(0xd9453a), Finish = Of(0x4f8f3f), Other = Of(0x7d5fd0),
         };
 
         private static readonly ListPalette[] _all = { Graphite, Cream, Charcoal, LightGray };

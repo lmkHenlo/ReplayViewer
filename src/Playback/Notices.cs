@@ -53,9 +53,33 @@ namespace ReplayViewer
         private const double Seconds = 6;
         private const int Most = 4;
 
+        private static readonly IReadOnlyList<string> None = new string[0];
         private readonly List<string> _lines = new List<string>();
         /// <summary>When each line goes.</summary>
         private readonly List<double> _ends = new List<double>();
+        private bool _isHeld;
+
+        /// <summary>Another number whenever other lines are to be shown.</summary>
+        internal int Version { get; private set; }
+
+        /// <summary>None shows until <see cref="Release"/>. The newest wait for that, with those that are there now.</summary>
+        internal void Hold(double now)
+        {
+            At(now);
+            _isHeld = true;
+            Version++;
+        }
+
+        /// <summary>They show again, and each has its full time from now on.</summary>
+        internal void Release(double now)
+        {
+            if (!_isHeld)
+                return;
+            _isHeld = false;
+            Version++;
+            for (int i = 0; i < _ends.Count; i++)
+                _ends[i] = now + Seconds;
+        }
 
         /// <param name="instead">A line that goes for it, if it is still there.</param>
         internal void Add(string line, double now, string instead = null)
@@ -73,12 +97,15 @@ namespace ReplayViewer
                 _ends.Add(0);
             }
             _ends[at] = now + Seconds;
+            Version++;
             if (_lines.Count > Most)
                 RemoveAt(0);
         }
 
         internal IReadOnlyList<string> At(double now)
         {
+            if (_isHeld)
+                return None;
             for (int i = _lines.Count - 1; i >= 0; i--)
                 if (_ends[i] <= now)
                     RemoveAt(i);
@@ -87,6 +114,7 @@ namespace ReplayViewer
 
         private void RemoveAt(int at)
         {
+            Version++;
             _lines.RemoveAt(at);
             _ends.RemoveAt(at);
         }

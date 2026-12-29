@@ -8,10 +8,6 @@ namespace ReplayViewer
     /// <summary>A whole hole unpacked: everything that was there, with all its samples from start to end.</summary>
     internal sealed class HoleTimeline
     {
-        /// <summary>What a hole's blocks may unpack to, in bytes.</summary>
-        private const long MaxRaw = 256L << 20;
-        /// <summary>A segment with more samples than this is unpacked in memory of its own, not kept for the next one.</summary>
-        private const int BigSegment = 100_000;
         // What things take in memory beside their samples: the object, its arrays' headers, its place in the lists and
         // in the dictionary. An event counts for what putting many in order takes.
         private const int EntityBytes = 700, TrackBytes = 240, TextBytes = 100, EventBytes = 200;
@@ -30,7 +26,7 @@ namespace ReplayViewer
         private readonly Dictionary<TrackKey, int> _players = new Dictionary<TrackKey, int>();
         /// <summary>One copy of every text, as each segment brings its own.</summary>
         private readonly Dictionary<string, string> _texts = new Dictionary<string, string>();
-        private readonly MemoryBudget _budget = new MemoryBudget();
+        private readonly MemoryBudget _budget;
         private int _end, _openings;
 
         /// <summary>The hole's description. Its players include those who joined later.</summary>
@@ -53,8 +49,9 @@ namespace ReplayViewer
         /// <summary>What <see cref="PictureBook"/> has of its players.</summary>
         internal IReadOnlyDictionary<int, byte[]> Pictures = new Dictionary<int, byte[]>();
 
-        private HoleTimeline(HoleInfo info)
+        private HoleTimeline(HoleInfo info, MemoryBudget budget)
         {
+            _budget = budget;
             Info = info.Copy();
             for (int i = 0; i < Info.Players.Count; i++)
                 _players.TryAdd(new TrackKey(Info.Players[i].Id), i);
@@ -106,7 +103,7 @@ namespace ReplayViewer
         /// </summary>
         internal static HoleTimeline Build(HoleInfo info, IEnumerable<SegmentData> parts)
         {
-            var hole = new HoleTimeline(info);
+            var hole = new HoleTimeline(info, new MemoryBudget());
             foreach (SegmentData part in parts)
                 hole.Add(part);
             hole.Finish(hole._end);
@@ -119,59 +116,20 @@ namespace ReplayViewer
         /// </summary>
         internal static HoleTimeline Load(ReplayReader reader, HoleIndex index)
         {
-            long raw = 0;
-            foreach (ChunkRef chunk in index.Chunks)
-                raw += chunk.Raw;
-            if (raw > MaxRaw)
-                throw new ReplayFormatException(ReplayFormatException.HoleTooBig);
-
-            HoleTimeline hole = LoadStart(reader, index);
-            var data = new SegmentData();
+            var budget = new MemoryBudget();
+            var parts = new HoleParts(reader, index, budget);
+            var hole = new HoleTimeline(parts.Start(out SegmentData first), budget);
+            hole.Add(first);
             var bursts = new List<BurstSample>();
-            int? length = null;
-            int failed = 0;
-            foreach (ChunkRef chunk in index.Chunks)
+            while (parts.Next())
             {
-                if (chunk.Type == ChunkType.Bursts)
-                    hole.LoadBursts(reader, chunk, bursts);
-                if (chunk.Type != ChunkType.Segment && chunk.Type != ChunkType.HoleEnd)
-                    continue;
-                try
-                {
-                    var bytes = new ByteReader(reader.Read(chunk));
-                    if (chunk.Type == ChunkType.HoleEnd)
-                    {
-                        length = ReadEnd(bytes);
-                        continue;
-                    }
-                    SegmentCodec.Unpack(bytes, data);
-                }
-                catch (ReplayFormatException)
-                {
-                    if (chunk.Type == ChunkType.Segment)
-                        failed++;
-                    // It may have made room for far more than there was.
-                    data = new SegmentData();
-                    hole.LetGo(chunk);
-                    continue;
-                }
-                if (data.Start < hole._end)
-                {
-                    failed++;
-                    continue;
-                }
-                // A block that failed leaves a gap, and so does one that isn't in the index at all.
-                hole.LostBlocks += Math.Max(failed, data.Start > hole._end ? 1 : 0);
-                failed = 0;
-                hole.Add(data);
-                if (data.Count > BigSegment)
-                {
-                    data = new SegmentData();
-                    hole.LetGo(chunk);
-                }
+                if (parts.Chunk.Type == ChunkType.Bursts)
+                    hole.LoadBursts(reader, parts.Chunk, bursts);
+                else if (parts.Part != null)
+                    hole.Add(parts.Part);
             }
-            hole.LostBlocks += Math.Max(failed, length > hole._end ? 1 : 0);
-            hole.Finish(length ?? hole._end);
+            hole.LostBlocks += parts.LostBlocks;
+            hole.Finish(parts.Length);
             return hole;
         }
 
@@ -188,39 +146,6 @@ namespace ReplayViewer
             {
                 LostBlocks++;
             }
-        }
-
-        private static HoleTimeline LoadStart(ReplayReader reader, HoleIndex index)
-        {
-            try
-            {
-                foreach (ChunkRef chunk in index.Chunks)
-                {
-                    if (chunk.Type != ChunkType.HoleStart)
-                        continue;
-                    var bytes = new ByteReader(reader.Read(chunk));
-                    var hole = new HoleTimeline(HoleInfo.Read(bytes));
-                    var first = new SegmentData();
-                    SegmentCodec.Unpack(bytes, first);
-                    if (first.End != 0)
-                        break;
-                    hole.Add(first);
-                    return hole;
-                }
-            }
-            catch (ReplayFormatException e) when (e.Message == ReplayFormatException.Damaged)
-            {
-                throw new ReplayFormatException(ReplayFormatException.HoleDamaged, e);
-            }
-            throw new ReplayFormatException(ReplayFormatException.HoleDamaged);
-        }
-
-        private static int ReadEnd(ByteReader bytes)
-        {
-            int length = bytes.I32();
-            if (length < 0 || bytes.Left != 0)
-                throw new ReplayFormatException();
-            return length;
         }
 
         private void Add(SegmentData part)
@@ -249,13 +174,18 @@ namespace ReplayViewer
         {
             Length = length;
             Bursts.Sort();
-            // They are in order unless a file was made not to be.
-            for (int i = 1; i < _events.Count; i++)
-                if (_events[i].Time < _events[i - 1].Time)
+            PutInOrder(_events);
+        }
+
+        /// <summary>They are in order of time unless a file was made not to be.</summary>
+        internal static void PutInOrder(List<MatchEvent> events)
+        {
+            for (int i = 1; i < events.Count; i++)
+                if (events[i].Time < events[i - 1].Time)
                 {
-                    List<MatchEvent> sorted = _events.OrderBy(e => e.Time).ToList();
-                    _events.Clear();
-                    _events.AddRange(sorted);
+                    List<MatchEvent> sorted = events.OrderBy(e => e.Time).ToList();
+                    events.Clear();
+                    events.AddRange(sorted);
                     break;
                 }
         }
@@ -384,9 +314,6 @@ namespace ReplayViewer
             line.Points.Insert(at < 0 ? line.Points.Count : at, point);
             return point;
         }
-
-        /// <summary>A block has been dealt with. Its samples took up to about ten times its bytes.</summary>
-        private void LetGo(ChunkRef chunk) => _budget.LetGo(chunk.Raw * 10L);
 
         /// <summary>The one copy of a text that is kept.</summary>
         private string Shared(string text)
