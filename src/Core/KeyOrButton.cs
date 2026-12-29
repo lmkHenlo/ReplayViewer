@@ -34,7 +34,15 @@ namespace ReplayViewer
         internal bool IsModifier => Array.IndexOf(KeyChord.Modifiers, Key) >= 0;
 
         /// <summary>Whether a press of it can be meant for an action, and not for the system or for what the mouse is on.</summary>
-        internal bool IsUsable => Button != null ? !IsClick : Key != Key.None && Key != Key.LeftMeta && Key != Key.RightMeta && Enum.IsDefined(typeof(Key), Key);
+        internal bool IsUsable => Button != null ? !IsClick : IsKey(Key) && Key != Key.LeftMeta && Key != Key.RightMeta;
+
+        /// <summary>
+        /// Whether it is one that a keyboard has. The engine counts one more among them, which is down for as long as an input
+        /// method for other scripts is on.
+        /// </summary>
+#pragma warning disable CS0618 // It warns whoever names that one.
+        internal static bool IsKey(Key key) => key != Key.None && key != Key.IMESelected && Enum.IsDefined(typeof(Key), key);
+#pragma warning restore CS0618
 
         public static bool operator ==(KeyOrButton a, KeyOrButton b) => a.Key == b.Key && a.Button == b.Button;
 
@@ -65,7 +73,7 @@ namespace ReplayViewer
             string s = text.Trim();
             // Enum.TryParse also takes numbers and comma lists: "1" would read as Space.
             return s.Length > 0 && char.IsLetter(s[0]) && s.IndexOf(',') < 0
-                   && Enum.TryParse(s, true, out key) && key != Key.None && Enum.IsDefined(typeof(Key), key);
+                   && Enum.TryParse(s, true, out key) && IsKey(key);
         }
 
         /// <summary>As the settings have it.</summary>

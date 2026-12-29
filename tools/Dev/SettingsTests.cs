@@ -17,7 +17,7 @@ namespace ReplayViewer.Dev
             Check(KeyChord.TryParse(" leftctrl + p ", out c) && c.Modifier == Key.LeftCtrl && c.Main == Key.P, "any case, spaces around +");
             Check(KeyChord.TryParse("Space", out c) && c.Modifier == Key.None && c.Main == Key.Space, "a key alone");
             Check(!KeyChord.TryParse("1", out _) && KeyChord.TryParse("digit1", out _), "Digit1 is a key name, 1 is not");
-            string[] bad = { "17", "-1", "+1", "", null, "None", "Bee", "A,B", "LeftCtrl+", "+P", "LeftCtrl+1", "A+B+C" };
+            string[] bad = { "17", "-1", "+1", "", null, "None", "Bee", "A,B", "LeftCtrl+", "+P", "LeftCtrl+1", "A+B+C", "IMESelected", "imeselected", "LeftCtrl+IMESelected", "IMESelected+A" };
             foreach (string text in bad)
                 Check(!KeyChord.TryParse(text, out _), $"'{text}' is refused");
 
@@ -299,7 +299,7 @@ ShowShotPreview = false
             foreach (Key key in System.Enum.GetValues(typeof(Key)))
             {
                 var both = new KeyPair(new KeyChord { Main = key }, new KeyChord { Modifier = Key.LeftAlt, Main = key });
-                if (key != Key.None && !(KeyPair.TryParse(both.ToString(), out KeyPair again, out _) && again.First == both.First && again.Second == both.Second))
+                if (key != Key.None && key != ImeSelected && !(KeyPair.TryParse(both.ToString(), out KeyPair again, out _) && again.First == both.First && again.Second == both.Second))
                     Check(false, key + " can't be written and read again");
             }
         }

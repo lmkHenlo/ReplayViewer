@@ -45,7 +45,7 @@ namespace ReplayViewer
         private string _howBack;
         private bool _hinted;
         /// <summary>All that can be pressed for an action, but for the two buttons that click. Some keys have several names.</summary>
-        private static readonly KeyOrButton[] All = Enum.GetValues(typeof(Key)).Cast<Key>().Where(key => key != Key.None).Distinct().Select(key => (KeyOrButton)key)
+        private static readonly KeyOrButton[] All = Enum.GetValues(typeof(Key)).Cast<Key>().Where(KeyOrButton.IsKey).Distinct().Select(key => (KeyOrButton)key)
             .Concat(new KeyOrButton[] { MouseButton.Middle, MouseButton.Back, MouseButton.Forward }).ToArray();
         /// <summary>What was pressed while the options waited for a key. It does nothing else until it is up, whatever came of it.</summary>
         private static readonly List<KeyOrButton> Used = new List<KeyOrButton>();
@@ -144,7 +144,7 @@ namespace ReplayViewer
         /// <summary>A box in the options waits for a key: whatever is pressed is told to it, and to nothing else.</summary>
         private void ReadForOptions(bool isElsewhere)
         {
-            // Alt+Tab isn't meant for it either.
+            // Whatever is pressed now is for another window or another program.
             if (isElsewhere || !Application.isFocused)
             {
                 _panels.StopChoosing();
@@ -152,7 +152,6 @@ namespace ReplayViewer
             }
             // What is typed goes to a text field. Esc ends the waiting all the same, so that nobody is stuck in it.
             bool isTyping = IsTyping();
-            Key modifier = KeyRebind.ModifierOf(key => ControlOf(key)?.isPressed == true);
             foreach (KeyOrButton key in All)
             {
                 ButtonControl control = ControlOf(key);
@@ -162,7 +161,7 @@ namespace ReplayViewer
                 if ((isPressed || control.isPressed) && !IsUsed(key))
                     Used.Add(key);
                 if (isPressed && _panels.IsWaiting && (!isTyping || key == Escape.Main))
-                    _panels.PressKey(key, modifier);
+                    _panels.PressKey(key, KeyRebind.ModifierOf(key, one => ControlOf(one)?.isPressed == true));
             }
             foreach (KeyOrButton key in All)
                 if (_panels.IsWaiting && !isTyping && ControlOf(key)?.wasReleasedThisFrame == true)

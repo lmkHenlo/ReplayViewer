@@ -15,6 +15,7 @@ namespace ReplayViewer.Dev
         {
             PressedKeys();
             ModifiersAlone();
+            KeysOfTheSystem();
             KeysThatStay();
             WhatClashes();
             SpotsAndSaving();
@@ -31,6 +32,9 @@ namespace ReplayViewer.Dev
         }
 
         private static string _optionsFile;
+
+        /// <summary>The engine has it among the keys, and warns whoever names it there. Nobody can press it.</summary>
+        private static readonly Key ImeSelected = (Key)Enum.Parse(typeof(Key), "IMESelected");
 
         /// <summary>Settings with some of the keys set, in a file of their own.</summary>
         private static KeyRebind Rebind(string keys = "")
@@ -74,6 +78,7 @@ namespace ReplayViewer.Dev
 
             rebind.Wait(FirstOf(Settings.Reverse));
             Check(rebind.Press(Key.LeftMeta, Key.None) == Rebound.Waits && rebind.Press(Key.None, Key.None) == Rebound.Waits && rebind.IsWaiting, "the system's own key is none");
+            Check(rebind.Press(ImeSelected, Key.None) == Rebound.Waits && rebind.Press(ImeSelected, Key.LeftCtrl) == Rebound.Waits && rebind.IsWaiting && !Settings.Reverse.HasKey, "nor is switching on what helps to type other scripts");
             Check(rebind.Press(Key.Escape, Key.None) == Rebound.Nothing && !rebind.IsWaiting && !Settings.Reverse.HasKey, "Esc ends the waiting, and is never taken");
             Check(PressFor(rebind, FirstOf(Settings.Back), Key.Escape, Key.LeftCtrl) == Rebound.Nothing && Only(Settings.Back) == Key.Escape, "with Ctrl neither");
 
@@ -107,7 +112,25 @@ namespace ReplayViewer.Dev
             Check(other.LetGo(Key.G) == Rebound.Waits && other.LetGo(Key.RightShift) == Rebound.Waits, "nor is one while something that was down before goes up");
             other.Press(Key.RightShift, Key.RightShift);
             Check(other.LetGo(Key.RightShift) == Rebound.Changed && Settings.Zoom.Of(0).Second.Main == Key.RightShift, "but the next one is");
-            Check(KeyRebind.ModifierOf(key => key == Key.RightShift || key == Key.LeftAlt) == Key.RightShift && KeyRebind.ModifierOf(key => key == Key.A) == Key.None, "which of them is down");
+            Check(KeyRebind.ModifierOf(Key.K, key => key == Key.RightShift || key == Key.LeftAlt) == Key.RightShift && KeyRebind.ModifierOf(Key.K, key => key == Key.A) == Key.None, "which of them is down");
+        }
+
+        /// <summary>Alt+Tab goes to another program and Alt+F4 closes the game. The press comes first, and the focus is lost only after it.</summary>
+        private static void KeysOfTheSystem()
+        {
+            KeyRebind rebind = Rebind();
+            foreach (Key alt in new[] { Key.LeftAlt, Key.RightAlt })
+                foreach (Key key in new[] { Key.Tab, Key.F4 })
+                    foreach (Key other in new[] { Key.None, Key.LeftShift, Key.LeftCtrl })
+                    {
+                        string keys = $"{other}, {alt} and {key}";
+                        Check(KeyRebind.ModifierOf(key, one => one == other || one == alt) == alt, "of those that are down it is Alt that counts: " + keys);
+                        rebind.Wait(SecondOf(Settings.Zoom));
+                        Check(rebind.Press(alt, alt) == Rebound.Waits && rebind.Press(key, alt) == Rebound.Waits && rebind.IsWaiting && rebind.Clashes.Count == 0 && Settings.Zoom.Entry.Value == "H", "never taken: " + keys);
+                        Check(rebind.LetGo(alt) == Rebound.Waits && rebind.LetGo(key) == Rebound.Waits && rebind.IsWaiting && Settings.Zoom.Entry.Value == "H", "nor is Alt alone after it: " + keys);
+                    }
+            Check(rebind.Press(Key.Tab, Key.LeftCtrl) == Rebound.Changed && Says(Settings.Zoom) == "H | LeftCtrl+Tab" && PressFor(rebind, SecondOf(Settings.Zoom), Key.Tab) == Rebound.Changed && Says(Settings.Zoom) == "H | Tab", "without Alt they are keys like the others");
+            Check(PressFor(rebind, SecondOf(Settings.Zoom), Key.F3, Key.LeftAlt) == Rebound.Changed, "and so are others with Alt");
         }
 
         /// <summary>What an action has already, or can't have, is no question.</summary>

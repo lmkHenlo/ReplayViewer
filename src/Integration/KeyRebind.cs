@@ -68,14 +68,24 @@ namespace ReplayViewer
             Clashes = Keyless = None;
         }
 
-        /// <summary>Which of the keys that are held with others is down now, for <see cref="Press"/>. An action can have only one.</summary>
-        internal static Key ModifierOf(Func<Key, bool> isDown)
+        /// <summary>
+        /// Which of the keys that are held with others is down now, for <see cref="Press"/>. An action can have only one. When the
+        /// press is one for the system together with one of them, it is that, whatever else is down.
+        /// </summary>
+        internal static Key ModifierOf(KeyOrButton pressed, Func<Key, bool> isDown)
         {
+            Key found = Key.None;
             foreach (Key key in KeyChord.Modifiers)
-                if (isDown(key))
-                    return key;
-            return Key.None;
+                if (isDown(key) && (found == Key.None || IsForTheSystem(pressed, key)))
+                    found = key;
+            return found;
         }
+
+        /// <summary>
+        /// Alt+Tab goes to another program and Alt+F4 closes the game. The press can still arrive here, before the focus is lost,
+        /// and an action on it would happen each time.
+        /// </summary>
+        private static bool IsForTheSystem(KeyOrButton key, Key modifier) => (key == Key.Tab || key == Key.F4) && (modifier == Key.LeftAlt || modifier == Key.RightAlt);
 
         /// <summary>
         /// A key or a mouse button goes down. The left and the right one are never taken, and what a click elsewhere means is up
@@ -95,6 +105,12 @@ namespace ReplayViewer
             {
                 // Two of them are none.
                 _alone = _alone == Key.None && (modifier == Key.None || modifier == key.Key) ? key.Key : Key.None;
+                return Rebound.Waits;
+            }
+            if (IsForTheSystem(key, modifier))
+            {
+                // Alt that goes up after it isn't Alt alone.
+                _alone = Key.None;
                 return Rebound.Waits;
             }
             return key.IsUsable ? Take(new KeyChord { Modifier = modifier, Main = key }) : Rebound.Waits;
