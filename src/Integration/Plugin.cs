@@ -1,3 +1,4 @@
+using System.Reflection;
 using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
@@ -15,6 +16,9 @@ namespace ReplayViewer
         /// <summary>The whole version, by semver.org: before a release it says which beta this is.</summary>
         public const string Release = Version + "-beta.2";
 
+        /// <summary>The same with the label of a test build.</summary>
+        internal static readonly string Build = TestBuild.Name(Release, TestBuild.Label(typeof(Plugin).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()));
+
         internal static ManualLogSource Log;
         internal static Harmony Harmony;
         /// <summary>What the mod's own components go on. It stays when scenes change.</summary>
@@ -25,6 +29,8 @@ namespace ReplayViewer
         private void Awake()
         {
             Log = Logger;
+            if (Build != Release)
+                Log.LogInfo($"ReplayViewer {Build}");
             Harmony = new Harmony(Guid);
             Home = gameObject;
             Settings.Bind(Config);
