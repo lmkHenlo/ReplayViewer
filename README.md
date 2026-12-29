@@ -27,7 +27,7 @@ The settings are in `BepInEx/config/com.lmkhenlo.replayviewer.cfg` once the game
 
 ## If something goes wrong
 
-Open an [issue](https://github.com/lmkHenlo/ReplayViewer/issues) and say what you did and what you saw. `BepInEx/LogOutput.log` helps most. With `Reports` on, the mod also writes reports about each match and replay to `BepInEx/Replays/reports`. A replay file has everyone's names and pictures in it, so think before you post one.
+Open an [issue](https://github.com/lmkHenlo/ReplayViewer/issues) and say what you did and what you saw. `BepInEx/LogOutput.log` helps most. With `Reports` on, the mod also writes reports about each match and replay to `BepInEx/Replays/reports`, with a sheet of the golfers' pictures from the players' cards. A replay file has everyone's names and pictures in it, so think before you post one.
 
 ## The list of replays
 
@@ -73,7 +73,7 @@ A replay opens on what you saw. From there you can go to any other view while it
 
 | Panel | What it does |
 | --- | --- |
-| Players, along the top | Everyone's picture and strokes, a flag for whoever has finished the hole, and a line in the color of their team. Click one to watch them. When there are more than fit, use the arrows or the wheel |
+| Players, along the top | Everyone's golfer in their outfit, or their profile picture if that can't be drawn, with their strokes, a flag for whoever has finished the hole, and a line in the color of their team. Click one to watch them. When there are more than fit, use the arrows or the wheel |
 | Hole, at the top right | Its number, its name and its par |
 | Events, at the left | What happened in each hole of the replay: who hit whom, and with what. Click a hole to open or close it, and an event to go to 5 seconds before it, or 5 seconds after it in reverse. Under the event you clicked it says more, with buttons to watch it from the players in it. The two menus on top pick a player, and hits, knockouts, scores or quick chat. The wheel scrolls the list. L or the arrow at its edge hides it until you close the replay, and a small tab at the edge of the screen brings it back |
 | Timeline, at the bottom | Click or drag it to go to another time. Its marks are the events: red for hits and knockouts, green flags for finishes, purple for the rest. The tall ones are those that the menus of the list pick, and the others are short and gray |
