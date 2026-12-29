@@ -112,7 +112,7 @@ namespace ReplayViewer
             CleanView = Key(cfg, "CleanView", "C", "Take everything off the picture so you can record it: panels, names, the display, messages and the mouse pointer. Press it again, or the Back key, to bring everything back.");
             Back = Key(cfg, "Back", "Escape", "Go back to the replay list. An open menu closes first, and the clean recording view ends first. Panels that you have hidden come back first if they have no key of their own.");
 
-            CutButtons = Add(cfg, "CutButtons", "BackButton, ForwardButton", "Hold so the camera cuts straight to the next view: any number of mouse buttons and keys, separated by commas. LeftButton and RightButton work only here. Empty means none.", false, true, true);
+            CutButtons = Add(cfg, "CutButtons", "BackButton, ForwardButton", "Hold so the camera cuts straight to the next view: any number of mouse buttons (MiddleButton, BackButton, ForwardButton) and keys, separated by commas. LeftButton and RightButton work only here. Empty means none.", list: false, held: true, any: true);
 
             EffectBudgetMs = cfg.Bind("Advanced", "EffectBudgetMs", 4f, new ConfigDescription("The most milliseconds a frame spends on playing effects backwards. When it doesn't fit, the oldest effects are hidden.", new AcceptableValueRange<float>(1f, 16f)));
             Reports = cfg.Bind("Advanced", "Reports", false, "Write check reports to BepInEx/Replays/reports, for troubleshooting.");
@@ -157,10 +157,10 @@ namespace ReplayViewer
         }
 
         private static KeySetting Key(ConfigFile cfg, string name, string value, string description, bool held = false) =>
-            Add(cfg, name, value, description, false, held, false);
+            Add(cfg, name, value, description, list: false, held: held, any: false);
 
         private static KeySetting Keys(ConfigFile cfg, string name, string value, string description) =>
-            Add(cfg, name, value, description, true, false, false);
+            Add(cfg, name, value, description, list: true, held: false, any: false);
 
         private static KeySetting Add(ConfigFile cfg, string name, string value, string description, bool list, bool held, bool any)
         {

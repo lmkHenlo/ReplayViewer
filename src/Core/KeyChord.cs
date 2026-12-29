@@ -47,7 +47,7 @@ namespace ReplayViewer
         /// <summary>What is wrong with a text that isn't one, for the log.</summary>
         internal static string Unknown(string text) => $"\"{text.Trim()}\" is not the name of a key or a mouse button";
 
-        /// <summary>The key as it is printed on a keyboard, short enough for a button. Empty for none.</summary>
+        /// <summary>The key as it is printed on a keyboard, or the button by its number, short enough for the panels. Empty for none.</summary>
         internal string Hint => IsNone ? "" : Modifier == Key.None ? Main.Hint : ((KeyOrButton)Modifier).Hint + "+" + Main.Hint;
     }
 
@@ -66,7 +66,7 @@ namespace ReplayViewer
 
         internal bool HasKey => !First.IsNone || !Second.IsNone;
 
-        /// <summary>The first as it is printed on a keyboard, or the second without one. Empty for none.</summary>
+        /// <summary>What the first is called on the panels, or the second without one. Empty for none.</summary>
         internal string Hint => (First.IsNone ? Second : First).Hint;
 
         internal KeyChord Of(bool second) => second ? Second : First;

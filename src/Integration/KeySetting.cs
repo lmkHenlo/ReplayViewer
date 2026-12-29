@@ -34,7 +34,7 @@ namespace ReplayViewer
         internal KeyPair[] Actions { get; private set; }
         /// <summary>One of its actions has a key.</summary>
         internal bool HasKey { get; private set; }
-        /// <summary>The key of the first action as it is printed on a keyboard. Empty without one.</summary>
+        /// <summary>What the key of the first action is called on the panels. Empty without one.</summary>
         internal string Hint { get; private set; }
         /// <summary>False when the text names a key that doesn't exist, so <see cref="Actions"/> are the default ones.</summary>
         internal bool Parses { get; private set; }
@@ -111,7 +111,10 @@ namespace ReplayViewer
         /// <summary>The keys of one of its actions. None for one that the list doesn't get to.</summary>
         internal KeyPair Of(int number) => number < Actions.Length ? Actions[number] : default;
 
-        /// <summary>The text of the setting with other keys. What it says of actions whose keys stay is as somebody wrote it.</summary>
+        /// <summary>
+        /// The text of the setting with other keys. In a list of actions it stays as somebody wrote it for those whose keys stay.
+        /// With <see cref="TakesAny"/> all of it is written anew.
+        /// </summary>
         internal string With(KeyPair[] keys)
         {
             if (TakesAny)

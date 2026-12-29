@@ -158,7 +158,7 @@ While the panels show, the mouse is a pointer. Press N to hide them, and it turn
 
 All keys can be changed in the mod's settings, and so can the side button. The clicks on the match and turning the wheel can't. Without a key for going back, Esc does it. Without a key for the panels, you can still click Hide, and then the key for going back shows them again first. The places you save are in `BepInEx/Replays/camera-spots.txt`, a line for each.
 
-The middle button (`MiddleButton`) and the side buttons (`BackButton`, `ForwardButton`) of the mouse can be set for everything that a key can, also with Ctrl, Shift or Alt: `PlayPause = LeftCtrl+P | BackButton`. The viewer calls them Mouse 3, 4 and 5. Both side buttons are in `CutButtons` at first, so take one out there when you use it for something else. `CutButtons` takes keys as well.
+The middle button (`MiddleButton`) and the side buttons (`BackButton`, `ForwardButton`) of the mouse can be set for everything that a key can, also with Ctrl, Shift or Alt: `PlayPause = LeftCtrl+P | BackButton`. The viewer calls them Mouse 3, 4 and 5. Both side buttons are in `CutButtons` at first, so take one out there when you use it for something else, also with Ctrl, Shift or Alt. `CutButtons` takes keys as well.
 
 ## Building
 
