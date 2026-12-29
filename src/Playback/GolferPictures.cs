@@ -123,6 +123,8 @@ namespace ReplayViewer
                     problem = MessageTally.Causes(e);
                     Fail(problem, false);
                 }
+            if (picture?.Problem != null)
+                _gaps.Add(One(problem));
             if (_book.Keep(looks, portrait))
                 _now[player] = portrait;
             if (studio?.NotPutBack != null)
@@ -140,8 +142,10 @@ namespace ReplayViewer
         {
             _failures++;
             _isOff |= all || !_hasWorked && _failures >= MostFailures;
-            _gaps.Add(_isOff ? $"The golfers of the players can't be pictured, so their cards show profile pictures ({problem})." : $"The golfer of a player can't be pictured ({problem}).");
+            _gaps.Add(_isOff ? $"The golfers of the players can't be pictured, so their cards show profile pictures ({problem})." : One(problem));
         }
+
+        private static string One(string problem) => $"The golfer of a player can't be pictured ({problem}).";
 
         private static Sprite Print(PortraitPicture picture)
         {
