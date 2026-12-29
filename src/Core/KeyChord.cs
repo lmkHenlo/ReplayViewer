@@ -48,7 +48,12 @@ namespace ReplayViewer
         internal static string Unknown(string text) => $"\"{text.Trim()}\" is not the name of a key or a mouse button";
 
         /// <summary>The key as it is printed on a keyboard, or the button by its number, short enough for the panels. Empty for none.</summary>
-        internal string Hint => IsNone ? "" : Modifier == Key.None ? Main.Hint : ((KeyOrButton)Modifier).Hint + "+" + Main.Hint;
+        internal string Hint => WithModifier(Main.Hint);
+
+        /// <summary>The same with marks in words: "Shift+Comma".</summary>
+        internal string Name => WithModifier(Main.Name);
+
+        private string WithModifier(string main) => IsNone ? "" : Modifier == Key.None ? main : ((KeyOrButton)Modifier).Hint + "+" + main;
     }
 
     /// <summary>The two keys that one action can have, which do the same: "Space | Tab". Each can be none, or a mouse button.</summary>

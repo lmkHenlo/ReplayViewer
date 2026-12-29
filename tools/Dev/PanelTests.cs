@@ -813,7 +813,9 @@ namespace ReplayViewer.Dev
                          ("MiddleButton", "Mouse 3"), ("BackButton", "Mouse 4"), ("ForwardButton", "Mouse 5"), ("RightCtrl+BackButton", "Ctrl+Mouse 4"), ("LeftButton", "Mouse 1"), ("RightButton", "Mouse 2"),
                      })
                 Check(KeyChord.TryParse(key, out KeyChord chord) && chord.Hint == hint, $"{key} is {hint}: {chord.Hint}");
-            Check(default(KeyChord).Hint == "", "no key has no hint");
+            Check(default(KeyChord).Hint == "" && default(KeyChord).Name == "", "no key has no hint");
+            foreach ((string key, string name) in new[] { ("Comma", "Comma"), ("LeftShift+Period", "Shift+Period"), ("LeftBracket", "Left Bracket"), ("Minus", "Minus"), ("Digit7", "7"), ("RightCtrl+BackButton", "Ctrl+Mouse 4"), ("Numpad3", "Num 3") })
+                Check(KeyChord.TryParse(key, out KeyChord chord) && chord.Name == name, $"by itself {key} is {name}: {chord.Name}");
             foreach (Key key in Enum.GetValues(typeof(Key)))
                 if (key != Key.None && new KeyChord { Main = key }.Hint.Length == 0)
                     Check(false, key + " has no name");
@@ -838,6 +840,8 @@ namespace ReplayViewer.Dev
             Check(At(ahead, 56, 32) > 200 && At(ahead, 10, 32) == 0 && At(ahead, 13, 8) > 200 && At(ahead, 13, 55) > 200, "an arrow of two lines");
             Check(Enumerable.Range(0, 64 * 64).All(i => Math.Abs(back[i] - ahead[i / 64 * 64 + 63 - i % 64]) <= 16), "and the same in a mirror");
             Check(At(hollow, 35, 32) == 0 && At(hollow, 8, 32) > 100 && At(hollow, 56, 32) == 255 && At(hollow, 30, 43) > 100, "one of which only the edge is there");
+            byte[] plus = Alpha(Symbol.Plus);
+            Check(At(plus, 32, 6) == 255 && At(plus, 6, 32) == 255 && At(plus, 57, 31) == 255 && At(plus, 20, 20) == 0 && At(plus, 32, 1) == 0, "a plus");
             Check(At(flag, 7, 6) > 100 && At(flag, 7, 30) > 200 && At(flag, 52, 41) > 50 && At(flag, 40, 10) == 0 && At(flag, 20, 45) == 255, "and a flag");
         }
 
@@ -854,6 +858,10 @@ namespace ReplayViewer.Dev
                 Check(box.Length == side * side && IsRound(0, side - 1) == topLeft && IsRound(side - 1, side - 1) == topRight && IsRound(0, 0) == bottomLeft && IsRound(side - 1, 0) == bottomRight, corners + " are round, and the others aren't");
                 Check(Enumerable.Range(0, side).All(i => box[(side / 2) * side + i] == 255 && box[i * side + side / 2] == 255), corners + ": what is stretched is full");
             }
+            byte[] all = SymbolPixels.Box(Corners.All), frame = SymbolPixels.Frame();
+            // At a radius of 2 three of its pixels are one unit.
+            Check(Enumerable.Range(0, side).All(i => frame[(side / 2) * side + i] == (i < 3 || i >= side - 3 ? 255 : 0) && frame[i * side + side / 2] == (i < 3 || i >= side - 3 ? 255 : 0)), "a frame is the line around that, and nothing is in it");
+            Check(Enumerable.Range(0, side * side).All(i => frame[i] <= all[i]) && frame[0] == all[0] && frame[2 * side + 2] > 200, "with the same corners");
         }
 
         private static void TouchedColours()

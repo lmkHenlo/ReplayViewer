@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ReplayViewer
 {
     /// <summary>The shapes that the panels need and the game has no picture of.</summary>
-    internal enum Symbol { Dot, Left, Right, Up, Down, ChevronLeft, ChevronRight, HollowLeft, Flag, Cross }
+    internal enum Symbol { Dot, Left, Right, Up, Down, ChevronLeft, ChevronRight, HollowLeft, Flag, Cross, Plus }
 
     /// <summary>Which corners of a box are round.</summary>
     internal enum Corners { All, Top, TopRight, Right, Bottom }
@@ -26,6 +26,8 @@ namespace ReplayViewer
         /// <summary>How thick the lines of a cross are, whose ends are that much apart in all.</summary>
         internal const float CrossLine = 2.4f;
         private const float CrossSize = 12 + CrossLine;
+        /// <summary>The same for a plus, as a part of its size.</summary>
+        private const float PlusLine = 1.5f / 8;
 
         /// <summary>All of a flag, from the foot of its pole and up.</summary>
         internal static readonly Rect FlagBounds = Rect.MinMaxRect(-Pole, -Pole, .72f * FlagHeight, FlagHeight + 1);
@@ -80,6 +82,8 @@ namespace ReplayViewer
                 case Symbol.Cross:
                     // All four arms are alike.
                     return IsOnArm(Math.Abs(x - .5f) * CrossSize, Math.Abs(y - .5f) * CrossSize);
+                case Symbol.Plus:
+                    return Math.Min(Math.Abs(x - .5f), Math.Abs(y - .5f)) <= PlusLine / 2 && Math.Max(Math.Abs(x - .5f), Math.Abs(y - .5f)) <= .5f;
                 default:
                     return IsInFlag(Mathf.LerpUnclamped(FlagBounds.xMin, FlagBounds.xMax, x), Mathf.LerpUnclamped(FlagBounds.yMin, FlagBounds.yMax, y));
             }
@@ -124,8 +128,20 @@ namespace ReplayViewer
             bool isTop = y > BoxSide / 2f, isRight = x > BoxSide / 2f;
             if (corners == Corners.Top && !isTop || corners == Corners.Bottom && isTop || corners == Corners.Right && !isRight || corners == Corners.TopRight && !(isTop && isRight))
                 return true;
-            float fromX = Math.Max(Round - Math.Min(x, BoxSide - x), 0), fromY = Math.Max(Round - Math.Min(y, BoxSide - y), 0);
-            return fromX * fromX + fromY * fromY <= Round * Round;
+            return IsInRound(x, y, Round);
         });
+
+        /// <summary>
+        /// Only the line around such a box. Its corners are round by two of the panels' units, and then it is one of them thick:
+        /// both are made bigger and smaller together.
+        /// </summary>
+        internal static byte[] Frame() => Covered(BoxSide, BoxSide, (x, y) => IsInRound(x, y, Round) && !(IsInRound(x, y, Round / 2f) && Math.Min(Math.Min(x, BoxSide - x), Math.Min(y, BoxSide - y)) >= Round / 2f));
+
+        /// <summary>Whether a point is so near to the middles of the corners, or between them.</summary>
+        private static bool IsInRound(float x, float y, float radius)
+        {
+            float fromX = Math.Max(Round - Math.Min(x, BoxSide - x), 0), fromY = Math.Max(Round - Math.Min(y, BoxSide - y), 0);
+            return fromX * fromX + fromY * fromY <= radius * radius;
+        }
     }
 }

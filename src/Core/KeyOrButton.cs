@@ -77,7 +77,30 @@ namespace ReplayViewer
         private static string Written(Key key) => key == Key.RightAlt ? nameof(Key.RightAlt) : key == Key.LeftMeta ? nameof(Key.LeftMeta) : key == Key.RightMeta ? nameof(Key.RightMeta) : key.ToString();
 
         /// <summary>The key as it is printed on a keyboard, short enough for a button, or the number of a mouse button.</summary>
-        internal string Hint => Button != null ? "Mouse " + (Array.IndexOf(Buttons, Button.Value) + 1) : NameOf(Key);
+        internal string Hint => Button != null ? "Mouse " + (Array.IndexOf(Buttons, Button.Value) + 1) : MarkOf(Key) ?? NameOf(Key);
+
+        /// <summary>The same with marks in words, for where they stand by themselves: "Comma" is easier to see than ",".</summary>
+        internal string Name => Button != null ? Hint : NameOf(Key);
+
+        /// <summary>What is on a key that has only a mark, or null.</summary>
+        private static string MarkOf(Key key)
+        {
+            switch (key)
+            {
+                case Key.Comma: return ",";
+                case Key.Period: return ".";
+                case Key.Slash: return "/";
+                case Key.Backslash: return "\\";
+                case Key.Semicolon: return ";";
+                case Key.Quote: return "'";
+                case Key.Backquote: return "`";
+                case Key.LeftBracket: return "[";
+                case Key.RightBracket: return "]";
+                case Key.Minus: return "-";
+                case Key.Equals: return "=";
+                default: return null;
+            }
+        }
 
         private static string NameOf(Key key)
         {
@@ -94,17 +117,6 @@ namespace ReplayViewer
                 case Key.RightArrow: return "Right";
                 case Key.UpArrow: return "Up";
                 case Key.DownArrow: return "Down";
-                case Key.Comma: return ",";
-                case Key.Period: return ".";
-                case Key.Slash: return "/";
-                case Key.Backslash: return "\\";
-                case Key.Semicolon: return ";";
-                case Key.Quote: return "'";
-                case Key.Backquote: return "`";
-                case Key.LeftBracket: return "[";
-                case Key.RightBracket: return "]";
-                case Key.Minus: return "-";
-                case Key.Equals: return "=";
             }
             string name = key.ToString();
             if (name.StartsWith("Digit", StringComparison.Ordinal))
