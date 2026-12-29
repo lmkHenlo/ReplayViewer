@@ -30,7 +30,7 @@ namespace ReplayViewer
     internal sealed class EventList
     {
         /// <summary>How long before it is seen an event is reached.</summary>
-        private const int Early = 5 * Ticks.PerSecond;
+        internal const int Early = 5 * Ticks.PerSecond;
         /// <summary>
         /// Playing goes on after a jump. So a place that the clock has run away from for only so long, as the player counts it,
         /// is the one where you are.

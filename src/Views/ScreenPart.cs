@@ -19,6 +19,8 @@ namespace ReplayViewer
         internal readonly PlayerPictures Pictures;
         /// <summary>The displays of everyone else.</summary>
         internal readonly RebuiltScreens Others;
+        /// <summary>The viewer's panels are on the screen, so what they would cover is somewhere else.</summary>
+        internal bool HasPanels;
         private ScreenCanvas _canvas;
         /// <summary>What was made since the last <see cref="Begin"/>. It isn't known yet to the part that it is for.</summary>
         private readonly List<GameObject> _made = new List<GameObject>();

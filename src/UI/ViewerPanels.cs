@@ -1,0 +1,424 @@
+using System;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace ReplayViewer
+{
+    /// <summary>
+    /// All of the viewer's panels, on a canvas of their own in the hole's scene. The session makes them anew for each hole and
+    /// steps them; which holes are open in the list, the filters and the chosen event go on from one hole to the next. The
+    /// mouse is read from the input system, and each panel says itself what is at a place, so nothing here can get in the way
+    /// of the game's own buttons, and no key presses one of these a second time.
+    /// </summary>
+    internal sealed class ViewerPanels
+    {
+        /// <summary>Said when none of them can be shown.</summary>
+        private const string All = "the viewer's panels";
+
+        private sealed class One
+        {
+            /// <summary>What the log and the screen call it.</summary>
+            internal readonly string Name;
+            /// <summary>Null when it has failed.</summary>
+            internal ViewerPanel Now;
+
+            internal One(string name, ViewerPanel now)
+            {
+                Name = name;
+                Now = now;
+            }
+        }
+
+        private readonly ViewerSession _session;
+        private EventLines _lines;
+        /// <summary>From the lowest to the one on top.</summary>
+        private One[] _all = { };
+        private GameObject _root;
+        private Canvas _canvas;
+        private PanelKit _kit;
+        private ViewerMenu _menu;
+        private TimelineBar _bar;
+        private ListPreset _preset;
+        private int _pixelsWide, _pixelsHigh;
+        private float _scale;
+        /// <summary>The last press of the mouse was for them, so it isn't one on the match.</summary>
+        private bool _took;
+        /// <summary>What the mouse is on.</summary>
+        private One _under;
+
+        internal ViewerPanels(ViewerSession session) => _session = session;
+
+        /// <summary>The player has put them away with the key for it. Then the mouse turns the camera.</summary>
+        internal bool IsHidden;
+
+        /// <summary>They are on the screen now, and what would be under them has to be somewhere else.</summary>
+        internal bool IsShown { get; private set; }
+
+        /// <summary>What the recording button does. Without it the bar has no such button. To be set before a hole is shown.</summary>
+        internal Action Record { private get; set; }
+
+        /// <summary>A hole is there to be watched: makes the panels for it. The loading screen is still in front.</summary>
+        internal void Begin()
+        {
+            LetGo();
+            _pixelsWide = _pixelsHigh = 0;
+            try
+            {
+                _lines ??= new EventLines(_session.Holes.Count, hole => _session.WhyNot(hole) == null, hole => _session.Book[hole]);
+                _lines.Comes(_session.HoleNumber);
+                Build();
+            }
+            catch (Exception e)
+            {
+                Tell(All, e);
+                LetGo();
+            }
+        }
+
+        private void Build()
+        {
+            UiKit.CaptureFromHole();
+            _root = new GameObject("Replay panels");
+            _root.SetActive(false);
+            _canvas = _root.AddComponent<Canvas>();
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _canvas.sortingOrder = ViewerLook.Order(HighestDisplay(), LoadingOrder());
+            // What the letters need. They ask for it themselves, but only once they are drawn.
+            _canvas.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1 | AdditionalCanvasShaderChannels.Normal | AdditionalCanvasShaderChannels.Tangent;
+            var scaler = _root.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(ViewerLook.Width, ViewerLook.Height);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            // A text can only be measured once it is there.
+            _root.SetActive(true);
+            _preset = Settings.ViewerColors.Value;
+            _kit = new PanelKit((RectTransform)_root.transform) { Palette = ListPalette.Of(_preset) };
+            // Made first, as others open it. It is on top of all.
+            _menu = new ViewerMenu(_kit, _session);
+            _all = new[]
+            {
+                Make("the hole and its par", () => new HoleSign(_kit, _session)),
+                Make("the row of players", () => new PlayerRow(_kit, _session)),
+                Make("the mod's lines on the panels", () => new SaidLines(_kit, _session)),
+                Make("the view buttons", () => new ViewButtons(_kit, _session)),
+                Make("the list of events", () => new EventPanel(_kit, _session, _lines, _menu)),
+                Make("the bar at the bottom", () => _bar = new TimelineBar(_kit, _session, _menu, Record)),
+                new One("the menus of the panels", _menu),
+            };
+            _menu.Part.SetAsLastSibling();
+            _root.SetActive(false);
+        }
+
+        private static One Make(string name, Func<ViewerPanel> make)
+        {
+            var one = new One(name, null);
+            try
+            {
+                one.Now = make();
+            }
+            catch (Exception e)
+            {
+                Tell(name, e);
+            }
+            return one;
+        }
+
+        /// <summary>The layer of what the scene of the hole shows, of which the copied display is a part.</summary>
+        private static int HighestDisplay()
+        {
+            int highest = 0;
+            foreach (Canvas canvas in Object.FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                if (canvas.isRootCanvas && canvas.renderMode != RenderMode.WorldSpace && canvas.gameObject.scene == UnityEngine.SceneManagement.SceneManager.GetActiveScene())
+                    highest = Math.Max(highest, canvas.sortingOrder);
+            return highest;
+        }
+
+        /// <summary>That of the game's loading screen. Null when it can't be told.</summary>
+        private static int? LoadingOrder()
+        {
+            if (!SingletonBehaviour<LoadingScreen>.HasInstance)
+                return null;
+            LoadingScreen screen = SingletonBehaviour<LoadingScreen>.Instance;
+            Canvas canvas = screen.GetComponentInParent<Canvas>(true);
+            if (canvas == null)
+                canvas = screen.GetComponentInChildren<Canvas>(true);
+            return canvas == null ? (int?)null : canvas.rootCanvas.sortingOrder;
+        }
+
+        private static void Tell(string name, Exception e)
+        {
+            string cause = MessageTally.Causes(e);
+            Plugin.Log.LogError($"Failed: {name} ({cause}).\n{e.StackTrace}");
+            ViewerSession.Current?.Reporter?.Report.Off($"{name} ({cause})");
+            Notices.ShowMissing(name);
+        }
+
+        /// <summary>The others go on without it.</summary>
+        private void Drop(One one, Exception e)
+        {
+            ViewerPanel panel = one.Now;
+            one.Now = null;
+            if (_under == one)
+                _under = null;
+            Tell(one.Name, e);
+            try
+            {
+                panel.Rest();
+            }
+            catch (Exception again)
+            {
+                Plugin.Log.LogError($"Letting go of {one.Name} failed ({MessageTally.Causes(again)}).");
+            }
+            _menu.Close();
+            if (panel.Part != null)
+                Object.Destroy(panel.Part.gameObject);
+            if (panel == _bar)
+                _bar = null;
+        }
+
+        // ---- the mouse ----
+
+        /// <summary>To be called every frame while a hole is there to be watched, before the keys are read.</summary>
+        /// <param name="isElsewhere">A window of the game's is open, and the mouse is for that.</param>
+        internal void ReadMouse(bool isElsewhere)
+        {
+            _took = false;
+            Mouse mouse = Mouse.current;
+            if (mouse == null || isElsewhere)
+            {
+                _bar?.LetGo();
+                return;
+            }
+            Vector2 at = mouse.position.ReadValue();
+            Step(FromTop(at), mouse.leftButton.wasPressedThisFrame, mouse.leftButton.isPressed);
+        }
+
+        /// <summary>The mouse counts up from the bottom, the panels down from the top.</summary>
+        private static Vector2 FromTop(Vector2 at) => new Vector2(at.x, Screen.height - at.y);
+
+        /// <param name="at">Where the mouse is, in pixels from the top left.</param>
+        /// <param name="pressed">Its left button went down in this frame.</param>
+        /// <param name="down">It is held down.</param>
+        internal void Step(Vector2 at, bool pressed, bool down)
+        {
+            _took = false;
+            if (!IsShown || !(_scale > 0))
+                return;
+            Vector2 here = at / _scale;
+            bool hadMenu = _menu.IsOpen;
+            _under = Find(here, down, out int part);
+            if (pressed)
+            {
+                _took = _under != null || hadMenu;
+                if (hadMenu && !(_under?.Now is ViewerMenu))
+                    _menu.Close();
+                else if (_under != null)
+                    Press(_under, part);
+            }
+            if (_bar == null)
+                return;
+            if (!down)
+                _bar.LetGo();
+            else if (_bar.IsHeld)
+            {
+                try
+                {
+                    _bar.Drag(here);
+                }
+                catch (Exception e)
+                {
+                    Drop(Array.Find(_all, one => one.Now == _bar), e);
+                }
+            }
+        }
+
+        /// <summary>What is on top at a place, and which part of it. With a menu open, only that is there for the mouse.</summary>
+        private One Find(Vector2 at, bool isDown, out int part)
+        {
+            One found = null;
+            part = ViewerPanel.Nothing;
+            for (int i = _all.Length - 1; i >= 0; i--)
+            {
+                One one = _all[i];
+                if (one.Now == null)
+                    continue;
+                try
+                {
+                    int its = found != null || _menu.IsOpen && one.Now != _menu ? ViewerPanel.Nothing : one.Now.At(at);
+                    if (its != ViewerPanel.Nothing)
+                    {
+                        found = one;
+                        part = its;
+                    }
+                    one.Now.Touched(its, isDown);
+                }
+                catch (Exception e)
+                {
+                    Drop(one, e);
+                }
+            }
+            return found;
+        }
+
+        private void Press(One one, int part)
+        {
+            try
+            {
+                one.Now.Press(part);
+            }
+            catch (Exception e)
+            {
+                Drop(one, e);
+            }
+        }
+
+        /// <summary>Whether the mouse is theirs now: it is on one of them, a menu is open, or it holds the time line.</summary>
+        internal bool HasMouse => IsShown && (_took || _under != null || _menu.IsOpen || _bar?.IsHeld == true);
+
+        /// <summary>The wheel was turned with the mouse on them. One that can't be scrolled does nothing with it.</summary>
+        internal void Wheel(float notches)
+        {
+            One one = _under;
+            if (one?.Now == null)
+                return;
+            try
+            {
+                one.Now.Wheel(notches);
+            }
+            catch (Exception e)
+            {
+                Drop(one, e);
+            }
+        }
+
+        /// <summary>One step back, if there is one here: an open menu closes.</summary>
+        internal bool StepBack()
+        {
+            if (!IsShown || !_menu.IsOpen)
+                return false;
+            _menu.Close();
+            return true;
+        }
+
+        // ---- what is seen ----
+
+        /// <summary>To be called at the end of every frame while a hole is there to be watched.</summary>
+        internal void Show()
+        {
+            if (IsHidden || _root == null)
+            {
+                Rest();
+                return;
+            }
+            try
+            {
+                ShowAll();
+            }
+            catch (Exception e)
+            {
+                Tell(All, e);
+                LetGo();
+            }
+        }
+
+        private void ShowAll()
+        {
+            if (!IsShown)
+            {
+                IsShown = true;
+                _root.SetActive(true);
+            }
+            Fit();
+            if (Settings.ViewerColors.Value != _preset)
+            {
+                _preset = Settings.ViewerColors.Value;
+                _kit.Palette = ListPalette.Of(_preset);
+                foreach (One one in _all)
+                    one.Now?.Repaint();
+            }
+            foreach (One one in _all)
+            {
+                if (one.Now == null)
+                    continue;
+                try
+                {
+                    one.Now.Show();
+                }
+                catch (Exception e)
+                {
+                    Drop(one, e);
+                }
+            }
+        }
+
+        /// <summary>Puts everything where it belongs when the size of the screen has changed.</summary>
+        private void Fit()
+        {
+            float scale = _canvas.scaleFactor;
+            if (Screen.width == _pixelsWide && Screen.height == _pixelsHigh && scale == _scale || !(scale > 0))
+                return;
+            _pixelsWide = Screen.width;
+            _pixelsHigh = Screen.height;
+            _scale = scale;
+            foreach (One one in _all)
+            {
+                if (one.Now == null)
+                    continue;
+                try
+                {
+                    one.Now.Lay(_pixelsWide / scale, _pixelsHigh / scale);
+                }
+                catch (Exception e)
+                {
+                    Drop(one, e);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Nothing of them shows until the next <see cref="Show"/>: menus close, the clock and the mouse are let go of, and the
+        /// mod's lines stand at the bottom left again. Can be called any time.
+        /// </summary>
+        internal void Rest()
+        {
+            _took = false;
+            _under = null;
+            if (!IsShown)
+                return;
+            IsShown = false;
+            foreach (One one in _all)
+            {
+                if (one.Now == null)
+                    continue;
+                one.Now.Touched(ViewerPanel.Nothing, false);
+                try
+                {
+                    one.Now.Rest();
+                }
+                catch (Exception e)
+                {
+                    Drop(one, e);
+                }
+            }
+            if (_root != null)
+                _root.SetActive(false);
+        }
+
+        /// <summary>Takes them off the screen for good. What the list shows is kept for the next hole.</summary>
+        internal void LetGo()
+        {
+            Rest();
+            _all = new One[0];
+            _menu = null;
+            _bar = null;
+            _kit?.LetGo();
+            _kit = null;
+            _canvas = null;
+            if (_root != null)
+                Object.Destroy(_root);
+            _root = null;
+        }
+    }
+}

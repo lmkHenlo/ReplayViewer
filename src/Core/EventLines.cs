@@ -95,10 +95,10 @@ namespace ReplayViewer
             }
         }
 
-        internal bool IsOpen(int hole) => _isOpen[hole];
+        internal bool IsOpen(int hole) => _isOpen[hole] && _canOpen(hole);
 
         /// <summary>Somebody wants to see a hole's events, and they have to be read for that.</summary>
-        internal bool IsWanted(int hole) => _isOpen[hole] && _known(hole) == null;
+        internal bool IsWanted(int hole) => IsOpen(hole) && _known(hole) == null;
 
         internal bool IsChosen(in EventLine line) => line.Kind == LineKind.Event && Chosen is (int hole, int number) && hole == line.Hole && number == line.Event;
 
@@ -153,7 +153,7 @@ namespace ReplayViewer
             for (int hole = 0; hole < _isOpen.Length; hole++)
             {
                 Add(LineKind.Heading, hole, ref y, ViewerLook.HeadingStep);
-                if (_isOpen[hole])
+                if (IsOpen(hole))
                     AddLines(hole, _known(hole), ref y);
             }
             Height = y;

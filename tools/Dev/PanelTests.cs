@@ -30,6 +30,7 @@ namespace ReplayViewer.Dev
             LongMenus();
             HeldLines();
             KeyHints();
+            WordsOnButtons();
             Symbols();
             TouchedColours();
             ViewerColours();
@@ -653,6 +654,14 @@ namespace ReplayViewer.Dev
             list.Release(500);
             list.Add("y", 500);
             Check(Now(505) == "y" && Now(506.1) == "", "letting go of nothing changes nothing");
+        }
+
+        private static void WordsOnButtons()
+        {
+            Check(PanelWords.WatchFrom("Mossy", false, true) == "Watch from Mossy" && PanelWords.WatchFrom("Juno", false, false) == "From Juno", "an event is watched from who did it, or from the other");
+            Check(PanelWords.WatchFrom("Henlo", true, true) == "Watch from you" && PanelWords.WatchFrom("Henlo", true, false) == "From you", "or from you");
+            Check(PanelWords.ViewOf("Mossy", false) == "Mossy's view" && PanelWords.ViewOf("Henlo", true) == "Your view" && PanelWords.ViewOf(null, false) == "Player's view" && PanelWords.ViewOf(null, true) == "Player's view", "the first view is named after who is followed");
+            Check(PanelWords.WatchFrom(" ", false, true) == "Watch from them" && PanelWords.ViewOf("", false) == "Player's view" && PanelWords.Named(null) == "Someone", "somebody without a name has one all the same");
         }
 
         private static void KeyHints()

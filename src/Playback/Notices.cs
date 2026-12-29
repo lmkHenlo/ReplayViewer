@@ -3,13 +3,16 @@ using UnityEngine;
 
 namespace ReplayViewer
 {
-    /// <summary>Tells the player something in one line at the bottom left of the screen.</summary>
+    /// <summary>
+    /// Tells the player something in one line: on the viewer's panels while they show, else at the bottom left of the screen.
+    /// There is one list of lines for both.
+    /// </summary>
     internal static class Notices
     {
         /// <summary>Null when there is no screen to write on, as in the tests.</summary>
         internal static NoticeBoard Board;
-        /// <summary>How much of the screen's bottom something else takes, in pixels. The lines go above it.</summary>
-        internal static float Below;
+        /// <summary>The viewer's panels show the lines, so they don't stand at the bottom left as well.</summary>
+        internal static bool AreOnPanels;
         private const string TooMany = "Not everything in this hole can be shown.";
         private static NoticeLog _said = new NoticeLog();
 
@@ -45,6 +48,15 @@ namespace ReplayViewer
             if (Board is object)
                 Board.Show(line, old);
         }
+
+        /// <summary>The lines to show now, the newest last, and a number that is another one when they are others.</summary>
+        internal static IReadOnlyList<string> Now(out int version)
+        {
+            version = 0;
+            return Board is object ? Board.Now(out version) : None;
+        }
+
+        private static readonly string[] None = { };
     }
 
     /// <summary>The lines to show now, the newest last.</summary>
@@ -138,6 +150,13 @@ namespace ReplayViewer
             enabled = true;
         }
 
+        internal IReadOnlyList<string> Now(out int version)
+        {
+            IReadOnlyList<string> lines = _list.At(Time.realtimeSinceStartupAsDouble);
+            version = _list.Version;
+            return lines;
+        }
+
         private void Awake()
         {
             Notices.Board = this;
@@ -157,6 +176,8 @@ namespace ReplayViewer
                 enabled = false;
                 return;
             }
+            if (Notices.AreOnPanels)
+                return;
 
             int size = Mathf.RoundToInt(Screen.height / LinesOnScreen), gap = size / 2;
             if (_style == null || _style.fontSize != size)
@@ -170,7 +191,7 @@ namespace ReplayViewer
                     normal = { textColor = Color.white },
                 };
 
-            float bottom = Screen.height - 2 * gap - Notices.Below;
+            float bottom = Screen.height - 2 * gap;
             for (int i = lines.Count - 1; i >= 0; i--)
             {
                 _text.text = lines[i];

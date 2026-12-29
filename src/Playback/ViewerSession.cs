@@ -1,11 +1,11 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 using Mirror;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 namespace ReplayViewer
@@ -35,6 +35,8 @@ namespace ReplayViewer
         private const string NoPlayers = "Players and balls can't be shown in this hole.";
         private const string NoThings = "The other objects of this hole can't be shown.";
         private const string NoMoreEvents = "No more events in this hole.", NoEvents = "This hole has no saved events.";
+        // In the list of events, beside the name of a hole.
+        private const string NotInThisVersion = "Not in this game version", NotReadable = "Damaged";
         private const string NoMenu = "The main menu didn't come back. Please restart the game.";
 
         /// <summary>One of the kinds of things that are put on a hole. One that fails doesn't take another along.</summary>
@@ -73,7 +75,7 @@ namespace ReplayViewer
         private bool _cutShort;
         private OpenReplay _replay;
         private SteppedWork _work;
-        private SimpleControls _controls;
+        private ViewerPanels _panels;
         /// <summary>
         /// The time that this frame shows. Everything goes by this one, as the clock can be moved in the middle of a frame.
         /// </summary>
@@ -107,6 +109,19 @@ namespace ReplayViewer
 
         /// <summary>The replay's number of that hole, from 0.</summary>
         internal int HoleNumber { get; private set; }
+
+        /// <summary>The time that this frame shows, in ticks.</summary>
+        internal int ShownTime => _time;
+
+        /// <summary>What happened in that hole.</summary>
+        internal EventList Events => _events;
+
+        /// <summary>All holes of the replay, and what is known of the events of each. Null until the file is open.</summary>
+        internal List<HoleSummary> Holes => _replay.Info.Holes;
+        internal EventBook Book { get; private set; }
+
+        /// <summary>In a few words why a hole can't be played. Null when it can.</summary>
+        internal string WhyNot(int hole) => _playable[hole] ? null : GameHoles.Find(Holes[hole].Guid) == null ? NotInThisVersion : NotReadable;
 
         /// <summary>Writes the check report. Null when reports are off.</summary>
         internal WatchReporter Reporter { get; private set; }
@@ -171,8 +186,8 @@ namespace ReplayViewer
                 new OnStage { Feature = GameAccess.ShowPlayers, Failure = NoPlayers, Make = hole => new Cast(hole, _effects, _shownView, () => _flow.Stale, Reporter, _watched) },
                 new OnStage { Feature = GameAccess.ShowObjects, Failure = NoThings, Make = hole => new Things(hole, _effects, () => _flow.Stale, Reporter, _watched) },
             };
-            _controls = gameObject.AddComponent<SimpleControls>();
-            Keys = new ViewerKeys(this, _controls);
+            _panels = new ViewerPanels(this);
+            Keys = new ViewerKeys(this, _panels);
             // Which hole is first is known once the file is open.
             _flow.Open(0, 0);
             GamePatches.Watch();
@@ -188,12 +203,19 @@ namespace ReplayViewer
                 _flow.GoTo(hole, time);
         }
 
-        /// <summary>Goes to the start of the next hole that can be played, or of the one before, if there is one.</summary>
-        internal void GoToNext(bool before)
+        /// <summary>Goes to one event of any hole, early enough to see it coming in the direction it plays.</summary>
+        /// <param name="events">The hole's.</param>
+        internal void GoToEvent(int hole, EventList events, int number) => GoToAny(hole, events.Landing(events.All[number], Clock));
+
+        /// <summary>Goes to where a hole starts. Playing backward, that is a little later, or it would be left again at once.</summary>
+        internal void GoToStart(int hole) => GoToAny(hole, Clock.Reverse && Clock.Playing ? EventList.Early : 0);
+
+        private void GoToAny(int hole, int time)
         {
-            int? next = HoleOrder.Next(HoleNumber, before, _playable);
-            if (next != null)
-                GoTo(next.Value, 0);
+            if (hole == HoleNumber && IsShowing)
+                Clock.Seek(time);
+            else
+                GoTo(hole, time);
         }
 
         /// <summary>
@@ -245,7 +267,7 @@ namespace ReplayViewer
             long from = Now();
             try
             {
-                if (!_leaving && Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+                if (!_leaving && ViewerKeys.IsBackPressed() && !_panels.StepBack())
                     Close();
                 _work ??= NextWork();
                 if (_work != null)
@@ -256,7 +278,10 @@ namespace ReplayViewer
                 else if (_flow.State == State.Showing)
                     Play();
                 if (!IsShowing)
+                {
                     Keys.Rest();
+                    _panels.Rest();
+                }
             }
             catch (Exception e)
             {
@@ -288,7 +313,9 @@ namespace ReplayViewer
                 _surface?.Run();
                 Reporter?.Report.Camera(Now() - filming);
                 _stage.MoveWind();
-                _screen?.Move(_time, _flow.State == State.Showing ? View : null);
+                if (IsShowing)
+                    _panels.Show();
+                _screen?.Move(_time, _flow.State == State.Showing ? View : null, _panels.IsShown);
             }
             catch (Exception e)
             {
@@ -347,6 +374,10 @@ namespace ReplayViewer
             }
             float passed = Math.Min(Time.unscaledDeltaTime, LongestFrame);
             View.Pass(passed);
+            _panels.ReadMouse(ViewerKeys.IsElsewhere);
+            // A click can lead to another hole.
+            if (!IsShowing)
+                return;
             Keys.Read();
             Edge edge = ClockHeld ? Edge.None : Clock.Advance(passed);
             _played = Clock.Playing && !ClockHeld;
@@ -500,6 +531,7 @@ namespace ReplayViewer
         {
             var holes = _replay.Info.Holes;
             _playable = new bool[holes.Count];
+            Book = new EventBook(holes.Count, _replay);
             for (int i = 0; i < holes.Count; i++)
             {
                 if (GameHoles.Find(holes[i].Guid) == null)
@@ -690,6 +722,8 @@ namespace ReplayViewer
                 LetGoOfScreen();
                 _screen = new ScreenView(hole, _stage.Camera, _stage.Cup, ChestOf, Reporter?.Report, _watched);
             }
+            Book.Keep(number, new HoleEvents(_events, hole.Info.Players, hole.LostBlocks > 0));
+            _panels.Begin();
             HoleShown?.Invoke();
             if (hole.LostBlocks > 0)
                 Notices.Say(PartsLost);
@@ -705,6 +739,7 @@ namespace ReplayViewer
         private void LetGo()
         {
             Try("the pointer", GiveBackPointer);
+            Try("the panels", LetGoOfPanels);
             LetGoOfView();
             Hole = null;
             _events = null;
@@ -773,10 +808,9 @@ namespace ReplayViewer
         private void End()
         {
             Try("the pointer", GiveBackPointer);
+            Try("the panels", LetGoOfPanels);
             LetGoOfFile();
             _flow.Gone();
-            if (_controls != null)
-                Destroy(_controls);
             Destroy(this);
             if (Reporter != null)
                 Reporter.Close(_invited);
@@ -787,6 +821,8 @@ namespace ReplayViewer
         }
 
         private void GiveBackPointer() => Keys?.Rest();
+
+        private void LetGoOfPanels() => _panels?.LetGo();
 
         private void LetGoOfFile()
         {

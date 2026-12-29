@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Object = UnityEngine.Object;
 
 namespace ReplayViewer
 {
@@ -37,18 +38,34 @@ namespace ReplayViewer
         /// <summary>Takes what isn't there yet, or not any more, from the main menu.</summary>
         internal static void Capture(MainMenu menu)
         {
+            if (MissesSome())
+                Take(menu.GetComponentsInChildren<Image>(true), menu.GetComponentsInChildren<TMP_Text>(true));
+        }
+
+        /// <summary>The same from the scene of a hole, whose display has them too, in case some went along with the main menu.</summary>
+        internal static void CaptureFromHole()
+        {
+            if (MissesSome())
+                Take(Object.FindObjectsByType<Image>(FindObjectsInactive.Include, FindObjectsSortMode.None), Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None));
+        }
+
+        private static bool MissesSome()
+        {
             bool misses = false;
             foreach (Sprite sprite in _sprites.Values)
                 misses |= sprite == null;
             foreach (Lettering kind in FontNames.Keys)
                 misses |= !_fonts.TryGetValue(kind, out TMP_FontAsset font) || font == null;
-            if (!misses)
-                return;
-            foreach (Image image in menu.GetComponentsInChildren<Image>(true))
+            return misses;
+        }
+
+        private static void Take(Image[] images, TMP_Text[] texts)
+        {
+            foreach (Image image in images)
                 if (image.sprite != null && _sprites.ContainsKey(image.sprite.name))
                     _sprites[image.sprite.name] = image.sprite;
             TMP_FontAsset other = null;
-            foreach (TMP_Text text in menu.GetComponentsInChildren<TMP_Text>(true))
+            foreach (TMP_Text text in texts)
             {
                 if (text.font == null)
                     continue;
@@ -124,6 +141,9 @@ namespace ReplayViewer
 
         private static Color Grey(float light) => new Color(light, light, light);
 
+        /// <summary>Makes the corners of a <see cref="Box"/> as round as this.</summary>
+        internal static void Round(Image box, float radius) => box.pixelsPerUnitMultiplier = RoundedRadius / radius;
+
         private static void Shape(Image image, Sprite sprite, float shrink = 1)
         {
             image.sprite = sprite;
@@ -135,8 +155,7 @@ namespace ReplayViewer
         internal static TextMeshProUGUI Label(string name, Transform within, Place at, in TextLook look, string text = "")
         {
             TextMeshProUGUI label = Part(name, within, at).gameObject.AddComponent<TextMeshProUGUI>();
-            if (_fonts.TryGetValue(look.Font, out TMP_FontAsset font) && font != null)
-                label.font = font;
+            SetFont(label, look.Font);
             label.richText = false;
             label.parseCtrlCharacters = false;
             label.fontSize = look.Size;
@@ -147,6 +166,12 @@ namespace ReplayViewer
             label.raycastTarget = false;
             label.text = text;
             return label;
+        }
+
+        internal static void SetFont(TextMeshProUGUI label, Lettering letters)
+        {
+            if (_fonts.TryGetValue(letters, out TMP_FontAsset font) && font != null)
+                label.font = font;
         }
 
         /// <summary>A button with a text on it.</summary>

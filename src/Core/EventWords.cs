@@ -205,4 +205,18 @@ namespace ReplayViewer
 
         private static string Text(FormattableString text) => FormattableString.Invariant(text);
     }
+
+    /// <summary>What the viewer's panels call people and views.</summary>
+    internal static class PanelWords
+    {
+        /// <summary>For a button that shows an event through somebody's eyes.</summary>
+        internal static string WatchFrom(string name, bool isMe, bool isFirst) => (isFirst ? "Watch from " : "From ") + (isMe ? "you" : Named(name, "them"));
+
+        /// <summary>For the button of a player's own view.</summary>
+        /// <param name="name">Null when nobody is followed.</param>
+        internal static string ViewOf(string name, bool isMe) => name == null ? "Player's view" : isMe ? "Your view" : Named(name, "Player") + "'s view";
+
+        /// <summary>For somebody whose name the replay doesn't have.</summary>
+        internal static string Named(string name, string otherwise = "Someone") => string.IsNullOrWhiteSpace(name) ? otherwise : name;
+    }
 }

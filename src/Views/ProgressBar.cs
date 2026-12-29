@@ -23,6 +23,9 @@ namespace ReplayViewer
             internal bool IsMe, Watches;
         }
 
+        private readonly ScreenKit _kit;
+        /// <summary>Null when it isn't known what is where in it.</summary>
+        private readonly MovedCorner _place;
         private readonly HoleTimeline _hole;
         private readonly Vector3 _cup;
         private readonly float _longest, _fadeIn;
@@ -34,6 +37,7 @@ namespace ReplayViewer
 
         internal ProgressBar(ScreenKit kit)
         {
+            _kit = kit;
             _hole = kit.Hole;
             _cup = kit.Cup;
             _hasTeams = _hole.Info.Mode == HoleInfo.Teams;
@@ -46,12 +50,16 @@ namespace ReplayViewer
             var model = ScreenCanvas.Part<HoleProgressBarPlayerEntryUi>(original, "playerEntryPrefab");
             // The strokes stand beside the wind. That shows in every view, so it is a copy of its own, and only its room is needed.
             var wind = copy.GetComponentInChildren<WindInfoUi>(true);
+            // Its script goes when the copy is shown.
+            Transform sign = wind == null ? null : wind.transform;
             if (wind != null)
             {
                 new WindSign(wind, _hole.Info).Show(0, kit.Camera);
                 Hide(wind.gameObject);
             }
             kit.Canvas.Show(Shown, original.transform.parent, original.transform.GetSiblingIndex());
+            if (sign != null)
+                _place = new MovedCorner(kit.Canvas, Shown.transform, sign);
 
             for (int i = 0; i < _hole.Info.Players.Count && _dots.Count < MostPlayers; i++)
             {
@@ -105,6 +113,7 @@ namespace ReplayViewer
         {
             if (!Switch(whose.IsOn && Settings.ShowProgressBar.Value))
                 return;
+            _place?.Step(_kit.HasPanels);
             foreach (Dot dot in _dots)
             {
                 Vector3 place = default;

@@ -12,7 +12,9 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class SwingMeter : CopiedPart
     {
+        private readonly ScreenKit _kit;
         private readonly Camera _camera;
+        private readonly MovedPart _place;
         private readonly MeterStyle _style;
         private readonly CanvasGroup _whole, _fill, _levelGroup;
         private readonly RectTransform _level;
@@ -25,6 +27,7 @@ namespace ReplayViewer
 
         internal SwingMeter(ScreenKit kit)
         {
+            _kit = kit;
             _camera = kit.Camera;
             SwingPowerBarUi original = ScreenCanvas.Find<SwingPowerBarUi>(), copy = kit.Canvas.Copy(original);
             Shown = copy.gameObject;
@@ -48,7 +51,8 @@ namespace ReplayViewer
                 FlagMaxYaw = GameManager.UiSettings.SwingPowerBarFlagPreviewMaxYaw,
                 FlagMaxX = ScreenCanvas.Part<float>(copy, "flagMaxYawXPosition"),
             };
-            _ground = new GroundMarks(ScreenCanvas.Part<RectTransform>(copy, "terrainLayerSectionParent"), ScreenCanvas.Part<Image>(copy, "terrainLayerSectionTemplate"),
+            var bar = ScreenCanvas.Part<RectTransform>(copy, "terrainLayerSectionParent");
+            _ground = new GroundMarks(bar, ScreenCanvas.Part<Image>(copy, "terrainLayerSectionTemplate"),
                 ScreenCanvas.Part<float>(copy, "terrainLayerBrightness"));
             var wind = copy.GetComponentInChildren<WindInfoUi>(true);
             if (wind != null)
@@ -57,6 +61,15 @@ namespace ReplayViewer
                 _whole = Shown.AddComponent<CanvasGroup>();
             Shown.transform.localRotation = Quaternion.identity;
             kit.Canvas.Show(Shown, original.transform.parent, original.transform.GetSiblingIndex());
+            _place = new MovedPart(kit.Canvas, Shown.transform, () => MiddleOf(bar), ViewerLook.MeterMiddle);
+        }
+
+        /// <summary>As it is when nothing makes it bigger or tilts it.</summary>
+        private Vector2 MiddleOf(RectTransform bar)
+        {
+            Shown.transform.localScale = Vector3.one;
+            Shown.transform.localRotation = Quaternion.identity;
+            return _kit.Canvas.PointOf(bar, new Vector2(.5f, .5f));
         }
 
         internal override void Show(int time, in WhoseScreen whose)
@@ -65,6 +78,7 @@ namespace ReplayViewer
             MeterState now = screen == null ? default : MeterState.At(screen, time, _style);
             if (!Switch(now.IsThere && now.Alpha > 0))
                 return;
+            _place.Step(_kit.HasPanels);
             _whole.alpha = now.Alpha;
             Shown.transform.localScale = Vector3.one * now.Scale;
             Shown.transform.localRotation = Quaternion.Euler(0, 0, now.Tilt);

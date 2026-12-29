@@ -33,6 +33,23 @@ namespace ReplayViewer
         /// <summary>The pixels to one unit of the display.</summary>
         internal float Scale => _canvas.scaleFactor;
 
+        /// <summary>How big it is, in its own units.</summary>
+        internal Vector2 Size => Root.rect.size;
+
+        private RectTransform Root => (RectTransform)_root.transform;
+
+        /// <summary>Where a point of a part is, from the top left of the display and in its units.</summary>
+        /// <param name="at">0 for the part's left and top, 1 for its right and bottom.</param>
+        internal Vector2 PointOf(RectTransform part, Vector2 at)
+        {
+            Rect its = part.rect, all = Root.rect;
+            Vector3 there = Root.InverseTransformPoint(part.TransformPoint(new Vector3(Mathf.Lerp(its.xMin, its.xMax, at.x), Mathf.Lerp(its.yMax, its.yMin, at.y), 0)));
+            return new Vector2(there.x - all.xMin, all.yMax - there.y);
+        }
+
+        /// <summary>A way to the right and down on the display, as a change of the place of something within another part.</summary>
+        internal Vector2 Within(Transform part, Vector2 way) => part.InverseTransformVector(Root.TransformVector(new Vector3(way.x, -way.y, 0)));
+
         /// <param name="made">Gets every copy, as soon as there is one.</param>
         internal ScreenCanvas(List<GameObject> made)
         {

@@ -10,12 +10,12 @@ using UnityEngine.UI;
 namespace ReplayViewer
 {
     /// <summary>
-    /// All keys and the mouse while a hole is shown, but for Esc and what the panels do with the mouse. While the panels show,
-    /// the mouse is a pointer; without them it turns the camera.
+    /// All keys and the mouse while a hole is shown, but for going back and what the panels do with the mouse. While the panels
+    /// show, the mouse is a pointer; without them it turns the camera.
     /// </summary>
     internal sealed class ViewerKeys
     {
-        private const float ShortSkip = 5, LongSkip = 20;
+        internal const float ShortSkip = 5, LongSkip = 20;
         /// <summary>How many times as fast the camera flies with one of the two keys held.</summary>
         private const float Faster = 4, Slower = .25f;
         /// <summary>What some systems report for one notch of the wheel, and others report 1.</summary>
@@ -26,19 +26,19 @@ namespace ReplayViewer
         private const InputMode Windows = InputMode.DevConsole | InputMode.SteamOverlay | InputMode.FullScreenMessage;
 
         private readonly ViewerSession _session;
-        private readonly SimpleControls _panels;
+        private readonly ViewerPanels _panels;
         private readonly PointerLock _pointer = new PointerLock();
         /// <summary>One for all replays, so that what the last one saved is there even if it isn't written yet.</summary>
         private static readonly SavedSpots Spots = new SavedSpots(Path.Combine(Recorder.Folder, SavedSpots.FileName));
-        /// <summary>What was turned of the wheel and isn't a whole step of the speed yet.</summary>
-        private float _wheel;
+        /// <summary>For the speed.</summary>
+        private WheelSteps _wheel;
         /// <summary>What the last key said on the screen. The next one takes its place.</summary>
         private string _line;
         private bool _hinted;
         /// <summary>What was said about them last, also in the replay before.</summary>
         private static Exception _spotProblem;
 
-        internal ViewerKeys(ViewerSession session, SimpleControls panels)
+        internal ViewerKeys(ViewerSession session, ViewerPanels panels)
         {
             _session = session;
             _panels = panels;
@@ -54,7 +54,7 @@ namespace ReplayViewer
         internal void Read()
         {
             Flying = Vector3.zero;
-            bool elsewhere = GameAccess.Works(GameAccess.Pointer) && IsWindowOpen();
+            bool elsewhere = IsElsewhere;
             Keyboard keys = Keyboard.current;
             Mouse mouse = Mouse.current;
             View.Cuts = mouse != null && IsCutting(mouse);
@@ -68,7 +68,7 @@ namespace ReplayViewer
                 return;
             View.Turn(turned);
             ReadWheel(mouse, keys);
-            if (_pointer.IsSettled && IsClicked(mouse) && (_pointer.IsOn || !_panels.Covers(mouse.position.ReadValue())))
+            if (_pointer.IsSettled && IsClicked(mouse) && (_pointer.IsOn || !_panels.HasMouse))
                 View.LetGo();
             Hint();
         }
@@ -77,11 +77,29 @@ namespace ReplayViewer
         internal void Rest()
         {
             Flying = Vector3.zero;
-            _wheel = 0;
+            _wheel.Clear();
             _pointer.Set(false);
         }
 
+        /// <summary>A window of the game's is open, which has the keys and the mouse now.</summary>
+        internal static bool IsElsewhere => GameAccess.Works(GameAccess.Pointer) && IsWindowOpen();
+
         private static bool IsWindowOpen() => (InputManager.CurrentModeMask & Windows) != 0;
+
+        /// <summary>
+        /// The key that leads back went down. Without one Esc does it, so that nobody is locked in. That goes for any moment,
+        /// also while a hole loads.
+        /// </summary>
+        internal static bool IsBackPressed()
+        {
+            Keyboard keys = Keyboard.current;
+            if (keys == null)
+                return false;
+            KeySetting back = Settings.Back;
+            if (back.Keys.Length == 0 || back.Keys[0].Main == Key.Escape && back.Keys[0].Modifier == Key.None)
+                return keys.escapeKey.wasPressedThisFrame;
+            return !IsElsewhere && !IsTyping() && IsPressed(back);
+        }
 
         private void ReadKeys(Keyboard keys)
         {
@@ -98,8 +116,8 @@ namespace ReplayViewer
             else if (IsPressed(Settings.NextPlayer))
                 Cycle(+1);
             for (int i = 0; i < Settings.Players.Keys.Length && i < View.People.All.Count; i++)
-                if (IsPressed(Settings.Players.Keys[i]) && !View.Watch(i))
-                    CantShow(i, View.Choice.Kind == ViewKind.Ball);
+                if (IsPressed(Settings.Players.Keys[i]))
+                    Watch(i);
 
             if (IsPressed(Settings.GoToHole))
                 View.FlyToHole();
@@ -136,16 +154,20 @@ namespace ReplayViewer
             float turned = mouse.scroll.ReadValue().y, notches = Mathf.Abs(turned) > MostNotches ? turned / OneNotch : turned;
             if (notches == 0)
                 return;
+            if (!_pointer.IsOn && _panels.HasMouse)
+            {
+                _panels.Wheel(notches);
+                return;
+            }
             if (keys != null && IsHeld(keys, Settings.Zoom))
             {
                 View.ZoomBy(notches);
                 return;
             }
-            // Some wheels turn by less than a notch at a time.
-            _wheel = _wheel * notches < 0 ? notches : _wheel + notches;
-            for (; _wheel >= 1; _wheel--)
+            int steps = _wheel.Add(notches);
+            for (; steps > 0; steps--)
                 _session.Clock.Faster();
-            for (; _wheel <= -1; _wheel++)
+            for (; steps < 0; steps++)
                 _session.Clock.Slower();
         }
 
@@ -161,6 +183,13 @@ namespace ReplayViewer
                 View.FlyTo(place);
             else
                 Say($"Nothing is saved as spot {number} on this hole.");
+        }
+
+        /// <summary>The same view of another player, by their place along the top, or why it can't be.</summary>
+        internal void Watch(int player)
+        {
+            if (!View.Watch(player))
+                CantShow(player, View.Choice.Kind == ViewKind.Ball);
         }
 
         /// <summary>One view of the player who is watched, or why it can't be.</summary>
@@ -196,7 +225,7 @@ namespace ReplayViewer
             if (_hinted || _pointer.IsOn || !View.IsTurned || Settings.Panels.Keys.Length == 0)
                 return;
             _hinted = true;
-            Notices.Show($"Press {Settings.Panels.Keys[0]} to hide the buttons and turn the camera with the mouse.");
+            Notices.Show($"Press {Settings.Panels.Keys[0].Hint} to hide the panels and turn the camera with the mouse.");
         }
 
         /// <summary>Spots are written off the game's thread, so it is known a little later that it didn't work.</summary>
