@@ -16,7 +16,7 @@ namespace ReplayViewer
         internal static ConfigEntry<float> FreeCameraSoftness;
         internal static ConfigEntry<float> LookSensitivity;
         internal static ConfigEntry<float> GlideSeconds;
-        internal static ConfigEntry<bool> ShowNames;
+        internal static ConfigEntry<bool> ShowNames, ShowTexts, ShowCrosshairs, ShowSwingMeter, ShowItemSlots, ShowScreenEffects;
         internal static ConfigEntry<bool> ShowWind, ShowProgressBar, ShowDistanceMarkers, ShowShotPreview;
 
         internal static KeySetting ThirdPerson, Ball, Players, PreviousPlayer, NextPlayer;
@@ -62,6 +62,11 @@ namespace ReplayViewer
             LookSensitivity = cfg.Bind("Viewer", "LookSensitivity", 1f, new ConfigDescription("How far the mouse turns the camera in a replay. 1 is as far as in a match, with the game's own mouse setting. Higher turns further.", new AcceptableValueRange<float>(0.1f, 5f)));
             GlideSeconds = cfg.Bind("Viewer", "GlideSeconds", 0.35f, new ConfigDescription("How many seconds the camera takes to glide from one view to the next. 0 cuts straight there.", new AcceptableValueRange<float>(0f, 2f)));
             ShowNames = cfg.Bind("Viewer", "ShowNames", true, "Show names above players in a replay, in their team's color in a team match.");
+            ShowTexts = cfg.Bind("Viewer", "ShowTexts", true, "Show the texts above heads in a replay, such as points and penalties.");
+            ShowCrosshairs = cfg.Bind("Viewer", "ShowCrosshairs", true, "Show crosshairs, and the marks on what you locked on to.");
+            ShowSwingMeter = cfg.Bind("Viewer", "ShowSwingMeter", true, "Show the swing meter of the player you follow.");
+            ShowItemSlots = cfg.Bind("Viewer", "ShowItemSlots", true, "Show the item slots of the player you follow. They only show while the panels are hidden.");
+            ShowScreenEffects = cfg.Bind("Viewer", "ShowScreenEffects", true, "Show the effects over your own view: the smoke bomb's tint, camera flashes, explosion flashes and the old television. They are a part of the clean recording view, too.");
             ShowWind = cfg.Bind("Viewer", "ShowWind", false, "Show the wind: at the top right while the panels show, else at the top left. The swing meter keeps its own.");
             ShowProgressBar = cfg.Bind("Viewer", "ShowProgressBar", false, "Show the bar toward the hole at the top left, with everyone's picture, and the strokes of the player you follow. It only shows while the panels are hidden.");
             ShowDistanceMarkers = cfg.Bind("Viewer", "ShowDistanceMarkers", false, "Show the markers over the flag and over the ball of the player you follow, with how far away they are. From the ball and the free camera only the flag has one.");

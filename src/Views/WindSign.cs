@@ -129,7 +129,7 @@ namespace ReplayViewer
 
         internal override void Show(int time, in WhoseScreen whose)
         {
-            if (!Switch(whose.IsOn && Settings.ShowWind.Value))
+            if (!Switch(whose.IsOn))
                 return;
             _sign.Show(time, _camera);
             MakeRoom(_kit.Panels.IsTaken);

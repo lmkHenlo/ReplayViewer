@@ -105,7 +105,7 @@ namespace ReplayViewer
 
         internal override void Show(int time, in WhoseScreen whose)
         {
-            if (!Switch(whose.IsOn && Settings.ShowProgressBar.Value))
+            if (!Switch(whose.IsOn))
                 return;
             // The unit can be changed while a replay is open, and then it takes up another room.
             _wind?.Write();

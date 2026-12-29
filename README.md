@@ -99,17 +99,17 @@ What other programs or mods draw over the game stays.
 | | Your view | Another player's | Third person and ball | Free camera |
 | --- | --- | --- | --- | --- |
 | Names over heads (`ShowNames`) | Everyone else's | Everyone's but theirs | Everyone's | Everyone's |
-| Texts over heads | Yes | Yes | Yes | Yes |
-| Item slots, swing meter | As you saw them | Theirs | Those of the player you follow | No |
-| Crosshair | As you saw it | Theirs, for what they aim | No | No |
-| Lock-on marks | As you saw them | No | Only yours | No |
-| Tints, flashes and the old television | As you saw them | No | No | No |
+| Texts over heads (`ShowTexts`) | Yes | Yes | Yes | Yes |
+| Item slots, swing meter (`ShowItemSlots`, `ShowSwingMeter`) | As you saw them | Theirs | Those of the player you follow | No |
+| Crosshair (`ShowCrosshairs`) | As you saw it | Theirs, for what they aim | No | No |
+| Lock-on marks (`ShowCrosshairs`) | As you saw them | No | Only yours | No |
+| Tints, flashes and the old television (`ShowScreenEffects`) | As you saw them | No | No | No |
 | Wind (`ShowWind`) | Yes | Yes | Yes | Yes |
 | Bar toward the hole (`ShowProgressBar`) | Yes | Yes, with their strokes | Yes, with the strokes of the player you follow | Yes, without strokes |
 | Distance markers (`ShowDistanceMarkers`) | Flag and ball | Flag and their ball | Flag and ball; from the ball only the flag | Flag |
 | Line of a shot (`ShowShotPreview`) | As you saw it | No | Only yours | No |
 
-The last four are off until you turn on their setting. The swing meter always has its own wind. While the panels show, the item slots and the bar toward the hole are hidden, as the panels are in their place, the swing meter stands beside the list of events, and the wind is at the top right. Press N to hide the panels, and everything is where the game has it.
+The last four are off until you turn on their setting, and the others are on until you turn it off. The swing meter always has its own wind. While the panels show, the item slots and the bar toward the hole are hidden, as the panels are in their place, the swing meter stands beside the list of events, and the wind is at the top right. Press N to hide the panels, and everything is where the game has it.
 
 Names are in the colors of the teams in a team match. Far away they are smaller and fade, as in a match. They stay when you hide the panels with N. A name or a text over a head that would be behind a panel isn't shown.
 

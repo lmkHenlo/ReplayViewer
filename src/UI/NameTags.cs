@@ -75,11 +75,10 @@ namespace ReplayViewer
 
         internal override void Show(int time, in WhoseScreen whose)
         {
-            bool isOn = whose.IsOn && Settings.ShowNames.Value;
             foreach (Tag tag in _all)
             {
                 Vector3 place = default;
-                bool isThere = isOn && HeadNames.Shows(tag.Player, whose.Own, time) && StandsAt(tag, time, out place);
+                bool isThere = whose.IsOn && HeadNames.Shows(tag.Player, whose.Own, time) && StandsAt(tag, time, out place);
                 if (tag.Object.activeSelf != isThere)
                     tag.Object.SetActive(isThere);
                 // Its text is made anew each time it is switched on, so one that is only out of sight is just clear.

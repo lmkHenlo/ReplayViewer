@@ -33,7 +33,7 @@ namespace ReplayViewer
 
         internal override void Show(int time, in WhoseScreen whose)
         {
-            PreviewState now = whose.Saved is ScreenTrack screen && Settings.ShowShotPreview.Value ? PreviewState.At(screen, time) : default;
+            PreviewState now = whose.Saved is ScreenTrack screen ? PreviewState.At(screen, time) : default;
             if (!Switch(now.IsShown))
                 return;
             _points[0] = now.From + Height * Vector3.up;

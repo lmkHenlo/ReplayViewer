@@ -80,13 +80,12 @@ namespace ReplayViewer
 
         internal override void Show(int time, in WhoseScreen whose)
         {
-            bool isOn = whose.IsOn && Settings.ShowDistanceMarkers.Value;
             Vector3 from = default;
-            bool measures = isOn && whose.MeasuresFrom(time, _kit.Camera.transform.position, out from);
-            Show(_flag, isOn, _kit.Cup, Quaternion.identity, measures, from);
+            bool measures = whose.IsOn && whose.MeasuresFrom(time, _kit.Camera.transform.position, out from);
+            Show(_flag, whose.IsOn, _kit.Cup, Quaternion.identity, measures, from);
             Vector3 place = default;
             Quaternion turn = default;
-            EntityTrack ball = isOn && whose.HasBall ? BallOf(whose.Player, time) : null;
+            EntityTrack ball = whose.IsOn && whose.HasBall ? BallOf(whose.Player, time) : null;
             Show(_ball, ball != null && _kit.Hole.PlaceOf(ball, time, out place, out turn), place, turn, measures, from);
         }
 

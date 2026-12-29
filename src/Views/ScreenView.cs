@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BepInEx.Configuration;
 using UnityEngine;
 
 namespace ReplayViewer
@@ -16,12 +17,14 @@ namespace ReplayViewer
             internal string Feature;
             /// <summary>Whether this replay has anything of it.</summary>
             internal bool IsWanted;
-            /// <summary>Whether it is made only once it is needed. Null for those that always are.</summary>
-            internal Func<bool> IsAskedFor;
+            /// <summary>Switches it on and off. It is made only once it is needed.</summary>
+            internal ConfigEntry<bool> Setting;
             internal Func<ScreenKit, ScreenPart> Make;
             /// <summary>Null until it is made, and when it can't be shown.</summary>
             internal ScreenPart Now;
             internal bool IsOff;
+            /// <summary>Its setting is off and it knows, so it isn't asked again until that changes.</summary>
+            internal bool IsAway;
         }
 
         internal readonly HoleTimeline Hole;
@@ -43,23 +46,23 @@ namespace ReplayViewer
             _all = new[]
             {
                 // Before all that asks where something is on the screen.
-                new One { Feature = GameAccess.ShowScreenEffects, IsWanted = Has(ScreenSlots.FlashOn) || Has(ScreenSlots.StealthOn), Make = kit => new ScreenEffects(kit) },
-                new One { Feature = GameAccess.ShowSparkles, IsWanted = flashes, Make = kit => new FlashSparkles(kit) },
-                new One { Feature = GameAccess.ShowFade, IsWanted = flashes, Make = kit => new DisplayFade(kit) },
-                new One { Feature = GameAccess.ShowWindSign, IsWanted = hole.Info.WindSpeed > 0, IsAskedFor = () => Settings.ShowWind.Value, Make = kit => new WindDisplay(kit) },
-                new One { Feature = GameAccess.ShowMeter, IsWanted = true, Make = kit => new SwingMeter(kit) },
-                new One { Feature = GameAccess.ShowSlots, IsWanted = true, Make = kit => new ItemSlots(kit) },
-                new One { Feature = GameAccess.ShowLockOns, IsWanted = LockOns.Any(hole), Make = kit => new LockOnMarks(kit) },
-                new One { Feature = GameAccess.ShowCrosshairs, IsWanted = true, Make = kit => new Crosshairs(kit) },
-                new One { Feature = GameAccess.ShowNames, IsWanted = true, IsAskedFor = () => Settings.ShowNames.Value, Make = kit => new NameTags(kit) },
-                new One { Feature = GameAccess.ShowOverhead, IsWanted = OverheadTexts.Any(hole), Make = kit => new Popups(kit) },
-                new One { Feature = GameAccess.ShowProgress, IsWanted = true, IsAskedFor = () => Settings.ShowProgressBar.Value, Make = kit => new ProgressBar(kit) },
-                new One { Feature = GameAccess.ShowMarkers, IsWanted = true, IsAskedFor = () => Settings.ShowDistanceMarkers.Value, Make = kit => new DistanceMarkers(kit) },
-                new One { Feature = GameAccess.ShowPreview, IsWanted = Has(ScreenSlots.PreviewShown), IsAskedFor = () => Settings.ShowShotPreview.Value, Make = kit => new ShotPreview(kit) },
+                new One { Feature = GameAccess.ShowScreenEffects, IsWanted = Has(ScreenSlots.FlashOn) || Has(ScreenSlots.StealthOn), Setting = Settings.ShowScreenEffects, Make = kit => new ScreenEffects(kit) },
+                new One { Feature = GameAccess.ShowSparkles, IsWanted = flashes, Setting = Settings.ShowScreenEffects, Make = kit => new FlashSparkles(kit) },
+                new One { Feature = GameAccess.ShowFade, IsWanted = flashes, Setting = Settings.ShowScreenEffects, Make = kit => new DisplayFade(kit) },
+                new One { Feature = GameAccess.ShowWindSign, IsWanted = hole.Info.WindSpeed > 0, Setting = Settings.ShowWind, Make = kit => new WindDisplay(kit) },
+                new One { Feature = GameAccess.ShowMeter, IsWanted = true, Setting = Settings.ShowSwingMeter, Make = kit => new SwingMeter(kit) },
+                new One { Feature = GameAccess.ShowSlots, IsWanted = true, Setting = Settings.ShowItemSlots, Make = kit => new ItemSlots(kit) },
+                new One { Feature = GameAccess.ShowLockOns, IsWanted = LockOns.Any(hole), Setting = Settings.ShowCrosshairs, Make = kit => new LockOnMarks(kit) },
+                new One { Feature = GameAccess.ShowCrosshairs, IsWanted = true, Setting = Settings.ShowCrosshairs, Make = kit => new Crosshairs(kit) },
+                new One { Feature = GameAccess.ShowNames, IsWanted = true, Setting = Settings.ShowNames, Make = kit => new NameTags(kit) },
+                new One { Feature = GameAccess.ShowOverhead, IsWanted = OverheadTexts.Any(hole), Setting = Settings.ShowTexts, Make = kit => new Popups(kit) },
+                new One { Feature = GameAccess.ShowProgress, IsWanted = true, Setting = Settings.ShowProgressBar, Make = kit => new ProgressBar(kit) },
+                new One { Feature = GameAccess.ShowMarkers, IsWanted = true, Setting = Settings.ShowDistanceMarkers, Make = kit => new DistanceMarkers(kit) },
+                new One { Feature = GameAccess.ShowPreview, IsWanted = Has(ScreenSlots.PreviewShown), Setting = Settings.ShowShotPreview, Make = kit => new ShotPreview(kit) },
             };
             foreach (One one in _all)
                 // Behind the loading screen, so that no change of view has to wait for it.
-                if (one.IsWanted && (one.IsAskedFor == null || one.IsAskedFor()))
+                if (one.IsWanted && one.Setting.Value)
                     Make(one);
             _kit.Others.MakeAll();
             // The engine's own layout listens since before the first canvas, so it is done by then.
@@ -104,10 +107,14 @@ namespace ReplayViewer
             WhoseScreen now = view == null ? default : view.Screen(_kit.Viewer, _kit.Others, time);
             foreach (One one in _all)
             {
-                WhoseScreen whose = shows.Has(one.Feature, panels.IsTaken) ? now : default;
+                bool wasAway = one.IsAway;
+                one.IsAway = !one.Setting.Value;
+                if (one.IsAway && wasAway)
+                    continue;
+                WhoseScreen whose = !one.IsAway && shows.Has(one.Feature, panels.IsTaken) ? now : default;
                 if (one.Now == null)
                 {
-                    if (one.IsOff || !one.IsWanted || !whose.IsOn || one.IsAskedFor == null || !one.IsAskedFor())
+                    if (one.IsOff || !one.IsWanted || !whose.IsOn)
                         continue;
                     Make(one);
                     if (one.Now == null)
@@ -130,7 +137,7 @@ namespace ReplayViewer
         {
             foreach (One one in _all)
             {
-                if (one.Now == null)
+                if (one.Now == null || one.IsAway)
                     continue;
                 _kit.Begin();
                 try
