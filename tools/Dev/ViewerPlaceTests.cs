@@ -109,12 +109,23 @@ namespace ReplayViewer.Dev
 
         private static void PartsOfACard()
         {
-            foreach (bool isMe in new[] { false, true })
+            foreach (bool isWide in new[] { false, true })
             {
-                Place flag = ViewerLook.CardFlag(isMe);
-                Check(flag.X >= 0 && flag.Y >= 0 && flag.Right < ViewerLook.CardTile.X && flag.Bottom < (isMe ? ViewerLook.YouBox.Y : ViewerLook.CardStrip.Y), "the flag is beside the picture, and over the sign for you: " + Say(flag));
+                Place picture = isWide ? ViewerLook.CardTile : ViewerLook.CardSquare, you = ViewerLook.InCell(ViewerLook.YouBox, isWide);
+                foreach (bool isMe in new[] { false, true })
+                {
+                    Place flag = ViewerLook.InCell(ViewerLook.CardFlag(isMe), isWide);
+                    Check(flag.X >= 0 && flag.Y >= 0 && flag.Right < picture.X && flag.Bottom < (isMe ? you.Y : ViewerLook.CardStrip.Y), "the flag is beside the picture, and over the sign for you: " + Say(flag));
+                }
+                Check(you.Bottom < ViewerLook.CardStrip.Y && you.Right < picture.X, "that sign is over the name");
             }
-            Check(ViewerLook.YouBox.Bottom < ViewerLook.CardStrip.Y && ViewerLook.YouBox.Right < ViewerLook.CardTile.X, "that sign is over the name");
+            // Beside a square there is more room, and an empty strip where a golfer would begin looks like a mistake.
+            foreach (Place at in new[] { ViewerLook.Strokes(false), ViewerLook.Strokes(true), ViewerLook.CardFlag(false), ViewerLook.CardFlag(true), ViewerLook.CardWord, ViewerLook.CardLongWord, ViewerLook.YouBox })
+            {
+                Place beside = ViewerLook.InCell(at, false);
+                Check(Near(beside.X + beside.Width / 2, ViewerLook.CardSquare.X / 2, .01) && beside.X >= 0 && beside.Y == at.Y && beside.Width == at.Width && beside.Height == at.Height, "in the middle beside a profile picture: " + Say(beside));
+                Check(Same(ViewerLook.InCell(at, true), at), "where the approved picture has it beside a golfer");
+            }
         }
 
         private static void LineOfTheHole()

@@ -19,6 +19,8 @@ namespace ReplayViewer
             private readonly Image _ground, _cell, _tile, _letterTile, _picture, _strip, _flag, _youBox, _team;
             private readonly TextMeshProUGUI _strokes, _word, _longWord, _name, _letter, _you;
             private int _player = Nothing;
+            /// <summary>It is a golfer who stands there, and not a square picture or a letter.</summary>
+            private bool _isWide;
 
             internal Card(PanelKit kit, Transform within)
             {
@@ -62,8 +64,11 @@ namespace ReplayViewer
                 TextMeshProUGUI words = now.IsNumber ? _strokes : isLong ? _longWord : _word;
                 if (!now.IsHoled)
                     words.text = now.Words;
-                UiKit.PutText(_strokes, ViewerLook.Strokes(isMe));
-                PanelKit.PutShape(_flag, ViewerLook.CardFlag(isMe));
+                Put(_strokes, ViewerLook.Strokes(isMe));
+                Put(_word, ViewerLook.CardWord);
+                Put(_longWord, ViewerLook.CardLongWord);
+                PanelKit.PutShape(_flag, ViewerLook.InCell(ViewerLook.CardFlag(isMe), _isWide));
+                UiKit.Put(_youBox.rectTransform, ViewerLook.InCell(ViewerLook.YouBox, _isWide));
                 PanelBox.Switch(_youBox, isMe);
                 PanelBox.Switch(_strip, isWatched);
                 PanelBox.Switch(_team, team != null);
@@ -83,16 +88,26 @@ namespace ReplayViewer
                     _team.color = team.Value;
             }
 
+            /// <summary>Beside a square a text is in the middle of its room, and beside a golfer it begins at the left.</summary>
+            private void Put(TextMeshProUGUI text, Place at)
+            {
+                UiKit.PutText(text, ViewerLook.InCell(at, _isWide));
+                UiKit.Align(text, _isWide ? Side.Left : Side.Center);
+            }
+
             private void ShowPicture(string name, Portrait portrait)
             {
                 bool hasPicture = portrait.Picture != null;
+                _isWide = hasPicture && portrait.IsWide;
+                // The lighter ground is as wide as a golfer. Beside a square a strip of it would be left.
+                PanelBox.Switch(_tile, _isWide);
                 PanelBox.Switch(_picture, hasPicture);
                 PanelBox.Switch(_letterTile, !hasPicture);
                 PanelBox.Switch(_letter, !hasPicture);
                 if (hasPicture)
                 {
                     _picture.sprite = portrait.Picture;
-                    UiKit.Put(_picture.rectTransform, portrait.IsWide ? ViewerLook.CardTile : ViewerLook.CardSquare);
+                    UiKit.Put(_picture.rectTransform, _isWide ? ViewerLook.CardTile : ViewerLook.CardSquare);
                 }
                 else
                     _letter.text = StringInfo.GetNextTextElement(name.TrimStart()).ToUpperInvariant();

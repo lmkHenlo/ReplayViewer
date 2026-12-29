@@ -198,7 +198,7 @@ namespace ReplayViewer
             label.richText = false;
             label.parseCtrlCharacters = false;
             label.fontSize = look.Size;
-            label.horizontalAlignment = look.Side == Side.Left ? HorizontalAlignmentOptions.Left : look.Side == Side.Right ? HorizontalAlignmentOptions.Right : HorizontalAlignmentOptions.Center;
+            Align(label, look.Side);
             label.verticalAlignment = VerticalAlignmentOptions.Middle;
             label.textWrappingMode = look.Lines > 1 ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
             label.overflowMode = TextOverflowModes.Ellipsis;
@@ -207,6 +207,10 @@ namespace ReplayViewer
             PutText(label, at);
             return label;
         }
+
+        /// <summary>At which side of its place a text is.</summary>
+        internal static void Align(TextMeshProUGUI label, Side side) =>
+            label.horizontalAlignment = side == Side.Left ? HorizontalAlignmentOptions.Left : side == Side.Right ? HorizontalAlignmentOptions.Right : HorizontalAlignmentOptions.Center;
 
         internal static void SetFont(TextMeshProUGUI label, Lettering letters)
         {

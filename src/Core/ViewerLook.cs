@@ -62,6 +62,13 @@ namespace ReplayViewer
         /// <param name="isMe">The small sign that says so is under them.</param>
         internal static Place Strokes(bool isMe) => isMe ? new Place(8, 1, 48, 34) : new Place(8, 4, 48, 38);
 
+        /// <summary>
+        /// Where one of these is by what stands beside it. A golfer has more room than a square picture, so beside that they are in
+        /// the middle of what is left.
+        /// </summary>
+        /// <param name="isWide">There is a golfer.</param>
+        internal static Place InCell(Place beside, bool isWide) => isWide ? beside : new Place((CardSquare.X - beside.Width) / 2, beside.Y, beside.Width, beside.Height);
+
         /// <summary>The four sides of the line around the card that is watched.</summary>
         internal static Place Frame(Place card, int side)
         {
