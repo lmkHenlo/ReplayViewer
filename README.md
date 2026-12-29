@@ -87,7 +87,7 @@ N hides them all, together with the names above players.
 C, or the button with the red dot, takes everything off the picture so that you can record it with a program like OBS. The mod doesn't record video itself.
 
 - **Gone:** the panels, names, texts over heads, crosshairs, lock-on marks, the swing meter, item slots, the wind, the bar toward the hole, distance markers, the line of a shot, the mod's messages and the mouse pointer.
-- **Still there:** the match, with camera flashes, explosion flashes and the smoke bomb's tint in your own view.
+- **Still there:** the match, and in your own view the camera flashes, explosion flashes, the smoke bomb's tint and the old television.
 - The keys work as ever, but N does nothing, and the mouse turns the camera. It goes on when the next hole begins.
 - C or Esc ends it and brings back what was there before. Messages that came up meanwhile show then. A second Esc goes back to the list.
 
@@ -124,7 +124,7 @@ The game never sends some things about other players, so a replay can't have the
 - The scope of their railgun.
 - That their fireball charges, when an airhorn set it off: its crosshair stays as it is.
 
-In a match, names also fade behind walls and over players who lie on the ground, and opponents have a sign beside theirs. In a replay they don't.
+In a match, names also fade behind walls and over players who lie on the ground, opponents have a sign beside theirs, and opponents hidden in smoke have no name at all. In a replay names don't fade like that, there is no sign, and players hidden in smoke keep their name.
 
 ### Mouse and keys
 
@@ -152,7 +152,7 @@ While the panels show, the mouse is a pointer. Press N to hide them, and it turn
 | A side button of the mouse (hold) | Cut to the next view instead of gliding there |
 | Esc | Back to the list of replays. It closes an open menu first, and ends the clean recording view first |
 
-All of them can be changed in the mod's settings. Without a key for going back, Esc does it. The places you save are in `BepInEx/Replays/camera-spots.txt`, a line for each.
+All keys can be changed in the mod's settings, and so can the side button. The clicks on the match and the wheel can't. Without a key for going back, Esc does it. The places you save are in `BepInEx/Replays/camera-spots.txt`, a line for each.
 
 ## Building
 
