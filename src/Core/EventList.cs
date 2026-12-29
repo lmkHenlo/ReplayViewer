@@ -95,6 +95,9 @@ namespace ReplayViewer
         /// <summary>In order of time.</summary>
         internal IReadOnlyList<MatchEvent> All => _all;
 
+        /// <summary>Nothing happened that can be told of: at most there are texts over heads, which only show up there.</summary>
+        internal bool IsBare => _all.TrueForAll(e => e.Kind == EventKind.Popup);
+
         /// <param name="player">Only the events that this one did or that happened to them. 0 or less for everyone's.</param>
         internal IEnumerable<MatchEvent> Where(int player, EventGroup group)
         {

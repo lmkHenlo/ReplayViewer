@@ -146,6 +146,9 @@ namespace ReplayViewer.Dev
             Check(Of(EventGroup.Knockouts) == "Knockout SelfKnockout Elimination SelfElimination Domination Revenge", "knockouts: " + Of(EventGroup.Knockouts));
             Check(Of(EventGroup.Scores) == "Finished" && Of(EventGroup.Chat) == "QuickChat", "scores and chat");
             Check(one.Where(0, EventGroup.All).Count() == 14 && one.Where(-5, EventGroup.All).Count() == 14 && Of(EventGroup.Chat, 2) == "" && Of(EventGroup.Chat, 1) == "QuickChat", "all of everyone's, or one player's");
+            // The list of events and the time line leave those texts out, so what is said must not count them.
+            Check(Events().IsBare && Events(Event("0:10", EventKind.Popup), Event("0:20", EventKind.Popup)).IsBare, "a hole with nothing but texts over heads has no events to tell of");
+            Check(!Events(Event("0:10", EventKind.Popup), Event("0:20", EventKind.QuickChat)).IsBare && !Three().IsBare, "one with chat has, like any other");
         }
 
         private static void EventsOfBadFiles()

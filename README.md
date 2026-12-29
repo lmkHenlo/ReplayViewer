@@ -88,7 +88,7 @@ C, or the button with the red dot, takes everything off the picture so that you 
 
 - **Gone:** the panels, names, texts over heads, crosshairs, lock-on marks, the swing meter, item slots, the wind, the bar toward the hole, distance markers, the line of a shot, the mod's messages and the mouse pointer.
 - **Still there:** the match, and in your own view the camera flashes, explosion flashes, the smoke bomb's tint and the old television.
-- The keys work as ever, but N does nothing, and the mouse turns the camera. It goes on when the next hole begins.
+- The keys work as ever, but N does nothing, and the mouse turns the camera. It goes on when the next hole begins. The game's loading screen shows in between.
 - C or Esc ends it and brings back what was there before. Messages that came up meanwhile show then. A second Esc goes back to the list.
 
 What other programs or mods draw over the game stays.

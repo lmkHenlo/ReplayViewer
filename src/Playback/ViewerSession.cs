@@ -230,7 +230,7 @@ namespace ReplayViewer
             EventPlace place = before ? _events.Previous(Clock) : _events.Next(Clock);
             if (place != null)
                 Clock.Seek(place.Landing);
-            string line = place != null ? EventWords.Line(place, NameOf) : _events.All.Count == 0 ? NoEvents : NoMoreEvents;
+            string line = place != null ? EventWords.Line(place, NameOf) : _events.IsBare ? NoEvents : NoMoreEvents;
             Notices.ShowInstead(_eventLine, line);
             _eventLine = line;
         }
@@ -284,7 +284,8 @@ namespace ReplayViewer
                     Play();
                 if (!IsShowing)
                 {
-                    Keys.Rest(_flow.IsChangingHole);
+                    // A match that begins needs the pointer now, not once the hole has loaded.
+                    Keys.Rest(_flow.IsChangingHole && !InMatch);
                     _panels.Rest();
                 }
             }
