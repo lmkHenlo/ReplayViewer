@@ -461,9 +461,9 @@ namespace ReplayViewer.Dev
             // In the place of the file there is a folder, so it can't be written.
             File.Delete(_optionsFile);
             Directory.CreateDirectory(_optionsFile);
-            Check(PressFor(rebind, FirstOf(Settings.Reverse), Key.Y) == Rebound.Changed && rebind.Problem != null && Only(Settings.Reverse) == Key.Y, "a file that can't be written is told of, and the key works all the same");
+            Check(PressFor(rebind, FirstOf(Settings.Reverse), Key.Y) == Rebound.Changed && Settings.NewProblem() != null && Only(Settings.Reverse) == Key.Y, "a file that can't be written is told of, and the key works all the same");
             Directory.Delete(_optionsFile);
-            Check(PressFor(rebind, FirstOf(Settings.Reverse), Key.T) == Rebound.Changed && rebind.Problem == null && InFile(_optionsFile)["Keys.Reverse"] == "T", "until it can be again");
+            Check(PressFor(rebind, FirstOf(Settings.Reverse), Key.T) == Rebound.Changed && Settings.NewProblem() == null && InFile(_optionsFile)["Keys.Reverse"] == "T", "until it can be again");
             file.Refresh();
             Check(file.Exists, "with everything in it");
         }

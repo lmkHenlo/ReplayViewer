@@ -654,9 +654,9 @@ namespace ReplayViewer
             if (part == Close)
                 Session.ToggleOptions();
             else if (part == Reset)
-                Do(_tabs.Now.PutBack());
+                Do(_tabs.Now.PutBack);
             else if (part == Use)
-                Do(_tabs.Now.UseHere());
+                Do(_tabs.Now.UseHere);
             else if (part == Cancel)
                 StopChoosing();
             else if (part == Rail)
@@ -672,13 +672,13 @@ namespace ReplayViewer
             if (row.IsDragged(part))
                 _holds = row;
             else if (part != OptionRow.Nothing)
-                Do(_tabs.Now.Press(row, part));
+                Do(() => _tabs.Now.Press(row, part));
         }
 
-        /// <param name="problem">What came of something that was done.</param>
-        private void Do(Exception problem)
+        private void Do(Action what)
         {
-            Tell(problem);
+            what();
+            TellOfProblem();
             Repaint();
         }
 
@@ -722,8 +722,9 @@ namespace ReplayViewer
             _holds = null;
             Repaint();
             if (_isUnsaved)
-                Tell(Settings.Save());
+                Settings.Save();
             _isUnsaved = false;
+            TellOfProblem();
         }
 
         internal override void Wheel(float notches)
@@ -736,15 +737,13 @@ namespace ReplayViewer
         }
 
         /// <summary>What was changed counts all the same, so it is only said that it won't last, and not at every change.</summary>
-        /// <param name="problem">Why the file couldn't be written, or null.</param>
-        private void Tell(Exception problem)
+        private static void TellOfProblem()
         {
-            if (problem != null && !_tabs.HasSaidProblem)
-            {
-                Plugin.Log.LogWarning($"The settings couldn't be saved ({problem.GetType().Name}: {problem.Message}).");
-                Notices.Show(CantSave);
-            }
-            _tabs.HasSaidProblem = problem != null;
+            Exception problem = Settings.NewProblem();
+            if (problem == null)
+                return;
+            Plugin.Log.LogWarning($"The settings couldn't be saved ({problem.GetType().Name}: {problem.Message}).");
+            Notices.Show(CantSave);
         }
 
         // ---- keys ----
@@ -758,9 +757,9 @@ namespace ReplayViewer
         internal bool IsAsking => _tabs.Now.IsAsking;
 
         /// <summary>A key or a button of the mouse goes down or up. Only to be told while it waits for one.</summary>
-        internal void PressKey(KeyOrButton key, Key modifier) => Do(Keys.PressKey(key, modifier));
+        internal void PressKey(KeyOrButton key, Key modifier) => Do(() => Keys.PressKey(key, modifier));
 
-        internal void LetGoOfKey(KeyOrButton key) => Do(Keys.LetGoOfKey(key));
+        internal void LetGoOfKey(KeyOrButton key) => Do(() => Keys.LetGoOfKey(key));
 
         /// <summary>Nothing waits for a key or asks about one any more, and all keys are as they were. Can be called any time.</summary>
         internal void StopChoosing()

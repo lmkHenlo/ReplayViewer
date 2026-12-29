@@ -298,7 +298,7 @@ namespace ReplayViewer.Dev
         private static void PutBackTheTab()
         {
             OptionTab tab = ViewerTab("[General]\nRecordMatches = false\nReplayListColors = Cream\n[Viewer]\nViewerColors = Charcoal\nShowWind = true\nLongSkipSeconds = 35\nGlideSeconds = 0\n[Keys]\nReverse = Y\n[Advanced]\nReports = true\n");
-            Check(tab.PutBack() == null, "it is written");
+            tab.PutBack();
             string left = string.Join(", ", Settings.Changed().OrderBy(line => line, StringComparer.Ordinal));
             Check(left == "Advanced.Reports = true, General.RecordMatches = false, General.ReplayListColors = Cream, Keys.Reverse = Y", "only this tab's settings are put back: " + left);
             Dictionary<string, string> file = InFile(_optionsFile);
@@ -314,12 +314,14 @@ namespace ReplayViewer.Dev
             for (int i = 1; i <= 10; i++)
                 Settings.ChangeUnsaved(() => row.Drag(Along(i / 10.0)));
             Check(Settings.FreeCameraSpeed.Value == 100 && File.ReadAllText(_optionsFile) == before, "until then the file stays as it is");
-            Check(Settings.Save() == null && InFile(_optionsFile)["Viewer.FreeCameraSpeed"] == "100", "then it has it");
+            Settings.Save();
+            Check(InFile(_optionsFile)["Viewer.FreeCameraSpeed"] == "100", "then it has it");
             row.PutBack();
             Check(InFile(_optionsFile)["Viewer.FreeCameraSpeed"] == "12", "and a change of anything else is written as ever");
             File.Delete(_optionsFile);
             Directory.CreateDirectory(_optionsFile);
-            Check(Settings.Change(() => row.Drag(Along(1))) != null && Settings.FreeCameraSpeed.Value == 100, "one that can't be written counts, and is told");
+            Settings.Change(() => row.Drag(Along(1)));
+            Check(Settings.NewProblem() != null && Settings.FreeCameraSpeed.Value == 100, "one that can't be written counts, and is told");
         }
     }
 }

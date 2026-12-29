@@ -48,9 +48,6 @@ namespace ReplayViewer
         /// <summary>The actions that the last <see cref="UseHere"/> has left without any key, each by its first place, until something else is done.</summary>
         internal IReadOnlyList<KeyPlace> Keyless { get; private set; } = None;
 
-        /// <summary>Why the last change couldn't be written to the file, or null. It counts all the same until the game closes.</summary>
-        internal Exception Problem { get; private set; }
-
         /// <summary>The next key that is pressed is for this place.</summary>
         internal void Wait(KeyPlace at)
         {
@@ -171,7 +168,7 @@ namespace ReplayViewer
         internal void PutAllBack()
         {
             Cancel();
-            Problem = Settings.Change(() =>
+            Settings.Change(() =>
             {
                 foreach (KeySetting setting in Settings.AllKeys)
                     setting.Entry.Value = (string)setting.Entry.DefaultValue;
@@ -259,6 +256,6 @@ namespace ReplayViewer
             }
         }
 
-        private void Write(KeyTable keys) => Problem = Settings.Change(keys.Write);
+        private void Write(KeyTable keys) => Settings.Change(keys.Write);
     }
 }

@@ -134,7 +134,8 @@ namespace ReplayViewer.Dev
             tab.Cancel();
             Check(!tab.IsAsking && tab.Says == null && row.Marked == KeyBoxState.Rests && Settings.Zoom.Entry.Value == "H", "Cancel leaves all as it was");
             ClickAndPress(tab, "Zoom (hold)", KeyRow.Alternative, Key.X);
-            Check(tab.UseHere() == null && !tab.IsAsking && tab.Says == null && Boxes(tab, "Zoom (hold)") == "H|X" && Boxes(tab, "Next player") == "|Tab", "used here, the other has it no more");
+            tab.UseHere();
+            Check(!tab.IsAsking && tab.Says == null && Boxes(tab, "Zoom (hold)") == "H|X" && Boxes(tab, "Next player") == "|Tab", "used here, the other has it no more");
             ClickAndPress(tab, "Zoom (hold)", KeyRow.Alternative, Key.V);
             Click(tab, "Options", KeyRow.Key);
             Check(tab.IsWaiting && !tab.IsAsking && Boxes(tab, "Zoom (hold)") == "H|X", "a click on another box is an answer, too");
@@ -304,20 +305,61 @@ namespace ReplayViewer.Dev
             KeyTab tab = Controls("Zoom = X | Y\nNextPlayer = F3\nPlayers = Z\nCutButtons = K\n[Viewer]\nLookSensitivity = 2\n");
             Click(tab, "Next player", RowOfKeys.Default);
             Check(tab.Says == "X is already used by Zoom.", "a usual key can be somebody else's by now: " + tab.Says);
-            Check(tab.PutBack() == null && !tab.IsAsking && tab.Says == null && Settings.AllKeys.All(key => key.Entry.Value == (string)key.Entry.DefaultValue) && Settings.LookSensitivity.Value == 2 && InFile(_optionsFile)["Keys.Zoom"] == "H", "all of them at once need no question, and nothing but keys is put back");
+            tab.PutBack();
+            Check(!tab.IsAsking && tab.Says == null && Settings.AllKeys.All(key => key.Entry.Value == (string)key.Entry.DefaultValue) && Settings.LookSensitivity.Value == 2 && InFile(_optionsFile)["Keys.Zoom"] == "H", "all of them at once need no question, and nothing but keys is put back");
             Click(tab, "Options", KeyRow.Alternative);
             tab.PutBack();
             Check(!tab.IsWaiting, "nor does a box wait after that");
         }
 
+        /// <summary>That the file can't be written is told once for both tabs, when it was tried, and not again before it has worked.</summary>
         private static void KeysNotWritten()
         {
-            KeyTab tab = Controls();
-            File.Delete(_optionsFile);
-            Directory.CreateDirectory(_optionsFile);
-            Click(tab, "Options", KeyRow.Key);
-            Check(tab.PressKey(Key.J, Key.None) != null && Settings.Options.Hint == "J", "a file that can't be written is told of, and the key counts");
-            Check(tab.PutBack() != null, "also when all are put back");
+            Controls();
+            var tabs = new OptionTabs();
+            OptionTab viewer = tabs.All[0];
+            var keys = (KeyTab)tabs.All[1];
+            string kept = File.ReadAllText(_optionsFile);
+            bool Told() => Settings.NewProblem() != null;
+            void Break()
+            {
+                File.Delete(_optionsFile);
+                Directory.CreateDirectory(_optionsFile);
+            }
+            void Mend()
+            {
+                Directory.Delete(_optionsFile);
+                File.WriteAllText(_optionsFile, kept);
+            }
+            void Switch() => viewer.Press(RowOf<SwitchRow>(viewer, "Wind"), 1);
+
+            Break();
+            Click(keys, "Options", KeyRow.Key);
+            Check(!Told(), "a click on a box tries nothing");
+            keys.PressKey(Key.J, Key.None);
+            Check(Told() && Settings.Options.Hint == "J", "a file that can't be written is told of, and the key counts");
+            Check(!Told(), "once");
+            Switch();
+            Check(!Told() && Settings.ShowWind.Value, "the other tab doesn't tell it again");
+            Click(keys, "Options", KeyRow.Key);
+            keys.Cancel();
+            Switch();
+            Check(!Told(), "nor after a mere click");
+            keys.PutBack();
+            Check(!Told(), "nor when all are put back");
+
+            Mend();
+            Switch();
+            Check(!Told() && InFile(_optionsFile)["Viewer.ShowWind"] == "true", "then it can be written");
+            Click(keys, "Options", KeyRow.Key);
+            Check(!Told(), "after which a click doesn't bring up what is over");
+            Break();
+            Click(keys, "Options", KeyRow.Key);
+            Check(!Told(), "nor does it know of the next failure");
+            Switch();
+            Check(Told(), "which is told when something is changed, in either tab");
+            keys.PutBack();
+            Check(!Told(), "once again");
         }
     }
 }

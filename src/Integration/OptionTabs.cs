@@ -57,12 +57,10 @@ namespace ReplayViewer
         internal virtual void Follow(double now) { }
 
         /// <summary>A part of a row was clicked.</summary>
-        /// <returns>Why the file couldn't be written, or null.</returns>
-        internal virtual Exception Press(OptionRow row, int part) => Settings.Change(() => row.Press(part));
+        internal virtual void Press(OptionRow row, int part) => Settings.Change(() => row.Press(part));
 
         /// <summary>Only what has a row here is put back.</summary>
-        /// <returns>Why the file couldn't be written, or null.</returns>
-        internal virtual Exception PutBack() => Settings.Change(() =>
+        internal virtual void PutBack() => Settings.Change(() =>
         {
             foreach (OptionRow row in Rows)
                 row.PutBack();
@@ -74,8 +72,7 @@ namespace ReplayViewer
         /// <summary><see cref="Says"/> is a question, which <see cref="UseHere"/> or <see cref="Cancel"/> answers.</summary>
         internal virtual bool IsAsking => false;
 
-        /// <returns>Why the file couldn't be written, or null.</returns>
-        internal virtual Exception UseHere() => null;
+        internal virtual void UseHere() { }
 
         /// <summary>Whatever it has begun ends, and nothing is changed. Can be called any time.</summary>
         internal virtual void Cancel() { }
@@ -90,9 +87,6 @@ namespace ReplayViewer
         internal int Number;
 
         internal OptionTab Now => All[Number];
-
-        /// <summary>The file can't be written, and that has been said.</summary>
-        internal bool HasSaidProblem;
 
         private static OptionTab Viewer() => new OptionTab("Viewer", "Reset this tab", "Puts everything in this tab back to how it was at first. Your keys stay.", "Changes show right away and are saved.",
             new HeadingRow("Look"),

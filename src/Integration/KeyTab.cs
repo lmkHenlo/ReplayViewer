@@ -119,7 +119,7 @@ namespace ReplayViewer
 
         // ---- what is done with it ----
 
-        internal override Exception Press(OptionRow row, int part)
+        internal override void Press(OptionRow row, int part)
         {
             var its = (RowOfKeys)row;
             // To do something else is an answer, too.
@@ -133,7 +133,7 @@ namespace ReplayViewer
             }
             else
                 Click((KeyRow)its, part);
-            return Done();
+            Done();
         }
 
         private void PutBack(RowOfKeys row)
@@ -152,30 +152,30 @@ namespace ReplayViewer
                 _keys.Wait(row.PlaceOf(part));
         }
 
-        internal override Exception PutBack()
+        internal override void PutBack()
         {
             _keys.PutAllBack();
-            return Done();
+            Done();
         }
 
         /// <summary>A key or a button of the mouse went down while it waits for one.</summary>
-        internal Exception PressKey(KeyOrButton key, Key modifier)
+        internal void PressKey(KeyOrButton key, Key modifier)
         {
             _keys.Press(key, modifier);
-            return Done();
+            Done();
         }
 
-        internal Exception LetGoOfKey(KeyOrButton key)
+        internal void LetGoOfKey(KeyOrButton key)
         {
             _keys.LetGo(key);
-            return Done();
+            Done();
         }
 
         /// <summary>The key goes where it is wanted. It can ask again, when the settings have changed meanwhile.</summary>
-        internal override Exception UseHere()
+        internal override void UseHere()
         {
             _keys.UseHere();
-            return Done();
+            Done();
         }
 
         /// <summary>It neither waits nor asks any more, and nothing is changed.</summary>
@@ -185,13 +185,12 @@ namespace ReplayViewer
             Done();
         }
 
-        /// <returns>Why the last change couldn't be written, or null.</returns>
-        private Exception Done()
+        /// <summary>Whatever was done is done: what there is to say of it.</summary>
+        private void Done()
         {
             _newsUntil = 0;
             Wanted = _keys.Wanted.Name;
             _says = IsWaiting ? $"Press a key for {NameOf(Box)}. Esc cancels." : IsAsking ? Question() : _keys.Keyless.Count > 0 ? News() : null;
-            return _keys.Problem;
         }
 
         // ---- what it says ----

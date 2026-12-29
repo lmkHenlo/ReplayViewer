@@ -45,10 +45,16 @@ namespace ReplayViewer
         internal static IReadOnlyList<KeySetting> AllKeys => _allKeys;
 
         private static ConfigFile _file;
+        /// <summary>The last write didn't work.</summary>
+        private static bool _isFailing;
+        /// <summary>Why, until somebody has asked for it.</summary>
+        private static Exception _newProblem;
 
         internal static void Bind(ConfigFile cfg)
         {
             _file = cfg;
+            _isFailing = false;
+            _newProblem = null;
             RecordMatches = cfg.Bind("General", "RecordMatches", true, "Save a replay of every match you play.");
             ReplaysToKeep = cfg.Bind("General", "ReplaysToKeep", 99, new ConfigDescription("How many replays to keep; older ones are deleted. 0 keeps all. Pinned replays and replays recorded by someone else are never deleted.", new AcceptableValueRange<int>(0, 10000)));
             ReplayListColors = cfg.Bind("General", "ReplayListColors", ListPreset.Graphite, "The colors of the replay list. The upper squares at its bottom left change them, too.");
@@ -130,11 +136,10 @@ namespace ReplayViewer
         /// Changes some settings and writes the file once, after all of it. When that fails they count all the same, until the
         /// game closes; BepInEx by itself would tell nobody of the change then.
         /// </summary>
-        /// <returns>Why the file couldn't be written, or null.</returns>
-        internal static Exception Change(Action changes)
+        internal static void Change(Action changes)
         {
             ChangeUnsaved(changes);
-            return Save();
+            Save();
         }
 
         /// <summary>The same, but the file stays as it is until <see cref="Save"/>: for what changes from frame to frame.</summary>
@@ -152,20 +157,34 @@ namespace ReplayViewer
             }
         }
 
-        /// <returns>Why the file couldn't be written, or null.</returns>
-        internal static Exception Save()
+        /// <summary>Writes the file. When that fails, <see cref="NewProblem"/> says so.</summary>
+        internal static void Save()
         {
             if (!_file.SaveOnConfigSet)
-                return null;
+                return;
             try
             {
                 _file.Save();
-                return null;
+                _isFailing = false;
+                _newProblem = null;
             }
             catch (Exception e)
             {
-                return e;
+                if (!_isFailing)
+                    _newProblem = e;
+                _isFailing = true;
             }
+        }
+
+        /// <summary>
+        /// Why the file couldn't be written, for whoever tells the player, or null. It is given only once, and then not again before
+        /// a write has worked and another one hasn't, whatever tries it.
+        /// </summary>
+        internal static Exception NewProblem()
+        {
+            Exception problem = _newProblem;
+            _newProblem = null;
+            return problem;
         }
 
         private static KeySetting Key(ConfigFile cfg, string name, string value, string description, bool held = false) =>
