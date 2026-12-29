@@ -112,7 +112,8 @@ namespace ReplayViewer
         internal KeyPair Of(int number) => number < Actions.Length ? Actions[number] : default;
 
         /// <summary>
-        /// The text of the setting with other keys. In a list of actions it stays as somebody wrote it for those whose keys stay.
+        /// The text of the setting with other keys. In a list of actions it stays as somebody wrote it for those whose keys stay, and has
+        /// as many of them as there are keys.
         /// With <see cref="TakesAny"/> all of it is written anew.
         /// </summary>
         internal string With(KeyPair[] keys)
@@ -130,6 +131,8 @@ namespace ReplayViewer
                     parts.Add(" ");
                 parts[i] = (i == 0 ? "" : " ") + keys[i];
             }
+            if (parts.Count > keys.Length)
+                parts.RemoveRange(keys.Length, parts.Count - keys.Length);
             return string.Join(Between.ToString(), parts).TrimEnd();
         }
 

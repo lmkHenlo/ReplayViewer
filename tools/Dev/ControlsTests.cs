@@ -254,6 +254,13 @@ namespace ReplayViewer.Dev
             Settings.Players.Entry.Value += ", J";
             tab.Follow(1);
             Check(Boxes(tab, "Player 15") == "J|" && list.Words == "Watch players 1 to 15", "also one that comes from elsewhere meanwhile");
+            for (int i = 15; i > 12; i--)
+                foreach (int part in new[] { KeyRow.ClearKey, KeyRow.ClearAlternative })
+                    Click(tab, "Player " + i, part);
+            tab.Follow(1);
+            Check(list.Words == "Watch players 1 to 12" && list.Keys == "F1 to F12" && !tab.Rows.Any(row => row.Words == "Player 13"), "when their keys are cleared all is as ever: " + list.Words + " " + list.Keys);
+            Settings.Players.Entry.Value += ", J";
+            tab.Follow(1);
             tab.Press(list, RowOfKeys.Default);
             tab.Follow(2);
             Check(list.Words == "Watch players 1 to 12" && !tab.Rows.Any(row => row.Words == "Player 13"), "until the usual ones are back");

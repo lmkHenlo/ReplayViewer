@@ -134,7 +134,7 @@ namespace ReplayViewer
         {
             foreach (KeySetting setting in _changed)
             {
-                KeyPair[] now = _all[setting];
+                KeyPair[] now = setting.IsList ? WithoutEmptyEnd(_all[setting], setting.Defaults.Length) : _all[setting];
                 if (setting.Parses && AreSame(now, setting.Actions))
                     continue;
                 bool isUsual = Array.Exists(now, one => one.HasKey) && AreSame(now, setting.Defaults);
@@ -143,6 +143,16 @@ namespace ReplayViewer
                     Plugin.Log?.LogWarning($"Setting {setting.Name}: \"{setting.Text}\" couldn't be read, and a key of it was changed. It is now \"{text}\".");
                 setting.Entry.Value = text;
             }
+        }
+
+        /// <summary>A list that is longer than usual gets shorter with its last keys, so that it doesn't go on to players or spots that have none.</summary>
+        private static KeyPair[] WithoutEmptyEnd(KeyPair[] keys, int usual)
+        {
+            int count = keys.Length;
+            while (count > usual && !keys[count - 1].HasKey)
+                count--;
+            Array.Resize(ref keys, count);
+            return keys;
         }
 
         private static bool AreSame(KeyPair[] some, KeyPair[] others)

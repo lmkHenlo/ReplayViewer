@@ -16,6 +16,7 @@ namespace ReplayViewer.Dev
             PressedKeys();
             ModifiersAlone();
             KeysOfTheSystem();
+            EndsOfLists();
             KeysThatStay();
             WhatClashes();
             SpotsAndSaving();
@@ -86,6 +87,36 @@ namespace ReplayViewer.Dev
             Check(PressFor(rebind, FirstOf(Settings.Players, 2), Key.O) == Rebound.Changed && Settings.Players.Entry.Value == "F1,F2 | Numpad2, O, F4,F5,F6,F7,F8,F9,F10,F11,F12,  F13, Numpad7", "more keys than players that are listed stay, and so does what somebody wrote: " + Settings.Players.Entry.Value);
             string before = File.ReadAllText(_optionsFile);
             Check(rebind.Clear(FirstOf(Settings.Players, 20)) == Rebound.Changed && rebind.Clear(SecondOf(Settings.Players, 0)) == Rebound.Changed && File.ReadAllText(_optionsFile) == before, "clearing a place where nothing is leaves the file as it is");
+        }
+
+        /// <summary>A list that has got longer than usual gets shorter again with its last keys, or it would count players without a key.</summary>
+        private static void EndsOfLists()
+        {
+            const string Twelve = "F1,F2 | Numpad2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12";
+            KeyRebind rebind = Rebind("Players = " + Twelve + ", F13 | G,, J\n");
+            rebind.Clear(FirstOf(Settings.Players, 12));
+            Check(Settings.Players.Entry.Value == Twelve + ", | G,, J", "one before the end keeps its place: " + Settings.Players.Entry.Value);
+            rebind.Clear(FirstOf(Settings.Players, 14));
+            Check(Settings.Players.Entry.Value == Twelve + ", | G" && Settings.Players.Actions.Length == 13, "with the last one goes the empty one before it: " + Settings.Players.Entry.Value);
+            rebind.Clear(SecondOf(Settings.Players, 12));
+            Check(Settings.Players.Entry.Value == Twelve && Settings.Players.Actions.Length == 12, "down to the usual twelve, as somebody wrote them: " + Settings.Players.Entry.Value);
+            rebind.Clear(FirstOf(Settings.Players, 11));
+            rebind.Clear(FirstOf(Settings.Players, 10));
+            Check(Settings.Players.Actions.Length == 12 && Settings.Players.Of(9).HasKey && !Settings.Players.Of(10).HasKey, "but no further: " + Settings.Players.Entry.Value);
+
+            rebind = Rebind("Players =" + new string(',', 13) + "J\nSpots = Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9, K\n");
+            rebind.Clear(FirstOf(Settings.Players, 13));
+            Check(Settings.Players.Actions.Length == 12 && !Settings.Players.HasKey, "also when none is left: \"" + Settings.Players.Entry.Value + "\"");
+            PressFor(rebind, FirstOf(Settings.Zoom), Key.K);
+            rebind.UseHere();
+            Check(Settings.Spots.Actions.Length == 10 && Settings.Spots.Of(9).First.Main == Key.H, "one that gets another key stays: " + Settings.Spots.Entry.Value);
+            PressFor(rebind, SecondOf(Settings.Zoom), Key.H);
+            rebind.UseHere();
+            Check(Settings.Spots.Entry.Value == (string)Settings.Spots.Entry.DefaultValue, "one whose key is used elsewhere goes, down to the usual nine: " + Settings.Spots.Entry.Value);
+
+            rebind = Rebind("Players = F1, F2, F3\n");
+            rebind.Clear(FirstOf(Settings.Players, 2));
+            Check(Settings.Players.Actions.Length == 3 && !Settings.Players.Of(2).HasKey, "a list that is shorter than usual stays as long as it is: " + Settings.Players.Entry.Value);
         }
 
         /// <summary>Ctrl, Shift and Alt by themselves count when they go up, and only for what is held.</summary>
