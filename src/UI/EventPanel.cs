@@ -172,6 +172,7 @@ namespace ReplayViewer
         private float _height;
         private int _version = -1;
         private Place _box;
+        private bool _wasAway;
 
         internal EventPanel(PanelKit kit, ViewerSession session, EventLines lines, ViewerMenu menus) : base("Events", kit, session)
         {
@@ -197,8 +198,10 @@ namespace ReplayViewer
 
         private protected override void Update()
         {
-            if (Book.Step(_isWanted))
+            // While it was away, a hole can have turned out to be one that can't be shown.
+            if (Book.Step(_isWanted) || _wasAway)
                 Lines.Refresh();
+            _wasAway = false;
             FindWatchers();
             if (Lines.Version != _version)
                 Repaint();
@@ -337,6 +340,8 @@ namespace ReplayViewer
         }
 
         internal override void Wheel(float notches) => Lines.ScrollBy(-notches * 2 * ViewerLook.EventStep);
+
+        internal override void Rest() => _wasAway = true;
     }
 
     /// <summary>
@@ -349,6 +354,8 @@ namespace ReplayViewer
 
         private readonly Image _shadow;
         private readonly PanelBox _box;
+        /// <summary>What is seen of the rows.</summary>
+        private readonly RectTransform _view;
         private readonly List<PanelBox> _rows = new List<PanelBox>();
         private ViewerPanel _owner;
         private int _ownersPart;
@@ -363,6 +370,8 @@ namespace ReplayViewer
         {
             _shadow = kit.Shadow(Part);
             _box = new PanelBox("Background", Part, ViewerLook.MenuRadius);
+            _view = UiKit.Part("Rows", Part, default);
+            _view.gameObject.AddComponent<RectMask2D>();
             PanelBox.Switch(Part, false);
         }
 
@@ -410,9 +419,11 @@ namespace ReplayViewer
             _shadow.color = Palette.MenuShadow;
             _box.Put(_menu.Box);
             _box.Paint(Palette.Side, Palette.Selected);
+            Place view = _menu.Inside;
+            UiKit.Put(_view, view);
             int seen = _menu.End - _menu.First;
             while (_rows.Count < seen)
-                _rows.Add(new PanelBox("Row", Part, ViewerLook.MenuRowRadius, ViewerLook.MenuText));
+                _rows.Add(new PanelBox("Row", _view, ViewerLook.MenuRowRadius, ViewerLook.MenuText));
             for (int i = 0; i < _rows.Count; i++)
             {
                 PanelBox row = _rows[i];
@@ -423,7 +434,7 @@ namespace ReplayViewer
                 bool isChosen = number == _chosen;
                 Touch touch = TouchOf(FirstRow + number);
                 Place at = _menu.PlaceOf(number);
-                row.Put(at);
+                row.Put(new Place(at.X - view.X, at.Y - view.Y, at.Width, at.Height));
                 Color inside = isChosen ? Palette.Touched(Palette.FilterOn, touch) : touch == Touch.None ? Palette.Side : Palette.Row;
                 row.Paint(inside, inside);
                 row.Label.text = _texts[number];

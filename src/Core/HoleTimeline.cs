@@ -10,7 +10,8 @@ namespace ReplayViewer
     {
         // What things take in memory beside their samples: the object, its arrays' headers, its place in the lists and
         // in the dictionary. An event counts for what putting many in order takes.
-        private const int EntityBytes = 700, TrackBytes = 240, TextBytes = 100, EventBytes = 200;
+        private const int EntityBytes = 700, TrackBytes = 240, EventBytes = 200;
+        internal const int TextBytes = 100;
         /// <summary>
         /// How many things can carry each other: ice is on a player who rides a cart. A file can hold ones that go round in
         /// circles.

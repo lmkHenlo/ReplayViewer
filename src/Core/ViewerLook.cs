@@ -139,9 +139,13 @@ namespace ReplayViewer
             return new[] { new Place(left, y + 1, a, 42), new Place(left + a + gap, y + 1, b, 42) };
         }
 
-        // The view buttons, in the middle above the bar.
+        // The view buttons, in the middle above the bar. A long name moves them to the right.
         private const float ViewsHeight = 63, ViewsAboveBar = 21, ViewPadding = 48, ViewsEdge = 6;
-        internal const float ViewsRadius = 18, ViewRadius = 13, MostView = 420;
+        internal const float ViewsRadius = 18, ViewRadius = 13;
+        /// <summary>How wide the text of one may be. With a longer one the row would get to the item slots.</summary>
+        internal const float MostView = 280;
+        /// <summary>Where they begin at the earliest: right of the swing meter and the wind under it, whether those show or not, so that nothing moves with them.</summary>
+        private const float ViewsLeft = 630;
         internal static readonly TextLook ViewText = new TextLook(Lettering.Medium, 23, Side.Center), ViewOnText = new TextLook(Lettering.Heavy, 23, Side.Center);
 
         /// <param name="texts">How wide each text is.</param>
@@ -151,7 +155,7 @@ namespace ReplayViewer
             float all = 2 * ViewsEdge;
             for (int i = 0; i < texts.Count; i++)
                 all += texts[i] + ViewPadding;
-            around = new Place((width - all) / 2, ViewsTop(height), all, ViewsHeight);
+            around = new Place(Mathf.Max((width - all) / 2, ViewsLeft), ViewsTop(height), all, ViewsHeight);
             var places = new Place[texts.Count];
             float x = around.X + ViewsEdge;
             for (int i = 0; i < places.Length; i++)

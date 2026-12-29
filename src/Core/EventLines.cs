@@ -178,7 +178,8 @@ namespace ReplayViewer
         {
             if (known?.Problem != null)
             {
-                Add(LineKind.Note, hole, ref y, ViewerLook.EventStep, words: known.Problem);
+                foreach (string line in known.Problem.Split('\n'))
+                    Add(LineKind.Note, hole, ref y, ViewerLook.EventStep, words: line);
                 return;
             }
             Add(LineKind.Start, hole, ref y, ViewerLook.EventStep);

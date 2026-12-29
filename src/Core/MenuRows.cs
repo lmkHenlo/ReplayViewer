@@ -9,24 +9,31 @@ namespace ReplayViewer
         /// <summary>What a place on the screen hits when it isn't the number of a row.</summary>
         internal const int Edge = -1, Outside = -2;
 
-        /// <summary>How many there are, and how many are seen at once.</summary>
-        private readonly int _count, _seen;
+        private readonly int _count;
+        /// <summary>How many rows there is room for. When that isn't all of them there is half a one in it, which shows that the menu goes on.</summary>
+        private readonly float _room;
+        /// <summary>How many rows it is scrolled by.</summary>
+        private int _by;
 
         /// <summary>All of the menu.</summary>
         internal readonly Place Box;
-        /// <summary>The first that is seen, and the one after the last.</summary>
-        internal int First { get; private set; }
-        internal int End => First + _seen;
+        /// <summary>The first of which something is seen, and the one after the last.</summary>
+        internal int First => (int)Before;
+        internal int End => Math.Min((int)Math.Ceiling(Before + _room), _count);
+
+        /// <summary>How many rows are above what is seen. At the end of the menu the last row is there as a whole, and the first is cut instead.</summary>
+        private float Before => Math.Min(_by, _count - _room);
 
         /// <param name="chosen">The one that is in use, which is in view at first. Below 0 for none.</param>
         /// <param name="limit">Where it has to end at the latest.</param>
         internal MenuRows(int count, int chosen, float x, float top, float width, float limit)
         {
             _count = count;
-            int fit = Math.Min(Math.Max((int)((limit - top - 2 * ViewerLook.MenuEdge) / ViewerLook.MenuRow), 1), count);
-            Box = new Place(x, top, width, fit * ViewerLook.MenuRow + 2 * ViewerLook.MenuEdge);
-            _seen = fit;
-            Scroll(chosen - fit / 2);
+            // A little more, for what rounding takes away.
+            float fit = (limit - top - 2 * ViewerLook.MenuEdge) / ViewerLook.MenuRow + .01f;
+            _room = fit >= count ? count : Math.Min(Math.Max((int)(fit - .5f), 1) + .5f, count);
+            Box = new Place(x, top, width, _room * ViewerLook.MenuRow + 2 * ViewerLook.MenuEdge);
+            Scroll(chosen - (int)_room / 2);
         }
 
         /// <summary>One that opens upward, with room for all of its rows.</summary>
@@ -36,20 +43,22 @@ namespace ReplayViewer
             return new MenuRows(count, chosen, x, bottom - high, width, bottom);
         }
 
-        internal void Scroll(int rows) => First = Math.Min(Math.Max(First + rows, 0), _count - _seen);
+        internal void Scroll(int rows) => _by = Math.Min(Math.Max(_by + rows, 0), (int)Math.Ceiling(_count - _room));
 
-        /// <summary>One that is seen.</summary>
+        /// <summary>One that is seen. What of it is outside of <see cref="Inside"/> is to be cut off.</summary>
         internal Place PlaceOf(int row) =>
-            new Place(Box.X + ViewerLook.MenuEdge, Box.Y + ViewerLook.MenuEdge + (row - First) * ViewerLook.MenuRow, Box.Width - 2 * ViewerLook.MenuEdge, ViewerLook.MenuRow);
+            new Place(Box.X + ViewerLook.MenuEdge, Box.Y + ViewerLook.MenuEdge + (row - Before) * ViewerLook.MenuRow, Box.Width - 2 * ViewerLook.MenuEdge, ViewerLook.MenuRow);
+
+        /// <summary>Where the rows are.</summary>
+        internal Place Inside => Box.Inside(ViewerLook.MenuEdge);
 
         /// <summary>The number of the row at a place, or one of the constants.</summary>
         internal int At(Vector2 at)
         {
             if (!Box.Contains(at))
                 return Outside;
-            float y = at.y - Box.Y - ViewerLook.MenuEdge;
-            int row = First + (int)(y / ViewerLook.MenuRow);
-            return y >= 0 && row < First + _seen ? row : Edge;
+            float y = at.y - Inside.Y;
+            return y >= 0 && y < Inside.Height ? (int)(Before + y / ViewerLook.MenuRow) : Edge;
         }
     }
 }

@@ -14,7 +14,7 @@ namespace ReplayViewer
         internal readonly List<string> Names = new List<string>();
         /// <summary>Parts of the hole were damaged, so events can be missing.</summary>
         internal readonly bool IsPartial;
-        /// <summary>Why nothing is known of it. Null when something is.</summary>
+        /// <summary>Why nothing is known of it, in one line or more. Null when something is.</summary>
         internal readonly string Problem;
         private readonly Dictionary<int, string> _nameOf = new Dictionary<int, string>();
 
@@ -93,7 +93,8 @@ namespace ReplayViewer
         private void Add(SegmentData part)
         {
             Add(part.Players);
-            _kept.Take((long)EventBytes * part.Events.Count);
+            foreach (MatchEvent e in part.Events)
+                _kept.Take(EventBytes + (string.IsNullOrEmpty(e.Text) ? 0 : HoleTimeline.TextBytes + 2 * e.Text.Length));
             _events.AddRange(part.Events);
         }
 
@@ -120,6 +121,9 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class EventBook
     {
+        /// <summary>Two lines, as the list has no room for it in one.</summary>
+        private const string CantRead = "The events of this hole can't be read.\nDetails are in the log.";
+
         private readonly HoleEvents[] _known;
         private readonly OpenReplay _replay;
         private readonly MemoryBudget _budget = new MemoryBudget();
@@ -148,7 +152,7 @@ namespace ReplayViewer
             {
                 if (!_turn.IsCompleted)
                     return false;
-                HoleEvents read = _turn.IsFaulted ? new HoleEvents(ReplayFormatException.HoleDamaged) : _turn.Result;
+                HoleEvents read = _turn.IsFaulted ? Failed(_turn.Exception.InnerException) : _turn.Result;
                 _turn = null;
                 if (read != null)
                 {
@@ -167,6 +171,13 @@ namespace ReplayViewer
             if (_reading != null)
                 _turn = _replay.ReadOn(_reading);
             return false;
+        }
+
+        /// <summary>What is wrong with a file is a result like any other. This is something else, so nobody is told that the hole is damaged.</summary>
+        private static HoleEvents Failed(Exception e)
+        {
+            Plugin.Log?.LogError($"Failed: reading the events of a hole that isn't shown ({MessageTally.Causes(e)}).\n{e.StackTrace}");
+            return new HoleEvents(CantRead);
         }
     }
 }

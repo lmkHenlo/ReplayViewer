@@ -27,6 +27,7 @@ namespace ReplayViewer.Dev
             LinesScroll();
             EventsOfOtherHoles();
             ReadingMakesRoom();
+            ReadingFails();
             LongMenus();
             HeldLines();
             KeyHints();
@@ -131,6 +132,13 @@ namespace ReplayViewer.Dev
             Check(Same(ViewerLook.Bar(1920, 1080), new Place(0, 889, 1920, 191)) && Same(ViewerLook.Rail(1920, 1080), new Place(48, 934, 1824, 15)), "the bar of the picture");
             Check(Same(ViewerLook.Said(300, 46, 0, 1920, 1080), new Place(810, 733, 300, 46)), "the line of the picture: " + Say(ViewerLook.Said(300, 46, 0, 1920, 1080)));
             Check(ViewerLook.Views(new[] { 134f, 130, 40, 124 }, 1920, 1080, out Place box)[0].Y == 801 && box.Y == 795 && box.Height == 63, "the view buttons of the picture");
+            // The widths of "Third person", "Ball" and "Free camera". With the picture's numbers the wind under the meter ends at 622.
+            foreach (float name in new[] { 60f, 136, 178, 220, ViewerLook.MostView })
+            {
+                ViewerLook.Views(new[] { name, 129, 39, 125 }, 1920, 1080, out box);
+                Check(box.X >= 622 + 6 && box.Right <= 1420 && (name > 150 || Near((box.X + box.Right) / 2, 960, .01)), $"however long a name is, they are beside the meter and the slots, and in the middle while they fit there: {name} {Say(box)}");
+            }
+            Check(ViewerLook.MostView >= 220, "a name of twenty letters is there as a whole");
 
             Place[] two = ViewerLook.EventButtons(168, 102, 500);
             Check(Same(two[0], new Place(36, 501, 202, 42)) && Same(two[1], new Place(248, 501, 136, 42)), "the buttons of an event: " + Say(two[0]) + Say(two[1]));
@@ -534,6 +542,11 @@ namespace ReplayViewer.Dev
             var little = new MemoryBudget();
             little.Take(MemoryBudget.Bytes - 1000);
             Check(ReadAll(path, 0, little).Problem == ReplayFormatException.HoleTooBig, "what is kept of all holes together has a limit");
+            path = TwoHoles(out holes);
+            var kept = new MemoryBudget();
+            read = ReadAll(path, 0, kept);
+            int texts = read.List.All.Sum(e => 2 * e.Text.Length);
+            Check(texts > 0 && kept.Used >= 200 * read.List.All.Count + 400 * holes[0].Info.Players.Count + texts, $"so do their texts: {kept.Used} for {read.List.All.Count} events with {texts}");
             var random = new System.Random(5);
             byte[] whole = File.ReadAllBytes(TwoHoles(out _));
             for (int i = 0; i < 40; i++)
@@ -606,7 +619,29 @@ namespace ReplayViewer.Dev
                 book.Step(_ => true);
                 System.Threading.Thread.Sleep(1);
             }
-            Check(true, "after the replay is closed nothing goes wrong");
+            Check(book[0] == null && book[1] == null, "after the replay is closed nothing is read, and nothing goes wrong");
+        }
+
+        /// <summary>What went wrong without the file being at fault is in the log, and isn't called damage.</summary>
+        private static void ReadingFails()
+        {
+            string path = TwoHoles(out HoleTimeline[] holes);
+            using var replay = new OpenReplay(path);
+            replay.Open().Wait();
+            replay.Holes[0].Chunks = null;
+            var book = new EventBook(2, replay);
+            List<string> log = Logged(() =>
+            {
+                for (int i = 0; i < 2000 && (book[0] == null || book[1] == null); i++)
+                    if (!book.Step(_ => true))
+                        System.Threading.Thread.Sleep(1);
+            });
+            Check(book[0]?.Problem != null && book[0].Problem != ReplayFormatException.HoleDamaged && book[0].Problem.Contains("log"), "it says where to look: " + book[0]?.Problem);
+            Check(log.Count == 1 && log[0].StartsWith("Error: ") && log[0].Contains(nameof(NullReferenceException)) && log[0].Contains(nameof(EventReading)), "and there is the cause, and where it was: " + string.Join(" / ", log));
+            Check(book[1] != null && SameEvents(book[1], holes[1]), "the other hole is read all the same");
+            var list = new EventLines(2, _ => true, hole => book[hole]);
+            list.Toggle(0);
+            Check(Lines(list) == "H1 \"The events of this hole can't be read.\" \"Details are in the log.\" H2", "two lines, as one doesn't have room for it: " + Lines(list));
         }
 
         // ---- menus, lines and small things ----
@@ -619,14 +654,26 @@ namespace ReplayViewer.Dev
             menu.Scroll(4);
             Check(menu.First == 0, "it doesn't scroll");
             menu = new MenuRows(65, 40, 24, 211, 210, 847);
-            Check(menu.Box.Bottom <= 847 && menu.End - menu.First == 14 && menu.First <= 40 && menu.End > 40, $"a long one ends above the bar, and begins with the one that is chosen in view: {menu.First} to {menu.End}, {Say(menu.Box)}");
+            Check(menu.Box.Bottom <= 847 && menu.Box.Height == 14.5f * 42 + 14 && menu.First <= 40 && menu.End > 40, $"a long one ends above the bar, and begins with the one that is chosen in view: {menu.First} to {menu.End}, {Say(menu.Box)}");
+            float Inside(int row) => Math.Min(menu.PlaceOf(row).Bottom, menu.Box.Bottom - 7) - Math.Max(menu.PlaceOf(row).Y, menu.Box.Y + 7);
+            Check(Inside(menu.First) == 42 && Inside(menu.End - 1) == 21, "with half a row at its end, as there is more");
+            int first = menu.First;
+            menu.Scroll(1);
+            Check(menu.First == first + 1, "it goes on by whole rows");
             menu.Scroll(500);
-            Check(menu.End == 65, "to its end");
-            Check(menu.At(new Vector2(40, 220)) == menu.First, "a click hits what is there now");
+            Check(menu.End == 65 && Inside(64) == 42 && Inside(menu.First) == 21, "to its end, which is a whole one, and then half a row is at the top");
+            Check(menu.At(new Vector2(40, 220)) == menu.First && menu.At(new Vector2(40, menu.Box.Bottom - 8)) == 64, "a click hits what is there now");
+            menu.Scroll(-1);
+            Check(menu.End == 65 && Inside(64) == 21, "one back, and there is more again");
             menu.Scroll(-500);
-            Check(menu.First == 0, "and back");
+            Check(menu.First == 0 && Inside(0) == 42, "and back");
+            menu = new MenuRows(65, -1, 0, 0, 10, 100);
+            Check(menu.End - menu.First == 2 && menu.Box.Height == 1.5f * 42 + 14, "however little room there is, a row and a half");
+            menu = new MenuRows(15, 0, 24, 211, 210, 211 + 15 * 42 + 14);
+            Check(menu.End == 15 && Inside(14) == 42, "one that just fits has no half rows");
             var speeds = MenuRows.Above(7, 0, 724, 965, 142);
             Check(Same(speeds.Box, new Place(724, 657, 142, 308)), "the one of the speeds goes up: " + Say(speeds.Box));
+            Check(Screens.All(screen => ViewerLook.BarButtonAt(new[] { BarButton.Speed }, 0, ViewerLook.Size(screen.Item1, screen.Item2).y) is Place button && MenuRows.Above(7, 6, 5, button.Y - 8, 142).End == 7), "with all of its rows on every screen");
             Check(new MenuRows(0, -1, 0, 0, 10, 100).At(new Vector2(5, 5)) == MenuRows.Edge, "one with nothing in it");
         }
 
