@@ -21,6 +21,8 @@ namespace ReplayViewer.Dev
             UsedHere();
             HandedOn();
             UsualKeys();
+            AllAskedAtOnce();
+            LeftWithout();
             PressedButtons();
             CuttingLikeTheRest();
             ChangedFromElsewhere();
@@ -245,6 +247,51 @@ namespace ReplayViewer.Dev
             Check(Settings.AllKeys.All(k => k.Entry.Value == (string)k.Entry.DefaultValue) && Says(Settings.CutButtons) == "BackButton | ForwardButton" && Settings.LookSensitivity.Value == 2 && AllClashes() == "" && InFile(_optionsFile)["Keys.Zoom"] == "H", "all keys at once, and nothing but keys");
         }
 
+        /// <summary>However many keys come back at once, everything that has one of them is named before it loses it.</summary>
+        private static void AllAskedAtOnce()
+        {
+            KeyRebind rebind = Rebind("Players = , , F3\nReverse = R | F1\nGoToHole = F2\n");
+            string before = File.ReadAllText(_optionsFile);
+            Check(rebind.PutBack(Settings.Players) == Rebound.Clash && Clashing(rebind) == "Reverse[0] second, GoToHole[0]" && File.ReadAllText(_optionsFile) == before, "putting a list back names all who have one of its keys: " + Clashing(rebind));
+            Check(rebind.At.Is(FirstOf(Settings.Players)) && rebind.Wanted.Main == Key.F1, "and says which key it is that the first of them has");
+            Check(rebind.UseHere() == Rebound.Changed && Settings.Players.Entry.Value == (string)Settings.Players.Entry.DefaultValue && Says(Settings.Reverse) == "R" && !Settings.GoToHole.HasKey && AllClashes() == "", "those lose them, and nothing else does");
+
+            rebind = Rebind("Spots = Y, T\nReverse = Digit1 | Digit2\nPlayPause = LeftCtrl+Digit3\n");
+            Check(rebind.PutBack(Settings.Spots) == Rebound.Clash && Clashing(rebind) == "Reverse[0], Reverse[0] second, PlayPause[0]", "both keys of one action, and what saves a spot then: " + Clashing(rebind));
+            rebind.UseHere();
+            Check(Says(Settings.Reverse) == "Y | T" && !Settings.PlayPause.HasKey && AllClashes() == "", "the keys that were there go to the first of them: " + Says(Settings.Reverse));
+
+            rebind = Rebind("Reverse = LeftCtrl+Digit1\nSpots = Y | Digit1\nSaveSpot = LeftAlt | RightAlt\nFaster = LeftAlt+Y\n");
+            Check(rebind.PutBack(Settings.SaveSpot) == Rebound.Clash && Clashing(rebind) == "Reverse[0]", "nobody is named for what was wrong before: " + Clashing(rebind));
+        }
+
+        /// <summary>After "use it here" it is said which actions have no key any more.</summary>
+        private static void LeftWithout()
+        {
+            KeyRebind rebind = Rebind("Players = , , F3\nReverse = R | F1\nGoToHole = F2\nFaster = F4 | M\nSlower = F6 | F7\n");
+            string Keyless() => string.Join(", ", rebind.Keyless);
+            rebind.PutBack(Settings.Players);
+            Check(Keyless() == "", "nobody is without a key while it is asked");
+            rebind.UseHere();
+            Check(Keyless() == "GoToHole[0], Slower[0]" && Says(Settings.Faster) == "| M", "who has none left is told once, and not who still has the other one: " + Keyless());
+            PressFor(rebind, FirstOf(Settings.Zoom), Key.X);
+            Check(Keyless() == "", "until the next key");
+            rebind.UseHere();
+            Check(Keyless() == "" && Only(Settings.NextPlayer) == Key.H, "two that change places both have one");
+            PressFor(rebind, FirstOf(Settings.Back), Key.Z);
+            rebind.UseHere();
+            Check(Keyless() == "PreviousPlayer[0]", "Esc is handed to nobody: " + Keyless());
+
+            rebind = Rebind("CutButtons = K, H, J\nZoom =\n");
+            foreach ((Key key, string left) in new[] { (Key.J, ""), (Key.K, ""), (Key.H, "CutButtons[0]") })
+            {
+                rebind.Clear(FirstOf(Settings.Zoom));
+                PressFor(rebind, FirstOf(Settings.Zoom), key);
+                rebind.UseHere();
+                Check(Keyless() == left, $"without {key}, what cuts {(left == "" ? "has others" : "has none")}: {Keyless()} {Says(Settings.CutButtons)}");
+            }
+        }
+
         /// <summary>Buttons of the mouse are taken as keys are, but for the two that click.</summary>
         private static void PressedButtons()
         {
@@ -289,7 +336,7 @@ namespace ReplayViewer.Dev
             rebind.Wait(FirstOf(Settings.CutButtons));
             rebind.Press(Key.RightAlt, Key.RightAlt);
             Check(rebind.LetGo(Key.RightAlt) == Rebound.Changed && Settings.CutButtons.Entry.Value == "RightAlt, H", "Alt alone, too, as it is held");
-            Check(rebind.PutBack(Settings.CutButtons, 0) == Rebound.Clash && Clashing(rebind) == "PlayPause[0] second", "the usual ones can be in use by now: " + Clashing(rebind));
+            Check(rebind.PutBack(Settings.CutButtons, 0) == Rebound.Clash && Clashing(rebind) == "PlayPause[0] second, Zoom[0]", "the usual ones can be in use by now: " + Clashing(rebind));
             rebind.UseHere();
             Check(Settings.CutButtons.Entry.Value == "BackButton, ForwardButton" && !Settings.PlayPause.Of(0).Second.IsNone && AllClashes() == "", "and come back as they were written: " + Says(Settings.PlayPause) + AllClashes());
 
@@ -315,8 +362,13 @@ namespace ReplayViewer.Dev
             Settings.NextPlayer.Entry.Value = "Y";
             Settings.Reverse.Entry.Value = "X | T";
             Settings.Zoom.Entry.Value = "J | K";
-            rebind.UseHere();
-            Check(Says(Settings.Zoom) == "X | K" && Says(Settings.Reverse) == "J | T" && Only(Settings.NextPlayer) == Key.Y && AllClashes() == "", "what counts is how they are when it is answered: " + Says(Settings.Zoom) + ", " + Says(Settings.Reverse));
+            Check(rebind.UseHere() == Rebound.Clash && Clashing(rebind) == "Reverse[0]" && rebind.At.Is(FirstOf(Settings.Zoom)) && Says(Settings.Zoom) == "J | K", "something else that has the key by now is asked about before it loses it: " + Clashing(rebind));
+            Check(rebind.UseHere() == Rebound.Changed && Says(Settings.Zoom) == "X | K" && Says(Settings.Reverse) == "J | T" && Only(Settings.NextPlayer) == Key.Y && AllClashes() == "", "and what counts is how they are when it is answered: " + Says(Settings.Zoom) + ", " + Says(Settings.Reverse));
+
+            PressFor(rebind, FirstOf(Settings.Faster), Key.L);
+            Settings.EventList.Entry.Value = "";
+            Check(rebind.UseHere() == Rebound.Changed && Only(Settings.Faster) == Key.L && !Settings.EventList.HasKey, "with nothing in the way any more there is nothing to ask");
+            Check(rebind.UseHere() == Rebound.Nothing, "and without a question nothing to do");
         }
 
         private static void FileWrittenOnce()

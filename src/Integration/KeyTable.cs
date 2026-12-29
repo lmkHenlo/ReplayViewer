@@ -46,6 +46,9 @@ namespace ReplayViewer
 
         internal KeyChord this[KeyPlace at] => Of(at.Setting, at.Number).Of(at.IsSecond);
 
+        /// <summary>The action that a place is of has any key.</summary>
+        internal bool HasKey(KeyPlace at) => at.Setting.TakesAny ? Array.Exists(_all[at.Setting], one => one.HasKey) : Of(at.Setting, at.Number).HasKey;
+
         internal void Put(KeyPlace at, KeyChord key)
         {
             KeyPair[] was = _all[at.Setting];

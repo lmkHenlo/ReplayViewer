@@ -38,8 +38,15 @@ namespace ReplayViewer
         /// <summary>The key that is to go there, while there are <see cref="Clashes"/>.</summary>
         internal KeyChord Wanted { get; private set; }
 
-        /// <summary>Who has that key now. While there are any, <see cref="UseHere"/> or <see cref="Cancel"/> comes next.</summary>
+        /// <summary>
+        /// Every place that would lose its key. The first is in the way of <see cref="Wanted"/>; when several keys are put back at
+        /// once, the others can be in the way of another one. While there are any, <see cref="UseHere"/> or <see cref="Cancel"/>
+        /// comes next.
+        /// </summary>
         internal IReadOnlyList<KeyPlace> Clashes { get; private set; } = None;
+
+        /// <summary>The actions that the last <see cref="UseHere"/> has left without any key, each by its first place, until something else is done.</summary>
+        internal IReadOnlyList<KeyPlace> Keyless { get; private set; } = None;
 
         /// <summary>Why the last change couldn't be written to the file, or null. It counts all the same until the game closes.</summary>
         internal Exception Problem { get; private set; }
@@ -58,7 +65,7 @@ namespace ReplayViewer
             IsWaiting = false;
             _alone = Key.None;
             _change = null;
-            Clashes = None;
+            Clashes = Keyless = None;
         }
 
         /// <summary>Which of the keys that are held with others is down now, for <see cref="Press"/>. An action can have only one.</summary>
@@ -160,13 +167,11 @@ namespace ReplayViewer
         {
             Cancel();
             var keys = new KeyTable();
-            foreach (KeyPlace place in change(keys))
+            List<KeyPlace> clashes = InTheWay(keys, change(keys), out KeyPlace first);
+            if (clashes.Count > 0)
             {
-                List<KeyPlace> clashes = keys.Against(place);
-                if (clashes.Count == 0)
-                    continue;
-                At = place;
-                Wanted = keys[place];
+                At = first;
+                Wanted = keys[first];
                 Clashes = clashes;
                 _change = change;
                 return Rebound.Clash;
@@ -175,28 +180,50 @@ namespace ReplayViewer
             return Rebound.Changed;
         }
 
+        /// <summary>What has the keys of these places now.</summary>
+        /// <param name="first">The place that the first of them is in the way of.</param>
+        private static List<KeyPlace> InTheWay(KeyTable keys, List<KeyPlace> places, out KeyPlace first)
+        {
+            first = default;
+            var found = new List<KeyPlace>();
+            foreach (KeyPlace place in places)
+            {
+                if (found.Count == 0)
+                    first = place;
+                found.AddRange(keys.Against(place));
+            }
+            return found;
+        }
+
         /// <summary>
-        /// The key goes where it is wanted, and whatever else had it gets the one that was there, if it can have that. Afterwards
-        /// nothing clashes with it.
+        /// The keys go where they are wanted, and all of <see cref="Clashes"/> lose theirs. They get the ones that were there, as
+        /// far as they can have those, and <see cref="Keyless"/> says who has none then. Afterwards nothing clashes with them.
         /// </summary>
-        internal void UseHere()
+        /// <returns>A clash when the settings have changed since and something else would lose a key: then it asks again.</returns>
+        internal Rebound UseHere()
         {
             if (_change == null)
-                return;
+                return Rebound.Nothing;
             KeyTable keys = new KeyTable(), before = new KeyTable();
-            List<KeyPlace> places = _change(keys);
+            List<KeyPlace> places = _change(keys), clashes = InTheWay(keys, places, out _), named = new List<KeyPlace>(Clashes);
+            if (!clashes.TrueForAll(one => named.Exists(one.Is)))
+                return Change(_change);
             var free = new List<KeyChord>();
             foreach (KeyPlace place in places)
                 if (!before[place].IsNone && !keys.Of(place.Setting, place.Number).Has(before[place]))
                     free.Add(before[place]);
-            foreach (KeyPlace place in places)
-                foreach (KeyPlace other in keys.Against(place))
-                {
-                    keys.Put(other, default);
-                    HandOn(keys, other, free);
-                }
+            foreach (KeyPlace other in clashes)
+                keys.Put(other, default);
+            foreach (KeyPlace other in clashes)
+                HandOn(keys, other, free);
             Cancel();
+            var keyless = new List<KeyPlace>();
+            foreach (KeyPlace other in clashes)
+                if (!keys.HasKey(other) && !keyless.Exists(other.IsForTheSame))
+                    keyless.Add(new KeyPlace(other.Setting, other.Setting.TakesAny ? 0 : other.Number, false));
+            Keyless = keyless;
             Write(keys);
+            return Rebound.Changed;
         }
 
         private static void HandOn(KeyTable keys, KeyPlace to, List<KeyChord> free)
