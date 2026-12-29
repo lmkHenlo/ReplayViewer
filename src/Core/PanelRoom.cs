@@ -14,21 +14,26 @@ namespace ReplayViewer
         /// <summary>They are on the screen.</summary>
         internal bool IsTaken { get; private set; }
 
+        /// <summary>Something is there that can be before a name, if only what shows while the panels are hidden.</summary>
+        internal bool CanCover { get; private set; }
+
         /// <summary>Where the wind is, from the top, in the panels' units.</summary>
         internal float WindTop;
 
         /// <summary>They show now.</summary>
         /// <param name="scale">The pixels to one of their units.</param>
-        internal void Take(float scale)
+        /// <param name="isAll">False for what stands by itself while the others are hidden. The display doesn't make room for that.</param>
+        internal void Take(float scale, bool isAll = true)
         {
-            IsTaken = true;
+            CanCover = true;
+            IsTaken = isAll;
             _scale = scale;
         }
 
         /// <summary>None of them shows any more.</summary>
         internal void Leave()
         {
-            IsTaken = false;
+            CanCover = IsTaken = false;
             Array.Clear(_places, 0, _places.Length);
         }
 
@@ -44,7 +49,7 @@ namespace ReplayViewer
         /// <param name="place">In pixels, from the top left of the screen.</param>
         internal bool Covers(Place place)
         {
-            if (!IsTaken)
+            if (!CanCover)
                 return false;
             foreach (Place one in _places)
                 if (one.Width > 0 && place.X <= one.Right * _scale && place.Right >= one.X * _scale && place.Y <= one.Bottom * _scale && place.Bottom >= one.Y * _scale)

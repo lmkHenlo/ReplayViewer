@@ -372,10 +372,7 @@ namespace ReplayViewer
             if (!_isUp)
                 _root.SetActive(_isUp = true);
             Fit();
-            if (_session.Shows.HasPanels)
-                Room.Take(_scale);
-            else
-                Room.Leave();
+            Room.Take(_scale, _session.Shows.HasPanels);
             if (Settings.ViewerColors.Value != _preset)
             {
                 _preset = Settings.ViewerColors.Value;

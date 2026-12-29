@@ -99,7 +99,7 @@ namespace ReplayViewer
         /// <param name="scale">How big the part is.</param>
         internal bool IsBehindPanels(Vector3 at, Rect around, float scale)
         {
-            if (!Panels.IsTaken)
+            if (!Panels.CanCover)
                 return false;
             scale *= Canvas.Scale;
             return Panels.Covers(new Place(at.x + around.xMin * scale, Screen.height - at.y - around.yMax * scale, around.width * scale, around.height * scale));

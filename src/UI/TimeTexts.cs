@@ -63,6 +63,7 @@ namespace ReplayViewer
         private readonly PanelBox _box;
         private readonly TimeTexts _time;
         private float _width;
+        private Place _at;
 
         internal TimeAlone(PanelKit kit, ViewerSession session) : base("Time alone", kit, session)
         {
@@ -71,6 +72,8 @@ namespace ReplayViewer
         }
 
         internal override bool IsWanted => Session.Shows.HasTimeAlone && Settings.ShowTime.Value;
+
+        internal override Place Covered => _at;
 
         internal override void Lay(float width, float height)
         {
@@ -82,7 +85,7 @@ namespace ReplayViewer
         {
             if (_time.Show(Session.Clock))
             {
-                _box.Put(ViewerLook.TimeAlone(_time.NowWidth, _time.LengthWidth, _width));
+                _box.Put(_at = ViewerLook.TimeAlone(_time.NowWidth, _time.LengthWidth, _width));
                 UiKit.PutText(_time.Now, ViewerLook.NowAlone(_time.NowWidth));
                 UiKit.PutText(_time.Length, ViewerLook.LengthAlone(_time.NowWidth, _time.LengthWidth));
             }

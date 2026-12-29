@@ -318,6 +318,11 @@ namespace ReplayViewer.Dev
             room.Take(1);
             Check(!room.Covers(name), "and they begin anew");
             room.Set(99, name);
+            room.Take(4 / 3f, false);
+            room.Set(6, new Place(1700, 16, 204, 34));
+            Check(!room.IsTaken && room.CanCover && room.Covers(new Place(2300, 30, 80, 30)) && !room.Covers(name), "what stands without the panels covers a name as well, though nothing makes room for it");
+            room.Leave();
+            Check(!room.CanCover && !room.Covers(new Place(2300, 30, 80, 30)), "until it goes");
             long before = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < 1000; i++)
                 room.Covers(name);
