@@ -166,8 +166,11 @@ namespace ReplayViewer
         {
             if (_report == null)
                 return;
-            _report.Pass(EyesReport.DoingAt(_who.Track, _now), (_now.Head?.y - _now.Place.y) / _now.Size, (camera.position.y - _now.Place.y) / _now.Size, realSeconds);
-            _report.Seen(Settings.FirstPersonBody.Value, Settings.FirstPersonHeadMovement.Value, EyeTrial.Now.StepsOut, realSeconds);
+            EyesDoing doing = EyesReport.DoingAt(_who.Track, _now);
+            _report.Pass(doing, (_now.Head?.y - _now.Place.y) / _now.Size, (camera.position.y - _now.Place.y) / _now.Size, realSeconds);
+            _report.Seen(Settings.FirstPersonBody.Value, Settings.FirstPersonHeadMovement.Value, EyeTrial.Now.HidesAround, realSeconds);
+            _report.OfSize(_now.Size, realSeconds);
+            _report.Pulled(doing, _look.Pulled, realSeconds);
             long from = Stopwatch.GetTimestamp();
             _near.Look(camera.position, Time.realtimeSinceStartupAsDouble);
             _report.Looked(Stopwatch.GetTimestamp() - from);

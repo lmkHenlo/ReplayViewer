@@ -248,8 +248,8 @@ namespace ReplayViewer
                 _session.GoToEvent(false);
 
 #if DEV_BUILD
-            if (IsTried(Key.M))
-                Say(EyeTrial.Now.SwitchFalls());
+            if (IsTried(Key.J))
+                Say(EyeTrial.Now.SwitchAround());
 #endif
 
             float speed = Settings.FreeCameraSpeed.Value * (IsHeld(Settings.FlyFaster) ? Faster : 1) * (IsHeld(Settings.FlySlower) ? Slower : 1);

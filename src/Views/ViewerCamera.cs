@@ -49,8 +49,6 @@ namespace ReplayViewer
         private EyeCamera _eyes;
         /// <summary>You looked through a scope then, which the game shows in first person itself.</summary>
         private bool _hasScope;
-        /// <summary>For a try: whoever is looked through is down, and seen from outside until they are up again.</summary>
-        private bool _isOutside;
         /// <summary>What is shown was worked out for somebody's eyes, and not for a camera behind them.</summary>
         private bool _isAtEyes;
         /// <summary>How near the camera drew before it was at somebody's eyes. Null while it isn't.</summary>
@@ -131,7 +129,7 @@ namespace ReplayViewer
         private bool IsRecorded => Choice.IsOwn || Choice.Kind == ViewKind.FirstPerson && Choice.Watched == Watchables.Me && _hasScope;
 
         /// <summary>The camera belongs at the eyes of the one who is watched.</summary>
-        private bool HasEyes => Choice.Kind == ViewKind.FirstPerson && !_isOutside && _eyes != null && !IsRecorded;
+        private bool HasEyes => Choice.Kind == ViewKind.FirstPerson && _eyes != null && !IsRecorded;
 
         /// <summary>The player through whose eyes the view is, or 0. While the camera is on its way there, they are still seen from outside.</summary>
         internal int EyesOf => HasEyes && !_glide.IsOn && (Choice.Watched == Watchables.Me || _aims.TryGet(Choice.Watched, out _)) ? Of : 0;
@@ -294,8 +292,7 @@ namespace ReplayViewer
         /// <summary>To be called once it is known which time a frame shows, before anyone is put where they were then.</summary>
         internal void Follow(int time)
         {
-            bool jumps = Math.Abs((long)time - _time) > Jump;
-            if (jumps)
+            if (Math.Abs((long)time - _time) > Jump)
             {
                 _glide.Stop();
                 _afresh = true;
@@ -304,23 +301,6 @@ namespace ReplayViewer
             _hasScope = Recorded(out CameraPose recorded) && recorded.FirstPerson && !_viewer.Watches(time);
             if (Choice.Refresh())
                 FlyFromHere();
-            StepOut(jumps);
-        }
-
-        /// <summary>For a try: out of the eyes of somebody who is down, and back once they are up again.</summary>
-        private void StepOut(bool jumps)
-        {
-            bool isOutside = Choice.Kind == ViewKind.FirstPerson && EyeTrial.Now.StepsOut && Falls.IsDown(People.All[Choice.Watched].Track, _time);
-            if (isOutside == _isOutside)
-                return;
-            _isOutside = isOutside;
-            // The change to another view has done all this.
-            if (Choice.Kind != ViewKind.FirstPerson)
-                return;
-            TurnAsShown();
-            _afresh = true;
-            if (!jumps)
-                Glide();
         }
 
         /// <summary>To be called at the end of every frame.</summary>

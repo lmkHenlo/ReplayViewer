@@ -27,7 +27,7 @@ namespace ReplayViewer.Dev
             EyesOfOthers();
             EyesOfAHole();
             UprightPeople();
-            WhoIsDown();
+            WhoDives();
             Tries();
             EyesReported();
         }
@@ -395,22 +395,20 @@ namespace ReplayViewer.Dev
             Check(Near(First(1), 5 - UprightBodies.Radius, 1e-3) && Near(First(6), 9 - UprightBodies.Radius, 1e-3), "the first of those who show, and never the one who looks: " + First(1) + " " + First(6));
         }
 
-        private static void WhoIsDown()
+        private static void WhoDives()
         {
-            int dive = SwingStates.Of("Base Layer.In air.Dive.Regular dive.", "Regular dive landing")[0], recovers = SwingStates.Of("Base Layer.Knocked out.Knockout recovery.", "Knockout recovery from left")[0];
-            HoleTimeline hole = new HoleOf().Player(1, "Henlo", true).Here(1, EntityKind.Player).Pose(1, 0, Somewhere).Step(1, StepKind.Look, 0, Visible).Step(1, StepKind.Look, 4, Visible | (int)Look.KnockedOut).Step(1, StepKind.Look, 5, Visible)
-                .Plays(1, 0, 0, 5).Plays(1, 0, 1, dive).Plays(1, 0, 2, 5).Plays(1, 0, 5, recovers).Plays(1, 0, 6, 5).Make(10);
+            int dive = SwingStates.Of("Base Layer.In air.Dive.Regular dive.", "Regular dive landing")[0];
+            HoleTimeline hole = new HoleOf().Player(1, "Henlo", true).Here(1, EntityKind.Player).Pose(1, 0, Somewhere).Plays(1, 0, 0, 5).Plays(1, 0, 1, dive).Plays(1, 0, 2, 5).Make(10);
             EntityTrack me = hole.Entity(1);
-            string down = string.Join("", new[] { .5, 1.5, 2.5, 4.5, 5.5, 6.5 }.Select(at => Falls.IsDown(me, Ticks.From(at)) ? "x" : "-"));
-            Check(dive == unchecked((int)747627809) && down == "-x-xx-" && Falls.Dives(me, Ticks.From(1.5)) && !Falls.Dives(me, Ticks.From(5.5)), "a dive and a knockout last until they are up again: " + down);
-            Check(!Falls.IsDown(new HoleOf().Player(1, "Henlo", true).Here(1, EntityKind.Player).Make(1).Entity(1), 0), "nothing is known without what they did");
+            Check(dive == unchecked((int)747627809) && !Falls.Dives(me, Ticks.From(.5)) && Falls.Dives(me, Ticks.From(1.5)) && !Falls.Dives(me, Ticks.From(5.5)), "a dive lasts until they stand again");
+            Check(!Falls.Dives(new HoleOf().Player(1, "Henlo", true).Here(1, EntityKind.Player).Make(1).Entity(1), 0), "nothing is known without what they did");
         }
 
         private static void Tries()
         {
             var trial = new EyeTrial();
-            Check(!trial.StepsOut, "without a try it is as it is meant");
-            Check(trial.SwitchFalls() == "Trial: third person in knockouts and dives" && trial.StepsOut && trial.SwitchFalls() == "Trial: first person in knockouts and dives" && !trial.StepsOut, "what falls look like");
+            Check(!trial.HidesAround, "without a try it is as it is meant");
+            Check(trial.SwitchAround() == "Trial: shields and smoke hidden" && trial.HidesAround && trial.SwitchAround() == "Trial: shields and smoke shown" && !trial.HidesAround, "what is around a body");
         }
 
         private static void EyesReported()
@@ -429,6 +427,17 @@ namespace ReplayViewer.Dev
             report.Eyes.Moved(EyesDoing.Swing, 1, 40);
             report.Eyes.Seen(false, 100, false, 7);
             report.Eyes.Seen(true, 0, true, 2);
+            foreach (float metres in new[] { 0, .2f, .5f, .005f, .3f, 0 })
+                report.Eyes.Pulled(EyesDoing.InAir, metres, .25);
+            report.Eyes.Pulled(EyesDoing.KnockedOut, .1f, .25);
+            report.Eyes.Pulled(EyesDoing.InAir, .1f, .5);
+            report.Eyes.Pulled(EyesDoing.InAir, 0, .5);
+            foreach (float size in new[] { 1, 1.04f, 4, 2.6f, float.NaN })
+                report.Eyes.OfSize(size, 2);
+            report.Eyes.Effect("FirstPlaceCrown", true, 1.6);
+            report.Eyes.Effect("KnockedOut", true, 3);
+            report.Eyes.Effect("KnockOutShield", false, 1);
+            report.Eyes.Effect("KnockOutShield", false, 1);
             report.Eyes.Seen(true, 0, false, 1);
             foreach (string name in new[] { "Hat", "Golf club", "Golf club", "Player 76561198012345678" })
                 report.Eyes.Near(name);
@@ -439,10 +448,19 @@ namespace ReplayViewer.Dev
                          "\nFirst person: 8 s. The near plane was 0.100 m before. The head was found; at most 6 parts were only shadows.\n",
                          "\n  swing 6 s: head 1.00 / 1.10 / 1.20 m, eyes 1.40 / 1.40 / 1.40 m, at most 2.5 m and 90 degrees a second\n",
                          "\n  in the air or diving 2 s: head unknown m, eyes 0.80 / 0.80 / 100.00 m, at most 0.0 m and 0 degrees a second\n",
-                         "\n  body hidden 7 s; head movement 0% 3 s, 100% 7 s; third person in knockouts and dives 2 s\n",
+                         "\n  body hidden 7 s; head movement 0% 3 s, 100% 7 s; shields and smoke hidden 2 s\n",
+                         "\n  sizes: 1x 4 s, 2.5x 2 s, 4x 2 s\n",
+                         "\n  pulled back from walls: in the air or diving 2 times, at most 0.50 m and 0.5 s; knocked out 1 time, at most 0.10 m and 0.8 s\n",
+                         "\n  effects hidden: KnockedOut 3 s, FirstPlaceCrown 2 s; left within 1 m: KnockOutShield 2 s\n",
                          "\n  drawn within 0.4 m: Golf club 2x, Hat 1x, Player # 1x. Looking took 0.000 ms a frame on average, 0.00 ms at worst\n",
                      })
                 Check(text.Contains(part), "the report says \"" + part.Trim() + "\" in\n" + text);
+            var plain = new WatchReport("a", "0.1.0", "1.5.1-868");
+            plain.Eyes.Pass(EyesDoing.Swing, 1, 1.5f, 1);
+            Check(plain.Text().Contains("\n  pulled back from walls: never\n") && plain.Text().Contains("\n  effects hidden: none; left within 1 m: none\n"), "and what didn't happen: " + plain.Text());
+            for (int i = 0; i < 2000; i++)
+                report.Eyes.Effect("Effect " + i, i % 2 == 0, 1);
+            Check(report.Eyes.Lines().Single(line => line.StartsWith("effects hidden")).Split(',').Length == 59, "thirty effects of each at most");
             for (int i = 0; i < 2000; i++)
                 report.Eyes.Near("Thing " + (char)('A' + i % 50) + (char)('A' + i / 50));
             Check(report.Eyes.Lines().Last().Split(',').Length == 31, "thirty of them at most");

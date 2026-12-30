@@ -39,6 +39,8 @@ namespace ReplayViewer
             internal bool IsEffect, HasFailed;
             /// <summary>It goes with a player's head, see <see cref="HeadEffects"/>.</summary>
             internal bool IsByHead;
+            /// <summary>It is one of the game's effects, or what a player's body has of its own.</summary>
+            internal bool CanBeInTheWay;
         }
 
         private readonly HoleTimeline _hole;
@@ -181,11 +183,14 @@ namespace ReplayViewer
             foreach (int stay in _stays.Now)
             {
                 Thing thing = _whose[stay];
-                if (thing.Model == null || !thing.IsByHead)
+                if (thing.Model == null || !thing.CanBeInTheWay)
                     continue;
                 try
                 {
-                    thing.Model.HideDrawing(IsInTheWay(thing.Track, time));
+                    bool isHidden = thing.IsByHead && IsInTheWay(thing.Track, time) || EyeTrial.Now.HidesAround && _view.EyesOf != 0 && HeadEffects.IsAround(thing.Track, time, _view.EyesOf);
+                    thing.Model.HideDrawing(isHidden);
+                    if (_reporter != null && _view.EyesOf != 0)
+                        Note(thing.Track, time, isHidden);
                 }
                 catch (Exception e)
                 {
@@ -198,20 +203,35 @@ namespace ReplayViewer
         private bool IsInTheWay(EntityTrack effect, int time) =>
             IsInTheWayOf(_view.EyesOf, effect, time) || IsInTheWayOf(_view.To.Player, effect, time) || IsInTheWayOf(_view.Left.Player, effect, time);
 
-        private bool IsInTheWayOf(int whose, EntityTrack effect, int time)
+        private bool IsInTheWayOf(int whose, EntityTrack effect, int time) =>
+            _view.ClosenessOf(whose) > 0 && FindHead(whose, time, out Vector3 head, out float size) && HeadEffects.Hides(_hole, effect, time, whose, head, size);
+
+        /// <summary>Where a player's head is, or would be without a double, and how big they are. False for one who isn't anywhere.</summary>
+        private bool FindHead(int whose, int time, out Vector3 at, out float size)
         {
-            if (_view.ClosenessOf(whose) <= 0 || !(_hole.Entity(whose) is EntityTrack player))
+            at = Vector3.zero;
+            size = 1;
+            if (!(_hole.Entity(whose) is EntityTrack player))
                 return false;
-            float size = Followed.SizeOf(player, time);
-            Transform head = ScreenKit.HeadOn(_chestOf(player.Id));
-            Vector3 at;
+            size = Followed.SizeOf(player, time);
+            Transform head = ScreenKit.HeadOn(_chestOf(whose));
             if (head != null)
+            {
                 at = head.position;
-            else if (_hole.PlaceOf(player, time, out at, out _))
-                at += size * HeadNames.HeadHeight * Vector3.up;
-            else
+                return true;
+            }
+            if (!_hole.PlaceOf(player, time, out at, out _))
                 return false;
-            return HeadEffects.Hides(_hole, effect, time, player.Id, at, size);
+            at += size * HeadNames.HeadHeight * Vector3.up;
+            return true;
+        }
+
+        /// <summary>For the check report: what was hidden from the eyes that the view is through, and what was left right in front of them.</summary>
+        private void Note(EntityTrack effect, int time, bool isHidden)
+        {
+            if (isHidden || effect.Kind == EntityKind.Effect && FindHead(_view.EyesOf, time, out Vector3 head, out float size)
+                && HeadEffects.IsNear(_hole, effect, time, _view.EyesOf, head + (EyeLook.Height - HeadNames.HeadHeight) * size * Vector3.up, size))
+                _reporter.Report.Eyes.Effect(ThingKey.NameOf(effect.Key), isHidden, Time.unscaledDeltaTime);
         }
 
         internal override void LetGo()
@@ -341,7 +361,8 @@ namespace ReplayViewer
                 _counts.LostParts(track.Key, parts.NotFound, parts.NotFoundWithParticles);
                 if (parts.HasTooMany)
                     Notices.SayTooMany();
-                _things.Add(new Thing { Track = track, Parts = parts, Place = PlaceOf(track), IsEffect = IsEffect(track.Kind), IsByHead = track.Kind == EntityKind.Effect && HeadEffects.Concerns(track.Key) });
+                _things.Add(new Thing { Track = track, Parts = parts, Place = PlaceOf(track), IsEffect = IsEffect(track.Kind), IsByHead = track.Kind == EntityKind.Effect && HeadEffects.Concerns(track.Key),
+                    CanBeInTheWay = track.Kind == EntityKind.Effect || track.Kind == EntityKind.PlayerExtras });
                 return;
             }
             // Those of the level are counted, and told about in one line.

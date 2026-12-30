@@ -9,10 +9,10 @@ namespace ReplayViewer
         /// <summary>One for all holes and replays, until the game closes.</summary>
         internal static readonly EyeTrial Now = new EyeTrial();
 
-        /// <summary>In knockouts and dives the camera goes behind the player until they are up again.</summary>
-        internal bool StepsOut { get; private set; }
+        /// <summary>What is around the body of whoever is looked through isn't drawn: shields, smoke, and what coffee and cold do.</summary>
+        internal bool HidesAround { get; private set; }
 
         /// <returns>What to say of it.</returns>
-        internal string SwitchFalls() => $"Trial: {((StepsOut = !StepsOut) ? "third" : "first")} person in knockouts and dives";
+        internal string SwitchAround() => $"Trial: shields and smoke {((HidesAround = !HidesAround) ? "hidden" : "shown")}";
     }
 }

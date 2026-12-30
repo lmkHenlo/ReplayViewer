@@ -18,6 +18,8 @@ namespace ReplayViewer
         // The player animator's numbers, see PlayerNumbers.Slots.
         private const int Speed = 6, Grounded = 15;
         private const int MostNames = 30, MostKnown = 500;
+        /// <summary>Less than this, in metres, is what is left of a pull that goes away softly.</summary>
+        private const float Pull = .01f;
 
         private static readonly string[] Names = { "standing", "running", "swing", "item", "knocked out", "in the air or diving", "in a cart", "other" };
 
@@ -55,13 +57,24 @@ namespace ReplayViewer
             internal readonly Heights Head = new Heights(), Eyes = new Heights();
             internal double Seconds;
             internal float Fastest, Turns;
+            /// <summary>How often the eyes were pulled back from a wall, how far at most, in metres, and for how long at most, in seconds.</summary>
+            internal int Pulls;
+            internal float Furthest;
+            internal double Longest;
         }
 
         private readonly Kind[] _all = new Kind[Names.Length];
         private readonly Dictionary<string, int> _near = new Dictionary<string, int>();
         /// <summary>How long, by how much of the head's movement showed, in percent.</summary>
         private readonly SortedDictionary<int, double> _shares = new SortedDictionary<int, double>();
-        private double _hidden, _out, _seconds;
+        /// <summary>The same by the player's size, in halves.</summary>
+        private readonly SortedDictionary<int, double> _sizes = new SortedDictionary<int, double>();
+        /// <summary>How long each effect was hidden, and how long it was left there near the eyes.</summary>
+        private readonly Dictionary<string, double> _hiddenEffects = new Dictionary<string, double>(), _shownEffects = new Dictionary<string, double>();
+        /// <summary>What they were doing when the eyes were pulled back, and for how long they are by now. Null while they aren't.</summary>
+        private Kind _pulled;
+        private double _pulledFor;
+        private double _hidden, _bare, _seconds;
         private float? _nearPlane;
         private bool _hadHead, _lackedHead;
         private int _parts, _looks;
@@ -117,14 +130,53 @@ namespace ReplayViewer
 
         /// <summary>What was set in a frame, as it can change while the replay is open.</summary>
         /// <param name="share">In percent.</param>
-        internal void Seen(bool hasBody, int share, bool stepsOut, double seconds)
+        internal void Seen(bool hasBody, int share, bool hidesAround, double seconds)
         {
-            _shares.TryGetValue(share, out double before);
-            _shares[share] = before + seconds;
+            Add(_shares, share, seconds);
             if (!hasBody)
                 _hidden += seconds;
-            if (stepsOut)
-                _out += seconds;
+            if (hidesAround)
+                _bare += seconds;
+        }
+
+        private static void Add<T>(IDictionary<T, double> to, T what, double seconds)
+        {
+            to.TryGetValue(what, out double before);
+            to[what] = before + seconds;
+        }
+
+        /// <summary>How many times as big as others whoever is looked through was in a frame.</summary>
+        internal void OfSize(float size, double seconds)
+        {
+            if (float.IsFinite(size))
+                Add(_sizes, (int)Math.Round(size * 2), seconds);
+        }
+
+        /// <summary>How far the eyes were pulled back in a frame, in metres. 0 when nothing was in their way.</summary>
+        internal void Pulled(EyesDoing doing, float metres, double seconds)
+        {
+            if (metres < Pull)
+            {
+                _pulled = null;
+                return;
+            }
+            if (_pulled == null)
+            {
+                _pulled = _all[(int)doing] ??= new Kind();
+                _pulled.Pulls++;
+                _pulledFor = 0;
+            }
+            _pulledFor += seconds;
+            _pulled.Furthest = Math.Max(_pulled.Furthest, metres);
+            _pulled.Longest = Math.Max(_pulled.Longest, _pulledFor);
+        }
+
+        /// <summary>An effect that goes with whoever is looked through, or is near their eyes, in a frame.</summary>
+        internal void Effect(string key, bool isHidden, double seconds)
+        {
+            Dictionary<string, double> to = isHidden ? _hiddenEffects : _shownEffects;
+            if (to.Count < MostKnown || to.ContainsKey(key))
+                Add(to, key, seconds);
         }
 
         /// <summary>Something that is drawn right in front of the eyes.</summary>
@@ -154,10 +206,19 @@ namespace ReplayViewer
             for (int i = 0; i < _all.Length; i++)
                 if (_all[i] is Kind one)
                     yield return FormattableString.Invariant($"{Names[i]} {one.Seconds:F0} s: head {one.Head.Line()} m, eyes {one.Eyes.Line()} m, at most {one.Fastest:F1} m and {one.Turns:F0} degrees a second");
-            yield return FormattableString.Invariant($"body hidden {_hidden:F0} s; head movement {string.Join(", ", _shares.Select(one => FormattableString.Invariant($"{one.Key}% {one.Value:F0} s")))}; third person in knockouts and dives {_out:F0} s");
+            yield return FormattableString.Invariant($"body hidden {_hidden:F0} s; head movement {string.Join(", ", _shares.Select(one => FormattableString.Invariant($"{one.Key}% {one.Value:F0} s")))}; shields and smoke hidden {_bare:F0} s");
+            if (_sizes.Count > 0)
+                yield return "sizes: " + string.Join(", ", _sizes.Select(one => FormattableString.Invariant($"{one.Key / 2f}x {one.Value:F0} s")));
+            string pulls = string.Join("; ", Enumerable.Range(0, _all.Length).Where(i => _all[i]?.Pulls > 0).OrderByDescending(i => _all[i].Pulls)
+                .Select(i => FormattableString.Invariant($"{Names[i]} {HoleStats.Many(_all[i].Pulls, "time")}, at most {_all[i].Furthest:F2} m and {_all[i].Longest:F1} s")));
+            yield return "pulled back from walls: " + (pulls == "" ? "never" : pulls);
+            yield return $"effects hidden: {Longest(_hiddenEffects)}; left within 1 m: {Longest(_shownEffects)}";
             if (_looks > 0)
                 yield return "drawn within 0.4 m: " + (_near.Count == 0 ? "nothing" : string.Join(", ", _near.OrderByDescending(one => one.Value).ThenBy(one => one.Key, StringComparer.Ordinal).Take(MostNames).Select(one => $"{one.Key} {one.Value}x")))
                              + FormattableString.Invariant($". Looking took {WatchReport.Milliseconds(_took) / _looks:F3} ms a frame on average, {WatchReport.Milliseconds(_worst):F2} ms at worst");
         }
+
+        private static string Longest(Dictionary<string, double> effects) => effects.Count == 0 ? "none"
+            : string.Join(", ", effects.OrderByDescending(one => one.Value).ThenBy(one => one.Key, StringComparer.Ordinal).Take(MostNames).Select(one => FormattableString.Invariant($"{one.Key} {one.Value:F0} s")));
     }
 }
