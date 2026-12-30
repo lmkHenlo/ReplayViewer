@@ -31,9 +31,11 @@ namespace ReplayViewer
             {
                 gain += step;
                 // It can be too loud before it has been turned down all the way.
-                sound[i] = Math.Min(Math.Max(sound[i] * gain, -Most), Most);
-                sound[i + 1] = Math.Min(Math.Max(sound[i + 1] * gain, -Most), Most);
+                sound[i] = Cut(sound[i] * gain);
+                sound[i + 1] = Cut(sound[i + 1] * gain);
             }
         }
+
+        internal static float Cut(float sample) => Math.Min(Math.Max(sample, -Most), Most);
     }
 }

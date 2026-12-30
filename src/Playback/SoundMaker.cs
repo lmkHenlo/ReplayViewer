@@ -36,6 +36,8 @@ namespace ReplayViewer
         private readonly Dictionary<string, SoundAbout> _known = new Dictionary<string, SoundAbout>();
         /// <summary>For each sound of the hole that has several takes: the first of them that was made, and how many were the same as that, or below 0 when one wasn't.</summary>
         private readonly Dictionary<CopyKey, (SoundClip Clip, int Same)> _takes = new Dictionary<CopyKey, (SoundClip, int)>();
+        /// <summary>Sounds of which a take couldn't be copied, so nobody tries the others.</summary>
+        private readonly HashSet<CopyKey> _bad = new HashSet<CopyKey>();
         /// <summary>The copies for the first seconds that aren't there yet.</summary>
         private readonly HashSet<CopyKey> _first = new HashSet<CopyKey>();
         private HoleSounds _current;
@@ -205,25 +207,38 @@ namespace ReplayViewer
             // It has been the same twice, so there is only the one.
             if (hasOther && other.Same >= 2)
                 _shelf.Put(key, other.Clip);
+            else if (_bad.Contains(any))
+                GiveUp(key, other.Clip);
             else
                 try
                 {
                     long from = Stopwatch.GetTimestamp();
                     SoundClip clip = _engine.Copy(key);
                     _report.Copied(clip.Seconds, Since(from) / 1000);
-                    _shelf.Put(key, clip);
-                    _takes[any] = !hasOther ? (clip, 0) : (other.Clip, other.Same >= 0 && AreSame(clip, other.Clip) ? other.Same + 1 : -1);
+                    bool isSame = hasOther && AreSame(clip, other.Clip);
+                    _shelf.Put(key, isSame ? other.Clip : clip);
+                    _takes[any] = !hasOther ? (clip, 0) : (other.Clip, isSame && other.Same >= 0 ? other.Same + 1 : -1);
                     _failures = 0;
                 }
                 catch (Exception e) when (!(e is OperationCanceledException || e is EngineStoppedException))
                 {
-                    _shelf.Fail(key);
+                    _bad.Add(any);
+                    GiveUp(key, other.Clip);
                     _report.Failed(key.About.Name, MessageTally.Causes(e));
                     if (++_failures == MostFailures)
                         throw new EngineStoppedException($"{MostFailures} sounds in a row couldn't be copied.", e);
                 }
             if (_first.Remove(key) && _first.Count == 0)
                 _current.FirstReady = Since(_wanted);
+        }
+
+        /// <summary>Another take of the same sound will do when there is one.</summary>
+        private void GiveUp(CopyKey key, SoundClip other)
+        {
+            if (other != null)
+                _shelf.Put(key, other);
+            else
+                _shelf.Fail(key);
         }
 
         private static bool AreSame(SoundClip a, SoundClip b) => a.Length == b.Length && a.Gain == b.Gain && a.Left.AsSpan().SequenceEqual(b.Left);

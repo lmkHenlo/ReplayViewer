@@ -417,6 +417,8 @@ namespace ReplayViewer.Dev
         /// <summary>A replay's sounds go past the game's own. What the player set there is only read.</summary>
         private static bool ChangesTheGamesSound(string type, string member) =>
             (type == "FMOD.Studio.Bus" || type == "FMOD.Studio.VCA") && (member.StartsWith("set") || member == "stopAllEvents" || member == "lockChannelGroup")
+            || (type == "FMOD.ChannelGroup" || type == "FMOD.Channel" || type == "FMOD.Studio.EventInstance") && (member == "setVolume" || member == "setMute")
+            || type == "FMOD.ChannelGroup" && member == "setPaused"
             || type == "FMODUnity.RuntimeManager" && (member == "PauseAllEvents" || member == "MuteAllEvents")
             || type == "GameSettings/AudioSettings" && member.StartsWith("set_");
 
@@ -441,6 +443,8 @@ namespace ReplayViewer.Dev
                     string scope = owner?.Scope?.Name ?? "";
                     if (!(scope.StartsWith("GameAssembly") || scope.StartsWith("Mirror") || scope.StartsWith("SharedAssembly") || scope.StartsWith("AraTrail") || scope.StartsWith("FMODUnity")))
                         continue;
+                    if (ChangesTheGamesSound(owner.FullName, r.Name) || r.Name == "start" && owner.FullName == "FMOD.Studio.EventInstance" && t.Name != "Direct")
+                        problems.Add($"nothing: {r.FullName} is there, but {t.Name}.{m.Name} mustn't change the game's sound");
                     if (!seen.Add(r.FullName))
                         continue;
                     bool found;
@@ -448,8 +452,6 @@ namespace ReplayViewer.Dev
                     catch (AssemblyResolutionException) { found = false; }
                     if (!found)
                         problems.Add($"{r.FullName} (used by {t.Name}.{m.Name})");
-                    if (ChangesTheGamesSound(owner.FullName, r.Name))
-                        problems.Add($"nothing: {r.FullName} is there, but {t.Name}.{m.Name} mustn't change the game's sound");
                 }
             }
             return seen.Count;

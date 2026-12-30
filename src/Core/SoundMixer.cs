@@ -8,8 +8,34 @@ namespace ReplayViewer
     /// <summary>What became of a hole's sounds, for the check report.</summary>
     internal sealed class SoundCounts
     {
-        /// <summary>Those that were heard, that had no copy yet when they began, that never had a voice as others were louder, and that were in nobody's hearing.</summary>
+        /// <summary>Those that were heard, that had no copy yet when they began, that never had a voice as others were louder, and that were in nobody's hearing. Each counts once.</summary>
         internal int Played, Late, Crowded, Faint;
+
+        internal void Count(PlannedSound sound, Became now)
+        {
+            if (now <= sound.Became)
+                return;
+            Of(sound.Became)--;
+            Of(now)++;
+            sound.Became = now;
+        }
+
+        private int _nothing;
+
+        private ref int Of(Became what)
+        {
+            switch (what)
+            {
+                case Became.Played:
+                    return ref Played;
+                case Became.Crowded:
+                    return ref Crowded;
+                case Became.Faint:
+                    return ref Faint;
+                default:
+                    return ref _nothing;
+            }
+        }
         /// <summary>The most that had something to play at once, and that did.</summary>
         internal int MostGoing, MostVoices;
     }
@@ -28,6 +54,8 @@ namespace ReplayViewer
         internal const float Overall = .5f;
         /// <summary>No short sound of the game lasts longer. In ticks.</summary>
         private const int Longest = 15 * Ticks.PerSecond;
+        /// <summary>No match has so many at once. A file made by hand can.</summary>
+        private const int MostAtOnce = 1000;
         /// <summary>One that is heard already counts this much more, or two that are about as loud would take turns.</summary>
         private const float Lead = 1.5f;
         /// <summary>-100 dB. Below it nothing is heard.</summary>
@@ -41,7 +69,7 @@ namespace ReplayViewer
             internal Stretcher Voice;
             internal Gains Gains, Before;
             internal float Loudness;
-            internal bool IsChosen, WasGoing, WasHeard, WasCrowded, WasLate;
+            internal bool IsChosen, WasGoing, WasHeard, WasCrowded;
         }
 
         internal readonly SoundClock Clock = new SoundClock();
@@ -175,9 +203,9 @@ namespace ReplayViewer
             for (int i = _going.Count - 1; i >= 0; i--)
             {
                 Going one = _going[i];
-                if (one.Clip == null && (one.Clip = _shelf.Find(one.Sound.Copy)) == null && !one.WasLate)
+                if (one.Clip == null && (one.Clip = _shelf.Find(one.Sound.Copy)) == null && !one.Sound.WasLate && time < one.Sound.From + Ticks.PerSecond && !_shelf.IsDone(one.Sound.Copy))
                 {
-                    one.WasLate = true;
+                    one.Sound.WasLate = true;
                     _counts.Late++;
                 }
                 float left = one.Clip == null ? 1 : one.Sound.Left(time, one.Clip, _plan.Length);
@@ -220,6 +248,11 @@ namespace ReplayViewer
             List<PlannedSound> all = _plan.All;
             for (; _next < all.Count && all[_next].From < time + 3 * SoundClock.Step; _next++)
             {
+                if (_going.Count == MostAtOnce)
+                {
+                    _counts.Count(all[_next], Became.Crowded);
+                    continue;
+                }
                 Going one = _spares.Count > 0 ? _spares.Pop() : new Going();
                 one.Sound = all[_next];
                 _going.Add(one);
@@ -250,8 +283,7 @@ namespace ReplayViewer
                 one.Voice = _voices.Pop();
                 one.Voice.Begin(one.Clip, true);
                 one.Before = one.Gains;
-                if (!one.WasHeard)
-                    _counts.Played++;
+                _counts.Count(one.Sound, Became.Played);
                 one.WasHeard = true;
             }
             Array.Clear(_oneLeft, 0, Hop);
@@ -308,15 +340,10 @@ namespace ReplayViewer
             if (one.Voice != null)
                 Silence(one, fades);
             if (!one.WasHeard && one.WasGoing && one.Clip != null)
-            {
-                if (one.WasCrowded)
-                    _counts.Crowded++;
-                else
-                    _counts.Faint++;
-            }
+                _counts.Count(one.Sound, one.WasCrowded ? Became.Crowded : Became.Faint);
             one.Sound = null;
             one.Clip = null;
-            one.WasGoing = one.WasHeard = one.WasCrowded = one.WasLate = false;
+            one.WasGoing = one.WasHeard = one.WasCrowded = false;
             _spares.Push(one);
         }
 

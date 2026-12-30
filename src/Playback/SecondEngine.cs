@@ -56,7 +56,7 @@ namespace ReplayViewer
                 _core.setSoftwareFormat(rate, SPEAKERMODE.STEREO, 0).Must("its sample rate");
                 _core.setDSPBufferSize(block, blocks).Must("its block size");
                 _core.setSoftwareChannels(64).Must("its channels");
-                // The same random takes every time.
+                // Not by the clock, so that the same steps lead to the same takes.
                 var own = new FMOD.ADVANCEDSETTINGS { randomSeed = 1, maxVorbisCodecs = Math.Max(64, settings.maxVorbisCodecs), maxFADPCMCodecs = settings.maxFADPCMCodecs };
                 _core.setAdvancedSettings(ref own).Must("its codecs");
                 _studio.initialize(256, FMOD.Studio.INITFLAGS.SYNCHRONOUS_UPDATE, FMOD.INITFLAGS.STREAM_FROM_UPDATE, IntPtr.Zero).Must("starting it");

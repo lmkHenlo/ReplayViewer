@@ -27,6 +27,8 @@ namespace ReplayViewer
         private SoundPlan _plan;
         /// <summary>The next sound of the plan to look at, and the one it began with.</summary>
         private int _next, _first;
+        /// <summary>How many places have each clip, as takes that turn out to be the same share one.</summary>
+        private readonly Dictionary<SoundClip, int> _shared = new Dictionary<SoundClip, int>();
         private long _uses;
         private bool _full;
 
@@ -35,7 +37,8 @@ namespace ReplayViewer
         /// <summary>In bytes.</summary>
         internal long Size { get; private set; }
 
-        internal int Count { get { lock (_all) return _all.Count; } }
+        /// <summary>How many clips there are.</summary>
+        internal int Count { get { lock (_all) return _shared.Count; } }
 
         /// <summary>Copies that the hole needs and that there was no room for.</summary>
         internal bool IsFull { get { lock (_all) return _full; } }
@@ -119,7 +122,8 @@ namespace ReplayViewer
             {
                 if (_all.ContainsKey(key))
                     return;
-                long size = clip.Bytes;
+                _shared.TryGetValue(clip, out int others);
+                long size = others > 0 ? 0 : clip.Bytes;
                 while (Size + size > _most && LetGoOfOldest())
                 {
                 }
@@ -129,8 +133,11 @@ namespace ReplayViewer
                     _full = true;
                     return;
                 }
+                // What made room can have been the last of the others.
+                _shared.TryGetValue(clip, out others);
+                _shared[clip] = others + 1;
                 _all.Add(key, new Place { Clip = clip, Used = ++_uses });
-                Size += size;
+                Size += others > 0 ? 0 : clip.Bytes;
             }
         }
 
@@ -151,8 +158,13 @@ namespace ReplayViewer
                     (oldest, used) = (one.Key, one.Value.Used);
             if (oldest == null)
                 return false;
-            Size -= _all[oldest].Clip.Bytes;
+            SoundClip clip = _all[oldest].Clip;
             _all.Remove(oldest);
+            if (--_shared[clip] == 0)
+            {
+                _shared.Remove(clip);
+                Size -= clip.Bytes;
+            }
             return true;
         }
     }

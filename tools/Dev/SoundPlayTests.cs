@@ -29,6 +29,7 @@ namespace ReplayViewer.Dev
             MixingIsCheap();
             FeedingTheSpeakers();
             WhatIsTooLoud();
+            WhatIsCounted();
             WhatTheReportSays();
         }
 
@@ -790,6 +791,50 @@ namespace ReplayViewer.Dev
             int back = feed.TakeBack(512);
             Check(feed.Written == 1440 && back == (before - 1440) / 480, $"what isn't about to be heard is made again: {back} hops from {feed.Written}");
             Check(feed.TakeBack(5000) == 0 && feed.Written == 1440, "and nothing when all of it is");
+        }
+
+        private static void WhatIsCounted()
+        {
+            var data = new SegmentData();
+            for (int i = 0; i < 40; i++)
+            {
+                data.Hears(i + 1, 1 + i * .1, SoundChange.Starts, i % 4 == 0 ? "event:/SFX/Bad" : i % 4 == 1 ? "event:/SFX/Slow" : "event:/SFX/Good");
+                data.HearsAt(i + 1, 1 + i * .1, 0, SoundPlaceSample.OnCamera);
+            }
+            var heard = new Heard(HoleWith(data), key => key.About.Name.EndsWith("Good") ? Noise.Clip(Noise.Tone(.5)) : null);
+            foreach (PlannedSound one in heard.Plan.All)
+                if (one.Copy.About.Name.EndsWith("Bad"))
+                    heard.Shelf.Fail(one.Copy);
+            // Paused for a tenth of every half a second, and back to the start after eight.
+            heard.Replay = wall => (wall % 8, wall % .5 < .4);
+            heard.Until(16);
+            Check(heard.Mixer.Clock.Starts > 25 && heard.Counts.Played == 20 && heard.Counts.Late == 10, $"each sound counts once, however often it is played: {heard.Counts.Played} played, {heard.Counts.Late} without a copy, begun {heard.Mixer.Clock.Starts} times");
+
+            // The time is that of the beginning of a frame, so one that takes longer isn't a jump.
+            var frames = new Heard(HoleWith(data), key => Noise.Clip(Noise.Tone(.5))) { Frame = n => n % 50 == 49 ? .09 : 1 / 60.0 };
+            Check(frames.Until(10).Mixer.Clock.Starts == 1, $"a slow frame is no jump: {frames.Mixer.Clock.Starts}");
+
+            var many = new SegmentData();
+            for (int i = 0; i < 5000; i++)
+                many.Hears(i + 1, 1, SoundChange.Starts, "event:/SFX/Announcer/Kind");
+            var crowd = new Heard(HoleWith(many), key => Noise.Clip(Noise.Tone(.5)));
+            var watch = Stopwatch.StartNew();
+            crowd.Until(3);
+            Check(crowd.Counts.Played <= 1000 && crowd.Counts.Played + crowd.Counts.Crowded == 5000 && watch.ElapsedMilliseconds < 3000, $"thousands at once are cut down to what can be done in time: {crowd.Counts.Played}, {crowd.Counts.Crowded}, {watch.ElapsedMilliseconds} ms");
+
+            var shelf = new ClipShelf();
+            SoundClip same = Noise.Clip(new float[48000]);
+            var about = new SoundAbout { Name = "event:/SFX/One" };
+            for (int i = 0; i < 6; i++)
+                shelf.Put(new CopyKey(about, Array.Empty<float>(), i), same);
+            shelf.Fail(new CopyKey(about, Array.Empty<float>(), 9));
+            Check(shelf.Count == 1 && shelf.Size == same.Bytes, "takes that share a clip take the room of one, and one that can't be copied takes none");
+            var small = new ClipShelf(2 * same.Bytes);
+            for (int i = 0; i < 3; i++)
+                small.Put(new CopyKey(about, Array.Empty<float>(), i), same);
+            for (int i = 3; i < 5; i++)
+                small.Put(new CopyKey(about, Array.Empty<float>(), i), Noise.Clip(new float[48000]));
+            Check(small.Count == 2 && small.Size == 2 * same.Bytes && small.Find(new CopyKey(about, Array.Empty<float>(), 4)) != null, $"and it goes with the last of them: {small.Count}");
         }
 
         private static void WhatIsTooLoud()

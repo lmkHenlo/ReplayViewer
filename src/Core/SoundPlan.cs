@@ -72,6 +72,8 @@ namespace ReplayViewer
         public override int GetHashCode() => _hash;
     }
 
+    internal enum Became : byte { Nothing, Faint, Crowded, Played }
+
     /// <summary>A sound of a hole that is played.</summary>
     internal sealed class PlannedSound
     {
@@ -82,6 +84,9 @@ namespace ReplayViewer
         internal readonly Sound Of;
         internal CopyKey Copy;
         internal readonly bool OnlyOwn;
+        /// <summary>For the report, from the thread that makes the sound: what became of it at best, however often its time comes.</summary>
+        internal Became Became;
+        internal bool WasLate;
         /// <summary>Null when it was never told to be louder or quieter.</summary>
         private readonly SoundValueTrack _volume;
 

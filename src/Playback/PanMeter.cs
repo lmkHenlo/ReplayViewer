@@ -60,8 +60,17 @@ namespace ReplayViewer
             for (int i = PanLaw.Points.Length; i < table; i++)
                 lines.Add(FormattableString.Invariant($"at {points[i].z:0} m {Decibels(found[i])} dB, worked out {Decibels(made.At(points[i], on.Nearest) * PanLaw.Fall(curve, on.Nearest, on.Farthest, points[i].z))} dB"));
             lines.Add(FormattableString.Invariant($"below the listener {Off(found[table], made.At(points[table], on.Nearest) * PanLaw.Fall(curve, on.Nearest, on.Farthest, points[table].magnitude)):0.000} off"));
-            if (wide != null)
-                Compare(engine, wide, made, lines);
+            try
+            {
+                if (wide != null)
+                    Compare(engine, wide, made, lines);
+            }
+            catch (Exception e) when (!(e is OperationCanceledException || e is EngineStoppedException))
+            {
+                // Nearly all of the game's sounds have the same nearest distance, so the table is good without this.
+                made.ByNearest = false;
+                lines.Add("other nearest distances couldn't be tried: " + MessageTally.Causes(e));
+            }
             return made;
         }
 

@@ -89,7 +89,10 @@ namespace ReplayViewer
             _stop = true;
             // A buffer that is still written to must not be let go of.
             if (_writer != null && _writer.IsAlive && !_writer.Join(Patience))
+            {
+                _channel.stop();
                 throw new TimeoutException("The thread that writes the sound didn't end, so its buffer stays.");
+            }
             if (_channel.hasHandle())
                 _channel.stop();
             _channel.clearHandle();
@@ -156,8 +159,8 @@ namespace ReplayViewer
                 for (int i = 0; i < Hop; i++)
                 {
                     float left = 1 - (i + 1f) / Hop;
-                    _hop[2 * i] += left * _written[2 * (at + i)];
-                    _hop[2 * i + 1] += left * _written[2 * (at + i) + 1];
+                    _hop[2 * i] = Limiter.Cut(_hop[2 * i] + left * _written[2 * (at + i)]);
+                    _hop[2 * i + 1] = Limiter.Cut(_hop[2 * i + 1] + left * _written[2 * (at + i) + 1]);
                 }
             Array.Copy(_hop, 0, _written, 2 * at, 2 * Hop);
             long took = Stopwatch.GetTimestamp() - before;
