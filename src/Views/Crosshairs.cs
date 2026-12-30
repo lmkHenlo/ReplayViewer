@@ -104,10 +104,7 @@ namespace ReplayViewer
         internal override void Show(int time, in WhoseScreen whose)
         {
             ScreenTrack screen = whose.Crosshair;
-            CrosshairState now = screen == null ? default : CrosshairState.At(screen, whose.IsExact && IsThroughScope(time), time);
-            // It is told apart by the view alone: what is saved of others has no scope.
-            if (whose.HasScope && now.Type == CrosshairState.Railgun)
-                now.Type = CrosshairState.Scope;
+            CrosshairState now = screen == null ? default : whose.IsExact ? CrosshairState.At(screen, IsThroughScope(time), time) : CrosshairState.OfOther(screen, whose.HasScope, time);
             Crosshair wanted = _all[now.Type];
             if (wanted != _now)
             {

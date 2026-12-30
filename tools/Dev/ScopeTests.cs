@@ -19,7 +19,9 @@ namespace ReplayViewer.Dev
             WhereAScopeLooks();
             AtTheEndsOfAnAim();
             WhereTheShotWent();
+            WhomTheShotWentThrough();
             ShotsOfOthers();
+            ShotsSideBySide();
             ScopesOfBadFiles();
             WhoseScopeShows();
             ScopesInTheReport();
@@ -125,8 +127,8 @@ namespace ReplayViewer.Dev
             HoleTimeline hole = Gunner().Make(20);
             int from = Ticks.From(2) / AimTrack.Interval, to = Ticks.From(5) / AimTrack.Interval;
             AimTrack aim = Looking(0, 0, i => i < from + 2 ? (-90, 10) : i >= to ? (40, -60) : (20, 3));
-            Check(new[] { 2, 2.02, 2.05, 2.1, 2.2 }.All(time => Near(LooksTo(Through(hole, time, aim)).Yaw, 20, .01) && Near(LooksTo(Through(hole, time, aim)).Pitch, 3, .01)), "while the body still turns to where they aim, they look there already");
-            Check(new[] { 4.8, 4.9, 4.95, 4.97, 4.999 }.All(time => Near(LooksTo(Through(hole, time, aim)).Yaw, 20, .01) && Near(LooksTo(Through(hole, time, aim)).Pitch, 3, .01)), "and the kick of the shot moves nothing before it");
+            Check(new[] { 2, 2.02, 2.05, 2.1, 2.2 }.All(time => Near(LooksTo(Through(hole, time, aim)).Yaw, 20, .01) && Near(LooksTo(Through(hole, time, aim)).Pitch, 3, .01)), "while it isn't known yet where they look, they look there already");
+            Check(new[] { 4.8, 4.9, 4.95, 4.97, 4.999 }.All(time => Near(LooksTo(Through(hole, time, aim)).Yaw, 20, .01) && Near(LooksTo(Through(hole, time, aim)).Pitch, 3, .01)), "and what comes after the shot moves nothing before it");
             hole = Pair().Step(Other, StepKind.RightHand, 0, (int)EquipmentType.Railgun).Step(Other, StepKind.Look, 2, Aims).Step(Other, StepKind.Look, 2.02, Visible).Make(20);
             Check(float.IsFinite(LooksTo(Through(hole, 2.01, aim)).Yaw), "a very short aim has a view, too");
         }
@@ -148,6 +150,59 @@ namespace ReplayViewer.Dev
             Check(Near(At(4.99).Yaw, 3, .1) && Near(At(4.99).Pitch, -2, .1), "a beam that nothing stopped says it as well: " + At(4.99));
             hole = Fires(Gunner(), 5, barrel, eyes + Rotation.FromAngles(25, 0) * Vector3.forward * 80).Make(20);
             Check(Near(At(4.99).Yaw, 0, .01), "one that went far beside isn't believed");
+        }
+
+        /// <summary>The beam begins beside the scope, so of what is on it only one place can be under the crosshair.</summary>
+        private static void WhomTheShotWentThrough()
+        {
+            Vector3 eyes = AtThem + Vector3.up, barrel = AtThem + new Vector3(.5f, 1.4f, 1);
+            foreach (float far in new[] { 5f, 10, 30 })
+            {
+                // They looked right at somebody, and the beam ended on the ground far behind.
+                Vector3 feet = AtThem + new Vector3(0, .1f, far), chest = feet + Vector3.up * .9f, end = barrel + (chest - barrel).normalized * 100;
+                HoleTimeline hole = Fires(Gunner(), 5, barrel, end).Here(8, EntityKind.Player).Pose(8, 0, feet).Step(8, StepKind.Look, 0, Visible).Make(20);
+                (float Yaw, float Pitch) At(double time, AimTrack aim) => LooksTo(Through(hole, time, aim));
+                Check(Near(At(4.99, Looking(0, 0)).Yaw, 0, .1) && Near(At(4.99, Looking(0, 0)).Pitch, 0, .1), $"at the shot the crosshair is on somebody {far} m away whom it went through: {At(4.99, Looking(0, 0))}");
+                Check(Near(At(4.99, Looking(2, 0)).Yaw, 0, .1), "also when they seemed to look a little beside them: " + At(4.99, Looking(2, 0)));
+                Vector3 way = end - eyes;
+                float yaw = Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg, pitch = -Mathf.Atan2(way.y, way.z) * Mathf.Rad2Deg;
+                Check(Near(At(4.99, Looking(yaw - .1f, pitch)).Yaw, yaw, .1), "and on its end when that is where they looked");
+            }
+            Vector3 hit = barrel + Vector3.forward * 100;
+            List<Vector3> Passed(Vector3 feet, int look = Visible, float size = 1)
+            {
+                HoleTimeline hole = Fires(Gunner(), 5, barrel, hit).Here(8, EntityKind.Player).Pose(8, 0, feet).Step(8, StepKind.Look, 0, look).Size(8, 0, size).Make(20);
+                return new RebuiltScopes(hole, ScopeAs).Of(hole.Entity(Other)).Single().Passed;
+            }
+            Vector3 there = new Vector3(barrel.x, barrel.y - .9f, 20);
+            Check(Passed(there)?.Count == 1 && Close(Passed(there)[0], new Vector3(barrel.x, barrel.y, 20)), "where it went through them");
+            Check(Passed(there + Vector3.right * 1.5f) == null && Passed(there + Vector3.up * 2) == null && Passed(there + Vector3.right * 1.5f, size: 3)?.Count == 1, "who stands beside it or over it isn't hit, unless they are that big");
+            Check(Passed(there + Vector3.back * 30) == null && Passed(there + Vector3.forward * 100) == null, "nor who is behind the barrel or behind its end");
+            Check(Passed(there, 0) == null, "nor who isn't there");
+        }
+
+        /// <summary>Two stand next to each other with their railguns.</summary>
+        private static void ShotsSideBySide()
+        {
+            Vector3 beside = Vector3.right * 1.5f, hit = AtThem + new Vector3(0, 1, 60);
+            HoleOf Two() => Gunner().Here(8, EntityKind.Player).Pose(8, 0, AtThem + beside).Step(8, StepKind.RightHand, 0, (int)EquipmentType.Railgun).Step(8, StepKind.Look, 2, Aims).Step(8, StepKind.Look, 5.1, Visible);
+            Vector3 Barrel(Vector3 of) => AtThem + of + new Vector3(.4f, 1.4f, 1);
+            Vector3?[] Hits(HoleOf hole)
+            {
+                HoleTimeline made = hole.Make(20);
+                var scopes = new RebuiltScopes(made, ScopeAs);
+                return new[] { Other, 8 }.Select(id => scopes.Of(made.Entity(id)).Single().Hit).ToArray();
+            }
+            foreach (bool turned in new[] { false, true })
+            {
+                HoleOf hole = Two();
+                Fires(hole, 5, Barrel(turned ? beside : default), hit + (turned ? beside * 2 : default), id: 50);
+                Fires(hole, 5, Barrel(turned ? default : beside), hit + (turned ? default : beside * 2), id: 60);
+                Vector3?[] hits = Hits(hole);
+                Check(hits[0] is Vector3 one && Close(one, hit) && hits[1] is Vector3 two && Close(two, hit + beside * 2), "when both shoot at once each has their own: " + string.Join(" ", hits));
+            }
+            Vector3?[] alone = Hits(Fires(Two(), 5.1, Barrel(beside), hit));
+            Check(alone[0] == null && alone[1] != null, "and who gives up doesn't get the other's");
         }
 
         private static void ShotsOfOthers()
@@ -192,6 +247,11 @@ namespace ReplayViewer.Dev
             WhoseScreen Whose(bool hasScope, bool glides = false) => new WhoseScreen(viewer, others, them, false, ViewKind.FirstPerson, glides, Ticks.From(3), hasScope);
             Check(Whose(true).HasScope && !Whose(false).HasScope && !default(WhoseScreen).HasScope, "the crosshair is told when it is a scope's");
             Check(CrosshairState.At(Whose(true).Crosshair, false, Ticks.From(3)).Type == CrosshairState.Railgun && Whose(true, true).Crosshair == null, "which takes the place of the one that is worked out, once the camera is there");
+            int Type(ScreenTrack screen, bool hasScope) => CrosshairState.OfOther(screen, hasScope, Ticks.From(3)).Type;
+            Check(Type(Whose(true).Crosshair, true) == CrosshairState.Scope && Type(Whose(false).Crosshair, false) == CrosshairState.Railgun, "through the scope there is the scope's picture, and nowhere else");
+            ScreenTrack ScreenOf(HoleTimeline made) => new RebuiltScreens(made, Rules).Of(made.Entity(Other));
+            ScreenTrack pistol = ScreenOf(Pair().Step(Other, StepKind.RightHand, 0, (int)EquipmentType.DuelingPistol).Step(Other, StepKind.Look, 2, Aims).Make(20)), nothing = ScreenOf(Pair().Make(20));
+            Check(Type(pistol, false) != 0 && Type(pistol, true) == Type(pistol, false) && Type(nothing, true) == 0, "no other crosshair turns into it");
             Check(CrosshairState.Railgun == (int)ReticleType.RailgunNonZoom && CrosshairState.Scope == (int)ReticleType.RailgunZoom, "both have the game's numbers");
             Check(Enum.IsDefined(typeof(VfxType), "RailgunShoot") && Enum.IsDefined(typeof(VfxType), "RailgunShootEnd") && Enum.IsDefined(typeof(VfxType), RebuiltCrosshair.Railgun), "and the game has the effects by their names");
         }

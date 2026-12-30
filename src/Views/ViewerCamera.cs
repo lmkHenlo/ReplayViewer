@@ -475,7 +475,7 @@ namespace ReplayViewer
 
         /// <summary>The view through the scope of another player.</summary>
         /// <param name="isKnown">False when the camera stays where it is for now.</param>
-        /// <returns>False when that has failed. Then it is through their eyes.</returns>
+        /// <returns>False when there is none after all. Then it is through their eyes.</returns>
         private bool FindThroughScope(out CameraPose view, out bool isKnown)
         {
             view = default;
@@ -487,6 +487,12 @@ namespace ReplayViewer
                 {
                     _waits = true;
                     return true;
+                }
+                // That can have failed since the scope was looked for.
+                if (aim == null)
+                {
+                    _scope = null;
+                    return false;
                 }
                 view = _scopes.View(who, _scope, aim, place, _time);
                 // Whatever comes after it is a cut, as it is after your own.

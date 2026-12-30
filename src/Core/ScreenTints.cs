@@ -61,6 +61,15 @@ namespace ReplayViewer
         /// <summary>Seconds since the charge was full. Endless while it isn't, and when it has been since before.</summary>
         internal float SinceFull;
 
+        /// <summary>What another player saw: it is told apart by the view alone, as what is worked out of others has no scope.</summary>
+        internal static CrosshairState OfOther(ScreenTrack screen, bool hasScope, int time)
+        {
+            CrosshairState now = At(screen, false, time);
+            if (hasScope && now.Type == Railgun)
+                now.Type = Scope;
+            return now;
+        }
+
         /// <param name="firstPerson">Whether you aimed through a scope, for replays that don't say which crosshair there was.</param>
         internal static CrosshairState At(ScreenTrack screen, bool firstPerson, int time)
         {
