@@ -1,5 +1,7 @@
 # Replay Viewer
 
+[![license](https://img.shields.io/badge/license-MIT--0-blue.svg?style=flat-square)](LICENSE)
+
 A BepInEx 5 mod for Super Battle Golf that records the matches you play and plays them back offline, forward or in reverse.
 
 > **This is a beta (0.1.0-beta.2).** Things can still go wrong or change, and a later version may not read replays made with this one. Made for game version 1.5.1-868.
@@ -134,3 +136,7 @@ All but Esc can be changed in the mod's settings. The places you save are in `Be
 ## Credits
 
 The mod's icon uses the [Video](https://fontawesome.com/icons/video) icon from [Font Awesome Free](https://fontawesome.com) 7.3.1 by Fonticons, Inc., licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It was recolored and put on a background.
+
+## License
+
+[MIT-0](LICENSE) © 2026 lmkHenlo
