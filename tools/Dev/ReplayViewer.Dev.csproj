@@ -8,6 +8,8 @@
     <AssemblyName>ReplayViewer.Dev</AssemblyName>
     <LangVersion>9.0</LangVersion>
     <Nullable>disable</Nullable>
+    <!-- For playing sound, which goes through a few million samples a second. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>disable</ImplicitUsings>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <NoWarn>CS1701;CS1702;MSB3277</NoWarn>

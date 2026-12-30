@@ -40,6 +40,7 @@ $trees = [Microsoft.CodeAnalysis.SyntaxTree[]]@($files | ForEach-Object {
 $opts = [Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions]::new([Microsoft.CodeAnalysis.OutputKind]::DynamicallyLinkedLibrary)
 $opts = $opts.WithOptimizationLevel([Microsoft.CodeAnalysis.OptimizationLevel]::Release).
               WithNullableContextOptions([Microsoft.CodeAnalysis.NullableContextOptions]::Disable).
+              WithAllowUnsafe($true).
               WithDeterministic($true)
 $comp = [Microsoft.CodeAnalysis.CSharp.CSharpCompilation]::Create('ReplayViewer', $trees, $refs, $opts)
 

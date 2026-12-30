@@ -6,6 +6,8 @@
     <RootNamespace>ReplayViewer</RootNamespace>
     <LangVersion>9.0</LangVersion>
     <Nullable>disable</Nullable>
+    <!-- For playing sound, which goes through a few million samples a second. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <DebugType>embedded</DebugType>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>

@@ -22,6 +22,6 @@ if [ -n "${DEV_LABEL:-}" ]; then
   trap 'rm -f "${LABEL[0]}"' EXIT
   echo "[assembly: System.Reflection.AssemblyMetadata(ReplayViewer.TestBuild.Key, \"$DEV_LABEL\")]" > "${LABEL[0]}"
 fi
-dotnet "$CSC" -nologo -nostdlib -noconfig -target:library -optimize+ -deterministic -langversion:9 -nullable:disable \
+dotnet "$CSC" -nologo -nostdlib -noconfig -target:library -optimize+ -unsafe -deterministic -langversion:9 -nullable:disable \
   -nowarn:CS1701,CS1702 -debug:embedded -pathmap:"$HERE"=. ${DEFINES[@]+"${DEFINES[@]}"} -out:"$HERE/bin/ReplayViewer.dll" "${REFS[@]}" $(find "$HERE/src" -name '*.cs') ${LABEL[@]+"${LABEL[@]}"}
 echo "Built $HERE/bin/ReplayViewer.dll${DEV_LABEL:+, test build $DEV_LABEL}"
