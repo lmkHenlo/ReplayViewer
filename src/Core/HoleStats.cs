@@ -214,7 +214,7 @@ namespace ReplayViewer
         internal string Sounds()
         {
             string Names(IEnumerable<(string Name, int Count)> all) => string.Join(", ", all.OrderByDescending(one => one.Count).ThenBy(one => one.Name, StringComparer.Ordinal)
-                .Select(one => Text($"{(one.Name.StartsWith("event:/", StringComparison.Ordinal) ? one.Name.Substring(7) : one.Name)} {one.Count:N0}")));
+                .Select(one => Text($"{Short(one.Name)} {one.Count:N0}")));
             string names = Names(_sounds), left = Names(_soundsLeft.Select(one => (one.Key, one.Value))), endless = Names(_endless);
             return Text($"Sounds: {Many(_sounds.Count, "kind")}, {_sounds.Sum(one => one.Count):N0} in all, {SoundsLeftOut:N0} of menus and voice chat left out")
                    + (SoundsMissed == 0 ? ". " : Text($", {SoundsMissed:N0} missed, as too many were going. "))
@@ -266,6 +266,9 @@ namespace ReplayViewer
         }
 
         internal static string Size(long bytes) => bytes < 100_000 ? Text($"{bytes / 1000.0:F0} KB") : Text($"{bytes / 1e6:F1} MB");
+
+        /// <summary>A sound's name without what all of them begin with.</summary>
+        internal static string Short(string sound) => sound.StartsWith("event:/", StringComparison.Ordinal) ? sound.Substring(7) : sound;
 
         internal static string Many(int count, string thing) => count == 1 ? "1 " + thing : count.ToString(CultureInfo.InvariantCulture) + " " + thing + "s";
 

@@ -371,10 +371,14 @@ namespace ReplayViewer.Dev
             Check(Near(PanLaw.Fall(2, 1, 150, 10), .1) && Near(PanLaw.Fall(2, 1, 150, 900), 1 / 150.0) && Near(PanLaw.Fall(1, 1, 101, 51), .5), "the engine's other curves");
             Check(PanLaw.Fall(0, 1, 150, float.NaN) == 0 && PanLaw.Fall(0, float.NaN, 150, 2) == 0 && PanLaw.Fall(0, 5, 5, 6) == 0 && PanLaw.Fall(2, 0, 0, 3) == 0, "nonsense is silent");
 
-            Vector3[] points = PanLaw.Points().ToArray();
+            Vector3[] points = PanLaw.Points;
             Check(points.Length == 364 && points[0] == Vector3.zero && Near(points[points.Length - 1].y, 16), "where the engine is asked");
             // A law in which every point can be told from the others.
             Gains Strange(Vector3 p) => new Gains { LL = p.z, LR = p.x, RL = 100 + p.y, RR = 100 + p.magnitude };
+            var noise = new Random(4);
+            float[] l = Noise.Sound(.01, _ => noise.NextDouble() - .5), r = Noise.Sound(.01, _ => noise.NextDouble() - .5);
+            Gains told = Gains.Between(l, r, l.Zip(r, (a, b) => .7f * a + .2f * b).ToArray(), l.Zip(r, (a, b) => .1f * a - .4f * b).ToArray());
+            Check(Near(told.LL, .7) && Near(told.RL, .2) && Near(told.LR, .1) && Near(told.RR, -.4) && Gains.Between(l, l, l, l).Strength == 0, "what an effect does can be told from what goes in and comes out");
             PanLaw usual = PanLaw.Usual(), strange = new PanLaw(points.Select(Strange).ToArray());
             Check(!usual.IsMeasured && strange.IsMeasured && Throws<ArgumentException>(() => new PanLaw(new Gains[5])), "a law has all of its points");
             double off = points.Skip(52).Where((_, i) => i % 7 == 0).Max(p => { Gains a = strange.At(p, 1), b = Strange(p); return Math.Max(Math.Abs(a.LL - b.LL), Math.Max(Math.Abs(a.LR - b.LR), Math.Max(Math.Abs(a.RL - b.RL), Math.Abs(a.RR - b.RR)))); });

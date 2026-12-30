@@ -20,6 +20,28 @@ namespace ReplayViewer
         /// <summary>How much louder or quieter it makes a sound, about.</summary>
         internal float Strength => (float)Math.Sqrt((LL * LL + LR * LR + RL * RL + RR * RR) / 2);
 
+        /// <summary>What an effect did, from what went into it and what came out.</summary>
+        internal static Gains Between(float[] left, float[] right, float[] outLeft, float[] outRight)
+        {
+            double ll = 0, rr = 0, lr = 0, a = 0, b = 0, c = 0, d = 0;
+            for (int i = 0; i < left.Length; i++)
+            {
+                double l = left[i], r = right[i];
+                ll += l * l;
+                rr += r * r;
+                lr += l * r;
+                a += l * outLeft[i];
+                b += r * outLeft[i];
+                c += l * outRight[i];
+                d += r * outRight[i];
+            }
+            double apart = ll * rr - lr * lr;
+            // Two sides that are nearly the same can't be told from each other.
+            if (!(apart > 1e-3 * ll * rr))
+                return default;
+            return new Gains { LL = (float)((a * rr - b * lr) / apart), RL = (float)((b * ll - a * lr) / apart), LR = (float)((c * rr - d * lr) / apart), RR = (float)((d * ll - c * lr) / apart) };
+        }
+
         /// <summary>One without a place plays as it is.</summary>
         internal static readonly Gains AsItIs = new Gains { LL = 1, RR = 1 };
     }
@@ -58,12 +80,16 @@ namespace ReplayViewer
         }
 
         /// <summary>From the listener, who looks along z with x to the right.</summary>
-        internal static IEnumerable<Vector3> Points()
+        internal static readonly Vector3[] Points = MakePoints();
+
+        private static Vector3[] MakePoints()
         {
+            var points = new List<Vector3>();
             foreach (float distance in Distances)
                 for (int height = 0; height < Heights; height++)
                     for (int around = 0; around < Around; around++)
-                        yield return Direction(around * Turn, height * Rise) * distance;
+                        points.Add(Direction(around * Turn, height * Rise) * distance);
+            return points.ToArray();
         }
 
         private static Vector3 Direction(double around, double up)
@@ -77,7 +103,7 @@ namespace ReplayViewer
         internal static PanLaw Usual()
         {
             var table = new List<Gains>();
-            foreach (Vector3 p in Points())
+            foreach (Vector3 p in Points)
             {
                 float distance = p.magnitude, far = Math.Min(distance / 2, 1);
                 double side = distance > 0 ? p.x / distance : 0, angle = (side + 1) * Math.PI / 4;

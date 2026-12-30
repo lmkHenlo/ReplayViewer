@@ -18,7 +18,7 @@ namespace ReplayViewer
     /// <summary>The hidden engine itself doesn't go on. No other sound can be copied after this.</summary>
     internal sealed class EngineStoppedException : Exception
     {
-        internal EngineStoppedException(string message, Exception cause) : base(message, cause) { }
+        internal EngineStoppedException(string message, Exception cause = null) : base(message, cause) { }
     }
 
     internal static class Fmod
