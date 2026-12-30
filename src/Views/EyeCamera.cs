@@ -29,6 +29,10 @@ namespace ReplayViewer
         /// <summary>For that: where it begins, which way, and how far away the first thing is.</summary>
         private Vector3 _from, _way;
         private float _found;
+        /// <summary>Finds what is between a player and their eyes. Null like the other.</summary>
+        private readonly GuardedStep _clear;
+        /// <summary>For that: how far away the eyes are, how big around what goes there is, and how much of the way is free.</summary>
+        private float _far, _radius, _free;
         /// <summary>Of the last frame, for the report.</summary>
         private CameraPose _before;
         private Vector3 _feetBefore;
@@ -41,9 +45,11 @@ namespace ReplayViewer
             _people = people;
             _chestOf = chestOf;
             _viewer = new Viewer(hole);
-            _look = new EyeLook(restingPitch, Ahead);
+            _look = new EyeLook(restingPitch, Ahead, Free);
             if (GameAccess.Works(GameAccess.CrosshairSpots))
                 _find = new GuardedStep(GameAccess.CrosshairSpots, FindWall, () => Notices.ShowMissing(GameAccess.CrosshairSpots));
+            if (GameAccess.Works(GameAccess.EyeRoom))
+                _clear = new GuardedStep(GameAccess.EyeRoom, FindRoom, () => report?.Off($"{GameAccess.EyeRoom} ({_clear.Problem})"));
             if (report == null)
                 return;
             _report = report.Eyes;
@@ -94,6 +100,28 @@ namespace ReplayViewer
         {
             if (Physics.Raycast(_from, _way, out RaycastHit hit, Furthest, GameManager.LayerSettings.CameraCollidablesMask, QueryTriggerInteraction.Ignore))
                 _found = hit.distance;
+        }
+
+        /// <summary>How much of the way to the eyes is free, for something as big around as what the camera draws near to itself.</summary>
+        private float Free(Vector3 from, Vector3 to, float radius)
+        {
+            _free = 1;
+            _far = (to - from).magnitude;
+            // Written so that a number that is none is no way.
+            if (_clear == null || !(_far > 1e-3f))
+                return 1;
+            _from = from;
+            _way = (to - from) / _far;
+            _radius = radius;
+            _clear.Run();
+            return _free;
+        }
+
+        /// <summary>The same things that a crosshair stops at. What it begins in isn't found, and then nothing is in the way.</summary>
+        private void FindRoom()
+        {
+            if (Physics.SphereCast(_from, _radius, _way, out RaycastHit hit, _far, GameManager.LayerSettings.CameraCollidablesMask, QueryTriggerInteraction.Ignore))
+                _free = hit.distance / _far;
         }
 
         private void Compare(in CameraPose view, bool cut)

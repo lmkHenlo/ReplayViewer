@@ -71,7 +71,7 @@ namespace ReplayViewer
             ShowProgress = "showing the bar toward the hole", ShowMarkers = "showing distance markers", ShowPreview = "showing the line of a shot",
             ShowOverhead = "showing texts over heads", ShowNames = "names above players", ShowSurface = "the look under water and lava",
             ShowGolfers = "golfer portraits",
-            HeadParts = "hiding only the head in first person", HeadExtras = "hiding what an outfit has on the head in first person", CrosshairSpots = "looking at what is aimed at in first person",
+            HeadParts = "hiding only the head in first person", HeadExtras = "hiding what an outfit has on the head in first person", CrosshairSpots = "looking at what is aimed at in first person", EyeRoom = "keeping first person out of walls",
             Orbiting = "following others with the game's own camera", Pointer = "turning the camera with the mouse", MouseFeel = "the game's own mouse settings",
             ReplaysButton = "the Replays button in the main menu", ReplayList = "the list of replays", MenuHiding = "hiding the main menu behind the list of replays",
             ListPictures = "pictures in the list of replays", ListSounds = "sounds in the list of replays", ListPad = "using the list of replays with a controller";
@@ -420,6 +420,8 @@ namespace ReplayViewer
             new Need("PlayerCosmeticsSwitcher", "skinnedVfxBones", Kind.Field, HeadExtras),
             new Need("GameManager", "LayerSettings", Kind.Property, CrosshairSpots),
             new Need("LayerSettings", "CameraCollidablesMask", Kind.Property, CrosshairSpots),
+            new Need("GameManager", "LayerSettings", Kind.Property, EyeRoom),
+            new Need("LayerSettings", "CameraCollidablesMask", Kind.Property, EyeRoom),
 
             new Need("CameraModuleController", "TryGetOrbitModule", Kind.Method, Orbiting),
             new Need("OrbitCameraModule", "initialPitch", Kind.Field, Orbiting),

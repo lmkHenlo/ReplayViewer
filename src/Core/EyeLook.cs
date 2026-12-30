@@ -73,6 +73,10 @@ namespace ReplayViewer
         private const float HeadSoftness = .12f, BodySoftness = .3f, DistanceSoftness = .15f;
         /// <summary>How long it takes to go from one way of looking to another.</summary>
         private const float AimSeconds = .2f, KnockoutSeconds = .3f;
+        /// <summary>The way from where a body surely is to the eyes begins so far over the feet at most, in metres, and what goes along it is so big around.</summary>
+        private const float Safe = .5f, Round = .15f, Roundest = .3f;
+        /// <summary>What comes back out of a wall has gone most of the way in so many seconds.</summary>
+        private const float WallSoftness = .15f;
         /// <summary>What the crosshair is on is at least so far ahead of the eyes, in metres. Nearer it would be beside them.</summary>
         private const float Nearest = 1;
 
@@ -83,12 +87,16 @@ namespace ReplayViewer
         private enum Way { Body, Camera, CameraAlone, Crosshair, Aim }
 
         private readonly float _restingPitch;
-        /// <summary>From where, and which way: how far away the first thing is. Infinity for none.</summary>
+        /// <summary>Infinity for none.</summary>
         private readonly Func<Vector3, Vector3, float> _ahead;
+        /// <summary>From 0 to 1. Null when nobody can tell.</summary>
+        private readonly Func<Vector3, Vector3, float, float> _free;
         private int _time;
         /// <summary>How far the head is from where it is when they stand, softened.</summary>
         private Vector3 _off;
         private bool _hasHead;
+        /// <summary>How much of the way to where the eyes belong they are, softened.</summary>
+        private float _open = 1;
         private float _facing;
         /// <summary>One by how far away the crosshair's spot is, softened.</summary>
         private float _nearness;
@@ -98,11 +106,17 @@ namespace ReplayViewer
         private float _yawLeft, _pitchLeft, _left, _length;
 
         /// <param name="restingPitch">How far down the game's camera looks when nobody has turned it.</param>
-        internal EyeLook(float restingPitch, Func<Vector3, Vector3, float> ahead)
+        /// <param name="ahead">From where, and which way: how far away the first thing is.</param>
+        /// <param name="free">From where, to where, and how big around: how much of the way is free.</param>
+        internal EyeLook(float restingPitch, Func<Vector3, Vector3, float> ahead, Func<Vector3, Vector3, float, float> free = null)
         {
             _restingPitch = Rests(restingPitch);
             _ahead = ahead;
+            _free = free;
         }
+
+        /// <summary>How far from where they belong the eyes were in the last move, in metres, as something was in the way.</summary>
+        internal float Pulled { get; private set; }
 
         /// <summary>Where the eyes are and look. The rest of the pose is for others to say.</summary>
         /// <param name="cut">What came before was somewhere else, some other time or somebody else.</param>
@@ -111,7 +125,7 @@ namespace ReplayViewer
         {
             float passed = cut ? float.PositiveInfinity : Math.Abs((float)now.Time - _time) / Ticks.PerSecond;
             _time = now.Time;
-            Vector3 eyes = now.Place + Raised(now, cut, passed, share);
+            Vector3 eyes = Outside(now, now.Place + Raised(now, cut, passed, share), passed);
             _facing = cut ? now.Facing : Rotation.Between(0, _facing + Rotation.Between(_facing, now.Facing) * After(passed, BodySoftness));
             Look(now, eyes, cut, passed);
             return new CameraPose { P = eyes, R = Rotation.FromAngles(_yaw, _pitch) };
@@ -140,6 +154,34 @@ namespace ReplayViewer
             // Whoever sits is lower, and that isn't a movement.
             float all = now.Rides ? 1 : ShareAt(_off.magnitude / now.Size, share);
             return Height * now.Size * Vector3.up + _off * all;
+        }
+
+        /// <summary>
+        /// Where the eyes can be: not in a wall, a roof or a slope, where a head can get that lies down or is a giant's. They are
+        /// pulled back toward the player's middle as far as it takes, at once, and are let go of softly.
+        /// </summary>
+        private Vector3 Outside(in EyeSight now, Vector3 eyes, float passed)
+        {
+            Pulled = 0;
+            float height = eyes.y - now.Place.y;
+            // Carts go close to things, and whoever sits in one is in the open. With the head below the feet there is no way that leads down.
+            if (_free == null || now.Rides || !(height > 0))
+            {
+                _open = 1;
+                return eyes;
+            }
+            Vector3 safe = now.Place + Mathf.Min(Safe * now.Size, height / 2) * Vector3.up;
+            float free = _free(safe, eyes, Mathf.Min(Round * now.Size, Roundest));
+            // Written so that a number that is none is no wall.
+            free = free < 1 ? Mathf.Max(free, 0) : 1;
+            _open = Mathf.Min(free, _open + (free - _open) * After(passed, WallSoftness));
+            if (free == 1 && _open > .999f)
+                _open = 1;
+            if (_open == 1)
+                return eyes;
+            Vector3 there = Stretch.Blend(safe, eyes, _open);
+            Pulled = (eyes - there).magnitude;
+            return there;
         }
 
         /// <summary>How much of the head's movement counts when it is that far from its rest, in metres.</summary>
