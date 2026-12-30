@@ -20,6 +20,13 @@ namespace ReplayViewer.Dev
             WhatIsPlayed();
             HowSoundsEnd();
             WhereSoundsAreHeard();
+            CopiesOnTheShelf();
+            SoundsInTime();
+            SoundsAfterAJump();
+            SoundsAroundTheCamera();
+            ManySoundsAtOnce();
+            SoundsOfAnotherHole();
+            MixingIsCheap();
         }
 
         /// <summary>Sounds that can be told from each other, on both sides alike.</summary>
@@ -387,6 +394,344 @@ namespace ReplayViewer.Dev
             Check(new[] { new Vector3(float.NaN, 0, 0), new Vector3(float.PositiveInfinity, 0, 0), new Vector3(3e30f, 0, 1) }.All(p => usual.At(p, 1).Strength == 0), "nowhere is silent");
             double quiet = points.Min(p => usual.At(p, 1).Strength), loud = points.Max(p => usual.At(p, 1).Strength);
             Check(loud / quiet < 1.5, $"turning around doesn't change how loud something is: {quiet:0.00} to {loud:0.00}");
+        }
+
+        private static void CopiesOnTheShelf()
+        {
+            SegmentData Steps(params (double At, int On)[] steps)
+            {
+                var data = new SegmentData();
+                for (int i = 0; i < steps.Length; i++)
+                {
+                    data.Hears(i + 1, steps[i].At, SoundChange.Starts, Footstep);
+                    data.Sets(i + 1, steps[i].At, _material, steps[i].On);
+                }
+                return data;
+            }
+            SoundClip Second() => Noise.Clip(new float[SoundClip.Rate]);
+            long one = Second().Bytes;
+
+            SoundPlan plan = Plan(Steps((1, 1), (5, 2), (9, 3), (20, 1), (30, 4), (40, 5)));
+            var shelf = new ClipShelf(3 * one);
+            Check(shelf.Next() == null && shelf.Find(plan.All[0].Copy) == null, "without a hole nothing is missing");
+            shelf.Want(plan);
+            var order = new List<float>();
+            shelf.GoTo(Ticks.From(8));
+            while (shelf.Next() is CopyKey next && order.Count < 10)
+            {
+                order.Add(next.Values[0]);
+                shelf.Fail(next);
+            }
+            Check(order.SequenceEqual(new[] { 3f, 1, 4, 5, 2 }), "what comes next is copied first, then what was before: " + string.Join(", ", order));
+            Check(shelf.Find(plan.All[0].Copy) == null, "one that can't be copied isn't there, and nobody asks for it again");
+
+            shelf = new ClipShelf(3 * one);
+            shelf.Want(plan);
+            int made = 0;
+            for (; shelf.Next() is CopyKey next && made < 20; made++)
+                shelf.Put(next, Second());
+            Check(made == 4 && shelf.IsFull && shelf.Size == 3 * one && shelf.Count == 3, $"a hole that needs more than there is room for gets what fits, and nothing is made over and over: {made}");
+
+            SoundPlan other = Plan(Steps((1, 1), (2, 7), (3, 8)));
+            shelf.Find(plan.All[1].Copy);
+            shelf.Want(other);
+            made = 0;
+            for (; shelf.Next() is CopyKey next && made < 20; made++)
+                shelf.Put(next, Second());
+            Check(made == 2 && !shelf.IsFull && shelf.Size == 3 * one && other.All.All(s => shelf.Find(s.Copy) != null), "the next hole keeps what it needs, too, and the rest makes room");
+            shelf.Want(null);
+            Check(shelf.Next() == null && shelf.Count == 3, "copies stay when no hole is there");
+        }
+
+        /// <summary>A replay that is heard without a game: its picture comes in frames, and its sound 60 ms ahead of it in steps of 10 ms.</summary>
+        private sealed class Heard
+        {
+            internal const double Ahead = .06;
+            internal readonly ClipShelf Shelf = new ClipShelf();
+            internal readonly SoundMixer Mixer;
+            internal readonly SoundCounts Counts = new SoundCounts();
+            internal readonly List<float> Left = new List<float>(), Right = new List<float>();
+            /// <summary>The replay's time in seconds for one of the real time, and whether it plays.</summary>
+            internal Func<double, (double Time, bool Plays)> Replay = wall => (wall, true);
+            /// <summary>How long each frame takes, by its number.</summary>
+            internal Func<int, double> Frame = n => .004;
+            /// <summary>Called with every frame.</summary>
+            internal Action<double> Each = wall => { };
+            internal readonly HoleTimeline Hole;
+            internal readonly SoundPlan Plan;
+            private double _next;
+            private int _frames, _hops;
+
+            internal Heard(HoleTimeline hole, Func<CopyKey, SoundClip> copies)
+            {
+                Mixer = new SoundMixer(Shelf);
+                Hole = hole;
+                Plan = SoundPlan.Of(hole.Sounds, hole.Length, About);
+                foreach (CopyKey key in Plan.All.Select(s => s.Copy).Distinct())
+                    if (copies(key) is SoundClip clip)
+                        Shelf.Put(key, clip);
+                Mixer.Play(hole, Plan, Counts);
+            }
+
+            private static long Stamp(double wall) => (long)((100 + wall) * Stopwatch.Frequency);
+
+            /// <summary>What is heard up to a moment of real time. The first sample is for the moment 0.</summary>
+            internal Heard Until(double end)
+            {
+                var hop = new float[2 * SoundMixer.Hop];
+                for (; _hops * .01 < end; _hops++)
+                {
+                    double heard = _hops * .01;
+                    while (_next <= heard - Ahead + 1e-9 || _frames == 0)
+                    {
+                        // The first frame came just before the first sound.
+                        if (_frames == 0)
+                            _next = -Ahead;
+                        (double time, bool plays) = Replay(_next);
+                        Each(_next);
+                        Mixer.Clock.Post(Stamp(_next), Ticks.PerSecond * time, plays);
+                        _next += Frame(_frames++);
+                    }
+                    Mixer.Render(hop, Stamp(heard), false);
+                    for (int i = 0; i < SoundMixer.Hop; i++)
+                    {
+                        Left.Add(hop[2 * i]);
+                        Right.Add(hop[2 * i + 1]);
+                    }
+                }
+                return this;
+            }
+
+            /// <summary>The first sample that isn't silent from a moment on, in seconds, or -1.</summary>
+            internal double Begins(double from, double least = .01)
+            {
+                for (int i = (int)(from * SoundClip.Rate); i < Left.Count; i++)
+                    if (Math.Abs(Left[i]) > least || Math.Abs(Right[i]) > least)
+                        return i / (double)SoundClip.Rate;
+                return -1;
+            }
+
+            internal double PeakIn(double from, double to, bool right = false) =>
+                Peak((right ? Right : Left).Skip((int)(from * SoundClip.Rate)).Take((int)((to - from) * SoundClip.Rate)));
+        }
+
+        /// <summary>A hole of ten minutes with the sounds and things of a block.</summary>
+        private static HoleTimeline HoleWith(SegmentData data, double length = 600)
+        {
+            data.End = Ticks.From(length);
+            return HoleTimeline.Build(new HoleInfo(), new[] { new SegmentData(), data });
+        }
+
+        private static readonly float[] _click = { 1 };
+
+        private static void SoundsInTime()
+        {
+            var data = new SegmentData();
+            double[] starts = { .5, 1, 1.007, 3.3333, 7.25 };
+            for (int i = 0; i < starts.Length; i++)
+                data.Hears(i + 1, starts[i], SoundChange.Starts, Announcer);
+            HoleTimeline hole = HoleWith(data);
+            foreach ((string name, Func<int, double> frame) in new (string, Func<int, double>)[] { ("240 frames a second", n => 1 / 240.0), ("60", n => 1 / 60.0), ("20", n => .05), ("uneven ones", n => n % 7 == 0 ? .03 : .005) })
+            {
+                Heard heard = new Heard(hole, _ => Noise.Clip(_click)) { Frame = frame }.Until(8);
+                double worst = starts.Max(at => Math.Abs(heard.Begins(at - .003, .3) - at) * SoundClip.Rate);
+                Check(worst <= 5 && heard.Mixer.Clock.Starts == 1, $"with {name}, every sound is there within a tenth of a millisecond: {worst:0.0} samples");
+                Check(Math.Abs(heard.PeakIn(.4, .6) - SoundMixer.Overall) < .01, "and as loud as it should be");
+            }
+
+            // What a frame says comes a little late, sometimes more and sometimes less.
+            var noise = new Random(5);
+            Heard uneven = new Heard(hole, _ => Noise.Clip(_click)) { Replay = wall => (wall - .003 * noise.NextDouble(), true) }.Until(8);
+            Check(starts.All(at => Math.Abs(uneven.Begins(at - .003, .2) - at) < .005) && uneven.Mixer.Clock.Starts == 1, "frames that aren't on the dot move it by a few milliseconds at most");
+
+            var steady = new SegmentData();
+            for (int i = 0; i < 60; i++)
+                steady.Hears(i + 1, i + .5, SoundChange.Starts, Announcer);
+            foreach (double rate in new[] { .995, 1.005 })
+            {
+                Heard drifting = new Heard(HoleWith(steady), _ => Noise.Clip(Noise.Hit())) { Replay = wall => (wall * rate, true) }.Until(59);
+                double off = Enumerable.Range(1, 55).Max(i => Math.Abs(drifting.Begins((i + .5) / rate - .02, .1) - (i + .5) / rate));
+                Check(off < .008 && drifting.Mixer.Clock.Starts == 1, $"a clock that runs at {rate} is followed without a stop, at most {off * 1000:0.0} ms off");
+            }
+
+            var early = new SegmentData();
+            early.Hears(1, 0, SoundChange.GoesOn, Announcer, .5);
+            Heard before = new Heard(HoleWith(early), _ => Noise.Clip(Noise.Sound(1, t => t < .75 ? 0 : .5))).Until(.6);
+            Check(Math.Abs(before.Begins(0, .2) - .25) < .001, "one that began before the hole goes on from its middle");
+        }
+
+        private static void SoundsAfterAJump()
+        {
+            var data = new SegmentData();
+            data.Hears(1, 10, SoundChange.Starts, Announcer);
+            data.Hears(2, 40, SoundChange.Starts, Announcer);
+            HoleTimeline hole = HoleWith(data);
+            // How loud it is says how far it is.
+            SoundClip rising = Noise.Clip(Noise.Sound(2, t => t / 2 * Math.Sin(2 * Math.PI * 440 * t)));
+            double tone = SoundMixer.Overall * Roughest(Noise.Tone(.1)) / .5;
+
+            Heard paused = new Heard(hole, _ => rising) { Replay = wall => wall < 1 ? (9.5 + wall, true) : wall < 3 ? (10.5, false) : (7.5 + wall, true) }.Until(4);
+            Check(Math.Abs(paused.PeakIn(.9, 1) / SoundMixer.Overall - .25) < .02 && paused.PeakIn(1.08, 3) == 0, "a pause is silent, as soon as what was made ahead is over");
+            Check(Math.Abs(paused.PeakIn(3.1, 3.2) / SoundMixer.Overall - .35) < .02 && Roughest(paused.Left) < 1.2 * tone, $"after it a sound goes on from where it was, without a click: {Roughest(paused.Left):0.0000}");
+
+            Heard jumped = new Heard(hole, _ => rising) { Replay = wall => wall < 1 ? (9.5 + wall, true) : (40.2 + wall, true) }.Until(1.7);
+            Check(Math.Abs(jumped.PeakIn(1.2, 1.3) / SoundMixer.Overall - .75) < .02 && jumped.Mixer.Clock.Starts == 2 && Roughest(jumped.Left) < 1.5 * tone, "a jump into the middle of another sound plays its middle");
+            Check(jumped.Counts.Played == 2 && jumped.Counts.Late == 0, "and both were heard");
+
+            // The game's thread says nothing for a second, and then goes on a tenth later than before.
+            Heard stalled = new Heard(hole, _ => rising) { Frame = n => n == 200 ? 1 : .005, Replay = wall => wall < .95 ? (10 + wall, true) : (9.15 + wall, true) }.Until(3);
+            Check(stalled.PeakIn(.8, 1) > 0 && stalled.PeakIn(1.4, 1.9) == 0 && stalled.PeakIn(2.1, 2.3) > .1, "a picture that stands still has no sound until it goes on");
+        }
+
+        private static void SoundsAroundTheCamera()
+        {
+            // A cart that drives from the left to the right, past whoever looks at it, with a horn 1 m in front of its middle.
+            var data = new SegmentData();
+            data.Comes(7, 0, EntityKind.Spawned);
+            for (int i = 0; i <= 200; i++)
+                data.Poses.Add(new PoseSample { Id = 7, Time = Ticks.From(.1 * i), P = new Vector3(-10 + .1f * i, 0, 4), R = Quaternion.identity });
+            const string Horn = "event:/SFX/Golf Cart/Car Horn";
+            data.Hears(1, 5, SoundChange.Starts, Horn);
+            data.HearsAt(1, 5, 0, 7);
+            data.Hears(2, 30, SoundChange.Starts, Horn);
+            data.HearsAt(2, 30, 6);
+            data.Hears(3, 60, SoundChange.Starts, Horn);
+            data.HearsAt(3, 60, 6, 99);
+            data.Hears(4, 61, SoundChange.Starts, Horn);
+            data.HearsAt(4, 61, float.NaN);
+            data.Hears(5, 62, SoundChange.Starts, Horn);
+            data.Hears(6, 80, SoundChange.Starts, "event:/SFX/Projectile/Bullet whizz");
+            data.HearsAt(6, 80, 0, SoundPlaceSample.OnCamera);
+            HoleTimeline hole = HoleWith(data);
+            SoundClip tone = Noise.Clip(Noise.Tone(10));
+            Heard Watch(double from, double to, Action<SoundMixer, double> ear = null)
+            {
+                var heard = new Heard(hole, _ => tone) { Replay = wall => (from + wall, true) };
+                heard.Each = wall => { if (ear != null) ear(heard.Mixer, wall); else heard.Mixer.Ear(Vector3.zero, Quaternion.identity, true); };
+                return heard.Until(to - from);
+            }
+
+            Heard passing = Watch(4.9, 15.1);
+            Check(passing.PeakIn(.2, .5) > 3 * passing.PeakIn(.2, .5, true) && passing.PeakIn(9.7, 10, true) > 3 * passing.PeakIn(9.7, 10), "a horn on a cart goes from the left to the right with it");
+            Check(Roughest(passing.Left) < .04 && Roughest(passing.Right) < .04, "without a click on the way");
+
+            Vector3 place = new Vector3(6, 2, -3);
+            Heard ahead = Watch(29.9, 31), left = Watch(29.9, 31, (m, _) => m.Ear(new Vector3(6, 2, -20), Turned(-90), true)), near = Watch(29.9, 31, (m, _) => m.Ear(place, Quaternion.identity, true)), far = Watch(29.9, 31, (m, _) => m.Ear(place + new Vector3(0, 0, 75), Quaternion.identity, true));
+            Check(ahead.PeakIn(.5, 1, true) > ahead.PeakIn(.5, 1) && left.PeakIn(.5, 1, true) > 3 * left.PeakIn(.5, 1), "turning the camera turns the sound");
+            Check(near.PeakIn(.5, 1) > .28 && far.PeakIn(.5, 1) < .3 * near.PeakIn(.5, 1) && far.PeakIn(.5, 1) > .01, "and it is quieter from far away");
+
+            Check(Watch(59.9, 61.9).Begins(0) < 0 && Watch(61.9, 63).Begins(0) < 0, "a sound on something that isn't known, one that is nowhere and one whose place wasn't saved are silent");
+            Heard own = Watch(79.9, 80.6), others = Watch(79.9, 80.6, (m, wall) => m.Ear(Vector3.zero, Quaternion.identity, wall > .4));
+            Check(own.PeakIn(.2, .6) > .2 && others.PeakIn(0, .35) == 0 && others.PeakIn(.5, .6) > .2, "what only the player heard is heard in their own view, wherever the camera is");
+        }
+
+        private static Quaternion Turned(double degrees)
+        {
+            double half = degrees * Math.PI / 360;
+            return new Quaternion(0, (float)Math.Sin(half), 0, (float)Math.Cos(half));
+        }
+
+        private static void ManySoundsAtOnce()
+        {
+            // Each a little quieter than the one before, and all of them at the camera.
+            var data = new SegmentData();
+            for (int i = 0; i < 60; i++)
+            {
+                data.Hears(i + 1, 1, SoundChange.Starts, "event:/SFX/Kind " + i);
+                data.HearsAt(i + 1, 1, 0, SoundPlaceSample.OnCamera);
+                data.Sets(i + 1, 1, SoundValueSample.Volume, 1 - .01f * i);
+            }
+            var hole = HoleWith(data);
+            float Loud(CopyKey key) => .01f * (1 + int.Parse(key.About.Name.Split(' ')[1]) % 3 * .0001f);
+            Heard heard = new Heard(hole, key => Noise.Clip(Enumerable.Repeat(Loud(key), 48000).ToArray())).Until(1.5);
+            // It isn't quite at the camera.
+            Gains here = PanLaw.Usual().At(new Vector3(0, 2, -3), 1) * PanLaw.Fall(0, 1, 150, 3.6056f);
+            double wanted = Enumerable.Range(0, 32).Sum(i => .01 * (1 - .01 * i)) * (here.LL + here.RL) * SoundMixer.Overall;
+            Check(heard.Counts.MostVoices == 32 && heard.Counts.MostGoing == 60 && heard.Counts.Played == 32, $"of 60 at once the 32 loudest are heard: {heard.Counts.Played}");
+            Check(Math.Abs(heard.PeakIn(1.2, 1.4) / wanted - 1) < .01, $"and no others: {heard.PeakIn(1.2, 1.4):0.0000} next to {wanted:0.0000}");
+            Check(heard.Until(2.5).Counts.Crowded == 28, "the rest is counted");
+
+            // As one gets louder and another quieter, they change once.
+            var taking = new SegmentData();
+            for (int i = 0; i < 33; i++)
+            {
+                taking.Hears(i + 1, 1, SoundChange.Starts, "event:/SFX/Announcer/Kind " + i);
+                for (int k = 0; k <= 40; k++)
+                    taking.Sets(i + 1, 1 + .1 * k, SoundValueSample.Volume, i < 31 ? 1 : i == 31 ? .5f + .005f * k * (k % 2 * 2 - 1) : .5f + .3f * k / 40);
+            }
+            Heard turns = new Heard(HoleWith(taking), key => Noise.Clip(Enumerable.Repeat(.01f, 4 * 48000).ToArray())).Until(4.9);
+            Check(turns.Counts.Played == 33 && turns.Counts.MostVoices == 32, $"two that are about as loud don't take turns: {turns.Counts.Played}");
+
+            var absurd = new SegmentData();
+            for (int i = 0; i < 40; i++)
+            {
+                absurd.Hears(i + 1, 1, SoundChange.Starts, "event:/SFX/Kind " + i);
+                absurd.SoundPlaces.Add(new SoundPlaceSample { Id = i + 1, Time = Ticks.From(1), P = new Vector3(i % 3 == 0 ? float.MaxValue : i % 3 == 1 ? float.NegativeInfinity : 0, 0, 0), On = i % 5 });
+                absurd.Sets(i + 1, 1, SoundValueSample.Volume, i % 2 == 0 ? float.MaxValue : float.NaN);
+            }
+            Heard loud = new Heard(HoleWith(absurd), _ => Noise.Clip(Noise.Tone(.5))).Until(2);
+            Check(loud.Left.Concat(loud.Right).All(float.IsFinite) && loud.PeakIn(0, 2) <= 40 * 4 * 1.26 * .5 * SoundMixer.Overall, "whatever a file says, what comes out is a sound");
+
+            var late = new SegmentData();
+            late.Hears(1, 1, SoundChange.Starts, Announcer);
+            Heard waiting = new Heard(HoleWith(late), _ => null);
+            waiting.Until(1.5);
+            Check(waiting.PeakIn(0, 1.5) == 0 && waiting.Counts.Late == 1 && waiting.Counts.Played == 0, "one whose copy isn't ready is silent and counted");
+            waiting.Shelf.Put(waiting.Plan.All[0].Copy, Noise.Clip(Noise.Tone(2)));
+            waiting.Until(2);
+            Check(waiting.PeakIn(1.6, 1.9) > .2 && waiting.Counts.Played == 1, "and comes in once it is");
+        }
+
+        private static void SoundsOfAnotherHole()
+        {
+            var data = new SegmentData();
+            data.Hears(1, 1, SoundChange.Starts, Announcer);
+            Heard heard = new Heard(HoleWith(data), _ => Noise.Clip(Noise.Tone(5))).Until(2);
+            Check(!heard.Mixer.IsOff((long)(102.0 * Stopwatch.Frequency)) && heard.PeakIn(1.5, 2) > .2, "while it plays, nothing is off");
+            var next = new SegmentData();
+            next.Hears(1, 3, SoundChange.Starts, Announcer);
+            HoleTimeline hole = HoleWith(next);
+            var counts = new SoundCounts();
+            heard.Mixer.Play(hole, SoundPlan.Of(hole.Sounds, hole.Length, About), counts);
+            Check(heard.Mixer.IsOff((long)(102.0 * Stopwatch.Frequency)), "another hole is known before the next sound is made");
+            heard.Until(4);
+            Check(heard.PeakIn(2.011, 2.99) == 0 && heard.PeakIn(3.1, 3.9) > .2 && counts.Played == 1 && Roughest(heard.Left) < .05, "the sounds of the hole before end with it");
+            heard.Mixer.Play(null, null, null);
+            heard.Until(5);
+            Check(heard.PeakIn(4.011, 5) == 0 && !heard.Mixer.IsOff((long)(105.0 * Stopwatch.Frequency)), "without a hole it is silent");
+        }
+
+        private static void MixingIsCheap()
+        {
+            var data = new SegmentData();
+            var noise = new Random(3);
+            for (int i = 0; i < 2000; i++)
+            {
+                double at = i * .02;
+                data.Hears(i + 1, at, SoundChange.Starts, "event:/SFX/Kind " + i % 12);
+                data.HearsAt(i + 1, at, (float)noise.NextDouble() * 20 - 10);
+            }
+            var clips = Enumerable.Range(0, 12).Select(i => Noise.Clip(Noise.Engine().Take(60000).ToArray())).ToArray();
+            HoleTimeline hole = HoleWith(data);
+            var heard = new Heard(hole, key => clips[int.Parse(key.About.Name.Split(' ')[1])]) { Each = _ => { } };
+            heard.Until(5);
+            var hop = new float[2 * SoundMixer.Hop];
+            GC.Collect();
+            int collected = GC.CollectionCount(0);
+            long used = GC.GetTotalMemory(false);
+            var watch = Stopwatch.StartNew();
+            double worst = 0;
+            for (int i = 500; i < 3500; i++)
+            {
+                double before = watch.Elapsed.TotalMilliseconds;
+                heard.Mixer.Clock.Post((long)((100 + .01 * i) * Stopwatch.Frequency), Ticks.PerSecond * .01 * i, true);
+                heard.Mixer.Render(hop, (long)((100.05 + .01 * i) * Stopwatch.Frequency), false);
+                worst = Math.Max(worst, watch.Elapsed.TotalMilliseconds - before);
+            }
+            double each = watch.Elapsed.TotalMilliseconds / 3000;
+            Console.WriteLine($"      {heard.Counts.MostGoing} sounds at once: {each:0.00} ms for 10 ms of sound, {worst:0.0} at worst, {GC.CollectionCount(0) - collected} collections, {(GC.GetTotalMemory(false) - used) / 1000} KB");
+            Check(heard.Counts.MostGoing > 55 && each < 5, "a busy hole is mixed far faster than it plays");
+            Check(GC.CollectionCount(0) == collected, "and leaves nothing to clean up");
         }
     }
 }

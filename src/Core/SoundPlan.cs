@@ -79,9 +79,21 @@ namespace ReplayViewer
         private const int Early = Ticks.PerSecond * 3 / 10;
         private const int Cut = Ticks.PerSecond / 100, Broken = Ticks.PerSecond / 20;
 
-        internal Sound Of;
+        internal readonly Sound Of;
         internal CopyKey Copy;
-        internal bool OnlyOwn;
+        internal readonly bool OnlyOwn;
+        /// <summary>Null when it was never told to be louder or quieter.</summary>
+        private readonly SoundValueTrack _volume;
+
+        internal PlannedSound(Sound of, CopyKey copy, bool onlyOwn)
+        {
+            Of = of;
+            Copy = copy;
+            OnlyOwn = onlyOwn;
+            _volume = of.Value(SoundValueSample.Volume);
+            if (_volume != null && _volume.Count == 0)
+                _volume = null;
+        }
 
         internal int From => Of.From;
 
@@ -108,8 +120,7 @@ namespace ReplayViewer
         /// <summary>As loud as the game told it to be then. More than a few times its own loudness is never meant.</summary>
         internal float Volume(int time)
         {
-            SoundValueTrack volume = Of.Value(SoundValueSample.Volume);
-            float value = volume == null || volume.Count == 0 ? 1 : volume.At(time);
+            float value = _volume == null ? 1 : _volume.At(time);
             return value > 0 ? Math.Min(value, 4) : 0;
         }
     }
@@ -155,7 +166,7 @@ namespace ReplayViewer
                 times.TryGetValue(copy, out int often);
                 times[copy] = often + 1;
                 bool onCamera = sound.Place != null && sound.Place.Count > 0 && sound.Place.Values[0].On == SoundPlaceSample.OnCamera;
-                plan.All.Add(new PlannedSound { Of = sound, Copy = copy, OnlyOwn = onCamera || SoundRules.IsOnlyOwn(one.Name, one.HasPlace) });
+                plan.All.Add(new PlannedSound(sound, copy, onCamera || SoundRules.IsOnlyOwn(one.Name, one.HasPlace)));
             }
             // One object for each copy, as there are thousands of steps.
             var keys = new Dictionary<CopyKey, CopyKey>();

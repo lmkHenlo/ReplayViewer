@@ -12,6 +12,11 @@ namespace ReplayViewer
     {
         internal const int Hop = 480, Slice = 2 * Hop;
         private const int Reach = 480, Half = Slice / 2, KeptAfterHit = 45 * SoundClip.Rate / 1000;
+        /// <summary>
+        /// At normal speed one that has begun goes on as it is until it is this far off, in samples, as small corrections of the
+        /// clock are for what begins next.
+        /// </summary>
+        private const int Loose = SoundClip.Rate / 200;
         private static readonly float[] Window = MakeWindow();
 
         private SoundClip _clip;
@@ -63,7 +68,7 @@ namespace ReplayViewer
             if (!double.IsNaN(_last) && way == _lastWay)
             {
                 double next = _last + way * Hop;
-                if (Math.Abs(next - want) < 2)
+                if (Math.Abs(next - want) < (speed == 1 ? Loose : 2))
                     at = next;
                 else if (!kept)
                     at = BestNear(next, want, way, latest);
@@ -119,14 +124,15 @@ namespace ReplayViewer
                 _wanted[i] = At(coarse, goesOn + way * i);
             int from = -Far, to = latest < double.MaxValue ? Math.Max(from, Math.Min(Far, (int)((latest - want) / By))) : Far;
             bool inside = middle + Math.Min(0, way * Count) - Far >= 0 && middle + Math.Max(0, way * Count) + Far < coarse.Length;
-            int best = from;
+            // In silence every place is as good, and the wanted one is right.
+            int best = Math.Min(Math.Max(0, from), to);
             fixed (float* all = coarse, wanted = _wanted)
             {
+                float most = Likeness(all, wanted, middle + best, way, inside);
                 // Every second place first, then the neighbours of the best one.
                 for (int round = 0; round < 2; round++)
                 {
                     int first = round == 0 ? from : Math.Max(from, best - 1), last = round == 0 ? to : Math.Min(to, best + 1);
-                    float most = float.MinValue;
                     for (int by = first; by <= last; by += 2 - round)
                     {
                         float likeness = Likeness(all, wanted, middle + by, way, inside);
