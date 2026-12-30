@@ -39,8 +39,6 @@ namespace ReplayViewer
             internal bool IsEffect, HasFailed;
             /// <summary>It goes with a player's head, see <see cref="HeadEffects"/>.</summary>
             internal bool IsByHead;
-            /// <summary>It is one of the game's effects, or what a player's body has of its own.</summary>
-            internal bool CanBeInTheWay;
         }
 
         private readonly HoleTimeline _hole;
@@ -183,11 +181,11 @@ namespace ReplayViewer
             foreach (int stay in _stays.Now)
             {
                 Thing thing = _whose[stay];
-                if (thing.Model == null || !thing.CanBeInTheWay)
+                if (thing.Model == null || thing.Track.Kind != EntityKind.Effect)
                     continue;
                 try
                 {
-                    bool isHidden = thing.IsByHead && IsInTheWay(thing.Track, time) || EyeTrial.Now.HidesAround && _view.EyesOf != 0 && HeadEffects.IsAround(thing.Track, time, _view.EyesOf);
+                    bool isHidden = thing.IsByHead && IsInTheWay(thing.Track, time);
                     thing.Model.HideDrawing(isHidden);
                     if (_reporter != null && _view.EyesOf != 0)
                         Note(thing.Track, time, isHidden);
@@ -229,7 +227,7 @@ namespace ReplayViewer
         /// <summary>For the check report: what was hidden from the eyes that the view is through, and what was left right in front of them.</summary>
         private void Note(EntityTrack effect, int time, bool isHidden)
         {
-            if (isHidden || effect.Kind == EntityKind.Effect && FindHead(_view.EyesOf, time, out Vector3 head, out float size)
+            if (isHidden || FindHead(_view.EyesOf, time, out Vector3 head, out float size)
                 && HeadEffects.IsNear(_hole, effect, time, _view.EyesOf, head + (EyeLook.Height - HeadNames.HeadHeight) * size * Vector3.up, size))
                 _reporter.Report.Eyes.Effect(ThingKey.NameOf(effect.Key), isHidden, Time.unscaledDeltaTime);
         }
@@ -361,8 +359,7 @@ namespace ReplayViewer
                 _counts.LostParts(track.Key, parts.NotFound, parts.NotFoundWithParticles);
                 if (parts.HasTooMany)
                     Notices.SayTooMany();
-                _things.Add(new Thing { Track = track, Parts = parts, Place = PlaceOf(track), IsEffect = IsEffect(track.Kind), IsByHead = track.Kind == EntityKind.Effect && HeadEffects.Concerns(track.Key),
-                    CanBeInTheWay = track.Kind == EntityKind.Effect || track.Kind == EntityKind.PlayerExtras });
+                _things.Add(new Thing { Track = track, Parts = parts, Place = PlaceOf(track), IsEffect = IsEffect(track.Kind), IsByHead = track.Kind == EntityKind.Effect && HeadEffects.Concerns(track.Key) });
                 return;
             }
             // Those of the level are counted, and told about in one line.

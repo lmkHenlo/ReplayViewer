@@ -13,12 +13,6 @@ namespace ReplayViewer
         internal static readonly string[] OnHead = { "KnockedOut", "KnockedOutEnd", "CharacterFlashed", "AirhornPlayerTriggered", "JumboBurgerEat" };
         /// <summary>And of those over it, which follow it without hanging on anything, so that a recording doesn't say whose they are.</summary>
         internal static readonly string[] OverHead = { "FirstPlaceCrown", "Dominated", "Rivalry" };
-        /// <summary>And of those around all of a player: shields and how they flash, smoke and fire. How they look from inside only the game can show.</summary>
-        internal static readonly string[] Around =
-        {
-            "ElectromagnetShield", "ElectromagnetShieldHit", "ElectromagnetShieldEnd", "KnockOutShield", "KnockOutShieldEnd", "KnockOutBlocked", "SmokeBombHiddenIdle",
-            "FireBurningStart", "FireBurningProtection", "FireBurningEnd",
-        };
         /// <summary>How far from the head those over it are at most, for somebody of the usual size, in metres: to the side, over the eyes, and below the head, as some may hang
         /// where it is and only draw higher up.</summary>
         private const float Beside = .5f, Over = 1.5f, Below = .4f;
@@ -39,14 +33,6 @@ namespace ReplayViewer
                 return false;
             Vector3 off = (at - head) / size;
             return off.x * off.x + off.z * off.z <= Beside * Beside && off.y >= -Below && off.y <= EyeLook.Height - HeadNames.HeadHeight + Over;
-        }
-
-        /// <summary>Whether it is around all of a player's body, as are what coffee and cold do to them.</summary>
-        internal static bool IsAround(EntityTrack effect, int time, int player)
-        {
-            if (effect.Kind == EntityKind.PlayerExtras)
-                return effect.Owner == player;
-            return Array.IndexOf(Around, effect.Key) >= 0 && CarrierOf(effect, time) == player;
         }
 
         /// <summary>For the check report: whether an effect that is drawn is near a player's eyes and may be theirs.</summary>

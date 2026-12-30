@@ -74,7 +74,7 @@ namespace ReplayViewer
         /// <summary>What they were doing when the eyes were pulled back, and for how long they are by now. Null while they aren't.</summary>
         private Kind _pulled;
         private double _pulledFor;
-        private double _hidden, _bare, _seconds;
+        private double _hidden, _seconds;
         private float? _nearPlane;
         private bool _hadHead, _lackedHead;
         private int _parts, _looks;
@@ -130,13 +130,11 @@ namespace ReplayViewer
 
         /// <summary>What was set in a frame, as it can change while the replay is open.</summary>
         /// <param name="share">In percent.</param>
-        internal void Seen(bool hasBody, int share, bool hidesAround, double seconds)
+        internal void Seen(bool hasBody, int share, double seconds)
         {
             Add(_shares, share, seconds);
             if (!hasBody)
                 _hidden += seconds;
-            if (hidesAround)
-                _bare += seconds;
         }
 
         private static void Add<T>(IDictionary<T, double> to, T what, double seconds)
@@ -206,7 +204,7 @@ namespace ReplayViewer
             for (int i = 0; i < _all.Length; i++)
                 if (_all[i] is Kind one)
                     yield return FormattableString.Invariant($"{Names[i]} {one.Seconds:F0} s: head {one.Head.Line()} m, eyes {one.Eyes.Line()} m, at most {one.Fastest:F1} m and {one.Turns:F0} degrees a second");
-            yield return FormattableString.Invariant($"body hidden {_hidden:F0} s; head movement {string.Join(", ", _shares.Select(one => FormattableString.Invariant($"{one.Key}% {one.Value:F0} s")))}; shields and smoke hidden {_bare:F0} s");
+            yield return FormattableString.Invariant($"body hidden {_hidden:F0} s; head movement {string.Join(", ", _shares.Select(one => FormattableString.Invariant($"{one.Key}% {one.Value:F0} s")))}");
             if (_sizes.Count > 0)
                 yield return "sizes: " + string.Join(", ", _sizes.Select(one => FormattableString.Invariant($"{one.Key / 2f}x {one.Value:F0} s")));
             string pulls = string.Join("; ", Enumerable.Range(0, _all.Length).Where(i => _all[i]?.Pulls > 0).OrderByDescending(i => _all[i].Pulls)

@@ -28,7 +28,6 @@ namespace ReplayViewer.Dev
             EyesOfAHole();
             UprightPeople();
             WhoDives();
-            Tries();
             EyesReported();
         }
 
@@ -404,13 +403,6 @@ namespace ReplayViewer.Dev
             Check(!Falls.Dives(new HoleOf().Player(1, "Henlo", true).Here(1, EntityKind.Player).Make(1).Entity(1), 0), "nothing is known without what they did");
         }
 
-        private static void Tries()
-        {
-            var trial = new EyeTrial();
-            Check(!trial.HidesAround, "without a try it is as it is meant");
-            Check(trial.SwitchAround() == "Trial: shields and smoke hidden" && trial.HidesAround && trial.SwitchAround() == "Trial: shields and smoke shown" && !trial.HidesAround, "what is around a body");
-        }
-
         private static void EyesReported()
         {
             var report = new WatchReport("a", "0.1.0", "1.5.1-868");
@@ -425,8 +417,8 @@ namespace ReplayViewer.Dev
             report.Eyes.Pass(EyesDoing.InAir, float.NaN, 100, 1);
             report.Eyes.Moved(EyesDoing.Swing, 2.5f, 90);
             report.Eyes.Moved(EyesDoing.Swing, 1, 40);
-            report.Eyes.Seen(false, 100, false, 7);
-            report.Eyes.Seen(true, 0, true, 2);
+            report.Eyes.Seen(false, 100, 7);
+            report.Eyes.Seen(true, 0, 2);
             foreach (float metres in new[] { 0, .2f, .5f, .005f, .3f, 0 })
                 report.Eyes.Pulled(EyesDoing.InAir, metres, .25);
             report.Eyes.Pulled(EyesDoing.KnockedOut, .1f, .25);
@@ -438,7 +430,7 @@ namespace ReplayViewer.Dev
             report.Eyes.Effect("KnockedOut", true, 3);
             report.Eyes.Effect("KnockOutShield", false, 1);
             report.Eyes.Effect("KnockOutShield", false, 1);
-            report.Eyes.Seen(true, 0, false, 1);
+            report.Eyes.Seen(true, 0, 1);
             foreach (string name in new[] { "Hat", "Golf club", "Golf club", "Player 76561198012345678" })
                 report.Eyes.Near(name);
             report.Eyes.Looked(0);
@@ -448,7 +440,7 @@ namespace ReplayViewer.Dev
                          "\nFirst person: 8 s. The near plane was 0.100 m before. The head was found; at most 6 parts were only shadows.\n",
                          "\n  swing 6 s: head 1.00 / 1.10 / 1.20 m, eyes 1.40 / 1.40 / 1.40 m, at most 2.5 m and 90 degrees a second\n",
                          "\n  in the air or diving 2 s: head unknown m, eyes 0.80 / 0.80 / 100.00 m, at most 0.0 m and 0 degrees a second\n",
-                         "\n  body hidden 7 s; head movement 0% 3 s, 100% 7 s; shields and smoke hidden 2 s\n",
+                         "\n  body hidden 7 s; head movement 0% 3 s, 100% 7 s\n",
                          "\n  sizes: 1x 4 s, 2.5x 2 s, 4x 2 s\n",
                          "\n  pulled back from walls: in the air or diving 2 times, at most 0.50 m and 0.5 s; knocked out 1 time, at most 0.10 m and 0.8 s\n",
                          "\n  effects hidden: KnockedOut 3 s, FirstPlaceCrown 2 s; left within 1 m: KnockOutShield 2 s\n",
