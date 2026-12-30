@@ -328,6 +328,11 @@ namespace ReplayViewer
             if (!_toldProblem && _aims.Problem is Exception problem)
                 TellOf(problem);
             _report?.Views.Pass(Choice.Kind, Choice.IsOwn, realSeconds);
+        }
+
+        /// <summary>For the check report, once all is as this frame shows it.</summary>
+        internal void Check(float realSeconds)
+        {
             // Somebody who never shows in the hole has no eyes to be at.
             if (EyesOf != 0 && _isAtEyes)
                 _eyes.Check(_at, realSeconds);
@@ -345,8 +350,16 @@ namespace ReplayViewer
                 Near.Forget();
             else
             {
-                bool leaves = _eyes.Find(Near.Left.Player, _time, out Vector3 left, out float size);
-                Near.Pass(_shown.P, hasEyes ? Of : 0, eyes, hasEyes ? _eyes.Size : 1, hasEyes ? _eyes.Off : Vector3.zero, leaves ? left : (Vector3?)null, size);
+                try
+                {
+                    bool leaves = _eyes.Find(Near.Left.Player, _time, out Vector3 left, out float size);
+                    Near.Pass(_shown.P, hasEyes ? Of : 0, eyes, hasEyes ? _eyes.Size : 1, hasEyes ? _eyes.Off : Vector3.zero, leaves ? left : (Vector3?)null, size);
+                }
+                catch (Exception e)
+                {
+                    LoseEyes(e);
+                    Near.Forget();
+                }
             }
         }
 
@@ -441,15 +454,22 @@ namespace ReplayViewer
             }
             catch (Exception e)
             {
-                Plugin.Log.LogError($"Failed: first person ({MessageTally.Causes(e)}).\n{e.StackTrace}");
-                _report?.Off($"first person ({MessageTally.Causes(e)})");
-                Notices.SayOnce(NoEyes, NoEyes);
-                TurnAsShown();
-                _eyes = null;
-                _afresh = true;
-                DrawNear(false);
+                LoseEyes(e);
                 return false;
             }
+        }
+
+        /// <summary>There is no first person any more in this hole.</summary>
+        private void LoseEyes(Exception e)
+        {
+            Plugin.Log.LogError($"Failed: first person ({MessageTally.Causes(e)}).\n{e.StackTrace}");
+            _report?.Off($"first person ({MessageTally.Causes(e)})");
+            Notices.SayOnce(NoEyes, NoEyes);
+            TurnAsShown();
+            _eyes = null;
+            _isAtEyes = false;
+            _afresh = true;
+            DrawNear(false);
         }
 
         /// <summary>Your view as it was recorded. With nothing recorded, the camera stays where it is.</summary>

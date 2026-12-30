@@ -368,10 +368,12 @@ namespace ReplayViewer
             {
                 FinishAll();
                 long filming = Now();
-                View.Move(Keys.Flying, Clock.Playing ? Clock.Speed : 1, Math.Min(Time.unscaledDeltaTime, LongestFrame));
+                float seconds = Math.Min(Time.unscaledDeltaTime, LongestFrame);
+                View.Move(Keys.Flying, Clock.Playing ? Clock.Speed : 1, seconds);
                 _surface?.Run();
                 Reporter?.Report.Camera(Now() - filming);
                 FilmAll();
+                View.Check(seconds);
                 _stage.MoveWind();
                 if (IsShowing)
                     _panels.Show();

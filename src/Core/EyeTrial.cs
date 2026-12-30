@@ -9,7 +9,7 @@ namespace ReplayViewer
         /// <summary>One for all holes and replays, until the game closes.</summary>
         internal static readonly EyeTrial Now = new EyeTrial();
 
-        /// <summary>What is around the body of whoever is looked through isn't drawn: shields, smoke, and what coffee and cold do.</summary>
+        /// <summary>What is around the body of whoever is looked through isn't drawn: shields, smoke, fire, and what coffee and cold do.</summary>
         internal bool HidesAround { get; private set; }
 
         /// <returns>What to say of it.</returns>

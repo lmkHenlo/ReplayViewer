@@ -17,6 +17,7 @@ namespace ReplayViewer.Dev
             BehindAWall();
             OutOfAWall();
             WhereNoWallCounts();
+            LyingOnASlope();
             HowNear();
             ThereAndAway();
             FromOneToAnother();
@@ -27,7 +28,7 @@ namespace ReplayViewer.Dev
         private static void EffectsOfTheHead()
         {
             string[] unknown = HeadEffects.OnHead.Concat(HeadEffects.OverHead).Concat(HeadEffects.Around).Where(key => !Enum.IsDefined(typeof(VfxType), key)).ToArray();
-            Check(HeadEffects.OnHead.Length == 5 && HeadEffects.OverHead.Length == 3 && HeadEffects.Around.Length == 3 && unknown.Length == 0, "the game has an effect by each of these names, but not " + string.Join(", ", unknown));
+            Check(HeadEffects.OnHead.Length == 5 && HeadEffects.OverHead.Length == 3 && HeadEffects.Around.Length == 10 && unknown.Length == 0, "the game has an effect by each of these names, but not " + string.Join(", ", unknown));
             Check(HeadEffects.OnHead.Concat(HeadEffects.OverHead).All(HeadEffects.Concerns) && !HeadEffects.Concerns("ElectromagnetShield") && !HeadEffects.Concerns("SmokeBombHiddenIdle") && !HeadEffects.Concerns(null), "which are all that go with a head");
             // On 1 until 3 s, then on 2. Another is on 1 but not on the head.
             HoleTimeline hole = new HoleOf().Player(1, "Henlo", true).Player(2, "Mossy").Here(1, EntityKind.Player).Here(2, EntityKind.Player).Here(8, EntityKind.Effect, key: "KnockedOut").Here(9, EntityKind.Effect, key: "KnockOutShield")
@@ -52,7 +53,7 @@ namespace ReplayViewer.Dev
             Check(HeadEffects.OverHead.All(key => Hides(head + Vector3.up * .8f, key: key)), "a crown over the head is in its way, though nothing says whose it is");
             Check(!Hides(head + new Vector3(1, .8f, 0)), "that of somebody a metre beside stays");
             Check(Hides(head + new Vector3(.4f, .8f, 0)) && !Hides(head + new Vector3(.4f, .8f, .4f)), "within half a metre of where the head is");
-            Check(!Hides(head + Vector3.up * 2) && Hides(head + Vector3.up * 1.6f) && !Hides(head + Vector3.down), "and not far over it or below");
+            Check(!Hides(head + Vector3.up * 2) && Hides(head + Vector3.up * 1.6f) && !Hides(head + Vector3.down) && Hides(head + Vector3.down * .3f), "and not far over it or below");
             Check(Hides(head + new Vector3(1, 3, 0), 3) && !Hides(head + new Vector3(1, 3, 0)), "further around a giant");
             Check(!Hides(head + Vector3.up * .8f, carrier: 2), "one that hangs on something is nobody's crown");
             Check(!Hides(new Vector3(float.NaN, 0, 0)), "nor is one that is nowhere");
@@ -160,6 +161,64 @@ namespace ReplayViewer.Dev
             looks.Move(Dives(clock = 2.2), true);
             looks.Move(Dives(clock = 1.2), true);
             Check(Pulled(looks) == 0, "both ways");
+
+            // Something that is in the way until the head sinks below the feet, where nothing is looked for.
+            looks = Among((_, __, ___) => .25f);
+            EyeSight Sinks(double time, float height) => Stands(time, Somewhere, off: new Vector3(0, height - 1.5f, .8f));
+            Vector3 before = looks.Move(Sinks(0, .02f), true).P;
+            float step = 0;
+            for (int i = 1; i <= 200; i++)
+            {
+                Vector3 at = looks.Move(Sinks(i * .01, -.02f), false).P;
+                step = Math.Max(step, (at - before).magnitude);
+                before = at;
+            }
+            Check(step < .08f && Close(before, Somewhere + new Vector3(0, -.02f, .8f)), $"with a head that sinks below the feet it lets go as softly: at most {step} in a hundredth, to {before - Somewhere}");
+        }
+
+        /// <summary>
+        /// The ground through somebody's feet, and what the engine says of it: something round that touches it from the start doesn't
+        /// find it, so then it is asked for a line.
+        /// </summary>
+        private static float OnGround(Vector3 up, Vector3 from, Vector3 to, float radius, bool hasLine = true)
+        {
+            Vector3 way = to - from;
+            float far = way.magnitude, over = Vector3.Dot(from - Somewhere, up), steepness = -Vector3.Dot(way, up) / far;
+            if (steepness <= 0)
+                return 1;
+            if (over >= radius)
+                return Math.Min((over - radius) / steepness / far, 1);
+            float hit = over / steepness;
+            return hasLine && hit <= EyeLook.Line(far, radius) ? EyeLook.Reach(hit, steepness, radius) / far : 1;
+        }
+
+        private static void LyingOnASlope()
+        {
+            // Somebody knocked out with their head uphill, which sways a little.
+            (float Step, float Under) Lies(float degrees, bool hasLine)
+            {
+                var up = new Vector3(0, Mathf.Cos(degrees * Mathf.Deg2Rad), -Mathf.Sin(degrees * Mathf.Deg2Rad));
+                EyeLook eyes = Among((from, to, radius) => OnGround(up, from, to, radius, hasLine));
+                Vector3 before = default;
+                float step = 0, under = 0;
+                for (int i = 0; i < 600; i++)
+                {
+                    float height = .34f + .02f * Mathf.Sin(i / 60f * 1.3f * 2 * Mathf.PI);
+                    Vector3 at = eyes.Move(Stands(i / 60.0, Somewhere, off: new Vector3(0, height - 1.5f, .8f)), i == 0).P;
+                    if (i > 0)
+                        step = Math.Max(step, (at - before).magnitude);
+                    under = Math.Max(under, -Vector3.Dot(at - Somewhere, up));
+                    before = at;
+                }
+                return (step, under);
+            }
+            for (int degrees = 0; degrees <= 60; degrees += 5)
+            {
+                (float step, float under) = Lies(degrees, true);
+                Check(step < .05f && under <= 1e-4f, $"on a slope of {degrees} degrees the eyes neither jump nor are in the ground: {step} m in a frame, {under} m deep");
+            }
+            Check(Lies(28, false).Step > .3f && Lies(40, false).Under > .1f, "which they would without a line where something round finds nothing");
+            Check(Near(EyeLook.Reach(2, 1, .15f), 1.85, 1e-5) && Near(EyeLook.Reach(2, .5f, .15f), 1.7, 1e-5) && Near(EyeLook.Reach(2, .01f, .15f), .5, 1e-5) && EyeLook.Reach(.1f, 1, .15f) == 0, "something round is stopped before its middle is there, and sooner on a flat way");
         }
 
         private static void WhereNoWallCounts()

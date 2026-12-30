@@ -75,6 +75,8 @@ namespace ReplayViewer
         private const float AimSeconds = .2f, KnockoutSeconds = .3f;
         /// <summary>The way from where a body surely is to the eyes begins so far over the feet at most, in metres, and what goes along it is so big around.</summary>
         private const float Safe = .5f, Round = .15f, Roundest = .3f;
+        /// <summary>What a way goes along flatter than this counts as so flat, or something round would be stopped by it from far away.</summary>
+        private const float Flattest = .1f;
         /// <summary>What comes back out of a wall has gone most of the way in so many seconds.</summary>
         private const float WallSoftness = .15f;
         /// <summary>What the crosshair is on is at least so far ahead of the eyes, in metres. Nearer it would be beside them.</summary>
@@ -179,14 +181,15 @@ namespace ReplayViewer
         {
             Pulled = 0;
             float height = eyes.y - now.Place.y;
-            // Carts go close to things, and whoever sits in one is in the open. With the head below the feet there is no way that leads down.
-            if (_free == null || now.Rides || !(height > 0))
+            // Carts go close to things, and whoever sits in one is in the open.
+            if (_free == null || now.Rides)
             {
                 _open = 1;
                 return eyes;
             }
-            Vector3 safe = now.Place + Mathf.Min(Safe * now.Size, height / 2) * Vector3.up;
-            float free = _free(safe, eyes, Mathf.Min(Round * now.Size, Roundest));
+            // With the head below the feet no way leads down to it, so nothing is looked for. What pulled until then lets go as softly as ever.
+            Vector3 safe = now.Place + Mathf.Clamp(height / 2, 0, Safe * now.Size) * Vector3.up;
+            float free = height > 0 ? _free(safe, eyes, Mathf.Min(Round * now.Size, Roundest)) : 1;
             // Written so that a number that is none is no wall.
             free = free < 1 ? Mathf.Max(free, 0) : 1;
             _open = Mathf.Min(free, _open + (free - _open) * After(passed, WallSoftness));
@@ -198,6 +201,17 @@ namespace ReplayViewer
             Pulled = (eyes - there).magnitude;
             return there;
         }
+
+        /// <summary>
+        /// How far something round can go until it touches a surface that a line along its middle hits. For something that touches
+        /// it from the start, which the engine leaves out when it is asked for that: whoever lies on the ground is as low as that.
+        /// </summary>
+        /// <param name="hit">How far away the line hits it.</param>
+        /// <param name="steepness">How squarely, from 0 for along it to 1.</param>
+        internal static float Reach(float hit, float steepness, float radius) => Mathf.Max(hit - radius / Mathf.Max(steepness, Flattest), 0);
+
+        /// <summary>How far the line has to go, to find what something round would touch on a way that long.</summary>
+        internal static float Line(float way, float radius) => way + radius / Flattest;
 
         /// <summary>How much of the head's movement counts when it is that far from its rest, in metres.</summary>
         internal static float ShareAt(float off, float share)

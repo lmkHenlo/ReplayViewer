@@ -13,10 +13,15 @@ namespace ReplayViewer
         internal static readonly string[] OnHead = { "KnockedOut", "KnockedOutEnd", "CharacterFlashed", "AirhornPlayerTriggered", "JumboBurgerEat" };
         /// <summary>And of those over it, which follow it without hanging on anything, so that a recording doesn't say whose they are.</summary>
         internal static readonly string[] OverHead = { "FirstPlaceCrown", "Dominated", "Rivalry" };
-        /// <summary>And of those around all of a player that last. How they look from inside only the game can show.</summary>
-        internal static readonly string[] Around = { "ElectromagnetShield", "KnockOutShield", "SmokeBombHiddenIdle" };
-        /// <summary>How far from the head those over it are at most, for somebody of the usual size, in metres: to the side, and over the eyes.</summary>
-        private const float Beside = .5f, Over = 1.5f;
+        /// <summary>And of those around all of a player: shields and how they flash, smoke and fire. How they look from inside only the game can show.</summary>
+        internal static readonly string[] Around =
+        {
+            "ElectromagnetShield", "ElectromagnetShieldHit", "ElectromagnetShieldEnd", "KnockOutShield", "KnockOutShieldEnd", "KnockOutBlocked", "SmokeBombHiddenIdle",
+            "FireBurningStart", "FireBurningProtection", "FireBurningEnd",
+        };
+        /// <summary>How far from the head those over it are at most, for somebody of the usual size, in metres: to the side, over the eyes, and below the head, as some may hang
+        /// where it is and only draw higher up.</summary>
+        private const float Beside = .5f, Over = 1.5f, Below = .4f;
         /// <summary>What isn't further from the eyes than this is near them.</summary>
         private const float Near = 1;
 
@@ -33,7 +38,7 @@ namespace ReplayViewer
             if (Array.IndexOf(OverHead, effect.Key) < 0 || carrier != 0 || !hole.PlaceOf(effect, time, out Vector3 at, out _))
                 return false;
             Vector3 off = (at - head) / size;
-            return off.x * off.x + off.z * off.z <= Beside * Beside && off.y >= 0 && off.y <= EyeLook.Height - HeadNames.HeadHeight + Over;
+            return off.x * off.x + off.z * off.z <= Beside * Beside && off.y >= -Below && off.y <= EyeLook.Height - HeadNames.HeadHeight + Over;
         }
 
         /// <summary>Whether it is around all of a player's body, as are what coffee and cold do to them.</summary>

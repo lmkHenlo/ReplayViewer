@@ -144,10 +144,16 @@ namespace ReplayViewer
             return _free;
         }
 
-        /// <summary>The same things that a crosshair stops at. What it begins in isn't found, and then nothing is in the way.</summary>
+        /// <summary>The same things that a crosshair stops at. As the game's own camera does, it takes a line where something round would touch them from the start.</summary>
         private void FindRoom()
         {
-            if (Physics.SphereCast(_from, _radius, _way, out RaycastHit hit, _far, GameManager.LayerSettings.CameraCollidablesMask, QueryTriggerInteraction.Ignore))
+            LayerMask solid = GameManager.LayerSettings.CameraCollidablesMask;
+            if (Physics.CheckSphere(_from, _radius, solid, QueryTriggerInteraction.Ignore))
+            {
+                if (Physics.Raycast(_from, _way, out RaycastHit ground, EyeLook.Line(_far, _radius), solid, QueryTriggerInteraction.Ignore))
+                    _free = EyeLook.Reach(ground.distance, -Vector3.Dot(_way, ground.normal), _radius) / _far;
+            }
+            else if (Physics.SphereCast(_from, _radius, _way, out RaycastHit hit, _far, solid, QueryTriggerInteraction.Ignore))
                 _free = hit.distance / _far;
         }
 
@@ -161,7 +167,7 @@ namespace ReplayViewer
             _timeBefore = _now.Time;
         }
 
-        /// <summary>For the check report, in every frame that shows what the last move said. The camera is there by now.</summary>
+        /// <summary>For the check report, in every frame that shows what the last move said. The camera is there by now, and all that isn't drawn for it is hidden.</summary>
         internal void Check(Transform camera, float realSeconds)
         {
             if (_report == null)
