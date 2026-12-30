@@ -67,6 +67,8 @@ namespace ReplayViewer
         private readonly ShownView _shownView = new ShownView();
         /// <summary>What it looks like under water. Null when this version of the game can't show it.</summary>
         private GuardedStep _surface;
+        /// <summary>One for all holes, so that the next one's copies are there sooner. It goes on without sound when that fails.</summary>
+        private ReplaySounds _sounds;
         /// <summary>What happened in the hole that is shown.</summary>
         private EventList _events;
         /// <summary>What was said last about going to an event.</summary>
@@ -189,6 +191,9 @@ namespace ReplayViewer
             Shows.Begin(Settings.StartWithEventList.Value);
             Reporter = WatchReporter.Begin(_name);
             Golfers = new GolferPictures(Reporter?.Report);
+            _sounds = new ReplaySounds(Reporter == null ? null : (Action<string>)Reporter.Report.Off);
+            if (Reporter != null)
+                Reporter.Report.Sound = _sounds.Lines;
             _onStage = new[]
             {
                 new OnStage { Feature = GameAccess.ShowPlayers, Failure = NoPlayers, Make = hole => new Cast(hole, _effects, _shownView, () => _flow.Stale, Reporter, _watched, Golfers, () => _stage.Camera) },
@@ -277,6 +282,7 @@ namespace ReplayViewer
             {
                 if (ViewerKeys.IsElsewhere)
                     Shows.Block(Time.frameCount);
+                _sounds.Step();
                 ViewerKeys.Follow();
                 // A key that is pressed for an action in the options doesn't lead back, whatever it does otherwise.
                 if (!_leaving && !(IsShowing && _panels.IsWaiting) && ViewerKeys.IsBackPressed(IsShowing && Shows.HasOptions))
@@ -374,6 +380,7 @@ namespace ReplayViewer
                 Reporter?.Report.Camera(Now() - filming);
                 FilmAll();
                 View.Check(seconds);
+                _sounds.Follow(_time, _played && IsShowing && !Clock.Reverse && Clock.Speed == 1, _stage.Camera, View.IsOwn);
                 _stage.MoveWind();
                 if (IsShowing)
                     _panels.Show();
@@ -402,6 +409,7 @@ namespace ReplayViewer
             // The game holds on to some of it, and goes on without the plugin.
             Try("letting go of the hole", LetGo);
             Try("the portraits", LetGoOfGolfers);
+            Try("the sounds", LetGoOfSounds);
             EndClean();
             LetGoOfFile();
         }
@@ -754,6 +762,7 @@ namespace ReplayViewer
             LetGo();
             _leftMenu = true;
             _watched = Reporter?.Report.Begin(hole.Info);
+            _sounds.Begin(hole, _flow.Stale ? 0 : _flow.Wanted.Value.Time, _watched?.Sounds ?? new HoleSounds());
             long from = Now();
             yield return _stage.Load(hole.Info);
             if (_watched != null)
@@ -831,6 +840,7 @@ namespace ReplayViewer
         /// <summary>Not of the pointer: in the clean view it stays away until the next hole is there.</summary>
         private void LetGo()
         {
+            _sounds?.Leave();
             Try("the panels", LetGoOfPanels);
             Golfers?.Leave();
             LetGoOfView();
@@ -903,6 +913,7 @@ namespace ReplayViewer
             Try("the pointer", GiveBackPointer);
             Try("the panels", LetGoOfPanels);
             Try("the portraits", LetGoOfGolfers);
+            Try("the sounds", LetGoOfSounds);
             EndClean();
             LetGoOfFile();
             _flow.Gone();
@@ -921,6 +932,8 @@ namespace ReplayViewer
 
         /// <summary>The cards that showed them have to be gone by then.</summary>
         private void LetGoOfGolfers() => Golfers?.LetGo();
+
+        private void LetGoOfSounds() => _sounds?.Dispose();
 
         private void LetGoOfFile()
         {

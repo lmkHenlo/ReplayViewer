@@ -87,6 +87,13 @@ namespace ReplayViewer
             }
         }
 
+        /// <summary>It is there, or can't be copied.</summary>
+        internal bool IsDone(CopyKey key)
+        {
+            lock (_all)
+                return _all.ContainsKey(key);
+        }
+
         /// <summary>The copy to make now: of what comes next in the replay, and after its end of what comes before. Null when nothing is missing.</summary>
         internal CopyKey Next()
         {

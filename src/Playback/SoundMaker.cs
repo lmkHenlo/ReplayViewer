@@ -67,7 +67,11 @@ namespace ReplayViewer
         internal void Want(HoleTimeline hole, HoleSounds about)
         {
             lock (_lock)
+            {
                 (_hole, _about, _isOther) = (hole, about, true);
+                // Not in its own time, as nothing of the hole before may be heard.
+                _mixer.Play(null, null, null);
+            }
         }
 
         /// <summary>Where the replay is, in ticks.</summary>
@@ -114,6 +118,24 @@ namespace ReplayViewer
             catch (Exception e)
             {
                 _problem = e;
+                PlayOn();
+            }
+        }
+
+        /// <summary>Without the engine: what there are copies of already is still played, in the other holes, too.</summary>
+        private void PlayOn()
+        {
+            try
+            {
+                while (!_stop)
+                {
+                    TakeHole();
+                    Thread.Sleep(Rest);
+                }
+            }
+            catch (Exception e)
+            {
+                _report.Note($"No other hole's sounds can be played: {MessageTally.Causes(e)}");
             }
         }
 
@@ -151,7 +173,6 @@ namespace ReplayViewer
             if (hole == null)
             {
                 _shelf.Want(null);
-                _mixer.Play(null, null, null);
                 return;
             }
             SoundPlan plan = SoundPlan.Of(hole.Sounds, hole.Length, About);
@@ -162,15 +183,17 @@ namespace ReplayViewer
             foreach (PlannedSound sound in plan.All)
                 if (sound.From >= time && sound.From < time + First)
                     _first.Add(sound.Copy);
-            _first.RemoveWhere(key => _shelf.Find(key) != null);
+            _first.RemoveWhere(_shelf.IsDone);
             if (_first.Count == 0)
                 _current.FirstReady = Since(_wanted);
-            _mixer.Play(hole, plan, _current.Counts);
+            lock (_lock)
+                if (!_isOther)
+                    _mixer.Play(hole, plan, _current.Counts);
         }
 
         private SoundAbout About(string name, SoundNameSample number)
         {
-            if (!_known.TryGetValue(name, out SoundAbout about))
+            if (!_known.TryGetValue(name, out SoundAbout about) && _problem == null)
                 _known.Add(name, about = _engine.About(name, number));
             return about;
         }

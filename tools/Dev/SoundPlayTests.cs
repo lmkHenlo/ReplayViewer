@@ -28,6 +28,7 @@ namespace ReplayViewer.Dev
             SoundsOfAnotherHole();
             MixingIsCheap();
             FeedingTheSpeakers();
+            WhatTheReportSays();
         }
 
         /// <summary>Sounds that can be told from each other, on both sides alike.</summary>
@@ -788,6 +789,30 @@ namespace ReplayViewer.Dev
             int back = feed.TakeBack(512);
             Check(feed.Written == 1440 && back == (before - 1440) / 480, $"what isn't about to be heard is made again: {back} hops from {feed.Written}");
             Check(feed.TakeBack(5000) == 0 && feed.Written == 1440, "and nothing when all of it is");
+        }
+
+        private static void WhatTheReportSays()
+        {
+            var report = new WatchReport("a", "b", "c");
+            WatchedHole quiet = report.Begin(new HoleInfo { Name = "Quiet" }), loud = report.Begin(new HoleInfo { Name = "Loud" });
+            Check(!report.Text().Contains("Sound"), "a replay without sounds says nothing of them");
+            HoleSounds sounds = loud.Sounds;
+            (sounds.All, sounds.Playable, sounds.Copies, sounds.FirstReady, sounds.WasFull) = (5865, 5600, 230, 1234.4, true);
+            (sounds.Counts.Played, sounds.Counts.Late, sounds.Counts.Crowded, sounds.Counts.Faint, sounds.Counts.MostGoing, sounds.Counts.MostVoices) = (3000, 2, 3, 4, 40, 32);
+            sounds.Kept = new Dictionary<string, int> { ["event:/Ambience/Wind"] = 1, ["event:/SFX/Golf Cart/Engine"] = 12 };
+            var made = new SoundReport();
+            made.Copied(2, .01);
+            made.Copied(4, .05);
+            made.Failed("event:/SFX/Gone", "It is silent.");
+            for (int i = 0; i < 100; i++)
+                made.Note("Something.");
+            report.Sound = made.Lines;
+            string text = report.Text();
+            Check(text.Contains("  Sounds: 5,865, of which 5,600 can be played yet, with 230 copies. Ready for its first seconds after 1,234 ms, all of them never, but there was no room for some.\n"), "the report says what a hole has");
+            Check(text.Contains("Played 3,000. No copy was there for 2 when they began, 3 had to give way to louder ones, 4 were out of hearing. At most 40 could be heard at once, and 32 were."), "what became of it");
+            Check(text.Contains("For a later version: SFX/Golf Cart/Engine 12, Ambience/Wind 1.\n") && !text.Contains("Not in this version"), "and what isn't played yet, most first");
+            Check(text.Contains("2 copies with 6 s of sound made in 0.1 s (100 times faster than they play, 50 ms at most), 1 failed.") && text.Contains("SFX/Gone can't be copied: It is silent.") && text.IndexOf("Something.") == text.LastIndexOf("Something."), "and how the copies were made, each note once");
+            Check(quiet.Sounds.Lines().Count() == 0, "but nothing of a hole without any");
         }
     }
 }

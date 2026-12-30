@@ -15,6 +15,7 @@ namespace ReplayViewer
         internal PartLoads Parts = new PartLoads();
         internal ThingCounts Things = new ThingCounts();
         internal readonly EffectReport Effects = new EffectReport();
+        internal readonly HoleSounds Sounds = new HoleSounds();
         /// <summary>What there was to show of the player's own screen.</summary>
         internal readonly List<string> OnScreen = new List<string>();
         /// <summary>What became of the portrait of each player, and how long all of them took. Empty when none were wanted.</summary>
@@ -51,6 +52,8 @@ namespace ReplayViewer
         internal PortraitSheet Sheet;
         /// <summary>Names the settings that somebody has changed.</summary>
         internal Func<IEnumerable<string>> ChangedSettings = Array.Empty<string>;
+        /// <summary>How the replay's sounds were made.</summary>
+        internal Func<IEnumerable<string>> Sound = Array.Empty<string>;
         /// <summary>How closing went.</summary>
         internal string End = "Still open.";
 
@@ -153,7 +156,7 @@ namespace ReplayViewer
                 text.Append(hole.Title).Append(": ").Append(HoleStats.Many(hole.Players, "player")).Append(", ").Append(HoleStats.Many(hole.Balls, "ball"))
                     .Append(Text($". Unpacking {hole.Unpacking:F0} ms, scene {hole.Scene:F0} ms, bodies {hole.Bodies:F0} ms, outfits {hole.Outfits:F0} ms. "))
                     .Append(Text($"Outfit parts and ball skins: {hole.Parts.Asked}, {hole.Parts.Failed} failed, {hole.Parts.Late} late.\n"));
-                foreach (string line in hole.Things.Lines().Concat(hole.Effects.Lines()))
+                foreach (string line in hole.Things.Lines().Concat(hole.Effects.Lines()).Concat(hole.Sounds.Lines()))
                     text.Append("  ").Append(line).Append('\n');
                 if (hole.OnScreen.Count > 0)
                     text.Append("  Screen: ").Append(string.Join(", ", hole.OnScreen)).Append(".\n");
@@ -174,6 +177,9 @@ namespace ReplayViewer
             string[] eyes = Eyes.Lines().ToArray();
             if (eyes.Length > 0)
                 text.Append("First person: ").Append(string.Join("\n  ", eyes)).Append('\n');
+            string[] sound = Sound().ToArray();
+            if (sound.Length > 0)
+                MatchReport.List(text, "Sound", sound);
             MatchReport.List(text, "Turned off", _off);
             MatchReport.List(text, MatchReport.SettingsTitle, ChangedSettings());
             MatchReport.List(text, "Unity errors", Errors.Lines());

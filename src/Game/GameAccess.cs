@@ -74,7 +74,8 @@ namespace ReplayViewer
             HeadParts = "hiding only the head in first person", HeadExtras = "hiding what an outfit has on the head in first person", CrosshairSpots = "looking at what is aimed at in first person", EyeRoom = "keeping first person out of walls",
             Orbiting = "following others with the game's own camera", Pointer = "turning the camera with the mouse", MouseFeel = "the game's own mouse settings",
             ReplaysButton = "the Replays button in the main menu", ReplayList = "the list of replays", MenuHiding = "hiding the main menu behind the list of replays",
-            ListPictures = "pictures in the list of replays", ListSounds = "sounds in the list of replays", ListPad = "using the list of replays with a controller";
+            ListPictures = "pictures in the list of replays", ListSounds = "sounds in the list of replays", ListPad = "using the list of replays with a controller",
+            PlaySounds = "playing a replay's sounds";
 
         /// <summary>The one script here that is a library's and not the game's own.</summary>
         internal const string Trail = "Ara.AraTrail";
@@ -248,6 +249,16 @@ namespace ReplayViewer
             new Need("FMODUnity.RuntimeManager", "StudioSystem", Kind.Property, Sounds),
             new Need("FMOD.GUID", "Data1", Kind.Field, Sounds),
             new Need("PauseMenu", "IsPaused", Kind.Property, Sounds),
+            new Need("FMODUnity.RuntimeManager", "CoreSystem", Kind.Property, PlaySounds),
+            new Need("FMODUnity.RuntimeManager", "StudioSystem", Kind.Property, PlaySounds),
+            new Need("FMODUnity.RuntimeManager", "HasBankLoaded", Kind.Method, PlaySounds),
+            new Need("FMODUnity.RuntimeManager", "OnDestroy", Kind.Method, PlaySounds),
+            new Need("FMODUnity.RuntimeManager", "OnApplicationPause", Kind.Method, PlaySounds),
+            new Need("FMODUnity.RuntimeManager", "instance", Kind.StaticField, PlaySounds),
+            new Need("FMODUnity.RuntimeManager", "currentPlatform", Kind.Field, PlaySounds),
+            new Need("FMODUnity.Platform", "LoadPlugins", Kind.Method, PlaySounds),
+            new Need("FMODUnity.Settings", "MasterBanks", Kind.Field, PlaySounds),
+            new Need("FMODUnity.StudioListener", "AttenuationObject", Kind.Property, PlaySounds),
             new Need("GameManager", "Camera", Kind.Property, Sounds),
 
             new Need("PlayerInfo", "PopUpText", Kind.Method, Overhead),
@@ -1151,6 +1162,21 @@ namespace ReplayViewer
             /// <summary>The character that the game's wardrobe shows.</summary>
             internal static readonly AccessTools.FieldRef<CustomizationMenuPreview, GameObject> Character =
                 AccessTools.FieldRefAccess<CustomizationMenuPreview, GameObject>("playerModelPrefab");
+        }
+
+        internal static class SoundFields
+        {
+            private static readonly AccessTools.FieldRef<FMODUnity.RuntimeManager> Manager =
+                AccessTools.StaticFieldRefAccess<FMODUnity.RuntimeManager>(Field("FMODUnity.RuntimeManager", "instance"));
+            private static readonly AccessTools.FieldRef<FMODUnity.RuntimeManager, FMODUnity.Platform> Platform =
+                AccessTools.FieldRefAccess<FMODUnity.RuntimeManager, FMODUnity.Platform>("currentPlatform");
+
+            /// <summary>Gives a sound engine what the game's own has for its sounds.</summary>
+            internal static void LoadPlugins(FMOD.System core)
+            {
+                Action<FMOD.RESULT, string> report = (result, what) => result.Must(what);
+                Method("FMODUnity.Platform", "LoadPlugins").Invoke(Platform(Manager()), new object[] { core, report });
+            }
         }
 
         internal static class ShaderFields

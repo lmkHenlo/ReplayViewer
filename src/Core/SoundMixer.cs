@@ -41,7 +41,7 @@ namespace ReplayViewer
             internal Stretcher Voice;
             internal Gains Gains, Before;
             internal float Loudness;
-            internal bool IsChosen, WasHeard, WasCrowded, WasLate;
+            internal bool IsChosen, WasGoing, WasHeard, WasCrowded, WasLate;
         }
 
         internal readonly SoundClock Clock = new SoundClock();
@@ -186,6 +186,7 @@ namespace ReplayViewer
                 }
                 one.Loudness = 0;
                 one.IsChosen = false;
+                one.WasGoing = true;
                 if (one.Clip == null || one.Sound.OnlyOwn && !isOwn)
                     continue;
                 one.Gains = GainsOf(one.Sound, now, ear, back, law) * (left * one.Sound.Volume(now));
@@ -304,7 +305,7 @@ namespace ReplayViewer
         {
             if (one.Voice != null)
                 Silence(one, fades);
-            if (!one.WasHeard && one.Clip != null)
+            if (!one.WasHeard && one.WasGoing && one.Clip != null)
             {
                 if (one.WasCrowded)
                     _counts.Crowded++;
@@ -313,7 +314,7 @@ namespace ReplayViewer
             }
             one.Sound = null;
             one.Clip = null;
-            one.WasHeard = one.WasCrowded = one.WasLate = false;
+            one.WasGoing = one.WasHeard = one.WasCrowded = one.WasLate = false;
             _spares.Push(one);
         }
 

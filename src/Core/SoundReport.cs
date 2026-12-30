@@ -17,10 +17,13 @@ namespace ReplayViewer
         internal double FirstReady = -1, AllReady = -1;
         internal bool WasFull;
 
+        /// <summary>None for a hole without sounds.</summary>
         internal IEnumerable<string> Lines()
         {
+            if (All == 0)
+                yield break;
             yield return Text($"Sounds: {All:N0}, of which {Playable:N0} can be played yet, with {Copies:N0} copies. Ready for its first seconds {After(FirstReady)}, all of them {After(AllReady)}{(WasFull ? ", but there was no room for some" : "")}.");
-            yield return Text($"  Played {Counts.Played:N0}. No copy was there yet for {Counts.Late:N0}, {Counts.Crowded:N0} had to give way to louder ones, {Counts.Faint:N0} were out of hearing. At most {Counts.MostGoing} could be heard at once, and {Counts.MostVoices} were.");
+            yield return Text($"  Played {Counts.Played:N0}. No copy was there for {Counts.Late:N0} when they began, {Counts.Crowded:N0} had to give way to louder ones, {Counts.Faint:N0} were out of hearing. At most {Counts.MostGoing} could be heard at once, and {Counts.MostVoices} were.");
             if (Kept?.Count > 0)
                 yield return "  For a later version: " + Names(Kept);
             if (Unknown?.Count > 0)
