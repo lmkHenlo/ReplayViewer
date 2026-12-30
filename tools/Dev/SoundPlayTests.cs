@@ -27,6 +27,7 @@ namespace ReplayViewer.Dev
             ManySoundsAtOnce();
             SoundsOfAnotherHole();
             MixingIsCheap();
+            FeedingTheSpeakers();
         }
 
         /// <summary>Sounds that can be told from each other, on both sides alike.</summary>
@@ -732,6 +733,57 @@ namespace ReplayViewer.Dev
             Console.WriteLine($"      {heard.Counts.MostGoing} sounds at once: {each:0.00} ms for 10 ms of sound, {worst:0.0} at worst, {GC.CollectionCount(0) - collected} collections, {(GC.GetTotalMemory(false) - used) / 1000} KB");
             Check(heard.Counts.MostGoing > 55 && each < 5, "a busy hole is mixed far faster than it plays");
             Check(GC.CollectionCount(0) == collected, "and leaves nothing to clean up");
+        }
+
+        private static void FeedingTheSpeakers()
+        {
+            var feed = new SoundFeed(4800, 480, 1440);
+            void Fill()
+            {
+                while (feed.IsDue)
+                    feed.Wrote();
+            }
+            feed.Look(0, 5);
+            Fill();
+            Check(feed.Written == 1440 && Math.Abs(feed.NextAt - 5.03) < 1e-9, "a few hops are kept ready, and it is known when they are played");
+            feed.Look(500, 5 + 500 / 48000.0);
+            Check(feed.Played == 500 && feed.IsDue && feed.Gaps == 0 && feed.Least == 940, "what was played is counted");
+
+            // The place moves on in blocks of 512, and nobody looks right when it does.
+            feed = new SoundFeed(48000, 480, 2880);
+            var noise = new Random(1);
+            double worst = 0;
+            for (double now = 0; now < 30; now += .002 + .004 * noise.NextDouble())
+            {
+                feed.Look((int)((long)(now * 48000) / 512 * 512 % 48000), 100 + now);
+                Fill();
+                if (now > .2)
+                    worst = Math.Max(worst, Math.Abs(feed.NextAt - 100 - feed.Written / 48000.0));
+            }
+            Check(feed.Gaps == 0 && Math.Abs(feed.Played - 30 * 48000) < 1200 && feed.WriteAt == feed.Written % 48000, "it goes round");
+            Check(worst < .0025, $"when the next is played is known to a few milliseconds, although the engine only says it in blocks: {worst * 1000:0.0} ms");
+
+            feed = new SoundFeed(4800, 480, 1440);
+            feed.Look(0, 0);
+            Fill();
+            feed.Look(2000, 2000 / 48000.0);
+            Check(feed.Gaps == 1 && feed.Written > feed.Played && feed.Written % 480 == 0, "coming too late is a gap");
+            Fill();
+            feed.Look(2100, (2100 + 2 * 4800) / 48000.0);
+            Check(feed.Played == 2100 + 2 * 4800 && feed.Gaps == 2, "also when it went all the way around");
+            // The engine stood still for a second.
+            feed.Look(2150, (2150 + 2 * 4800) / 48000.0 + 1);
+            Check(feed.Played >= 2150 + 2 * 4800 && Throws<ArgumentException>(() => new SoundFeed(1000, 480, 480)), "a buffer that is too small is refused");
+
+            feed = new SoundFeed(48000, 480, 2880);
+            feed.Look(0, 0);
+            Fill();
+            feed.Look(700, 700 / 48000.0);
+            Fill();
+            long before = feed.Written;
+            int back = feed.TakeBack(512);
+            Check(feed.Written == 1440 && back == (before - 1440) / 480, $"what isn't about to be heard is made again: {back} hops from {feed.Written}");
+            Check(feed.TakeBack(5000) == 0 && feed.Written == 1440, "and nothing when all of it is");
         }
     }
 }
