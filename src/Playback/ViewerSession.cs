@@ -192,7 +192,7 @@ namespace ReplayViewer
             _onStage = new[]
             {
                 new OnStage { Feature = GameAccess.ShowPlayers, Failure = NoPlayers, Make = hole => new Cast(hole, _effects, _shownView, () => _flow.Stale, Reporter, _watched, Golfers, () => _stage.Camera) },
-                new OnStage { Feature = GameAccess.ShowObjects, Failure = NoThings, Make = hole => new Things(hole, _effects, () => _flow.Stale, Reporter, _watched) },
+                new OnStage { Feature = GameAccess.ShowObjects, Failure = NoThings, Make = hole => new Things(hole, _effects, _shownView, ChestOf, () => _flow.Stale, Reporter, _watched) },
             };
             _panels = new ViewerPanels(this);
             Keys = new ViewerKeys(this, _panels);
@@ -371,6 +371,7 @@ namespace ReplayViewer
                 View.Move(Keys.Flying, Clock.Playing ? Clock.Speed : 1, Math.Min(Time.unscaledDeltaTime, LongestFrame));
                 _surface?.Run();
                 Reporter?.Report.Camera(Now() - filming);
+                FilmAll();
                 _stage.MoveWind();
                 if (IsShowing)
                     _panels.Show();
@@ -459,9 +460,7 @@ namespace ReplayViewer
         {
             _time = (int)Clock.Time;
             View.Follow(_time);
-            _shownView.IsOwn = View.IsOwn;
-            _shownView.Of = View.Of;
-            _shownView.EyesOf = View.EyesOf;
+            Tell();
             long from = Now();
             _effects.Begin(Clock, _time, _played, passed);
             foreach (OnStage one in _onStage)
@@ -477,6 +476,14 @@ namespace ReplayViewer
             _moving = Now() - from;
         }
 
+        /// <summary>What the parts on the hole have to know of the view.</summary>
+        private void Tell()
+        {
+            _shownView.IsOwn = View.IsOwn;
+            _shownView.Of = View.Of;
+            _shownView.EyesOf = View.EyesOf;
+        }
+
         private void FinishAll()
         {
             long from = Now();
@@ -490,6 +497,23 @@ namespace ReplayViewer
                     Drop(one, e);
                 }
             _finishing = Now() - from;
+        }
+
+        /// <summary>Once the camera is there. It can have found out only now that it can't be.</summary>
+        private void FilmAll()
+        {
+            long from = Now();
+            Tell();
+            foreach (OnStage one in _onStage)
+                try
+                {
+                    one.Now?.Film(_time);
+                }
+                catch (Exception e)
+                {
+                    Drop(one, e);
+                }
+            _finishing += Now() - from;
         }
 
         /// <summary>The hole plays on without it.</summary>

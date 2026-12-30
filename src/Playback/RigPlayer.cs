@@ -58,6 +58,8 @@ namespace ReplayViewer
 
         /// <summary>Kept, as each would be garbage. Made when first needed: not before the engine runs.</summary>
         private static MaterialPropertyBlock _block;
+        /// <summary>For looking for parts, and empty but for that.</summary>
+        private static readonly List<Renderer> Found = new List<Renderer>();
 
         private readonly RigShape _shape;
         private readonly MaterialBook _book;
@@ -82,6 +84,8 @@ namespace ReplayViewer
         private bool _isDone;
         /// <summary>That is the time asked for again: only what animations change has to be put right.</summary>
         private bool _again;
+        /// <summary>None of it is drawn, though it goes on as ever.</summary>
+        private bool _isHidden;
 
         /// <param name="book">Null when the materials are left alone, as is <paramref name="first"/>.</param>
         /// <param name="scale">The size of what the thing was in when it was recorded, as its own size is inside that.</param>
@@ -120,6 +124,7 @@ namespace ReplayViewer
         /// <param name="who">See <see cref="RigParticles.Follow"/>.</param>
         internal void Follow(RigTracks thing, int time, uint seed, EntityTrack mover, long who = 0)
         {
+            HideDrawing(false);
             _thing = thing;
             _seed = seed;
             _isPlaced = false;
@@ -253,6 +258,22 @@ namespace ReplayViewer
             _isDone = true;
         }
 
+        /// <summary>
+        /// None of it is drawn, or all of it is again. Its particles and animations run on, so nothing begins anew when it comes back.
+        /// While it is hidden it has to be told so in every frame, as its scripts can add parts.
+        /// </summary>
+        internal void HideDrawing(bool isHidden)
+        {
+            if (!isHidden && !_isHidden)
+                return;
+            _isHidden = isHidden;
+            Body.GetComponentsInChildren(true, Found);
+            foreach (Renderer one in Found)
+                if (one.forceRenderingOff != isHidden)
+                    one.forceRenderingOff = isHidden;
+            Found.Clear();
+        }
+
         /// <summary>For the check report: compares what it shows with what was recorded.</summary>
         internal void Check(WatchReport report)
         {
@@ -274,6 +295,7 @@ namespace ReplayViewer
         internal void Leave()
         {
             _on = false;
+            HideDrawing(false);
             _particles?.Leave();
             _trails?.Leave();
             Body.SetActive(false);
@@ -291,6 +313,7 @@ namespace ReplayViewer
             }
             if (Body == null)
                 return;
+            HideDrawing(false);
             _particles?.Leave();
             Object.Destroy(Body);
         }

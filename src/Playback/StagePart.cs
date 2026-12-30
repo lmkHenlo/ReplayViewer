@@ -32,6 +32,9 @@ namespace ReplayViewer
         /// <summary>To be called every frame once the animations have run.</summary>
         internal abstract void Finish(int time);
 
+        /// <summary>To be called every frame once the camera is where it is in it, for whatever goes by what is in front of it.</summary>
+        internal virtual void Film(int time) { }
+
         /// <summary>The chest of a player's double. Null for one who isn't shown, or isn't here.</summary>
         internal virtual Transform ChestOf(int player) => null;
 

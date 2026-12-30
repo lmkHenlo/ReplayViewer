@@ -37,9 +37,14 @@ namespace ReplayViewer
             /// <summary>Null while it isn't there.</summary>
             internal RigPlayer Model;
             internal bool IsEffect, HasFailed;
+            /// <summary>It goes with a player's head, see <see cref="HeadEffects"/>.</summary>
+            internal bool IsByHead;
         }
 
         private readonly HoleTimeline _hole;
+        private readonly ShownView _view;
+        /// <summary>Gives the chest of a player's double, or null when they have none now.</summary>
+        private readonly Func<int, Transform> _chestOf;
         private readonly Func<bool> _stop;
         /// <summary>Null when reports are off.</summary>
         private readonly WatchReporter _reporter;
@@ -62,12 +67,16 @@ namespace ReplayViewer
         /// <summary>How many models are in use, those of effects not counted: of those there are never more than fit.</summary>
         private int _inUse;
 
+        /// <param name="view">What is shown from now on, by the time the camera is where it is.</param>
+        /// <param name="chestOf">Gives the chest of a player's double, or null when they have none now.</param>
         /// <param name="stop">Says that the hole isn't wanted any more.</param>
         /// <param name="watched">Null when reports are off.</param>
-        internal Things(HoleTimeline hole, EffectPlayer effects, Func<bool> stop, WatchReporter reporter, WatchedHole watched)
+        internal Things(HoleTimeline hole, EffectPlayer effects, ShownView view, Func<int, Transform> chestOf, Func<bool> stop, WatchReporter reporter, WatchedHole watched)
         {
             _hole = hole;
             _effects = effects;
+            _view = view;
+            _chestOf = chestOf;
             _stop = stop;
             _reporter = reporter;
             if (watched != null)
@@ -163,6 +172,43 @@ namespace ReplayViewer
                 }
             }
             Note();
+        }
+
+        internal override void Film(int time)
+        {
+            if (_stays == null)
+                return;
+            foreach (int stay in _stays.Now)
+            {
+                Thing thing = _whose[stay];
+                if (thing.Model == null || !thing.IsByHead)
+                    continue;
+                try
+                {
+                    thing.Model.HideDrawing(IsInTheWay(thing.Track, time));
+                }
+                catch (Exception e)
+                {
+                    Fail(thing, e);
+                }
+            }
+        }
+
+        /// <summary>Whether it would be right in front of the eyes that the view is through.</summary>
+        private bool IsInTheWay(EntityTrack effect, int time)
+        {
+            if (!(_hole.Entity(_view.EyesOf) is EntityTrack player))
+                return false;
+            float size = Followed.SizeOf(player, time);
+            Transform head = ScreenKit.HeadOn(_chestOf(player.Id));
+            Vector3 at;
+            if (head != null)
+                at = head.position;
+            else if (_hole.PlaceOf(player, time, out at, out _))
+                at += size * HeadNames.HeadHeight * Vector3.up;
+            else
+                return false;
+            return HeadEffects.Hides(_hole, effect, time, player.Id, at, size);
         }
 
         internal override void LetGo()
@@ -292,7 +338,7 @@ namespace ReplayViewer
                 _counts.LostParts(track.Key, parts.NotFound, parts.NotFoundWithParticles);
                 if (parts.HasTooMany)
                     Notices.SayTooMany();
-                _things.Add(new Thing { Track = track, Parts = parts, Place = PlaceOf(track), IsEffect = IsEffect(track.Kind) });
+                _things.Add(new Thing { Track = track, Parts = parts, Place = PlaceOf(track), IsEffect = IsEffect(track.Kind), IsByHead = track.Kind == EntityKind.Effect && HeadEffects.Concerns(track.Key) });
                 return;
             }
             // Those of the level are counted, and told about in one line.

@@ -85,7 +85,21 @@ namespace ReplayViewer
             foreach (Renderer one in new[] { _switcher.headRenderer, _switcher.mouthRenderer })
                 if (!to.Contains(one))
                     to.Add(one);
+            if (GameAccess.Works(GameAccess.HeadExtras))
+                AddExtras(to);
             return true;
+        }
+
+        /// <summary>What an outfit for the body has on the head, such as sparks. It hangs on the bone and not on the root of all else there.</summary>
+        private void AddExtras(List<Renderer> to)
+        {
+            const int Head = (int)PlayerCosmeticsSwitcher.VfxBone.Head;
+            Transform[] bones = _switcher.skinnedVfxBones;
+            if (bones == null || bones.Length <= Head || bones[Head] == null)
+                return;
+            foreach (Renderer one in bones[Head].GetComponentsInChildren<Renderer>(true))
+                if (!to.Contains(one))
+                    to.Add(one);
         }
 
         /// <summary>Whether parts have arrived since the last time.</summary>
