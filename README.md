@@ -63,7 +63,7 @@ A replay opens on what you saw. From there you can go to any other view while it
 | View | What it shows |
 | --- | --- |
 | Your own | Your camera exactly as it was, with what was on your screen |
-| Another player's | Their camera, rebuilt from how they moved and aimed, as the game never sends it. While they aim it looks where they looked. When they run it looks where they run, which is off when they run to the side. Standing still it is a guess. The scope of a railgun doesn't show |
+| Another player's | Their camera, rebuilt from how they moved and aimed, as the game never sends it. While they aim it looks where they looked. When they run it looks where they run, which is off when they run to the side. Standing still it is a guess. The scope of a railgun shows only in first person |
 | First person | The match from a golfer's own eyes, yours or anyone's, with their arms, club and body. It isn't what they saw, as the game shows them from behind |
 | Third person | The same player, with a camera that you turn around them |
 | Ball | The same around their ball |
@@ -71,9 +71,11 @@ A replay opens on what you saw. From there you can go to any other view while it
 
 In first person your eyes look where your camera did, but at most 60 degrees to the side of your body: when your camera was turned further around, they turn back toward straight ahead. While you looked through the scope of your railgun, you look through it again. For other players, left and right come from how they moved, as in their own view. Up and down is known only while they aim most items, and is level otherwise.
 
+While other players aim a railgun you look through its scope, too. That's the game's own rule until they begin to charge it. After that they can let go of the scope and the game doesn't tell anyone, so the replay takes it that they keep looking through it until they shoot or give up. Before a shot the crosshair goes over to where the beam went.
+
 With `FirstPersonBody` off, the arms, club and body don't show. `FirstPersonHeadMovement` sets how much of the small movements of the head the picture follows, from 0 (as it is at first) to 100%. It always goes along with a fall or a dive.
 
-Hold H and turn the wheel to zoom, in all views but your own and your scope in first person. `ZoomStep` sets how far each notch goes, and `ZoomSmoothness` in about how many seconds the camera gets there (0 is at once).
+Hold H and turn the wheel to zoom, in all views but your own and a railgun's scope in first person. `ZoomStep` sets how far each notch goes, and `ZoomSmoothness` in about how many seconds the camera gets there (0 is at once).
 
 ### The panels
 
@@ -143,7 +145,7 @@ The game never sends some things about other players, so a replay can't have the
 - On another player's swing meter, the flag and the marks of the ground ahead.
 - What they locked on to, and the line of their shots.
 - Whether a storm or a wall could go where they pointed: the crosshair always looks as if it could.
-- The scope of their railgun.
+- Whether they let go of their railgun's scope while they charged it. In first person they look through it for as long as they aim.
 - That their fireball charges, when an airhorn set it off: its crosshair stays as it is.
 
 In a match, names also fade behind walls and over players who lie on the ground, opponents have a sign beside theirs, and opponents hidden in smoke have no name at all. In a replay names don't fade like that, there is no sign, and players hidden in smoke keep their name.
@@ -164,7 +166,7 @@ While the panels show, the mouse is a pointer. Press N to hide them, and it turn
 | Shift, Ctrl (hold) | Fly four times as fast, or a quarter as fast |
 | 0 | To the hole |
 | Ctrl+1 to Ctrl+9, 1 to 9 | Save the place of the camera, and go back there, in any replay of that hole |
-| H (hold) and the wheel | Zoom, in all views but your own and your scope in first person. H twice ends it |
+| H (hold) and the wheel | Zoom, in all views but your own and a railgun's scope in first person. H twice ends it |
 | Ctrl+P | Pause or play |
 | R | Forward or reverse |
 | Wheel, or Up and Down | The speed, from 0.25x to 4x. Over a panel the wheel scrolls that instead |

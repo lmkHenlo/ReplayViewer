@@ -75,6 +75,10 @@ namespace ReplayViewer
         private Kind _pulled;
         private double _pulledFor;
         private double _hidden, _seconds;
+        /// <summary>The last time that the view was through another player's scope, how often it was, and for how long.</summary>
+        private ScopeStay _scope;
+        private int _scopes, _shots;
+        private double _inScopes;
         private float? _nearPlane;
         private bool _hadHead, _lackedHead;
         private int _parts, _looks;
@@ -169,6 +173,19 @@ namespace ReplayViewer
             _pulled.Longest = Math.Max(_pulled.Longest, _pulledFor);
         }
 
+        /// <summary>A frame through another player's scope.</summary>
+        internal void Scope(ScopeStay stay, double seconds)
+        {
+            if (stay != _scope)
+            {
+                _scopes++;
+                if (stay.Hit != null)
+                    _shots++;
+            }
+            _scope = stay;
+            _inScopes += seconds;
+        }
+
         /// <summary>An effect that goes with whoever is looked through, or is near their eyes, in a frame.</summary>
         internal void Effect(string key, bool isHidden, double seconds)
         {
@@ -197,8 +214,14 @@ namespace ReplayViewer
 
         internal IEnumerable<string> Lines()
         {
-            if (_seconds == 0)
-                yield break;
+            foreach (string line in _seconds == 0 ? Enumerable.Empty<string>() : EyeLines())
+                yield return line;
+            if (_scopes > 0)
+                yield return $"through another player's scope {HoleStats.Many(_scopes, "time")}, {FormattableString.Invariant($"{_inScopes:F1}")} s, of these {_shots} with a shot";
+        }
+
+        private IEnumerable<string> EyeLines()
+        {
             yield return FormattableString.Invariant($"{_seconds:F0} s. The near plane was {(_nearPlane == null ? "never changed" : FormattableString.Invariant($"{_nearPlane:F3} m before"))}. ")
                          + $"The head was {(_hadHead ? _lackedHead ? "sometimes found" : "found" : _lackedHead ? "not found, so the whole body was hidden" : "never asked for")}; at most {_parts} parts were only shadows.";
             for (int i = 0; i < _all.Length; i++)

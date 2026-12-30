@@ -48,8 +48,8 @@ namespace ReplayViewer
     /// <summary>The crosshair at a moment.</summary>
     internal struct CrosshairState
     {
-        /// <summary>The game's numbers: the last one it has, and the railgun's scope.</summary>
-        internal const int Last = 12, Scope = 9;
+        /// <summary>The game's numbers: the last one it has, and the railgun's, without its scope and with it.</summary>
+        internal const int Last = 12, Railgun = 8, Scope = 9;
 
         /// <summary>By the game's number. 0 for none.</summary>
         internal int Type;

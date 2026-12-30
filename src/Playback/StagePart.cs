@@ -12,6 +12,8 @@ namespace ReplayViewer
         internal int Of;
         /// <summary>The player through whose eyes it is, or 0.</summary>
         internal int EyesOf;
+        /// <summary>The other player through whose railgun's scope it is, or 0. Nothing of their body shows then.</summary>
+        internal int ScopeOf;
         /// <summary>Whose eyes the camera is near to while it glides there, or away from them.</summary>
         internal CloseTo To, Left;
 

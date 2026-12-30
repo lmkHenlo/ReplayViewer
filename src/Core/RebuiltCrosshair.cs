@@ -5,12 +5,13 @@ namespace ReplayViewer
 {
     /// <summary>
     /// The crosshair of what somebody aims, by the rule of PlayerInventory.LocalPlayerUpdateAimingReticle. Whether a storm or a
-    /// wall can go where they point isn't known, so it always seems so, and nor is it whether they look through a scope.
+    /// wall can go where they point isn't known, so it always seems so. That they look through a scope isn't said here, see
+    /// <see cref="RebuiltScopes"/>.
     /// </summary>
     internal static class RebuiltCrosshair
     {
         /// <summary>The effects that are on a player while they charge, by the game's names.</summary>
-        private const string Railgun = "RailgunChargeUp", Fireball = "FireballActivation";
+        internal const string Railgun = "RailgunChargeUp", Fireball = "FireballActivation";
 
         internal static void Add(RebuiltScreen to, EntityTrack player)
         {
@@ -73,7 +74,7 @@ namespace ReplayViewer
                 case EquipmentType.ThunderstormWhole:
                     return (int)ReticleType.Thunderstorm;
                 case EquipmentType.Railgun:
-                    return (int)ReticleType.RailgunNonZoom;
+                    return CrosshairState.Railgun;
                 case EquipmentType.FireballLeft:
                 case EquipmentType.FireballRight:
                     return (int)ReticleType.Fireball;

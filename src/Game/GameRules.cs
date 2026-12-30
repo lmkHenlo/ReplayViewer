@@ -15,5 +15,11 @@ namespace ReplayViewer
                 RailgunSeconds = items.RailgunChargeDuration, FireballSeconds = items.FireballChargeDuration,
             };
         }
+
+        internal static ScopeRules Scope()
+        {
+            ItemSettings items = GameManager.ItemSettings;
+            return new ScopeRules { Height = items.RailgunZoomCameraLocalHeight, FirstFov = items.RailgunZoomInitialFov, LastFov = items.RailgunZoomFinalFov, Seconds = items.RailgunZoomFovChangeDuration };
+        }
     }
 }

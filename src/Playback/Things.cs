@@ -39,6 +39,8 @@ namespace ReplayViewer
             internal bool IsEffect, HasFailed;
             /// <summary>It goes with a player's head, see <see cref="HeadEffects"/>.</summary>
             internal bool IsByHead;
+            /// <summary>What a railgun charges with, see <see cref="RigPlayer.ShowThroughScope"/>.</summary>
+            internal bool IsCharge;
         }
 
         private readonly HoleTimeline _hole;
@@ -187,6 +189,8 @@ namespace ReplayViewer
                 {
                     bool isHidden = thing.IsByHead && IsInTheWay(thing.Track, time);
                     thing.Model.HideDrawing(isHidden);
+                    if (thing.IsCharge)
+                        thing.Model.ShowThroughScope(_view.ScopeOf != 0 && HeadEffects.CarrierOf(thing.Track, time) == _view.ScopeOf);
                     if (_reporter != null && _view.EyesOf != 0)
                         Note(thing.Track, time, isHidden);
                 }
@@ -359,7 +363,7 @@ namespace ReplayViewer
                 _counts.LostParts(track.Key, parts.NotFound, parts.NotFoundWithParticles);
                 if (parts.HasTooMany)
                     Notices.SayTooMany();
-                _things.Add(new Thing { Track = track, Parts = parts, Place = PlaceOf(track), IsEffect = IsEffect(track.Kind), IsByHead = track.Kind == EntityKind.Effect && HeadEffects.Concerns(track.Key) });
+                _things.Add(new Thing { Track = track, Parts = parts, Place = PlaceOf(track), IsEffect = IsEffect(track.Kind), IsByHead = track.Kind == EntityKind.Effect && HeadEffects.Concerns(track.Key), IsCharge = track.Kind == EntityKind.Effect && track.Key == RebuiltCrosshair.Railgun });
                 return;
             }
             // Those of the level are counted, and told about in one line.

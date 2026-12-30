@@ -5,7 +5,7 @@ using Object = UnityEngine.Object;
 
 namespace ReplayViewer
 {
-    /// <summary>The crosshair of the item that is aimed, and your own railgun's scope, without their sounds.</summary>
+    /// <summary>The crosshair of the item that is aimed, and a railgun's scope, without their sounds.</summary>
     internal sealed class Crosshairs : CopiedPart
     {
         /// <summary>How long the game's animations for a full charge and for a fireball that charges are, in seconds.</summary>
@@ -105,6 +105,9 @@ namespace ReplayViewer
         {
             ScreenTrack screen = whose.Crosshair;
             CrosshairState now = screen == null ? default : CrosshairState.At(screen, whose.IsExact && IsThroughScope(time), time);
+            // It is told apart by the view alone: what is saved of others has no scope.
+            if (whose.HasScope && now.Type == CrosshairState.Railgun)
+                now.Type = CrosshairState.Scope;
             Crosshair wanted = _all[now.Type];
             if (wanted != _now)
             {

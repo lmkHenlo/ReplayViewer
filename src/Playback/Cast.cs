@@ -89,7 +89,7 @@ namespace ReplayViewer
         {
             _time = time;
             _hole.Camera.At(time, out CameraPose view);
-            // Of nobody else it is known, and in every other view you are there.
+            // In every other view you are there. When others looked through a scope the view itself says.
             _firstPerson = _view.IsOwn && view.FirstPerson;
             foreach (GuardedStep move in _moves)
                 move.Run();
@@ -188,16 +188,19 @@ namespace ReplayViewer
             return wanted;
         }
 
+        /// <summary>The view is through this player's scope, which has nothing of them in it.</summary>
+        private bool IsInside(int id, StandIn player) => player.IsMe ? _firstPerson : id == _view.ScopeOf;
+
         private void Add(int id, string name, StandIn player)
         {
             _players.Add(id, player);
             Action film = () => player.Film(_view.ClosenessOf(id));
             if (_reporter == null)
-                Add(name, NoPlayer, () => player.Move(_time, _firstPerson, id == _view.Of), () => player.Finish(_time), player.Leave, film);
+                Add(name, NoPlayer, () => player.Move(_time, IsInside(id, player), id == _view.Of), () => player.Finish(_time), player.Leave, film);
             else
             {
                 _reporter.Made(player.Body);
-                Add(name, NoPlayer, () => player.Move(_time, _firstPerson, id == _view.Of), () =>
+                Add(name, NoPlayer, () => player.Move(_time, IsInside(id, player), id == _view.Of), () =>
                 {
                     player.Finish(_time);
                     player.Check(_time, _reporter.Report);

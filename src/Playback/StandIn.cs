@@ -13,7 +13,8 @@ namespace ReplayViewer
     internal sealed class StandIn
     {
         private readonly EntityTrack _track;
-        private readonly bool _me;
+        /// <summary>They recorded the replay.</summary>
+        internal readonly bool IsMe;
         private readonly CastKit _kit;
         private readonly NodeTrack _size, _spineTurn;
         private readonly StepTrack _spineShown;
@@ -42,7 +43,7 @@ namespace ReplayViewer
         private StandIn(PlayerRecord player, EntityTrack track, CastKit kit)
         {
             _track = track;
-            _me = player.Me;
+            IsMe = player.Me;
             _kit = kit;
             _size = track.Node(PlayerNodes.Bones);
             _spineTurn = track.Node(PlayerNodes.Spine);
@@ -112,14 +113,14 @@ namespace ReplayViewer
         }
 
         /// <summary>To be called before the animations run.</summary>
-        /// <param name="firstPerson">The view is through the recording player's own eyes.</param>
+        /// <param name="isInside">The view is from where they are, and nothing of them is in it.</param>
         /// <param name="followed">The camera is with this one.</param>
-        internal void Move(int time, bool firstPerson, bool followed)
+        internal void Move(int time, bool isInside, bool followed)
         {
             if (_out)
                 return;
             PlayerLook look = PlayerLook.At(_track, time);
-            bool on = _kit.Hole.PlaceOf(_track, time, out Vector3 place, out Quaternion turn) && look.Shown && !(_me && firstPerson);
+            bool on = _kit.Hole.PlaceOf(_track, time, out Vector3 place, out Quaternion turn) && look.Shown && !isInside;
             if (on != _on)
                 Switch(on);
             if (!on)

@@ -42,8 +42,8 @@ namespace ReplayViewer
             return (carrier == player || carrier == 0) && hole.PlaceOf(effect, time, out Vector3 at, out _) && (at - eyes).magnitude <= Near * size;
         }
 
-        /// <summary>0 for none, and for what is nowhere.</summary>
-        private static int CarrierOf(EntityTrack effect, int time)
+        /// <summary>Whom an effect hangs on: 0 for nobody, and for what is nowhere.</summary>
+        internal static int CarrierOf(EntityTrack effect, int time)
         {
             if (!effect.HasPlace)
                 return 0;

@@ -197,6 +197,12 @@ namespace ReplayViewer.Dev
                 return this;
             }
 
+            internal HoleOf Turned(int id, double time, Vector3 at, float yaw, float pitch)
+            {
+                _all.Poses.Add(new PoseSample { Id = id, Time = Ticks.From(time), P = at, R = Rotation.FromAngles(yaw, pitch) });
+                return this;
+            }
+
             internal HoleTimeline Make(double seconds)
             {
                 _all.End = Ticks.From(seconds);

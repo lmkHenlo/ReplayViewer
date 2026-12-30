@@ -19,6 +19,7 @@ namespace ReplayViewer
         private const float NearEyes = .05f;
         private const string NoAim = "It can't be told where a player looked. Their view goes by where they face.";
         private const string NoEyes = "First person can't be shown in this hole. Third person is shown instead.";
+        private const string NoScope = "Other players' railgun scopes can't be shown in this hole.";
         private const string Simpler = "Other views use a simpler camera, as the game's own can't be used.";
 
         internal readonly Watchables People;
@@ -49,6 +50,11 @@ namespace ReplayViewer
         private EyeCamera _eyes;
         /// <summary>You looked through a scope then, which the game shows in first person itself.</summary>
         private bool _hasScope;
+        /// <summary>When others did. Null when this version of the game doesn't say what they see there, or once that has failed.</summary>
+        private RebuiltScopes _scopes;
+        /// <summary>The scope that the one who is watched, by their number, looks through then. Null when they don't.</summary>
+        private ScopeStay _scope;
+        private int _scopeOf;
         /// <summary>What is shown was worked out for somebody's eyes, and not for a camera behind them.</summary>
         private bool _isAtEyes;
         /// <summary>How near the camera drew before it was at somebody's eyes. Null while it isn't.</summary>
@@ -98,6 +104,8 @@ namespace ReplayViewer
             _aims = new RebuiltAims(hole, People, _restingPitch);
             _aims.Begin();
             _eyes = new EyeCamera(hole, People, _restingPitch, chestOf, report);
+            if (GameAccess.Works(GameAccess.OthersScope))
+                new GuardedStep(GameAccess.OthersScope, () => _scopes = new RebuiltScopes(hole, GameRules.Scope())).Run();
         }
 
         private static float FovSetting() => GameSettings.All.Graphics.FieldOfView;
@@ -128,8 +136,14 @@ namespace ReplayViewer
         /// <summary>The camera is the recorded one. In first person that is so while you looked through a scope, whose crosshair and zoom belong to it.</summary>
         private bool IsRecorded => Choice.IsOwn || Choice.Kind == ViewKind.FirstPerson && Choice.Watched == Watchables.Me && _hasScope;
 
+        /// <summary>First person of another player who looks through their railgun's scope then. As in your own, the camera is where the game has it, and not at their eyes.</summary>
+        private bool HasTheirScope => _scope != null && Choice.Kind == ViewKind.FirstPerson && Choice.Watched == _scopeOf;
+
         /// <summary>The camera belongs at the eyes of the one who is watched.</summary>
-        private bool HasEyes => Choice.Kind == ViewKind.FirstPerson && _eyes != null && !IsRecorded;
+        private bool HasEyes => Choice.Kind == ViewKind.FirstPerson && _eyes != null && !IsRecorded && !HasTheirScope;
+
+        /// <summary>The other player through whose scope the view is, or 0. Nothing of them shows in it. While the camera is on its way there, they are still seen from outside.</summary>
+        internal int ScopeOf => HasTheirScope && !_glide.IsOn && _aims.TryGet(Choice.Watched, out _) ? Of : 0;
 
         /// <summary>The player through whose eyes the view is, or 0. While the camera is on its way there, they are still seen from outside.</summary>
         internal int EyesOf => HasEyes && !_glide.IsOn && (Choice.Watched == Watchables.Me || _aims.TryGet(Choice.Watched, out _)) ? Of : 0;
@@ -137,7 +151,7 @@ namespace ReplayViewer
         /// <summary>Whose display goes with this view.</summary>
         /// <remarks>While it isn't known where somebody looked, the camera isn't there yet either, even after a cut.</remarks>
         internal WhoseScreen Screen(Viewer viewer, RebuiltScreens others, int time) =>
-            new WhoseScreen(viewer, others, People.All[Choice.Watched], Choice.Watched == Watchables.Me, Choice.Kind, _glide.IsOn || _waits, time);
+            new WhoseScreen(viewer, others, People.All[Choice.Watched], Choice.Watched == Watchables.Me, Choice.Kind, _glide.IsOn || _waits, time, HasTheirScope);
 
         /// <summary>The player whom the view is of, or 0.</summary>
         internal int Of => Choice.Kind == ViewKind.Free ? 0 : People.All[Choice.Watched].Id;
@@ -268,17 +282,17 @@ namespace ReplayViewer
         /// <summary>How far the wheel zooms out at most. Never less than the view has by itself, which can be set in the game to anything.</summary>
         private float Widest => Choice.Kind == ViewKind.Free ? Mathf.Max(Settings.WidestFreeCamera.Value, _usualFov) : Mathf.Max(Zoom.Widest, _ownFov);
 
-        /// <summary>Your own view is as you saw it, so it can't be zoomed.</summary>
+        /// <summary>Your own view is as you saw it, so it can't be zoomed, and nor can anybody's scope.</summary>
         internal void ZoomBy(float notches)
         {
-            if (!IsRecorded)
+            if (!IsRecorded && !HasTheirScope)
                 _zoom.Scroll(notches * Settings.ZoomStep.Value, _shown.Fov, Widest);
         }
 
         /// <summary>The zoom key goes down.</summary>
         internal void TapZoom(double now)
         {
-            if (!IsRecorded)
+            if (!IsRecorded && !HasTheirScope)
                 _zoom.Tap(now, _ownFov);
         }
 
@@ -301,6 +315,37 @@ namespace ReplayViewer
             _hasScope = Recorded(out CameraPose recorded) && recorded.FirstPerson && !_viewer.Watches(time);
             if (Choice.Refresh())
                 FlyFromHere();
+            FindScope();
+        }
+
+        /// <summary>Whether the one who is watched, if that isn't you, looks through a scope then.</summary>
+        private void FindScope()
+        {
+            _scope = null;
+            _scopeOf = Choice.Watched;
+            if (_scopes == null || Choice.Kind != ViewKind.FirstPerson || _scopeOf == Watchables.Me || !(People.All[_scopeOf].Track is EntityTrack who))
+                return;
+            // When it can't be told where they look, there is nothing to look at.
+            if (_aims.TryGet(_scopeOf, out AimTrack aim) && aim == null)
+                return;
+            try
+            {
+                _scope = _scopes.At(who, _time);
+            }
+            catch (Exception e)
+            {
+                LoseScopes(e);
+            }
+        }
+
+        /// <summary>First person of others goes on without them in this hole.</summary>
+        private void LoseScopes(Exception e)
+        {
+            _scopes = null;
+            _scope = null;
+            Plugin.Log.LogError($"Failed: {GameAccess.OthersScope} ({MessageTally.Causes(e)}).\n{e.StackTrace}");
+            _report?.Off($"{GameAccess.OthersScope} ({MessageTally.Causes(e)})");
+            Notices.SayOnce(NoScope, NoScope);
         }
 
         /// <summary>To be called at the end of every frame.</summary>
@@ -336,6 +381,8 @@ namespace ReplayViewer
             // Somebody who never shows in the hole has no eyes to be at.
             if (EyesOf != 0 && _isAtEyes)
                 _eyes.Check(_at, realSeconds);
+            else if (ScopeOf != 0)
+                _report?.Eyes.Scope(_scope, realSeconds);
         }
 
         /// <summary>How near the camera is to the eyes that it goes to and to those that it leaves. In the other views that counts for nothing.</summary>
@@ -393,6 +440,8 @@ namespace ReplayViewer
                 return true;
             }
             view = default;
+            if (HasTheirScope && FindThroughScope(out view, out bool isKnown))
+                return isKnown;
             if (HasEyes && FindEyes(out view, out bool isThere))
                 return isThere;
             if (!Followed.Find(_hole, People.All[Choice.Watched], Choice.Kind == ViewKind.Ball, _time, out Followed now))
@@ -422,6 +471,34 @@ namespace ReplayViewer
             _ownFov = view.Fov;
             view.Fov = _zoom.Of(_ownFov);
             return true;
+        }
+
+        /// <summary>The view through the scope of another player.</summary>
+        /// <param name="isKnown">False when the camera stays where it is for now.</param>
+        /// <returns>False when that has failed. Then it is through their eyes.</returns>
+        private bool FindThroughScope(out CameraPose view, out bool isKnown)
+        {
+            view = default;
+            isKnown = false;
+            EntityTrack who = People.All[Choice.Watched].Track;
+            try
+            {
+                if (!_aims.TryGet(Choice.Watched, out AimTrack aim) || !_hole.PlaceOf(who, _time, out Vector3 place, out _))
+                {
+                    _waits = true;
+                    return true;
+                }
+                view = _scopes.View(who, _scope, aim, place, _time);
+                // Whatever comes after it is a cut, as it is after your own.
+                _afresh = true;
+                _isAtEyes = false;
+                return isKnown = true;
+            }
+            catch (Exception e)
+            {
+                LoseScopes(e);
+                return false;
+            }
         }
 
         /// <summary>The view through the eyes of the one who is watched.</summary>

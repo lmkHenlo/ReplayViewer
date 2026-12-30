@@ -18,6 +18,8 @@ namespace ReplayViewer
         internal readonly bool IsOn;
         /// <summary>It is what the player who recorded the replay saw, or through their eyes, with all that was over it.</summary>
         internal readonly bool IsExact;
+        /// <summary>It is through the scope of another player's railgun, whose crosshair goes with it.</summary>
+        internal readonly bool HasScope;
         /// <summary>The player it is about. Null for the free camera, and when nobody is known.</summary>
         internal readonly EntityTrack Player;
         /// <summary>The team whose colours it has, by the game's number. 0 for none.</summary>
@@ -26,7 +28,8 @@ namespace ReplayViewer
         /// <param name="who">The player who is watched, or was last.</param>
         /// <param name="isMe">They recorded the replay.</param>
         /// <param name="glides">The camera is still on its way there.</param>
-        internal WhoseScreen(Viewer viewer, RebuiltScreens others, Watchable who, bool isMe, ViewKind kind, bool glides, int time)
+        /// <param name="hasScope">It looks through the scope of somebody who didn't record the replay.</param>
+        internal WhoseScreen(Viewer viewer, RebuiltScreens others, Watchable who, bool isMe, ViewKind kind, bool glides, int time, bool hasScope = false)
         {
             _hole = viewer.Hole;
             _others = others;
@@ -35,6 +38,7 @@ namespace ReplayViewer
             _isMe = isMe;
             _glides = glides;
             IsOn = true;
+            HasScope = hasScope;
             bool isOwn = isMe && kind == ViewKind.Player;
             // While you watched somebody your screen was about them. In all other views you are who is followed.
             _isSaved = isOwn || isMe && kind != ViewKind.Free && !viewer.Watches(time);

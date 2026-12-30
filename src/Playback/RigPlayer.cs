@@ -86,6 +86,9 @@ namespace ReplayViewer
         private bool _again;
         /// <summary>None of it is drawn, though it goes on as ever.</summary>
         private bool _isHidden;
+        /// <summary>What isn't drawn through the scope of the railgun that this charges. Null until somebody looked through it.</summary>
+        private List<Renderer> _outside;
+        private bool _isInScope;
 
         /// <param name="book">Null when the materials are left alone, as is <paramref name="first"/>.</param>
         /// <param name="scale">The size of what the thing was in when it was recorded, as its own size is inside that.</param>
@@ -125,6 +128,7 @@ namespace ReplayViewer
         internal void Follow(RigTracks thing, int time, uint seed, EntityTrack mover, long who = 0)
         {
             HideDrawing(false);
+            ShowThroughScope(false);
             _thing = thing;
             _seed = seed;
             _isPlaced = false;
@@ -274,6 +278,37 @@ namespace ReplayViewer
             Found.Clear();
         }
 
+        /// <summary>
+        /// Through a railgun's scope the game draws other particles of its charge than for everyone else (RailgunChargeUpVfx). Only
+        /// those that it drew were recorded, so what has no counterpart among the others isn't drawn: rings and spikes around the barrel.
+        /// </summary>
+        internal void ShowThroughScope(bool isInScope)
+        {
+            if (isInScope == _isInScope)
+                return;
+            _isInScope = isInScope;
+            _outside ??= FindOutside();
+            foreach (Renderer one in _outside)
+                if (one != null)
+                    one.forceRenderingOff = isInScope;
+        }
+
+        private List<Renderer> FindOutside()
+        {
+            var found = new List<Renderer>();
+            Transform outside = Body.transform.Find("Pivot/Third Person"), inside = Body.transform.Find("Pivot/First Person");
+            // Another version of the game may have it otherwise. Then all of it stays.
+            if (outside == null || inside == null)
+                return found;
+            for (int i = 0; i < outside.childCount; i++)
+            {
+                Transform part = outside.GetChild(i);
+                if (inside.Find(part.name) == null && part.TryGetComponent(out Renderer drawn))
+                    found.Add(drawn);
+            }
+            return found;
+        }
+
         /// <summary>For the check report: compares what it shows with what was recorded.</summary>
         internal void Check(WatchReport report)
         {
@@ -296,6 +331,7 @@ namespace ReplayViewer
         {
             _on = false;
             HideDrawing(false);
+            ShowThroughScope(false);
             _particles?.Leave();
             _trails?.Leave();
             Body.SetActive(false);
@@ -314,6 +350,7 @@ namespace ReplayViewer
             if (Body == null)
                 return;
             HideDrawing(false);
+            ShowThroughScope(false);
             _particles?.Leave();
             Object.Destroy(Body);
         }
