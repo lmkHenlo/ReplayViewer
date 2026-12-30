@@ -482,6 +482,8 @@ namespace ReplayViewer
             _shownView.IsOwn = View.IsOwn;
             _shownView.Of = View.Of;
             _shownView.EyesOf = View.EyesOf;
+            _shownView.To = View.Near.To;
+            _shownView.Left = View.Near.Left;
         }
 
         private void FinishAll()

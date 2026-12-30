@@ -28,10 +28,13 @@ namespace ReplayViewer
         private HeldItems _hands;
         private OwnBody _own;
         private GuardedStep _hide;
-        /// <summary>For that: the camera is at these eyes, and something new hangs on the body.</summary>
-        private bool _isLooking, _added;
-        /// <summary>The body fades when the camera is near it.</summary>
-        private bool _fades = true;
+        /// <summary>For that: how near the camera is to these eyes, and something new hangs on the body.</summary>
+        private float _closeness;
+        private bool _added;
+        /// <summary>All materials of the body and of what hangs on it. Asking for them makes a list and copies, so it is done once for whatever is new.</summary>
+        private readonly List<Material> _materials = new List<Material>();
+        /// <summary>For how near they were last told to fade.</summary>
+        private float _faded;
         private string _looks;
         private int _fade = -1;
         private bool _on, _out, _marked;
@@ -111,8 +114,7 @@ namespace ReplayViewer
         /// <summary>To be called before the animations run.</summary>
         /// <param name="firstPerson">The view is through the recording player's own eyes.</param>
         /// <param name="followed">The camera is with this one.</param>
-        /// <param name="isLooking">It is at the eyes of this one.</param>
-        internal void Move(int time, bool firstPerson, bool followed, bool isLooking)
+        internal void Move(int time, bool firstPerson, bool followed)
         {
             if (_out)
                 return;
@@ -131,26 +133,37 @@ namespace ReplayViewer
                 added |= Hold(time, look);
             if (_clothes != null)
                 added |= Wear(look, added);
-            _isLooking = isLooking;
-            _added = added;
-            bool isHidden = _hide.Run() && isLooking;
-            if (_kit.Fade == null)
+            _added |= added;
+            _kit.Fade?.Put(_fade, place, followed);
+        }
+
+        /// <summary>To be called every frame once the camera is where it is in it.</summary>
+        /// <param name="closeness">How near it is to this player's eyes: from 1 at them to 0.</param>
+        internal void Film(float closeness)
+        {
+            if (!_on)
                 return;
-            _kit.Fade.Put(_fade, place, followed);
-            if (added || isHidden == _fades)
-                _kit.Fade.Mark(_fade, _body, _fades = !isHidden);
+            _closeness = closeness;
+            // When the head can't be hidden all of the body fades, as it does near every other camera.
+            float faded = _hide.Run() ? closeness : 0;
+            if (_fade >= 0 && (_added || faded != _faded))
+            {
+                if (_added)
+                    NearFade.Collect(_body, _materials);
+                _kit.Fade.Mark(_fade, _materials, _faded = faded);
+            }
+            _added = false;
         }
 
         /// <summary>What of the body would be in front of its own eyes is only a shadow. In every other view all of it is as it was.</summary>
         private void HideOwn()
         {
-            if (_isLooking)
+            if (_closeness > 0)
                 _own.Hide(!Settings.FirstPersonBody.Value, _added);
             else if (_own.IsOn)
                 _own.Show();
         }
 
-        /// <summary>All of the body fades then, as it does near every other camera.</summary>
         private void HidingFailed()
         {
             Notices.ShowMissing(GameAccess.HeadParts);

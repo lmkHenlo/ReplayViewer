@@ -34,6 +34,8 @@ namespace ReplayViewer
         /// <summary>Null when reports are off.</summary>
         private readonly WatchReport _report;
         private readonly CameraGlide _glide = new CameraGlide();
+        /// <summary>Whose eyes the camera is at or near to, as it was in the last frame.</summary>
+        internal readonly NearEyes Near = new NearEyes();
         private readonly Zoom _zoom = new Zoom();
         private readonly FreeFly _fly;
         private readonly float _usualFov, _restingPitch = Orbit.UsualPitch;
@@ -211,7 +213,11 @@ namespace ReplayViewer
                 _pitch = EyeLook.Behind(_pitch, _restingPitch);
         }
 
-        private void Glide() => _glide.Begin(_shown, Cuts ? 0 : Settings.GlideSeconds.Value);
+        private void Glide()
+        {
+            _glide.Begin(_shown, Cuts ? 0 : Settings.GlideSeconds.Value);
+            Near.Leave();
+        }
 
         /// <summary>The free camera begins exactly where the view was.</summary>
         private void FlyFromHere()
@@ -333,8 +339,10 @@ namespace ReplayViewer
             if (Choice.Kind == ViewKind.Free)
                 _fly.Move(flying, realSeconds, Settings.FreeCameraSoftness.Value);
             // Without anything to follow it stays where it is.
-            if (Find(speed, realSeconds, out CameraPose view))
+            bool isFound = Find(speed, realSeconds, out CameraPose view);
+            if (isFound)
                 _shown = _glide.Toward(view);
+            FindNear(isFound && _isAtEyes, view.P);
             _at.SetPositionAndRotation(_shown.P, _shown.R);
             _camera.fieldOfView = _shown.Fov;
             if (!_toldProblem && _aims.Problem is Exception problem)
@@ -343,6 +351,23 @@ namespace ReplayViewer
             // Somebody who never shows in the hole has no eyes to be at.
             if (EyesOf != 0 && _isAtEyes)
                 _eyes.Check(_at, realSeconds);
+        }
+
+        /// <summary>How near the camera is to the eyes that it goes to and to those that it leaves. In the other views that counts for nothing.</summary>
+        /// <param name="hasEyes">Those that it goes to were worked out for this frame, and are at <paramref name="eyes"/>.</param>
+        private void FindNear(bool hasEyes, Vector3 eyes)
+        {
+            int at = EyesOf;
+            // While it waits it is still where it was, though a cut has no way there.
+            if (at != 0)
+                Near.Arrive(at, hasEyes ? _eyes.Off : Vector3.zero);
+            else if (!_glide.IsOn && !_waits || _eyes == null)
+                Near.Forget();
+            else
+            {
+                bool leaves = _eyes.Find(Near.Left.Player, _time, out Vector3 left, out float size);
+                Near.Pass(_shown.P, hasEyes ? Of : 0, eyes, hasEyes ? _eyes.Size : 1, hasEyes ? _eyes.Off : Vector3.zero, leaves ? left : (Vector3?)null, size);
+            }
         }
 
         /// <summary>How near the camera draws is as it was in every view but this one.</summary>

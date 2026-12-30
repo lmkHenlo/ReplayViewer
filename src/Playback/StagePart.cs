@@ -12,6 +12,12 @@ namespace ReplayViewer
         internal int Of;
         /// <summary>The player through whose eyes it is, or 0.</summary>
         internal int EyesOf;
+        /// <summary>Whose eyes the camera is near to while it glides there, or away from them.</summary>
+        internal CloseTo To, Left;
+
+        /// <summary>How near the camera is to somebody's eyes, see <see cref="NearEyes"/>: 1 at them, and 0 for all but two at most.</summary>
+        internal float ClosenessOf(int player) =>
+            player == 0 ? 0 : player == EyesOf ? 1 : Mathf.Max(player == To.Player ? To.Closeness : 0, player == Left.Player ? Left.Closeness : 0);
     }
 
     /// <summary>

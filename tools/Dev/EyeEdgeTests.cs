@@ -1,10 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
 namespace ReplayViewer.Dev
 {
-    /// <summary>First person at its edges: what hangs on the head, and walls.</summary>
+    /// <summary>First person at its edges: what hangs on the head, walls, and the way there and away.</summary>
     internal static partial class Tests
     {
         private static void EyeEdgeTests()
@@ -15,6 +16,11 @@ namespace ReplayViewer.Dev
             BehindAWall();
             OutOfAWall();
             WhereNoWallCounts();
+            HowNear();
+            ThereAndAway();
+            FromOneToAnother();
+            BrokenOff();
+            AboutWhereEyesAre();
         }
 
         private static void EffectsOfTheHead()
@@ -159,6 +165,121 @@ namespace ReplayViewer.Dev
             Vector3 spot = aims.CameraAt + Vector3.forward * 12;
             CameraPose view = new EyeLook(20, (from, way) => Vector3.Dot(spot - from, way), (_, __, ___) => .5f).Move(aims, true);
             Check(Close(view.P, Somewhere + Vector3.up) && Close((spot - view.P).normalized, view.R * Vector3.forward), "and so is the spot under the crosshair: " + LooksTo(view));
+        }
+
+        private static void HowNear()
+        {
+            Check(NearEyes.At(0) == 1 && NearEyes.At(.4f) == 1 && NearEyes.At(.8f) == 0 && NearEyes.At(50) == 0 && Near(NearEyes.At(.6f), .5, 1e-4), "at the eyes from .4 m on, and away from them from .8 m on");
+            float most = 0;
+            bool falls = true;
+            for (float at = 0; at < 1; at += .01f)
+            {
+                float step = NearEyes.At(at) - NearEyes.At(at + .01f);
+                most = Math.Max(most, step);
+                falls &= step >= 0;
+            }
+            Check(falls && most < .04f, "softly in between: " + most);
+            Check(NearEyes.At(float.NaN) == 0 && NearEyes.At(float.PositiveInfinity) == 0, "nowhere is far away");
+        }
+
+        /// <summary>A glide of half a second at 60 frames a second, with who it is near to in each frame.</summary>
+        private static List<(float ToFirst, float ToSecond, float First, float Second)> Glides(NearEyes near, Vector3 from, Vector3 to, Vector3? first, Vector3? second, Vector3 moves = default, int frames = 30)
+        {
+            var glide = new CameraGlide();
+            glide.Begin(new CameraPose { P = from, R = Quaternion.identity }, .5f);
+            near.Leave();
+            var all = new List<(float, float, float, float)>();
+            for (int i = 1; i <= frames; i++)
+            {
+                glide.Pass(1 / 60f);
+                Vector3 moved = moves * (i / 60f);
+                Vector3? one = first + moved, two = second + moved;
+                Vector3 at = glide.Toward(new CameraPose { P = to + moved, R = Quaternion.identity }).P;
+                if (!glide.IsOn)
+                {
+                    if (two != null)
+                        near.Arrive(2, Vector3.zero);
+                    else
+                        near.Forget();
+                }
+                else
+                    near.Pass(at, two == null ? 0 : 2, two ?? default, 1, Vector3.zero, near.Left.Player == 0 ? (Vector3?)null : one, 1);
+                all.Add((one == null ? 9 : (at - one.Value).magnitude, two == null ? 9 : (at - two.Value).magnitude, near.ClosenessOf(1), near.ClosenessOf(2)));
+            }
+            return all;
+        }
+
+        private static void ThereAndAway()
+        {
+            var near = new NearEyes();
+            Vector3 eyes = Somewhere + Vector3.up * 1.5f, behind = eyes + new Vector3(0, 1.5f, -6);
+            var there = Glides(near, behind, eyes, null, eyes, Vector3.right * 6);
+            Check(there.All(one => one.ToSecond >= .8f ? one.Second == 0 : one.ToSecond <= .4f ? one.Second == 1 : one.Second > 0 && one.Second < 1) && there[0].Second == 0 && there.Last().Second == 1, "on the way to somebody who runs it goes by how near the camera is: " + string.Join(" ", there.Select(one => $"{one.ToSecond:F2}:{one.Second:F2}")));
+            Check(near.To.Player == 2 && near.Left.Player == 0, "and then it is there");
+            // Away again, from the one who is first now.
+            near.Arrive(1, Vector3.zero);
+            var away = Glides(near, eyes, behind, eyes, null, Vector3.right * 2);
+            Check(away.All(one => one.ToFirst >= .8f ? one.First == 0 : one.ToFirst <= .4f ? one.First == 1 : one.First > 0) && away[0].First == 1 && away.Last().First == 0, "and the same away: " + string.Join(" ", away.Select(one => $"{one.ToFirst:F2}:{one.First:F2}")));
+            // Where the eyes belong isn't quite where they are: softened, or in front of a wall.
+            near.Arrive(1, new Vector3(0, -.7f, 0));
+            near.Leave();
+            near.Pass(eyes + Vector3.down * .7f, 0, default, 1, default, eyes, 1);
+            Check(near.ClosenessOf(1) == 1, "it begins where the eyes really were");
+            near.Arrive(1, default);
+            near.Leave();
+            near.Pass(eyes + Vector3.back * 2, 0, default, 1, default, eyes, 5);
+            Check(near.ClosenessOf(1) == 1, "two metres are near for a giant");
+            near.Pass(eyes, 0, default, 1, default, null, 1);
+            Check(near.ClosenessOf(1) == 0 && near.Left.Player == 0, "somebody who isn't anywhere any more is left at once");
+        }
+
+        private static void FromOneToAnother()
+        {
+            var near = new NearEyes();
+            near.Arrive(1, Vector3.zero);
+            Vector3 one = Somewhere + Vector3.up * 1.5f, two = one + Vector3.right * 5;
+            var all = Glides(near, one, two, one, two);
+            Check(all.All(x => x.First == NearEyes.At(x.ToFirst) && x.Second == NearEyes.At(x.ToSecond)) && all[0].First == 1 && all.Last().First == 0 && all.Last().Second == 1 && !all.Any(x => x.First > 0 && x.Second > 0), "from one's eyes to another's: first out of the one, then into the other");
+            near.Arrive(1, Vector3.zero);
+            all = Glides(near, one, one + Vector3.right * .9f, one, one + Vector3.right * .9f);
+            Check(all.Any(x => x.First > 0 && x.Second > 0), "two who stand close can both be near");
+            Check(near.ClosenessOf(3) == 0 && near.ClosenessOf(0) == 0, "and nobody else ever is");
+        }
+
+        private static void BrokenOff()
+        {
+            var near = new NearEyes();
+            Vector3 one = Somewhere + Vector3.up * 1.5f, two = one + Vector3.right * 5;
+            near.Arrive(1, Vector3.zero);
+            Glides(near, one, two, one, two, frames: 2);
+            near.Leave();
+            Check(near.Left.Player == 1 && near.To.Player == 0, "another change just after the first: it is still the first one who is left");
+            near.Leave();
+            Check(near.Left.Player == 1, "also twice in a frame");
+            near.Arrive(1, Vector3.zero);
+            Glides(near, one, two, one, two, frames: 27);
+            near.Leave();
+            Check(near.Left.Player == 2, "and when it was nearly there, it is the second");
+            near.Forget();
+            Check(near.ClosenessOf(1) == 0 && near.ClosenessOf(2) == 0, "with a click all of it is over at once");
+            near.Leave();
+            Check(near.Left.Player == 0, "and nobody is left");
+            // There and back to the same.
+            near.Arrive(1, Vector3.zero);
+            near.Leave();
+            near.Pass(one + Vector3.right * .2f, 1, one, 1, default, one, 1);
+            Check(near.ClosenessOf(1) == 1 && near.To.Player == 1 && near.Left.Player == 1, "back to the one who is just being left");
+        }
+
+        private static void AboutWhereEyesAre()
+        {
+            foreach (EyeSight now in new[] { Stands(0, Somewhere, 40), Stands(0, Somewhere, size: 3), Dives(2), Dives(2, 2), Stands(0, Somewhere, off: new Vector3(.2f, -.3f, 0)) })
+                Check(Close(EyeLook.Usually(now, .3f), Eyes().Move(now, true, .3f).P), "without a wall and with time enough the eyes are there: " + (EyeLook.Usually(now, .3f) - Somewhere));
+            EyeSight odd = Stands(0, Somewhere);
+            odd.Head = null;
+            Check(Close(EyeLook.Usually(odd, 1), Somewhere + Vector3.up * 1.5f), "without a head over the feet");
+            odd.Head = new Vector3(float.NaN, 0, 0);
+            Check(Close(EyeLook.Usually(odd, 1), Somewhere + Vector3.up * 1.5f), "or with one that is nowhere");
         }
     }
 }

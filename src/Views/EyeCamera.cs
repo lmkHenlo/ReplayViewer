@@ -62,7 +62,7 @@ namespace ReplayViewer
         internal CameraPose Move(int player, int seen, AimTrack aim, bool cut)
         {
             _who = _people.All[player];
-            _now = EyeSight.Of(_hole, _who.Track, seen);
+            _now = SightOf(_who.Track, seen);
             if (player != Watchables.Me)
             {
                 if (aim != null)
@@ -77,13 +77,40 @@ namespace ReplayViewer
                 _hole.Camera.At(seen, out CameraPose recorded);
                 _now.Sees(recorded);
             }
-            Transform head = ScreenKit.HeadOn(_chestOf(_who.Id));
-            if (head != null)
-                _now.Head = head.position;
-            CameraPose view = _look.Move(_now, cut, Settings.FirstPersonHeadMovement.Value / 100f);
+            CameraPose view = _look.Move(_now, cut, Share);
+            Off = view.P - EyeLook.Usually(_now, Share);
             if (_report != null)
                 Compare(view, cut);
             return view;
+        }
+
+        private static float Share => Settings.FirstPersonHeadMovement.Value / 100f;
+
+        /// <summary>All but the camera.</summary>
+        private EyeSight SightOf(EntityTrack player, int seen)
+        {
+            EyeSight now = EyeSight.Of(_hole, player, seen);
+            Transform head = ScreenKit.HeadOn(_chestOf(player.Id));
+            if (head != null)
+                now.Head = head.position;
+            return now;
+        }
+
+        /// <summary>How big whoever is looked through is, and how far their eyes are from where they would usually be.</summary>
+        internal float Size => _now.Size;
+        internal Vector3 Off { get; private set; }
+
+        /// <summary>Where the eyes of a player would usually be now, also when nobody looks through them. False for who is never seen.</summary>
+        internal bool Find(int player, int time, out Vector3 eyes, out float size)
+        {
+            eyes = Vector3.zero;
+            size = 1;
+            if (!(_hole.Entity(player) is EntityTrack track) || !LastSeen.Of(track, time, out int seen))
+                return false;
+            EyeSight now = SightOf(track, seen);
+            eyes = EyeLook.Usually(now, Share);
+            size = now.Size;
+            return true;
         }
 
         private float Ahead(Vector3 from, Vector3 way)

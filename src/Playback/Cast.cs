@@ -36,7 +36,7 @@ namespace ReplayViewer
         private readonly Dictionary<int, StandIn> _players = new Dictionary<int, StandIn>();
         private readonly List<BallModel> _balls = new List<BallModel>();
         /// <summary>One for each player and ball, so that one that fails doesn't take the others along.</summary>
-        private readonly List<GuardedStep> _moves = new List<GuardedStep>(), _finishes = new List<GuardedStep>();
+        private readonly List<GuardedStep> _moves = new List<GuardedStep>(), _finishes = new List<GuardedStep>(), _films = new List<GuardedStep>();
         private int _time;
         private bool _firstPerson;
 
@@ -103,6 +103,12 @@ namespace ReplayViewer
                 finish.Run();
         }
 
+        internal override void Film(int time)
+        {
+            foreach (GuardedStep film in _films)
+                film.Run();
+        }
+
         internal override Transform ChestOf(int player) => _players.TryGetValue(player, out StandIn standIn) ? standIn.Chest : null;
 
         internal override void LetGo()
@@ -118,6 +124,7 @@ namespace ReplayViewer
             _balls.Clear();
             _moves.Clear();
             _finishes.Clear();
+            _films.Clear();
         }
 
         private IEnumerator MakePlayers()
@@ -184,16 +191,17 @@ namespace ReplayViewer
         private void Add(int id, string name, StandIn player)
         {
             _players.Add(id, player);
+            Action film = () => player.Film(_view.ClosenessOf(id));
             if (_reporter == null)
-                Add(name, NoPlayer, () => player.Move(_time, _firstPerson, id == _view.Of, id == _view.EyesOf), () => player.Finish(_time), player.Leave);
+                Add(name, NoPlayer, () => player.Move(_time, _firstPerson, id == _view.Of), () => player.Finish(_time), player.Leave, film);
             else
             {
                 _reporter.Made(player.Body);
-                Add(name, NoPlayer, () => player.Move(_time, _firstPerson, id == _view.Of, id == _view.EyesOf), () =>
+                Add(name, NoPlayer, () => player.Move(_time, _firstPerson, id == _view.Of), () =>
                 {
                     player.Finish(_time);
                     player.Check(_time, _reporter.Report);
-                }, player.Leave);
+                }, player.Leave, film);
             }
         }
 
@@ -219,20 +227,22 @@ namespace ReplayViewer
             Add("showing ball " + track.Id, NoBall, () => ball.Move(_time), finish, ball.Leave);
         }
 
-        /// <param name="finish">Null when there is nothing to do.</param>
-        /// <param name="leave">Takes it out when either of the two has failed.</param>
-        private void Add(string name, string line, Action move, Action finish, Action leave)
+        /// <param name="finish">Null when there is nothing to do, like <paramref name="film"/>.</param>
+        /// <param name="leave">Takes it out when any of them has failed.</param>
+        private void Add(string name, string line, Action move, Action finish, Action leave, Action film = null)
         {
-            GuardedStep moves = null, finishes = null;
+            GuardedStep moves = null, finishes = null, films = null;
             void Fail()
             {
                 Notices.Show(line);
-                _reporter?.Report.Off($"{name} ({moves.Problem ?? finishes.Problem})");
+                _reporter?.Report.Off($"{name} ({moves.Problem ?? finishes?.Problem ?? films.Problem})");
                 leave();
             }
             _moves.Add(moves = new GuardedStep(name, move, Fail));
             if (finish != null)
                 _finishes.Add(finishes = new GuardedStep(name, finish, Fail));
+            if (film != null)
+                _films.Add(films = new GuardedStep(name, film, Fail));
         }
 
         private void Fails(string name, string line, Exception e)

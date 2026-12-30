@@ -142,19 +142,34 @@ namespace ReplayViewer
                 _hasHead = false;
                 _off = Vector3.zero;
             }
-            if (now.Head is Vector3 head)
+            if (IsOff(now, out Vector3 off))
             {
-                Vector3 off = head - now.Place - HeadNames.HeadHeight * now.Size * Vector3.up;
-                if (float.IsFinite(off.sqrMagnitude))
-                {
-                    _off = _hasHead ? Stretch.Blend(_off, off, After(passed, HeadSoftness)) : off;
-                    _hasHead = true;
-                }
+                _off = _hasHead ? Stretch.Blend(_off, off, After(passed, HeadSoftness)) : off;
+                _hasHead = true;
             }
-            // Whoever sits is lower, and that isn't a movement.
-            float all = now.Rides ? 1 : ShareAt(_off.magnitude / now.Size, share);
-            return Height * now.Size * Vector3.up + _off * all;
+            return Raised(now, _off, share);
         }
+
+        private static Vector3 Raised(in EyeSight now, Vector3 off, float share)
+        {
+            // Whoever sits is lower, and that isn't a movement.
+            float all = now.Rides ? 1 : ShareAt(off.magnitude / now.Size, share);
+            return Height * now.Size * Vector3.up + off * all;
+        }
+
+        /// <summary>How far the head is from where it is when they stand. False when that can't be told.</summary>
+        private static bool IsOff(in EyeSight now, out Vector3 off)
+        {
+            off = Vector3.zero;
+            if (!(now.Head is Vector3 head))
+                return false;
+            off = head - now.Place - HeadNames.HeadHeight * now.Size * Vector3.up;
+            return float.IsFinite(off.sqrMagnitude);
+        }
+
+        /// <summary>Where the eyes of somebody would be if nothing about them were soft and nothing in their way: also of one whom nobody looks through.</summary>
+        /// <param name="share">As in <see cref="Move"/>.</param>
+        internal static Vector3 Usually(in EyeSight now, float share) => now.Place + Raised(now, IsOff(now, out Vector3 off) ? off : Vector3.zero, share);
 
         /// <summary>
         /// Where the eyes can be: not in a wall, a roof or a slope, where a head can get that lies down or is a giant's. They are
@@ -191,7 +206,7 @@ namespace ReplayViewer
             return share + (1 - share) * Smooth(way);
         }
 
-        private static float Smooth(float way) => way * way * (3 - 2 * way);
+        internal static float Smooth(float way) => way * way * (3 - 2 * way);
 
         /// <summary>
         /// How far beside the body the eyes look when the camera looks that far beside it, in degrees within 180. The camera can

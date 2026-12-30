@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ReplayViewer
@@ -62,19 +63,33 @@ namespace ReplayViewer
         /// </summary>
         internal void Send() => Shader.SetGlobalVectorArray(PlacesId, _places);
 
-        /// <summary>Tells all materials of a body, and of what hangs on it, whose they are.</summary>
-        /// <param name="fades">Not for the one through whose eyes the view is, who is always near.</param>
-        internal void Mark(int index, GameObject body, bool fades = true)
+        /// <summary>Finds all materials of a body and of what hangs on it, which are its own from then on.</summary>
+        internal static void Collect(GameObject body, List<Material> to)
+        {
+            to.Clear();
+            foreach (Renderer part in body.GetComponentsInChildren<Renderer>(true))
+                to.AddRange(part.materials);
+        }
+
+        /// <summary>Tells those materials whose they are.</summary>
+        /// <param name="closeness">
+        /// How near the camera is to that player's eyes, see <see cref="NearEyes"/>. Whoever is looked through is always near and
+        /// mustn't fade, so on the way there the fading goes nearer and nearer to the body, until it is gone.
+        /// </param>
+        internal void Mark(int index, List<Material> materials, float closeness)
         {
             if (index < 0)
                 return;
-            foreach (Renderer part in body.GetComponentsInChildren<Renderer>(true))
-                foreach (Material material in part.materials)
-                {
-                    material.SetFloat(IndexId, fades ? index : Nobody);
-                    material.SetFloat(NearId, fades ? Near : NeverNear);
-                    material.SetFloat(FarId, fades ? Far : NeverFar);
-                }
+            bool fades = closeness < 1;
+            foreach (Material material in materials)
+            {
+                // The game lets go of those of a part that it changes, and what comes instead is new.
+                if (material == null)
+                    continue;
+                material.SetFloat(IndexId, fades ? index : Nobody);
+                material.SetFloat(NearId, fades ? Near - closeness * Far : NeverNear);
+                material.SetFloat(FarId, fades ? Far - closeness * Far : NeverFar);
+            }
         }
 
         /// <summary>The game may not send its list again before the hole is gone, and the shaders would keep the last one.</summary>

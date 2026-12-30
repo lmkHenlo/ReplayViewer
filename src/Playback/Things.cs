@@ -194,10 +194,13 @@ namespace ReplayViewer
             }
         }
 
-        /// <summary>Whether it would be right in front of the eyes that the view is through.</summary>
-        private bool IsInTheWay(EntityTrack effect, int time)
+        /// <summary>Whether it would be right in front of the eyes that the camera is at, or near to.</summary>
+        private bool IsInTheWay(EntityTrack effect, int time) =>
+            IsInTheWayOf(_view.EyesOf, effect, time) || IsInTheWayOf(_view.To.Player, effect, time) || IsInTheWayOf(_view.Left.Player, effect, time);
+
+        private bool IsInTheWayOf(int whose, EntityTrack effect, int time)
         {
-            if (!(_hole.Entity(_view.EyesOf) is EntityTrack player))
+            if (_view.ClosenessOf(whose) <= 0 || !(_hole.Entity(whose) is EntityTrack player))
                 return false;
             float size = Followed.SizeOf(player, time);
             Transform head = ScreenKit.HeadOn(_chestOf(player.Id));
