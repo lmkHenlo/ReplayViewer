@@ -18,6 +18,8 @@ namespace ReplayViewer
         internal static ConfigEntry<float> FreeCameraSoftness;
         internal static ConfigEntry<float> LookSensitivity;
         internal static ConfigEntry<float> GlideSeconds;
+        internal static ConfigEntry<bool> FirstPersonBody;
+        internal static ConfigEntry<int> FirstPersonHeadMovement;
         internal static ConfigEntry<bool> ShowPlayerRow, ShowHoleSign, StartWithEventList, ShowTime;
         internal static ConfigEntry<bool> ShowNames, ShowTexts, ShowCrosshairs, ShowSwingMeter, ShowItemSlots, ShowScreenEffects;
         internal static ConfigEntry<bool> ShowWind, ShowProgressBar, ShowDistanceMarkers, ShowShotPreview;
@@ -66,6 +68,8 @@ namespace ReplayViewer
             ShowTime = cfg.Bind("Viewer", "ShowTime", false, "Show the time of the replay at the top right while the panels are hidden. It isn't in the clean recording view.");
             LongSkipSeconds = cfg.Bind("Viewer", "LongSkipSeconds", 20, new ConfigDescription("How many seconds the long skip goes: the two outer skip buttons, and the skip keys while the one for skipping further is held.", new AcceptableValueRange<int>(10, 60)));
             FinerSpeeds = cfg.Bind("Viewer", "FinerSpeeds", false, "Add 1.25x and 1.75x to the speeds.");
+            FirstPersonBody = cfg.Bind("Viewer", "FirstPersonBody", true, "Show the arms, club and body of the golfer whose eyes you look through in first person. The head never shows.");
+            FirstPersonHeadMovement = cfg.Bind("Viewer", "FirstPersonHeadMovement", 0, new ConfigDescription("How much of the small movements of the golfer's head the picture follows in first person, in percent. In a fall or a dive it always goes along.", new AcceptableValueRange<int>(0, 100)));
             ZoomStep = cfg.Bind("Viewer", "ZoomStep", 1f, new ConfigDescription("How far each notch of the wheel zooms. 2 is twice as far as 1.", new AcceptableValueRange<float>(0.25f, 3f)));
             ZoomSmoothness = cfg.Bind("Viewer", "ZoomSmoothness", 0f, new ConfigDescription("How softly the camera zooms: about how many seconds it takes to get where the wheel sends it. 0 is at once.", new AcceptableValueRange<float>(0f, 2f)));
             WidestFreeCamera = cfg.Bind("Viewer", "WidestFreeCamera", 100f, new ConfigDescription("How far the free camera zooms out at most, in degrees from the top of the picture to the bottom. The field of view that is set in the game is always allowed.", new AcceptableValueRange<float>(60f, 170f)));

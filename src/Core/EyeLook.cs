@@ -62,9 +62,7 @@ namespace ReplayViewer
     {
         /// <summary>How high the eyes are, for somebody of the usual size, in metres. The game measures aims from there, too.</summary>
         internal const float Height = 1.5f;
-        /// <summary>How much of the head's movement the eyes go along with.</summary>
-        internal const float UsualShare = .3f;
-        /// <summary>From where on they go along with more of it, and from where on with all, in metres: with somebody who falls or dives.</summary>
+        /// <summary>From where on they go along with more of the head's movement, and from where on with all, in metres: with somebody who falls or dives.</summary>
         private const float Little = .35f, Much = .9f;
         /// <summary>To this many degrees beside the body they look where the camera does. Further around they turn back ahead.</summary>
         internal const float Widest = 60;
@@ -108,8 +106,8 @@ namespace ReplayViewer
 
         /// <summary>Where the eyes are and look. The rest of the pose is for others to say.</summary>
         /// <param name="cut">What came before was somewhere else, some other time or somebody else.</param>
-        /// <param name="share">How much of the head's movement they go along with, from 0 to 1.</param>
-        internal CameraPose Move(in EyeSight now, bool cut, float share = UsualShare)
+        /// <param name="share">How much of the head's movement they go along with while it is a small one, from 0 to 1.</param>
+        internal CameraPose Move(in EyeSight now, bool cut, float share = 0)
         {
             float passed = cut ? float.PositiveInfinity : Math.Abs((float)now.Time - _time) / Ticks.PerSecond;
             _time = now.Time;

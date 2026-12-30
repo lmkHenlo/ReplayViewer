@@ -145,7 +145,7 @@ namespace ReplayViewer
         private void HideOwn()
         {
             if (_isLooking)
-                _own.Hide(!EyeTrial.Now.HasBody, _added);
+                _own.Hide(!Settings.FirstPersonBody.Value, _added);
             else if (_own.IsOn)
                 _own.Show();
         }

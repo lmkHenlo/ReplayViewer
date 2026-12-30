@@ -138,8 +138,8 @@ namespace ReplayViewer.Dev
             Check(Close(Eyes().Move(Stands(0, Somewhere, size: 3), true).P, Somewhere + Vector3.up * 4.5f), "and higher for a giant");
             CameraPose level = Eyes().Move(Stands(0, Somewhere, 70), true);
             Check(Close(level.R * Vector3.right, Rotation.FromAngles(70, 0) * Vector3.right) && Near(LooksTo(level).Pitch, 4, .01) && Near(LooksTo(level).Yaw, 70, .01), "looking ahead and about level");
-            Check(Close(Eyes().Move(Stands(0, Somewhere, off: new Vector3(.1f, -.2f, 0)), true).P, Somewhere + new Vector3(.03f, 1.44f, 0)), "with 30 % of what the head moves");
-            Check(Close(Eyes().Move(Stands(0, Somewhere, off: Vector3.down * .2f), true, 0).P, Somewhere + Vector3.up * 1.5f) && Close(Eyes().Move(Stands(0, Somewhere, off: Vector3.down * .2f), true, 1).P, Somewhere + Vector3.up * 1.3f), "or none of it, or all");
+            Check(Close(Eyes().Move(Stands(0, Somewhere, off: new Vector3(.1f, -.2f, 0)), true, .3f).P, Somewhere + new Vector3(.03f, 1.44f, 0)), "with 30 % of what the head moves");
+            Check(Close(Eyes().Move(Stands(0, Somewhere, off: Vector3.down * .2f), true).P, Somewhere + Vector3.up * 1.5f) && Close(Eyes().Move(Stands(0, Somewhere, off: Vector3.down * .2f), true, 1).P, Somewhere + Vector3.up * 1.3f), "or none of it, as at first, or all");
             EyeSight rides = Stands(0, Somewhere, off: Vector3.down * .5f);
             rides.Rides = true;
             Check(Close(Eyes().Move(rides, true).P, Somewhere + Vector3.up), "whoever sits is lower by all of it");
@@ -151,16 +151,24 @@ namespace ReplayViewer.Dev
         private static void EyesGoDown()
         {
             Check(EyeLook.ShareAt(0, .3f) == .3f && EyeLook.ShareAt(.35f, .3f) == .3f && EyeLook.ShareAt(.9f, .3f) == 1 && EyeLook.ShareAt(5, .3f) == 1, "small movements count for a share, large ones for all of them");
-            float last = 0, most = 0;
-            for (float off = 0; off < 2; off += .01f)
+            foreach (float share in new[] { 0, .3f, 1 })
             {
-                float now = off * EyeLook.ShareAt(off, .3f);
-                most = Math.Max(most, now - last);
-                last = now;
+                float last = 0, most = 0, least = 1;
+                for (float off = 0; off < 2; off += .01f)
+                {
+                    float now = off * EyeLook.ShareAt(off, share);
+                    most = Math.Max(most, now - last);
+                    least = Math.Min(least, now - last);
+                    last = now;
+                }
+                Check(most > 0 && most < .03f && least >= 0, $"smoothly from one to the other, and never back, with {share}: {most}");
             }
-            Check(most > 0 && most < .03f, "smoothly from one to the other: " + most);
+            Check(EyeLook.ShareAt(.35f, 0) == 0 && EyeLook.ShareAt(.9f, 0) == 1, "also when small ones don't count at all");
             Check(Close(Eyes().Move(Stands(0, Somewhere, off: Vector3.down), true).P, Somewhere + Vector3.up * .5f), "so the view goes down with somebody who falls");
-            Check(Close(Eyes().Move(Stands(0, Somewhere, size: 3, off: Vector3.down), true).P, Somewhere + Vector3.up * (4.5f - .3f), .02), "a metre isn't much for a giant");
+            Check(Close(Eyes().Move(Stands(0, Somewhere, size: 3, off: Vector3.down), true, .3f).P, Somewhere + Vector3.up * (4.5f - .3f), .02), "a metre isn't much for a giant");
+            // Somebody who dives lies along the way, with the head low and ahead of the feet.
+            Vector3 dives = new Vector3(.7f, -.9f, 0);
+            Check(Close(Eyes().Move(Stands(0, Somewhere, off: dives), true).P, Somewhere + Vector3.up * 1.5f + dives), "in a dive the eyes are at the head, however little of small movements counts");
         }
 
         private static void EyesByTheReplaysTime()
@@ -401,11 +409,8 @@ namespace ReplayViewer.Dev
         private static void Tries()
         {
             var trial = new EyeTrial();
-            Check(trial.HasBody && trial.Share == .3f && !trial.StepsOut, "without a try it is as it is meant");
-            Check(trial.SwitchBody() == "Trial: body hidden" && !trial.HasBody && trial.SwitchBody() == "Trial: body shown" && trial.HasBody, "the body");
-            string shares = trial.NextShare() + trial.Share + trial.NextShare() + trial.Share + trial.NextShare() + trial.Share;
-            Check(shares == FormattableString.Invariant($"Trial: head movement 100%1Trial: head movement 0%0Trial: head movement 30%{.3f}"), "how much the head moves the view: " + shares);
-            Check(trial.SwitchFalls() == "Trial: third person in knockouts and dives" && trial.StepsOut && trial.SwitchFalls() == "Trial: first person in knockouts and dives" && !trial.StepsOut, "and what falls look like");
+            Check(!trial.StepsOut, "without a try it is as it is meant");
+            Check(trial.SwitchFalls() == "Trial: third person in knockouts and dives" && trial.StepsOut && trial.SwitchFalls() == "Trial: first person in knockouts and dives" && !trial.StepsOut, "what falls look like");
         }
 
         private static void EyesReported()
@@ -422,10 +427,9 @@ namespace ReplayViewer.Dev
             report.Eyes.Pass(EyesDoing.InAir, float.NaN, 100, 1);
             report.Eyes.Moved(EyesDoing.Swing, 2.5f, 90);
             report.Eyes.Moved(EyesDoing.Swing, 1, 40);
-            var trial = new EyeTrial();
-            trial.SwitchBody();
-            trial.NextShare();
-            report.Eyes.Tried(trial, 7);
+            report.Eyes.Seen(false, 100, false, 7);
+            report.Eyes.Seen(true, 0, true, 2);
+            report.Eyes.Seen(true, 0, false, 1);
             foreach (string name in new[] { "Hat", "Golf club", "Golf club", "Player 76561198012345678" })
                 report.Eyes.Near(name);
             report.Eyes.Looked(0);
@@ -435,7 +439,7 @@ namespace ReplayViewer.Dev
                          "\nFirst person: 8 s. The near plane was 0.100 m before. The head was found; at most 6 parts were only shadows.\n",
                          "\n  swing 6 s: head 1.00 / 1.10 / 1.20 m, eyes 1.40 / 1.40 / 1.40 m, at most 2.5 m and 90 degrees a second\n",
                          "\n  in the air or diving 2 s: head unknown m, eyes 0.80 / 0.80 / 100.00 m, at most 0.0 m and 0 degrees a second\n",
-                         "\n  tried: body hidden 7 s; head movement 30% 0 s, 100% 7 s, 0% 0 s; third person in knockouts and dives 0 s\n",
+                         "\n  body hidden 7 s; head movement 0% 3 s, 100% 7 s; third person in knockouts and dives 2 s\n",
                          "\n  drawn within 0.4 m: Golf club 2x, Hat 1x, Player # 1x. Looking took 0.000 ms a frame on average, 0.00 ms at worst\n",
                      })
                 Check(text.Contains(part), "the report says \"" + part.Trim() + "\" in\n" + text);

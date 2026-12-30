@@ -74,7 +74,7 @@ namespace ReplayViewer
             Transform head = ScreenKit.HeadOn(_chestOf(_who.Id));
             if (head != null)
                 _now.Head = head.position;
-            CameraPose view = _look.Move(_now, cut, EyeTrial.Now.Share);
+            CameraPose view = _look.Move(_now, cut, Settings.FirstPersonHeadMovement.Value / 100f);
             if (_report != null)
                 Compare(view, cut);
             return view;
@@ -112,7 +112,7 @@ namespace ReplayViewer
             if (_report == null)
                 return;
             _report.Pass(EyesReport.DoingAt(_who.Track, _now), (_now.Head?.y - _now.Place.y) / _now.Size, (camera.position.y - _now.Place.y) / _now.Size, realSeconds);
-            _report.Tried(EyeTrial.Now, realSeconds);
+            _report.Seen(Settings.FirstPersonBody.Value, Settings.FirstPersonHeadMovement.Value, EyeTrial.Now.StepsOut, realSeconds);
             long from = Stopwatch.GetTimestamp();
             _near.Look(camera.position, Time.realtimeSinceStartupAsDouble);
             _report.Looked(Stopwatch.GetTimestamp() - from);

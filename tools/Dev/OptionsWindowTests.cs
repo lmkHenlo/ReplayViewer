@@ -167,8 +167,8 @@ namespace ReplayViewer.Dev
             OptionTab tab = ViewerTab();
             string all = string.Join(" / ", tab.Rows.Select(row => row is HeadingRow ? row.Words.ToUpperInvariant() : row.Words));
             Check(all == "LOOK / Colors / PANELS / Player row / Event list at the start / Hole, name and par / WHILE THE PANELS ARE HIDDEN / Item slots / Progress bar / Time / IN THE MATCH / Names above players / Texts above heads / Crosshairs / Swing meter / "
-                + "Screen effects / Wind / Distance markers / Shot preview / PLAYBACK / Length of the long skip / Finer speeds / CAMERA / Zoom step / Zoom smoothness / Widest free camera view / Free camera speed / Free camera softness / Mouse sensitivity / Glide time", "the rows of the picture, in its order: " + all);
-            Check(tab.Rows.Zip(tab.Rows.Skip(1), (a, b) => Near(b.Y - a.Y, a is HeadingRow ? 36 : 32, .001)).All(same => same) && tab.Rows[0].Y == 2 && Near(tab.Height, 6 * 36 + 24 * 32 + 12, .01), "one under the other: " + tab.Height);
+                + "Screen effects / Wind / Distance markers / Shot preview / PLAYBACK / Length of the long skip / Finer speeds / FIRST PERSON / Arms, club and body / Head movement / CAMERA / Zoom step / Zoom smoothness / Widest free camera view / Free camera speed / Free camera softness / Mouse sensitivity / Glide time", "the rows of the picture, in its order: " + all);
+            Check(tab.Rows.Zip(tab.Rows.Skip(1), (a, b) => Near(b.Y - a.Y, a is HeadingRow ? 36 : 32, .001)).All(same => same) && tab.Rows[0].Y == 2 && Near(tab.Height, 7 * 36 + 26 * 32 + 12, .01), "one under the other: " + tab.Height);
             // Each row changes one setting, and none is forgotten.
             var changed = new List<string>();
             foreach (OptionRow row in tab.Rows)
@@ -180,7 +180,7 @@ namespace ReplayViewer.Dev
                 changed.AddRange(Settings.Changed().Except(before).Select(line => line.Split(' ')[0]));
             }
             string[] ofTheViewer = InFile(_optionsFile).Keys.Where(name => name.StartsWith("Viewer.")).OrderBy(name => name).ToArray();
-            Check(changed.Count == 24 && changed.OrderBy(name => name).SequenceEqual(ofTheViewer), "every setting of the viewer has a row, and no other one has: " + string.Join(", ", ofTheViewer.Except(changed).Concat(changed.Except(ofTheViewer))));
+            Check(changed.Count == 26 && changed.OrderBy(name => name).SequenceEqual(ofTheViewer), "every setting of the viewer has a row, and no other one has: " + string.Join(", ", ofTheViewer.Except(changed).Concat(changed.Except(ofTheViewer))));
         }
 
         private static void FootOfTheRows()
@@ -211,6 +211,10 @@ namespace ReplayViewer.Dev
             Check(list.Value == "Shown", "one says what it is about in other words");
             list.Press(1);
             Check(list.Value == "Hidden" && !Settings.StartWithEventList.Value, "both ways");
+            var body = RowOf<SwitchRow>(tab, "Arms, club and body");
+            Check(body.Value == "Shown" && Settings.FirstPersonBody.Value, "in first person the body is there at first");
+            body.Press(1);
+            Check(body.Value == "Hidden" && !Settings.FirstPersonBody.Value, "and can be hidden");
         }
 
         private static void ColourRow()
@@ -239,7 +243,7 @@ namespace ReplayViewer.Dev
             OptionTab tab = ViewerTab();
             foreach ((string words, string usual, string least, string most, int steps) in new[]
                      {
-                         ("Length of the long skip", "20 s", "10 s", "60 s", 10), ("Zoom step", "1", "0.25", "3", 11), ("Zoom smoothness", "0 s", "0 s", "2 s", 40), ("Widest free camera view", "100°", "60°", "170°", 22),
+                         ("Length of the long skip", "20 s", "10 s", "60 s", 10), ("Head movement", "0%", "0%", "100%", 20), ("Zoom step", "1", "0.25", "3", 11), ("Zoom smoothness", "0 s", "0 s", "2 s", 40), ("Widest free camera view", "100°", "60°", "170°", 22),
                          ("Free camera speed", "12 m/s", "1 m/s", "100 m/s", 99), ("Free camera softness", "0.8 s", "0 s", "3 s", 30), ("Mouse sensitivity", "1", "0.1", "5", 49), ("Glide time", "0.35 s", "0 s", "2 s", 40),
                      })
             {

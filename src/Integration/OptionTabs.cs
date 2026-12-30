@@ -116,6 +116,10 @@ namespace ReplayViewer
             new SliderRow("Length of the long skip", Settings.LongSkipSeconds, 5, " s", new FootWords("For the two outer skip buttons, and the skip keys while you hold {0}.", Settings.SkipFurther, "For the two outer skip buttons.")),
             new SwitchRow("Finer speeds", Settings.FinerSpeeds, "Adds 1.25x and 1.75x to the speeds."),
 
+            new HeadingRow("First person"),
+            new SwitchRow("Arms, club and body", Settings.FirstPersonBody, "Those of the golfer whose eyes you look through. The head is never shown.", "Shown", "Hidden"),
+            new SliderRow("Head movement", Settings.FirstPersonHeadMovement, 5, "%", "How much the picture moves with the golfer's head. 0% is the calmest. In a fall or a dive it always goes along."),
+
             new HeadingRow("Camera"),
             new SliderRow("Zoom step", Settings.ZoomStep, .25f, "", "How far each notch of the wheel zooms. 2 is twice as far as 1."),
             new SliderRow("Zoom smoothness", Settings.ZoomSmoothness, .05f, " s", "About how long the zoom takes to get there. 0 is at once."),

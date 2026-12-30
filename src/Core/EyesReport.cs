@@ -59,7 +59,8 @@ namespace ReplayViewer
 
         private readonly Kind[] _all = new Kind[Names.Length];
         private readonly Dictionary<string, int> _near = new Dictionary<string, int>();
-        private readonly double[] _shares = new double[3];
+        /// <summary>How long, by how much of the head's movement showed, in percent.</summary>
+        private readonly SortedDictionary<int, double> _shares = new SortedDictionary<int, double>();
         private double _hidden, _out, _seconds;
         private float? _nearPlane;
         private bool _hadHead, _lackedHead;
@@ -114,12 +115,15 @@ namespace ReplayViewer
             kind.Turns = Math.Max(kind.Turns, degrees);
         }
 
-        internal void Tried(EyeTrial trial, double seconds)
+        /// <summary>What was set in a frame, as it can change while the replay is open.</summary>
+        /// <param name="share">In percent.</param>
+        internal void Seen(bool hasBody, int share, bool stepsOut, double seconds)
         {
-            _shares[trial.Share == 0 ? 2 : trial.Share == 1 ? 1 : 0] += seconds;
-            if (!trial.HasBody)
+            _shares.TryGetValue(share, out double before);
+            _shares[share] = before + seconds;
+            if (!hasBody)
                 _hidden += seconds;
-            if (trial.StepsOut)
+            if (stepsOut)
                 _out += seconds;
         }
 
@@ -150,7 +154,7 @@ namespace ReplayViewer
             for (int i = 0; i < _all.Length; i++)
                 if (_all[i] is Kind one)
                     yield return FormattableString.Invariant($"{Names[i]} {one.Seconds:F0} s: head {one.Head.Line()} m, eyes {one.Eyes.Line()} m, at most {one.Fastest:F1} m and {one.Turns:F0} degrees a second");
-            yield return FormattableString.Invariant($"tried: body hidden {_hidden:F0} s; head movement 30% {_shares[0]:F0} s, 100% {_shares[1]:F0} s, 0% {_shares[2]:F0} s; third person in knockouts and dives {_out:F0} s");
+            yield return FormattableString.Invariant($"body hidden {_hidden:F0} s; head movement {string.Join(", ", _shares.Select(one => FormattableString.Invariant($"{one.Key}% {one.Value:F0} s")))}; third person in knockouts and dives {_out:F0} s");
             if (_looks > 0)
                 yield return "drawn within 0.4 m: " + (_near.Count == 0 ? "nothing" : string.Join(", ", _near.OrderByDescending(one => one.Value).ThenBy(one => one.Key, StringComparer.Ordinal).Take(MostNames).Select(one => $"{one.Key} {one.Value}x")))
                              + FormattableString.Invariant($". Looking took {WatchReport.Milliseconds(_took) / _looks:F3} ms a frame on average, {WatchReport.Milliseconds(_worst):F2} ms at worst");

@@ -248,10 +248,6 @@ namespace ReplayViewer
                 _session.GoToEvent(false);
 
 #if DEV_BUILD
-            if (IsTried(Key.J))
-                Say(EyeTrial.Now.SwitchBody());
-            if (IsTried(Key.K))
-                Say(EyeTrial.Now.NextShare());
             if (IsTried(Key.M))
                 Say(EyeTrial.Now.SwitchFalls());
 #endif
