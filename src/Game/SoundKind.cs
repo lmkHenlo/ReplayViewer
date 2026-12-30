@@ -20,6 +20,8 @@ namespace ReplayViewer
 
         /// <summary>A setting has moved when it did by this part of its whole range.</summary>
         private const float Part = 1 / 200f;
+        /// <summary>Added to a sound's own length: what follows it and echoes, in seconds.</summary>
+        private const double Rest = 10;
         /// <summary>The game's have two at most.</summary>
         internal const int MostSettings = 8;
 
@@ -29,9 +31,16 @@ namespace ReplayViewer
         internal readonly bool HasPlace;
         /// <summary>It isn't recorded.</summary>
         internal readonly bool IsLeftOut;
+        /// <summary>See <see cref="SoundRules.IsWater"/>.</summary>
+        internal readonly bool IsWater;
         internal readonly Setting[] Settings;
-        /// <summary>How many there were in this hole.</summary>
-        internal int Count;
+        /// <summary>
+        /// For one that ends by itself, when it surely has, in seconds; else 0. A few never tell the engine that they are over, and
+        /// would be followed for ever.
+        /// </summary>
+        internal readonly double Longest;
+        /// <summary>How many there were in this hole, and how many of them never told that they were over.</summary>
+        internal int Count, Endless;
 
         internal SoundKind(EventDescription from, GUID number)
         {
@@ -41,7 +50,10 @@ namespace ReplayViewer
                 (byte)number.Data3, (byte)(number.Data3 >> 8), (byte)(number.Data3 >> 16), (byte)(number.Data3 >> 24),
                 (byte)number.Data4, (byte)(number.Data4 >> 8), (byte)(number.Data4 >> 16), (byte)(number.Data4 >> 24)).ToString("B");
             IsLeftOut = SoundRules.IsLeftOut(Name);
+            IsWater = SoundRules.IsWater(Name);
             HasPlace = from.is3D(out bool is3D) == RESULT.OK && is3D;
+            if (from.isOneshot(out bool isOnce) == RESULT.OK && isOnce && from.isSnapshot(out bool isSnapshot) == RESULT.OK && !isSnapshot && from.getLength(out int length) == RESULT.OK)
+                Longest = length / 1000.0 + Rest;
             Settings = IsLeftOut ? Array.Empty<Setting>() : SettingsOf(from);
         }
 

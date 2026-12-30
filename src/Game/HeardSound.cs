@@ -70,7 +70,13 @@ namespace ReplayViewer
             if (IsReplaced || Instance.getPlaybackState(out PLAYBACK_STATE state) != RESULT.OK)
                 return false;
             if (state != PLAYBACK_STATE.STOPPED)
-                return _wasPlaying = true;
+            {
+                _wasPlaying = true;
+                if (Kind.Longest == 0 || now - At < Kind.Longest)
+                    return true;
+                Kind.Endless++;
+                return false;
+            }
             return !_wasPlaying && now - At < Patience;
         }
     }

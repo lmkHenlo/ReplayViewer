@@ -44,6 +44,15 @@ namespace ReplayViewer
         private int _soundFrames, _soundsWorstAt;
         /// <summary>Sounds of menus and of talking, which aren't recorded, and those there was no room for.</summary>
         internal int SoundsLeftOut, SoundsMissed;
+        /// <summary>The most that were followed at once.</summary>
+        internal int SoundsAtOnce;
+        /// <summary>
+        /// The most that the sound engine was told of how fast the camera moves, in metres a second. Without any, nothing the game
+        /// plays changes its pitch in passing.
+        /// </summary>
+        internal float FastestEar;
+        private readonly List<(string Name, int Count)> _endless = new List<(string, int)>();
+        private readonly SortedDictionary<string, int> _soundsLeft = new SortedDictionary<string, int>(StringComparer.Ordinal);
 
         /// <param name="number">The course's number of the hole, from 1.</param>
         internal HoleStats(int number) => Number = number;
@@ -118,6 +127,16 @@ namespace ReplayViewer
             if (count > 0)
                 _sounds.Add((name, count));
         }
+
+        /// <summary>Those that should have ended by themselves, but never told that they did.</summary>
+        internal void CountEndless(string name, int count)
+        {
+            if (count > 0)
+                _endless.Add((name, count));
+        }
+
+        /// <summary>One that the hole ended before. A short one among them never told that it was over.</summary>
+        internal void CountGoing(string name) => _soundsLeft[name] = (_soundsLeft.TryGetValue(name, out int count) ? count : 0) + 1;
 
         internal void CountThing(EntityKind kind) => _things[kind] = (_things.TryGetValue(kind, out int count) ? count : 0) + 1;
 
@@ -194,12 +213,14 @@ namespace ReplayViewer
         /// <summary>Which sounds there were, the most frequent first, and what listening to them and saving them cost.</summary>
         internal string Sounds()
         {
-            string names = string.Join(", ", _sounds.OrderByDescending(one => one.Count).ThenBy(one => one.Name, StringComparer.Ordinal)
+            string Names(IEnumerable<(string Name, int Count)> all) => string.Join(", ", all.OrderByDescending(one => one.Count).ThenBy(one => one.Name, StringComparer.Ordinal)
                 .Select(one => Text($"{(one.Name.StartsWith("event:/", StringComparison.Ordinal) ? one.Name.Substring(7) : one.Name)} {one.Count:N0}")));
+            string names = Names(_sounds), left = Names(_soundsLeft.Select(one => (one.Key, one.Value))), endless = Names(_endless);
             return Text($"Sounds: {Many(_sounds.Count, "kind")}, {_sounds.Sum(one => one.Count):N0} in all, {SoundsLeftOut:N0} of menus and voice chat left out")
                    + (SoundsMissed == 0 ? ". " : Text($", {SoundsMissed:N0} missed, as too many were going. "))
+                   + Text($"At most {SoundsAtOnce:N0} were going at once, the listener moved at {FastestEar:F0} m/s at most. ")
                    + Text($"They cost {Milliseconds(_soundsTotal) / Math.Max(_soundFrames, 1):F3} ms a frame on average and {Milliseconds(_soundsWorst):F2} ms at worst after the first, at {Clock(_soundsWorstAt)}.")
-                   + (names == "" ? "" : " " + names + ".");
+                   + (names == "" ? "" : " " + names + ".") + (left == "" ? "" : " Still going at the end: " + left + ".") + (endless == "" ? "" : " Never told that they were over: " + endless + ".");
         }
 
         internal string Samples()

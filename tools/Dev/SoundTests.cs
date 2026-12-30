@@ -243,6 +243,13 @@ namespace ReplayViewer.Dev
             Sound engine = second.Sounds.All[1];
             Check(Math.Abs(engine.Value(5).At(Ticks.From(2)) - .2f) < .001f && Math.Abs(engine.Value(5).At(Ticks.From(4)) - .8f) < .001f, "with the values it has by then");
             Check(Told(last) == "Wind -5 to 3, Engine 1 to 4, Charge 3 to 4" && last.LostBlocks == 1, "when nothing is going after the lost block, nothing goes on: " + Told(last));
+            HoleTimeline skipped = null;
+            ReadBack(FileOf(LosableSounds().ToArray()), (reader, index) =>
+            {
+                index.Chunks.RemoveAt(index.Chunks.FindLastIndex(index.Chunks.FindLastIndex(c => c.Type == ChunkType.Sounds) - 1, c => c.Type == ChunkType.Sounds));
+                skipped = HoleTimeline.Load(reader, index);
+            });
+            Check(Told(skipped) == "Wind -5 to 2, Engine 1 to 5, Charge 3 to 5", "a block that can't even be told to be one of sounds doesn't make two of one: " + Told(skipped));
             Check(Told(WithLost(LosableSounds(), 0, 1, 2, 3)) == "" && WithLost(LosableSounds(), 0, 1, 2, 3).Entity(1).Pose.Count == 5, "without any of them the rest of the hole is all there");
         }
 
@@ -275,16 +282,25 @@ namespace ReplayViewer.Dev
         {
             var book = new SoundBook();
             var budget = new MemoryBudget();
-            for (int block = 0; block < 3; block++)
+            for (int block = 0; block < 45; block++)
                 book.Add(Part(block, block + 1, d =>
                 {
-                    for (int i = 0; i < 90_000; i++)
+                    for (int i = 0; i < 5000; i++)
                     {
-                        d.Hears(block * 90_000 + i, block, SoundChange.Starts, "A");
-                        d.Hears(block * 90_000 + i, block, SoundChange.Over);
+                        d.Hears(block * 5000 + i, block, SoundChange.Starts, "A");
+                        d.Hears(block * 5000 + i, block, SoundChange.Over);
                     }
                 }), budget);
             Check(book.Count == SoundBook.Most && budget.Used >= 200L * SoundBook.Most, "no file can bring more sounds than so many, and they are counted: " + book.Count);
+            // One block that names any number of sounds must not make each of the thousands after it slow.
+            var crowd = new SoundBook();
+            var counted = new MemoryBudget();
+            crowd.Add(Part(0, 1, d =>
+            {
+                for (int i = 0; i < 300_000; i++)
+                    d.Hears(i, 0, SoundChange.GoesOn, "A");
+            }), counted);
+            Check(crowd.Count == SoundBook.MostAtOnce, "nor have more than so many going at once: " + crowd.Count);
             var values = new SoundBook();
             values.Add(Part(0, 1, d =>
             {
@@ -298,19 +314,27 @@ namespace ReplayViewer.Dev
         private static void SoundsInTheReport()
         {
             var stats = new HoleStats(3);
-            Check(stats.Sounds() == "Sounds: 0 kinds, 0 in all, 0 of menus and voice chat left out. They cost 0.000 ms a frame on average and 0.00 ms at worst after the first, at 0:00.", stats.Sounds());
+            Check(stats.Sounds() == "Sounds: 0 kinds, 0 in all, 0 of menus and voice chat left out. At most 0 were going at once, the listener moved at 0 m/s at most. "
+                  + "They cost 0.000 ms a frame on average and 0.00 ms at worst after the first, at 0:00.", stats.Sounds());
             stats.CountSounds("event:/SFX/Golf Cart/Engine", 2);
             stats.CountSounds("event:/SFX/Player/Footstep", 1200);
             stats.CountSounds("snapshot:/underwater", 2);
             stats.CountSounds("event:/SFX/Player/Jump", 0);
             stats.SoundsLeftOut = 7;
             stats.SoundsMissed = 1;
+            stats.SoundsAtOnce = 41;
+            stats.CountEndless("event:/SFX/Player/Jump", 3);
+            stats.CountEndless("event:/SFX/Player/Footstep", 0);
+            stats.FastestEar = 12.34f;
+            stats.CountGoing("event:/Ambience/Wind");
+            stats.CountGoing("event:/SFX/Player/Jump");
+            stats.CountGoing("event:/SFX/Player/Jump");
             stats.AddSounds(System.Diagnostics.Stopwatch.Frequency, 0);
             stats.AddSounds(System.Diagnostics.Stopwatch.Frequency / 500, Ticks.From(65));
             stats.AddSounds(System.Diagnostics.Stopwatch.Frequency / 1000, Ticks.From(66));
             string line = stats.Sounds();
-            Check(line.StartsWith("Sounds: 3 kinds, 1,204 in all, 7 of menus and voice chat left out, 1 missed, as too many were going. They cost ", StringComparison.Ordinal), line);
-            Check(line.EndsWith("and 2.00 ms at worst after the first, at 1:05. SFX/Player/Footstep 1,200, SFX/Golf Cart/Engine 2, snapshot:/underwater 2.", StringComparison.Ordinal), line);
+            Check(line.StartsWith("Sounds: 3 kinds, 1,204 in all, 7 of menus and voice chat left out, 1 missed, as too many were going. At most 41 were going at once, the listener moved at 12 m/s at most. They cost ", StringComparison.Ordinal), line);
+            Check(line.EndsWith("and 2.00 ms at worst after the first, at 1:05. SFX/Player/Footstep 1,200, SFX/Golf Cart/Engine 2, snapshot:/underwater 2. Still going at the end: SFX/Player/Jump 2, Ambience/Wind 1. Never told that they were over: SFX/Player/Jump 3.", StringComparison.Ordinal), line);
             var report = new MatchReport();
             report.Hole("Hole 3.", stats);
             Check(report.Text(new MatchDescription()).Contains("\n  " + line + "\n"), "and it is in the match's report");

@@ -26,7 +26,8 @@ namespace ReplayViewer
         /// <summary>The names that this hole has already.</summary>
         private readonly HashSet<SoundKind> _named = new HashSet<SoundKind>();
         private Transform _camera;
-        private int _last;
+        private int _last, _mostAtOnce, _listened;
+        private float _fastest;
         private bool _isNewBlock, _saidFull;
 
         internal SoundCapture(Recorder to) => _to = to;
@@ -42,10 +43,11 @@ namespace ReplayViewer
             for (int i = 0; i < SoundLog.Going.Count; i++)
                 SoundLog.Going[i].Forget();
             foreach (SoundKind kind in _named)
-                kind.Count = 0;
+                kind.Count = kind.Endless = 0;
             _named.Clear();
             _camera = null;
-            _last = 0;
+            _last = _mostAtOnce = _listened = 0;
+            _fastest = 0;
             _isNewBlock = _saidFull = false;
             SoundLog.LeftOut = SoundLog.Missed = 0;
         }
@@ -57,9 +59,17 @@ namespace ReplayViewer
         internal void Count(HoleStats stats)
         {
             foreach (SoundKind kind in _named)
+            {
                 stats.CountSounds(kind.Name, kind.Count);
+                stats.CountEndless(kind.Name, kind.Endless);
+            }
             stats.SoundsLeftOut = SoundLog.LeftOut;
             stats.SoundsMissed = SoundLog.Missed;
+            stats.SoundsAtOnce = _mostAtOnce;
+            stats.FastestEar = _fastest;
+            for (int i = 0; i < SoundLog.Going.Count; i++)
+                if (SoundLog.Going[i].Id != 0)
+                    stats.CountGoing(SoundLog.Going[i].Kind.Name);
         }
 
         /// <summary>What this frame cost, with what was heard before it.</summary>
@@ -84,6 +94,12 @@ namespace ReplayViewer
             for (int i = 0; i < SoundLog.Going.Count; i++)
                 if (!Follow(SoundLog.Going[i], now))
                     SoundLog.LetGo(i--);
+            _mostAtOnce = Math.Max(_mostAtOnce, SoundLog.Going.Count);
+            if (SoundLog.Going.Count > 0 && _to.Now - _listened >= Sound.LookEvery)
+            {
+                _listened = _to.Now;
+                _fastest = Math.Max(_fastest, SoundLog.EarSpeed());
+            }
             Cost = Stopwatch.GetTimestamp() - from + SoundLog.TakeCost();
         }
 

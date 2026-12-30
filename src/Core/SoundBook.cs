@@ -82,6 +82,8 @@ namespace ReplayViewer
     {
         /// <summary>Many times what a real hole has. More of them are left out.</summary>
         internal const int Most = 200_000;
+        /// <summary>Several times what the recorder follows at once. With no end to it, a small file could keep a hole loading for minutes.</summary>
+        internal const int MostAtOnce = 10_000;
         /// <summary>Different settings that one sound can have. The game's have two at most.</summary>
         private const int MostValues = 16;
         private const int SoundBytes = 250, TrackBytes = 120, NameBytes = 300;
@@ -111,7 +113,7 @@ namespace ReplayViewer
             _heard = true;
             _named.Clear();
             foreach (SoundSample s in block.Sounds)
-                if (s.Change == SoundChange.GoesOn)
+                if (s.Change == SoundChange.GoesOn && _going.ContainsKey(new TrackKey(s.Id)))
                     _named.Add(new TrackKey(s.Id));
             EndForgotten();
             foreach (SoundNameSample s in block.SoundNames)
@@ -147,15 +149,14 @@ namespace ReplayViewer
 
         /// <summary>
         /// Another segment, or the end of the hole. Its sounds come after it. When the one before had none, nothing was going any
-        /// more: what seems to be ended in a block that was lost.
+        /// more: what seems to be ended in a block that was lost. Unless a later block names it again, as then only the block that
+        /// was between them is missing.
         /// </summary>
         internal void NextSegment()
         {
             if (!_heard)
-            {
-                _named.Clear();
-                EndForgotten();
-            }
+                foreach (Sound sound in _going.Values)
+                    sound.To = Math.Max(_known, sound.From);
             _heard = false;
         }
 
@@ -170,7 +171,12 @@ namespace ReplayViewer
         private void Begin(in SoundSample s, MemoryBudget budget)
         {
             var key = new TrackKey(s.Id);
-            if (_going.ContainsKey(key) || _all.Count == Most)
+            if (_going.TryGetValue(key, out Sound there))
+            {
+                there.To = int.MaxValue;
+                return;
+            }
+            if (_all.Count == Most || _going.Count == MostAtOnce)
                 return;
             budget.Take(SoundBytes);
             var sound = new Sound { Id = s.Id, Key = Shared(s.Key, budget), From = s.Time - s.Age };

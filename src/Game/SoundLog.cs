@@ -106,6 +106,10 @@ namespace ReplayViewer
                         KindOf(one);
         }
 
+        /// <summary>How fast the engine was told that the camera moves, in metres a second. Only once a sound was heard, as in <see cref="Meet"/>.</summary>
+        internal static float EarSpeed() => RuntimeManager.StudioSystem.getListenerAttributes(0, out ATTRIBUTES_3D ear) != RESULT.OK ? 0
+            : (float)Math.Sqrt(ear.velocity.x * ear.velocity.x + ear.velocity.y * ear.velocity.y + ear.velocity.z * ear.velocity.z);
+
         /// <summary>A sound is over, and whoever recorded it has said so.</summary>
         internal static void LetGo(int at)
         {
@@ -187,7 +191,7 @@ namespace ReplayViewer
                     on = before.On;
                 _byHandle.Remove(instance.handle);
             }
-            if (kind.IsLeftOut)
+            if (kind.IsLeftOut || kind.IsWater && PauseMenu.IsPaused)
             {
                 LeftOut++;
                 return;

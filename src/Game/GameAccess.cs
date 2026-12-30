@@ -246,6 +246,8 @@ namespace ReplayViewer
             new Need("FMODUnity.RuntimeManager", "FindOrAddAttachedInstance", Kind.Method, Sounds),
             new Need("FMODUnity.RuntimeManager", "DetachInstanceFromGameObject", Kind.Method, Sounds),
             new Need("FMODUnity.RuntimeManager", "StudioSystem", Kind.Property, Sounds),
+            new Need("FMOD.GUID", "Data1", Kind.Field, Sounds),
+            new Need("PauseMenu", "IsPaused", Kind.Property, Sounds),
             new Need("GameManager", "Camera", Kind.Property, Sounds),
 
             new Need("PlayerInfo", "PopUpText", Kind.Method, Overhead),
