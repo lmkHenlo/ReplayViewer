@@ -28,6 +28,7 @@ namespace ReplayViewer.Dev
             SoundsOfAnotherHole();
             MixingIsCheap();
             FeedingTheSpeakers();
+            WhatIsTooLoud();
             WhatTheReportSays();
         }
 
@@ -789,6 +790,30 @@ namespace ReplayViewer.Dev
             int back = feed.TakeBack(512);
             Check(feed.Written == 1440 && back == (before - 1440) / 480, $"what isn't about to be heard is made again: {back} hops from {feed.Written}");
             Check(feed.TakeBack(5000) == 0 && feed.Written == 1440, "and nothing when all of it is");
+        }
+
+        private static void WhatIsTooLoud()
+        {
+            var limiter = new Limiter();
+            float[] Hop(float loud, int number) => Enumerable.Range(0, 960).Select(i => loud * (float)Math.Sin((i / 2 + number * 480) * .05)).ToArray();
+            float[] quiet = Hop(.9f, 0), kept = (float[])quiet.Clone();
+            limiter.Go(quiet);
+            Check(quiet.SequenceEqual(kept), "what isn't too loud isn't touched");
+            var all = new List<float>();
+            for (int i = 0; i < 100; i++)
+            {
+                float[] hop = Hop(i >= 10 && i < 20 ? 4 : .5f, i);
+                limiter.Go(hop);
+                all.AddRange(hop.Where((x, k) => k % 2 == 0));
+            }
+            Check(Peak(all) <= Limiter.Most, $"four times too loud is as loud as can be: {Peak(all):0.00}");
+            Check(Peak(all.Skip(12 * 480).Take(8 * 480)) > .9, "and not quieter");
+            double after = Peak(all.Skip(21 * 480).Take(480)), later = Peak(all.Skip(95 * 480));
+            Check(after < .2 && Math.Abs(later - .5) < .001, $"what comes after it is as before within a second: {after:0.00}, {later:0.00}");
+            Check(Roughest(all.Skip(25 * 480).ToList()) < .5 * .05 * 1.05, "without a step on the way");
+            var broken = new[] { float.MaxValue, -float.MaxValue, 1, 1 };
+            limiter.Go(broken);
+            Check(Peak(broken) <= Limiter.Most, "however loud it is");
         }
 
         private static void WhatTheReportSays()

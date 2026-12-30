@@ -66,6 +66,7 @@ namespace ReplayViewer
         private readonly List<Going> _going = new List<Going>();
         private readonly Stack<Going> _spares = new Stack<Going>();
         private readonly Stack<Stretcher> _voices = new Stack<Stretcher>();
+        private readonly Limiter _limiter = new Limiter();
         private readonly float[] _left = new float[Hop], _right = new float[Hop], _oneLeft = new float[Hop], _oneRight = new float[Hop];
 
         internal SoundMixer(ClipShelf shelf)
@@ -138,6 +139,7 @@ namespace ReplayViewer
                 into[2 * i] = Overall * _left[i];
                 into[2 * i + 1] = Overall * _right[i];
             }
+            _limiter.Go(into);
         }
 
         /// <summary>Nothing goes on from here.</summary>
