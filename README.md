@@ -6,7 +6,7 @@ A BepInEx 5 mod for Super Battle Golf that records the matches you play and play
 
 It records every match you play to `BepInEx/Replays`, whether you host or join. Only you need the mod, and nothing is sent to anyone. **Replays** in the main menu lists them (see [The list of replays](#the-list-of-replays)).
 
-In a replay, players, balls, carts, tees, the flag, item boxes, hazards, traffic, ice and items move as they did, forward or in reverse, from 0.25x to 4x. You see it through your own camera, any other player's, or one that you fly (see [Views](#views)). Your own view has what was on your screen: crosshairs and lock-on marks, the swing meter, item slots, tints and flashes. When you follow another player, you see their item slots, swing meter and crosshair (see [What is on the screen](#what-is-on-the-screen)). Everyone's name is over their head. Footprints, hits, explosions, smoke and fire play in both directions, and the texts over heads are there in the language you played in. Panels around the match have a timeline, the players and a list of what happened: hits, knockouts, falls, deflected balls, finishes, quick chat, and who joined or left (see [The panels](#the-panels)). C takes everything off the picture, for recording a video. Esc goes back to the list.
+In a replay, players, balls, carts, tees, the flag, item boxes, hazards, traffic, ice and items move as they did, forward or in reverse, from 0.25x to 4x. You see it through your own camera, any other player's, a golfer's own eyes, or a camera that you fly (see [Views](#views)). Your own view has what was on your screen: crosshairs and lock-on marks, the swing meter, item slots, tints and flashes. When you follow another player, you see their item slots, swing meter and crosshair (see [What is on the screen](#what-is-on-the-screen)). Everyone's name is over their head. Footprints, hits, explosions, smoke and fire play in both directions, and the texts over heads are there in the language you played in. Panels around the match have a timeline, the players and a list of what happened: hits, knockouts, falls, deflected balls, finishes, quick chat, and who joined or left (see [The panels](#the-panels)). C takes everything off the picture, for recording a video. Esc goes back to the list.
 
 A replay holds the names and the small profile pictures of everyone in the match, so whoever you give one to gets those as well. It also holds who did what to whom, what everyone had in their item slots, and the quick chat messages you saw. What people type or say is never saved, and neither are account numbers.
 
@@ -64,11 +64,12 @@ A replay opens on what you saw. From there you can go to any other view while it
 | --- | --- |
 | Your own | Your camera exactly as it was, with what was on your screen |
 | Another player's | Their camera, rebuilt from how they moved and aimed, as the game never sends it. While they aim it looks where they looked. When they run it looks where they run, which is off when they run to the side. Standing still it is a guess. The scope of a railgun doesn't show |
+| First person | The match from a golfer's own eyes, yours or anyone's, with their arms, club and body. It isn't what they saw, as the game shows them from behind. Yours look where your camera did. For others, left and right come from how they moved, as in the row above. Up and down is known only while they aim an item, and the view is level otherwise. The mouse doesn't turn it. While you looked through the scope of your railgun, it shows what you saw. `FirstPersonBody` hides the arms, club and body, and `FirstPersonHeadMovement` (0 to 100%, at first 0) sets how much of the small movements of the head the picture follows. It always goes along with a fall or a dive |
 | Third person | The same player, with a camera that you turn around them |
 | Ball | The same around their ball |
 | Free camera | A camera that floats anywhere, even through walls. `FreeCameraSoftness` sets how much it floats, and 0 makes it follow the keys and the mouse exactly. `WidestFreeCamera` (100 degrees) is how far it zooms out, or your field of view in the game when that is wider |
 
-Hold H and turn the wheel to zoom, in all views but your own. `ZoomStep` sets how far each notch goes, and `ZoomSmoothness` in about how many seconds the camera gets there (0 is at once).
+Hold H and turn the wheel to zoom, in all views but your own and your scope in first person. `ZoomStep` sets how far each notch goes, and `ZoomSmoothness` in about how many seconds the camera gets there (0 is at once).
 
 ### The panels
 
@@ -78,7 +79,7 @@ Hold H and turn the wheel to zoom, in all views but your own. `ZoomStep` sets ho
 | Hole, at the top right (`ShowHoleSign`) | Its number, its name and its par |
 | Events, at the left | What happened in each hole of the replay: who hit whom, and with what. Click a hole to open or close it, and an event to go to 5 seconds before it, or 5 seconds after it in reverse. Under the event you clicked it says more, with buttons to watch it from the players in it. The two menus on top pick a player, and hits, knockouts, scores or quick chat. The wheel scrolls the list. L or the arrow at its edge hides it until you close the replay, and a small tab at the edge of the screen brings it back. With `StartWithEventList` off, a replay opens without the list |
 | Timeline, at the bottom | Click or drag it to go to another time. Its marks are the events: red for hits and knockouts, green flags for finishes, purple for the rest. The tall ones are those that the menus of the list pick, and the others are short and gray |
-| Buttons under it | Skip 5 seconds back or ahead, or 20 (`LongSkipSeconds`, 10 to 60), reverse, play or pause, pick the speed (`FinerSpeeds` adds 1.25x and 1.75x), and go to the previous or next event. In the middle are the views: the player's own, third person, their ball, or the free camera. At the right you open the options, start the clean recording view, hide the panels or go back to the list of replays |
+| Buttons under it | Skip 5 seconds back or ahead, or 20 (`LongSkipSeconds`, 10 to 60), reverse, play or pause, pick the speed (`FinerSpeeds` adds 1.25x and 1.75x), and go to the previous or next event. In the middle are the views: the player's own, first person, third person, their ball, or the free camera. At the right you open the options, start the clean recording view, hide the panels or go back to the list of replays |
 
 Keep the mouse on a button to see what it does and which key does the same, or on a player to see a name that is cut short.
 
@@ -88,7 +89,7 @@ N hides them all. Names above players stay. `ShowTime` shows the time at the top
 
 B, or **Options** at the bottom right, opens a window with two tabs. The replay goes on meanwhile, and what you change shows at once and is saved. B, Esc or the cross closes it.
 
-- **Viewer** has everything about the panels, what is shown over the match, the speeds and the camera. The window also opens while the panels are hidden, so that you can see what shows then.
+- **Viewer** has everything about the panels, what is shown over the match, the speeds, first person and the camera. The window also opens while the panels are hidden, so that you can see what shows then.
 - **Controls** has the keys. Each action has two boxes, **Key** and **Alternative**, and both keys do the same. Click a box and press a key, with Ctrl, Shift or Alt if you like, or the middle or a side button of the mouse. Ctrl, Shift or Alt alone only works for actions that you hold. Esc or a click elsewhere leaves it as it was.
   - If something else has that key, the window says what. **Use it here** takes it from there, and the other action gets the key that was in your box, if there was one and it can have it.
   - With the mouse on a row, the x in a box clears that key, and **Default** puts the row back.
@@ -109,29 +110,32 @@ What other programs or mods draw over the game stays.
 
 ### What is on the screen
 
-| | Your view | Another player's | Third person and ball | Free camera |
-| --- | --- | --- | --- | --- |
-| Names over heads (`ShowNames`) | Everyone else's | Everyone's but theirs | Everyone's | Everyone's |
-| Texts over heads (`ShowTexts`) | Yes | Yes | Yes | Yes |
-| Item slots, swing meter (`ShowItemSlots`, `ShowSwingMeter`) | As you saw them | Theirs | Those of the player you follow | No |
-| Crosshair (`ShowCrosshairs`) | As you saw it | Theirs, for what they aim | No | No |
-| Lock-on marks (`ShowCrosshairs`) | As you saw them | No | Only yours | No |
-| Tints, flashes and the old television (`ShowScreenEffects`) | As you saw them | No | No | No |
-| Wind (`ShowWind`) | Yes | Yes | Yes | Yes |
-| Bar toward the hole (`ShowProgressBar`) | Yes | Yes, with their strokes | Yes, with the strokes of the player you follow | Yes, without strokes |
-| Distance markers (`ShowDistanceMarkers`) | Flag and ball | Flag and their ball | Flag and ball; from the ball only the flag | Flag |
-| Line of a shot (`ShowShotPreview`) | As you saw it | No | Only yours | No |
+| | Your view | Another player's | First person | Third person and ball | Free camera |
+| --- | --- | --- | --- | --- | --- |
+| Names over heads (`ShowNames`) | Everyone else's | Everyone's but theirs | Everyone's but the golfer's | Everyone's | Everyone's |
+| Texts over heads (`ShowTexts`) | Yes | Yes | Yes | Yes | Yes |
+| Item slots, swing meter (`ShowItemSlots`, `ShowSwingMeter`) | As you saw them | Theirs | The golfer's | Those of the player you follow | No |
+| Crosshair (`ShowCrosshairs`) | As you saw it | Theirs, for what they aim | The golfer's, for what they aim | No | No |
+| Lock-on marks (`ShowCrosshairs`) | As you saw them | No | Only yours | Only yours | No |
+| Tints, flashes and the old television (`ShowScreenEffects`) | As you saw them | No | Only yours | No | No |
+| Wind (`ShowWind`) | Yes | Yes | Yes | Yes | Yes |
+| Bar toward the hole (`ShowProgressBar`) | Yes | Yes, with their strokes | Yes, with the golfer's strokes | Yes, with the strokes of the player you follow | Yes, without strokes |
+| Distance markers (`ShowDistanceMarkers`) | Flag and ball | Flag and their ball | Flag and the golfer's ball | Flag and ball; from the ball only the flag | Flag |
+| Line of a shot (`ShowShotPreview`) | As you saw it | No | Only yours | Only yours | No |
 
 The last four are off until you turn on their setting, and the others are on until you turn it off. The swing meter always has its own wind. While the panels show, the item slots and the bar toward the hole are hidden, as the panels are in their place, the swing meter stands beside the list of events, and the wind is at the top right. Press N to hide the panels, and everything is where the game has it.
 
 Names are in the colors of the teams in a team match. Far away they are smaller and fade, as in a match. They stay when you hide the panels with N. A name or a text over a head that would be behind a panel isn't shown.
 
-While you were out of a hole and watched somebody, your screen was about them. Your own view shows it like that; in third person you have your own items then, and no meter.
+While you were out of a hole and watched somebody, your screen was about them. Your own view shows it like that; in first and third person you have your own items then, and no meter.
+
+In first person, what hangs on the golfer's own head or over it isn't shown, such as the stars of a knockout or a crown. Everybody else's is, and so are the shields, smoke and fire around the golfer.
 
 ### What replays don't show
 
 The game never sends some things about other players, so a replay can't have them:
 
+- How far up or down they looked, but for while they aimed an item.
 - On another player's swing meter, the flag and the marks of the ground ahead.
 - What they locked on to, and the line of their shots.
 - Whether a storm or a wall could go where they pointed: the crosshair always looks as if it could.
@@ -146,7 +150,8 @@ While the panels show, the mouse is a pointer. Press N to hide them, and it turn
 
 | Key | What it does |
 | --- | --- |
-| Space | Between the player's view and third person |
+| Space | Between the player's view and third person. From first person it goes to third person |
+| F | First person, or back to the view before it |
 | V | Between the player and their ball |
 | F1 to F12 | Watch a player; F1 is you |
 | Z, X | The previous or next player, in the same kind of view |
@@ -155,7 +160,7 @@ While the panels show, the mouse is a pointer. Press N to hide them, and it turn
 | Shift, Ctrl (hold) | Fly four times as fast, or a quarter as fast |
 | 0 | To the hole |
 | Ctrl+1 to Ctrl+9, 1 to 9 | Save the place of the camera, and go back there, in any replay of that hole |
-| H (hold) and the wheel | Zoom, in all views but your own. H twice ends it |
+| H (hold) and the wheel | Zoom, in all views but your own and your scope in first person. H twice ends it |
 | Ctrl+P | Pause or play |
 | R | Forward or reverse |
 | Wheel, or Up and Down | The speed, from 0.25x to 4x. Over a panel the wheel scrolls that instead |
