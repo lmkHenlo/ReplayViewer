@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using UnityEngine;
+using Random = System.Random;
 
 namespace ReplayViewer.Dev
 {
@@ -15,6 +17,9 @@ namespace ReplayViewer.Dev
             ClipsAtOtherSpeeds();
             ClipsWithAClockThatDrifts();
             StretchingIsCheap();
+            WhatIsPlayed();
+            HowSoundsEnd();
+            WhereSoundsAreHeard();
         }
 
         /// <summary>Sounds that can be told from each other, on both sides alike.</summary>
@@ -238,6 +243,150 @@ namespace ReplayViewer.Dev
             double usual = Took(50, 150, 1), drifting = Took(200, 90, 1.0099);
             Console.WriteLine($"      32 voices: {usual:0.00} ms for 10 ms of sound, {drifting:0.00} ms while the clock is made up for");
             Check(usual < 5 && drifting < 10, "32 sounds at once are cheap enough");
+        }
+
+        private const string Footstep = "event:/SFX/Player/Footstep", Announcer = "event:/SFX/Announcer/In Game/Par", Blink = "event:/SFX/Item/Land Mine/armed blink";
+        private static readonly uint _material = NodePath.Hash("MaterialType");
+
+        /// <summary>A few of the game's sounds, as its sound engine would describe them.</summary>
+        private static SoundAbout About(string name, SoundNameSample number = default)
+        {
+            switch (name)
+            {
+                case Footstep:
+                    return new SoundAbout { Name = name, EndsItself = true, HasPlace = true, Farthest = 50, Settings = new[] { new SoundAbout.Setting { Node = _material, Name = "MaterialType", Most = 8 } } };
+                case Blink:
+                    return new SoundAbout { Name = name, EndsItself = true, HasPlace = true, Farthest = 100, Settings = new[] { new SoundAbout.Setting { Node = _intensity, Name = "intensity", Most = 1 } } };
+                case "event:/Ambience/Wind":
+                    return new SoundAbout { Name = name };
+                case "event:/SFX/Gone":
+                    return null;
+                default:
+                    return new SoundAbout { Name = name, EndsItself = true, HasPlace = !name.Contains("/Announcer/") && !name.Contains("Target acquired") && !name.Contains("/Ambience/"), Farthest = 150 };
+            }
+        }
+
+        private static SoundBook Book(SegmentData data, double length)
+        {
+            var book = new SoundBook();
+            data.End = Ticks.From(length);
+            book.Add(data, new MemoryBudget());
+            book.End(data.End);
+            return book;
+        }
+
+        private static SoundPlan Plan(SegmentData data, double length = 60) => SoundPlan.Of(Book(data, length), Ticks.From(length), About);
+
+        private static void WhatIsPlayed()
+        {
+            var data = new SegmentData();
+            data.Hears(1, 0, SoundChange.GoesOn, "event:/Ambience/Wind", 9);
+            data.Hears(2, 3, SoundChange.Starts, Announcer);
+            data.Hears(3, 2, SoundChange.Starts, Footstep);
+            data.Sets(3, 2, _material, 7);
+            data.Hears(4, 2.5, SoundChange.Starts, "event:/SFX/Gone");
+            data.Hears(5, 2.6, SoundChange.Starts, "event:/SFX/Gone");
+            SoundPlan plan = Plan(data);
+            Check(plan.All.Select(s => s.Copy.About.Name).SequenceEqual(new[] { Footstep, Announcer }) && plan.All[0].Copy.Values.SequenceEqual(new[] { 7f }), "short sounds are played in the order they begin, with their settings");
+            Check(plan.Kept.Count == 1 && plan.Kept["event:/Ambience/Wind"] == 1, "one that goes on is kept for later");
+            Check(plan.Unknown.Count == 1 && plan.Unknown["event:/SFX/Gone"] == 2, "one that this version of the game doesn't have is counted by its name");
+
+            var eighths = new SoundAbout.Setting { Most = 1, First = .25f };
+            var whole = new SoundAbout.Setting { Most = 5, First = 2 };
+            Check(eighths.ForCopy(.482f) == .5f && eighths.ForCopy(.008f) == 0 && eighths.ForCopy(1) == 1 && eighths.ForCopy(.126f) == .125f, "settings that can be anything go to eighths");
+            Check(whole.ForCopy(3) == 3 && whole.ForCopy(2.9999f) == 3 && whole.ForCopy(7) == 5 && whole.ForCopy(-1) == 0 && whole.ForCopy(float.NaN) == 2, "whole ones stay, and what can't be is made to fit");
+
+            foreach ((int times, int most) in new[] { (1, 1), (2, 1), (3, 3), (19, 3), (20, 6), (900, 6) })
+            {
+                var steps = new SegmentData();
+                for (int i = 0; i < times; i++)
+                    steps.Hears(10 + i, .05 * i, SoundChange.Starts, Footstep);
+                SoundPlan first = Plan(steps), again = Plan(steps);
+                int takes = first.All.Select(s => s.Copy.Take).Distinct().Count();
+                Check(takes <= most && first.Copies == takes && (times < 20 || takes == most), $"{times} steps have {takes} takes");
+                Check(first.All.Select(s => s.Copy.Take).SequenceEqual(again.All.Select(s => s.Copy.Take)), "and always the same ones");
+                Check(first.All.Select(s => s.Copy).Distinct(ReferenceComparer).Count() == takes, "a copy is one object, however often it is played");
+            }
+
+            var views = new SegmentData();
+            string[] own = { "event:/SFX/Projectile/Bullet whizz", "event:/SFX/Item/Railgun/Laser whizz", "event:/SFX/Item/Railgun/Target acquired", "event:/Ambience/Water Camera In" };
+            string[] all = { Announcer, Footstep, "event:/SFX/Item/Railgun/Normal impact", "event:/Ambience/Lava rising" };
+            string[] names = own.Concat(all).ToArray();
+            for (int i = 0; i < names.Length; i++)
+                views.Hears(i + 1, i, SoundChange.Starts, names[i]);
+            views.Hears(50, 20, SoundChange.Starts, "event:/SFX/Item/Camera/ready");
+            views.HearsAt(50, 20, 0, SoundPlaceSample.OnCamera);
+            string[] only = Plan(views).All.Where(s => s.OnlyOwn).Select(s => s.Copy.About.Name).ToArray();
+            Check(names.Contains("event:/SFX/Item/Railgun/Normal impact") && only.SequenceEqual(own.Append("event:/SFX/Item/Camera/ready")), "only in your own view: " + string.Join(", ", only));
+            Check(Plan(new SegmentData()).All.Count == 0, "a hole without sounds has nothing to play");
+        }
+
+        private static readonly IEqualityComparer<CopyKey> ReferenceComparer = new SameObject();
+
+        private sealed class SameObject : IEqualityComparer<CopyKey>
+        {
+            public bool Equals(CopyKey a, CopyKey b) => ReferenceEquals(a, b);
+            public int GetHashCode(CopyKey key) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(key);
+        }
+
+        private static void HowSoundsEnd()
+        {
+            SoundClip clip = Noise.Clip(new float[2 * SoundClip.Rate]);
+            PlannedSound One(Action<SegmentData> more, double length = 60)
+            {
+                var data = new SegmentData();
+                data.Hears(1, 10, SoundChange.Starts, "event:/SFX/Golf Cart/Car Horn");
+                more(data);
+                return Plan(data, length).All.Single();
+            }
+            float Left(PlannedSound sound, double at, double length = 60) => sound.Left(Ticks.From(at), clip, Ticks.From(length));
+
+            PlannedSound told = One(d => { d.Hears(1, 11, SoundChange.Stops); d.Hears(1, 11.3, SoundChange.Over); });
+            Check(Left(told, 11) == 1 && Math.Abs(Left(told, 11.15) - .5f) < .01 && Left(told, 11.3) == 0, "one that was told to end fades out until it was over");
+            PlannedSound cut = One(d => { d.Hears(1, 11, SoundChange.IsCut); d.Hears(1, 11.1, SoundChange.Over); });
+            Check(Left(cut, 11) == 1 && Left(cut, 11.011) == 0, "one that was cut off is gone in 10 ms");
+            PlannedSound early = One(d => d.Hears(1, 10.9, SoundChange.Over)), usual = One(d => d.Hears(1, 11.8, SoundChange.Over)), last = One(d => { }, 10.5);
+            Check(Left(early, 10.9) == 1 && Left(early, 11) == 0, "one that was over long before its end is, too");
+            Check(Left(usual, 11.95) == 1 && Left(last, 10.6, 10.5) == 1, "but not one that was over a little before, or with the hole");
+            PlannedSound stillFading = One(d => d.Hears(1, 10.4, SoundChange.Stops), 10.5);
+            Check(Left(stillFading, 10.45, 10.5) < 1 && Left(stillFading, 10.45, 10.5) > .5, "one that still fades when the hole ends doesn't stop short");
+
+            foreach ((float set, float heard) in new[] { (.2f, .2f), (0, 0), (-1, 0), (float.NaN, 0), (1000, 4), (float.PositiveInfinity, 4) })
+                Check(One(d => d.Sets(1, 10, SoundValueSample.Volume, set)).Volume(Ticks.From(10.5)) == heard, $"a volume of {set} is {heard}");
+            Check(One(d => { }).Volume(Ticks.From(11)) == 1, "without one it is as loud as it is");
+        }
+
+        private static void WhereSoundsAreHeard()
+        {
+            bool Near(double a, double b, double by = .001) => Math.Abs(a - b) < by;
+            Check(PanLaw.Fall(0, 1, 150, .5f) == 1 && Near(PanLaw.Fall(0, 1, 150, 75), .2534) && PanLaw.Fall(0, 1, 150, 150) == 0 && PanLaw.Fall(0, 1, 150, 900) == 0, "most sounds are gone at their farthest distance");
+            Check(Near(PanLaw.Fall(2, 1, 150, 10), .1) && Near(PanLaw.Fall(2, 1, 150, 900), 1 / 150.0) && Near(PanLaw.Fall(1, 1, 101, 51), .5), "the engine's other curves");
+            Check(PanLaw.Fall(0, 1, 150, float.NaN) == 0 && PanLaw.Fall(0, float.NaN, 150, 2) == 0 && PanLaw.Fall(0, 5, 5, 6) == 0 && PanLaw.Fall(2, 0, 0, 3) == 0, "nonsense is silent");
+
+            Vector3[] points = PanLaw.Points().ToArray();
+            Check(points.Length == 364 && points[0] == Vector3.zero && Near(points[points.Length - 1].y, 16), "where the engine is asked");
+            // A law in which every point can be told from the others.
+            Gains Strange(Vector3 p) => new Gains { LL = p.z, LR = p.x, RL = 100 + p.y, RR = 100 + p.magnitude };
+            PanLaw usual = PanLaw.Usual(), strange = new PanLaw(points.Select(Strange).ToArray());
+            Check(!usual.IsMeasured && strange.IsMeasured && Throws<ArgumentException>(() => new PanLaw(new Gains[5])), "a law has all of its points");
+            double off = points.Skip(52).Where((_, i) => i % 7 == 0).Max(p => { Gains a = strange.At(p, 1), b = Strange(p); return Math.Max(Math.Abs(a.LL - b.LL), Math.Max(Math.Abs(a.LR - b.LR), Math.Max(Math.Abs(a.RL - b.RL), Math.Abs(a.RR - b.RR)))); });
+            Check(off < .01, $"at its points it is what was measured, {off} off");
+            Gains between = strange.At(new Vector3(0, 0, 3), 1), beyond = strange.At(new Vector3(0, 0, 500), 1);
+            Check(Near(between.LL, 3) && Near(between.RR, 103) && Near(beyond.LL, 16, .01), "between them it blends, and after the last nothing changes");
+            strange.ByNearest = true;
+            Check(Near(strange.At(new Vector3(0, 0, 60), 30).LL, 2), "it can go by a sound's nearest distance");
+
+            foreach (PanLaw law in new[] { usual, strange })
+            {
+                Gains right = law.At(new Vector3(3, 1, 4), 1), left = law.At(new Vector3(-3, 1, 4), 1), up = law.At(new Vector3(3, -1, 4), 1);
+                Check(right.LL == left.RR && right.LR == left.RL && right.RL == left.LR && right.RR == left.LL && up.LL == right.LL, "the left is the mirror of the right, and below of above");
+            }
+            Gains side = usual.At(new Vector3(10, 0, 0), 1), here = usual.At(Vector3.zero, 1), above = usual.At(new Vector3(0, 5, 0), 1);
+            Check(side.LR + side.RR > 10 * (side.LL + side.RL), "what is to the right is heard on the right");
+            Check(Near(here.LL, .95) && Near(here.LR, .31) && Near(above.LL + above.RL, above.LR + above.RR), "at the listener and right above there is no side");
+            Check(new[] { new Vector3(float.NaN, 0, 0), new Vector3(float.PositiveInfinity, 0, 0), new Vector3(3e30f, 0, 1) }.All(p => usual.At(p, 1).Strength == 0), "nowhere is silent");
+            double quiet = points.Min(p => usual.At(p, 1).Strength), loud = points.Max(p => usual.At(p, 1).Strength);
+            Check(loud / quiet < 1.5, $"turning around doesn't change how loud something is: {quiet:0.00} to {loud:0.00}");
         }
     }
 }
