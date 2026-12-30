@@ -74,7 +74,9 @@ namespace ReplayViewer
                 _wasPlaying = true;
                 if (Kind.Longest == 0 || now - At < Kind.Longest)
                     return true;
-                Kind.Endless++;
+                // Those from before the hole aren't counted in it.
+                if (Id != 0)
+                    Kind.Endless++;
                 return false;
             }
             return !_wasPlaying && now - At < Patience;

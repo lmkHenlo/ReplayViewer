@@ -100,6 +100,8 @@ namespace ReplayViewer
         private int _known;
         /// <summary>Whether the last segment brought its sounds, or lost them. One without any says that nothing goes on.</summary>
         private bool _heard = true;
+        /// <summary>What seems to be over has its end already, so that many empty segments don't each go through all of it.</summary>
+        private bool _hasEnds;
 
         /// <summary>In the order they were first heard.</summary>
         internal IReadOnlyList<Sound> All => _all;
@@ -111,6 +113,7 @@ namespace ReplayViewer
         internal void Add(SegmentData block, MemoryBudget budget)
         {
             _heard = true;
+            _hasEnds = false;
             _named.Clear();
             foreach (SoundSample s in block.Sounds)
                 if (s.Change == SoundChange.GoesOn && _going.ContainsKey(new TrackKey(s.Id)))
@@ -154,9 +157,12 @@ namespace ReplayViewer
         /// </summary>
         internal void NextSegment()
         {
-            if (!_heard)
+            if (!_heard && !_hasEnds)
+            {
                 foreach (Sound sound in _going.Values)
                     sound.To = Math.Max(_known, sound.From);
+                _hasEnds = true;
+            }
             _heard = false;
         }
 

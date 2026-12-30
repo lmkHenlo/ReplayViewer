@@ -35,7 +35,7 @@ namespace ReplayViewer
         internal readonly bool IsWater;
         internal readonly Setting[] Settings;
         /// <summary>
-        /// For one that ends by itself, when it surely has, in seconds; else 0. A few never tell the engine that they are over, and
+        /// For one that ends by itself, when it surely has, in seconds; else 0, as when the engine doesn't know how long it is. A few never tell the engine that they are over, and
         /// would be followed for ever.
         /// </summary>
         internal readonly double Longest;
@@ -52,7 +52,7 @@ namespace ReplayViewer
             IsLeftOut = SoundRules.IsLeftOut(Name);
             IsWater = SoundRules.IsWater(Name);
             HasPlace = from.is3D(out bool is3D) == RESULT.OK && is3D;
-            if (from.isOneshot(out bool isOnce) == RESULT.OK && isOnce && from.isSnapshot(out bool isSnapshot) == RESULT.OK && !isSnapshot && from.getLength(out int length) == RESULT.OK)
+            if (from.isOneshot(out bool isOnce) == RESULT.OK && isOnce && from.isSnapshot(out bool isSnapshot) == RESULT.OK && !isSnapshot && from.getLength(out int length) == RESULT.OK && length > 0)
                 Longest = length / 1000.0 + Rest;
             Settings = IsLeftOut ? Array.Empty<Setting>() : SettingsOf(from);
         }
