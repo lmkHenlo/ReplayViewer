@@ -377,6 +377,8 @@ namespace ReplayViewer.Dev
             // They come back somewhere else, and the game turns the camera there.
             aim = Aim(Turning(20, t => t < 10 ? 0 : 150).Step(1, StepKind.Look, 8, 0).Step(1, StepKind.Look, 10.5, Visible), 20);
             Check(Faces(YawAt(aim, 8), 0, .5) && Faces(YawAt(aim, 10.6), 150, 1), "after coming back they look where they stand");
+            aim = Aim(Turning(20, t => t < 10 ? 0 : 150).Step(1, StepKind.Look, 8, 0).Step(1, StepKind.Look, 10.51, Visible), 20);
+            Check(Faces(YawAt(aim, 10.511), 150, 1) && Faces(YawAt(aim, 10.533), 150, 1), "from the first moment on, also between two samples: " + YawAt(aim, 10.511));
         }
 
         /// <summary>A track remembers what was asked last, and several threads that ask it mustn't get each other's answers.</summary>

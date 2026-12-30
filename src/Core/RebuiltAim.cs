@@ -26,7 +26,10 @@ namespace ReplayViewer
         {
             float place = Mathf.Clamp(time / (float)Interval, 0, Yaw.Length - 1);
             int i = (int)place, next = Math.Min(i + 1, Yaw.Length - 1);
-            float fraction = Cut[next] ? 0 : place - i;
+            // The camera was put there somewhere between the two, and nothing was seen from where it was before.
+            if (Cut[next] && place > i)
+                i = next;
+            float fraction = place - i;
             yaw = Rotation.Between(0, Stretch.Blend(Yaw[i], Yaw[next], fraction));
             pitch = Stretch.Blend(Pitch[i], Pitch[next], fraction);
         }
