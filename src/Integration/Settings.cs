@@ -82,7 +82,7 @@ namespace ReplayViewer
             ShowCrosshairs = cfg.Bind("Viewer", "ShowCrosshairs", true, "Show crosshairs, and the marks on what you locked on to.");
             ShowSwingMeter = cfg.Bind("Viewer", "ShowSwingMeter", true, "Show the swing meter of the player you follow.");
             ShowItemSlots = cfg.Bind("Viewer", "ShowItemSlots", true, "Show the item slots of the player you follow. They only show while the panels are hidden.");
-            ShowScreenEffects = cfg.Bind("Viewer", "ShowScreenEffects", true, "Show the effects over your own view: the smoke bomb's tint, camera flashes, explosion flashes and the old television. They are a part of the clean recording view, too.");
+            ShowScreenEffects = cfg.Bind("Viewer", "ShowScreenEffects", true, "Show the effects over your own view, and over first person through your own eyes: the smoke bomb's tint, camera flashes, explosion flashes and the old television. They are a part of the clean recording view, too.");
             ShowWind = cfg.Bind("Viewer", "ShowWind", false, "Show the wind: at the top right while the panels show, else at the top left. The swing meter keeps its own.");
             ShowProgressBar = cfg.Bind("Viewer", "ShowProgressBar", false, "Show the bar toward the hole at the top left, with everyone's picture, and the strokes of the player you follow. It only shows while the panels are hidden.");
             ShowDistanceMarkers = cfg.Bind("Viewer", "ShowDistanceMarkers", false, "Show the markers over the flag and over the ball of the player you follow, with how far away they are. From the ball and the free camera only the flag has one.");

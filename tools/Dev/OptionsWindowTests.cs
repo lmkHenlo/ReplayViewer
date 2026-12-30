@@ -301,12 +301,12 @@ namespace ReplayViewer.Dev
 
         private static void PutBackTheTab()
         {
-            OptionTab tab = ViewerTab("[General]\nRecordMatches = false\nReplayListColors = Cream\n[Viewer]\nViewerColors = Charcoal\nShowWind = true\nLongSkipSeconds = 35\nGlideSeconds = 0\n[Keys]\nReverse = Y\n[Advanced]\nReports = true\n");
+            OptionTab tab = ViewerTab("[General]\nRecordMatches = false\nReplayListColors = Cream\n[Viewer]\nViewerColors = Charcoal\nShowWind = true\nLongSkipSeconds = 35\nGlideSeconds = 0\nFirstPersonBody = false\nFirstPersonHeadMovement = 40\n[Keys]\nReverse = Y\n[Advanced]\nReports = true\n");
             tab.PutBack();
             string left = string.Join(", ", Settings.Changed().OrderBy(line => line, StringComparer.Ordinal));
             Check(left == "Advanced.Reports = true, General.RecordMatches = false, General.ReplayListColors = Cream, Keys.Reverse = Y", "only this tab's settings are put back: " + left);
             Dictionary<string, string> file = InFile(_optionsFile);
-            Check(file["Viewer.ViewerColors"] == "Graphite" && file["Viewer.ShowWind"] == "false" && file["Viewer.LongSkipSeconds"] == "20" && file["Keys.Reverse"] == "Y", "in the file, too");
+            Check(file["Viewer.ViewerColors"] == "Graphite" && file["Viewer.ShowWind"] == "false" && file["Viewer.LongSkipSeconds"] == "20" && file["Viewer.FirstPersonBody"] == "true" && file["Viewer.FirstPersonHeadMovement"] == "0" && file["Keys.Reverse"] == "Y", "in the file, too");
         }
 
         /// <summary>A slider that is pulled changes the setting in every frame, and the file only at the end.</summary>

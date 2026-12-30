@@ -356,7 +356,7 @@ namespace ReplayViewer.Dev
 
         private static void UsualKeysBack()
         {
-            KeyTab tab = Controls("Zoom = X | Y\nNextPlayer = F3\nPlayers = Z\nCutButtons = K\n[Viewer]\nLookSensitivity = 2\n");
+            KeyTab tab = Controls("Zoom = X | Y\nNextPlayer = F3\nPlayers = Z\nCutButtons = K\nFirstPerson = G\n[Viewer]\nLookSensitivity = 2\n");
             Click(tab, "Next player", RowOfKeys.Default);
             Check(tab.Says == "X is already used by Zoom.", "a usual key can be somebody else's by now: " + tab.Says);
             tab.PutBack();

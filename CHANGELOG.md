@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - The viewer has panels in place of the plain buttons: every player's golfer and strokes along the top, the hole with its name and par, a list of events for every hole of the replay, and a bar with all buttons, the time and a timeline that you can click and drag, with a mark for each event. The list can be filtered by player and kind, and a click on an event goes there and offers to watch it from the players in it. What the mouse is on says what it does, and which key does the same.
-- A first person view: F (`FirstPerson`) or its button shows the match from a golfer's own eyes, for every player and also in replays you already have. `FirstPersonBody` hides their arms, club and body, and `FirstPersonHeadMovement` lets the picture follow the small movements of their head, which it doesn't at first. How far up or down other players looked is known only while they aimed an item.
+- A first person view: F (`FirstPerson`) or its button shows the match from a golfer's own eyes, for every player and also in replays you already have. With `FirstPersonBody` off, their arms, club and body don't show, and `FirstPersonHeadMovement` lets the picture follow the small movements of their head, which it doesn't at first. How far up or down other players looked is known only while they aimed most items.
 - L (`EventList`) or the arrow at the edge of the list of events hides it, until you close the replay.
 - The panels come in the same four looks as the list of replays, with a choice of their own: a second row of squares at the bottom left of the list, or `ViewerColors`.
 - Names above players, in the colors of the teams in a team match. They stay when the panels are hidden, aren't drawn behind them, and `ShowNames` turns them off.
@@ -31,7 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - An Esc that closes a message of the game's no longer closes the replay as well.
-- When another player comes back on the course, their view no longer looks the old way for a moment.
+- When another player comes back on the course, their view points the right way at once.
 
 ## [0.1.0-beta.2] - 2026-12-26
 

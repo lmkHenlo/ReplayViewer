@@ -64,10 +64,14 @@ A replay opens on what you saw. From there you can go to any other view while it
 | --- | --- |
 | Your own | Your camera exactly as it was, with what was on your screen |
 | Another player's | Their camera, rebuilt from how they moved and aimed, as the game never sends it. While they aim it looks where they looked. When they run it looks where they run, which is off when they run to the side. Standing still it is a guess. The scope of a railgun doesn't show |
-| First person | The match from a golfer's own eyes, yours or anyone's, with their arms, club and body. It isn't what they saw, as the game shows them from behind. Yours look where your camera did. For others, left and right come from how they moved, as in the row above. Up and down is known only while they aim an item, and the view is level otherwise. The mouse doesn't turn it. While you looked through the scope of your railgun, it shows what you saw. `FirstPersonBody` hides the arms, club and body, and `FirstPersonHeadMovement` (0 to 100%, at first 0) sets how much of the small movements of the head the picture follows. It always goes along with a fall or a dive |
+| First person | The match from a golfer's own eyes, yours or anyone's, with their arms, club and body. It isn't what they saw, as the game shows them from behind |
 | Third person | The same player, with a camera that you turn around them |
 | Ball | The same around their ball |
 | Free camera | A camera that floats anywhere, even through walls. `FreeCameraSoftness` sets how much it floats, and 0 makes it follow the keys and the mouse exactly. `WidestFreeCamera` (100 degrees) is how far it zooms out, or your field of view in the game when that is wider |
+
+In first person your eyes look where your camera did, but at most 60 degrees to the side of your body: when your camera was turned further around, they turn back toward straight ahead. While you looked through the scope of your railgun, you look through it again. For other players, left and right come from how they moved, as in their own view. Up and down is known only while they aim most items, and is level otherwise.
+
+With `FirstPersonBody` off, the arms, club and body don't show. `FirstPersonHeadMovement` sets how much of the small movements of the head the picture follows, from 0 (as it is at first) to 100%. It always goes along with a fall or a dive.
 
 Hold H and turn the wheel to zoom, in all views but your own and your scope in first person. `ZoomStep` sets how far each notch goes, and `ZoomSmoothness` in about how many seconds the camera gets there (0 is at once).
 
@@ -102,8 +106,8 @@ The button at the top right puts everything in the open tab back to how it was a
 C, or the button with the red dot, takes everything off the picture so that you can record it with a program like OBS. The mod doesn't record video itself.
 
 - **Gone:** the panels, names, texts over heads, crosshairs, lock-on marks, the swing meter, item slots, the wind, the bar toward the hole, distance markers, the line of a shot, the time, the mod's messages and the mouse pointer.
-- **Still there:** the match, and in your own view the camera flashes, explosion flashes, the smoke bomb's tint and the old television.
-- The keys work as ever, but N does nothing, and the mouse turns the camera. It goes on when the next hole begins. The game's loading screen shows in between.
+- **Still there:** the match, and in your own view or through your own eyes the camera flashes, explosion flashes, the smoke bomb's tint and the old television.
+- The keys work as ever, but N does nothing, and the mouse turns the camera in third person, around the ball and in the free camera. It goes on when the next hole begins. The game's loading screen shows in between.
 - C or Esc ends it and brings back what was there before. Messages that came up meanwhile show then. A second Esc goes back to the list.
 
 What other programs or mods draw over the game stays.
@@ -113,7 +117,7 @@ What other programs or mods draw over the game stays.
 | | Your view | Another player's | First person | Third person and ball | Free camera |
 | --- | --- | --- | --- | --- | --- |
 | Names over heads (`ShowNames`) | Everyone else's | Everyone's but theirs | Everyone's but the golfer's | Everyone's | Everyone's |
-| Texts over heads (`ShowTexts`) | Yes | Yes | Yes | Yes | Yes |
+| Texts over heads (`ShowTexts`) | Yes | Yes | Yes, but the golfer's own are out of sight | Yes | Yes |
 | Item slots, swing meter (`ShowItemSlots`, `ShowSwingMeter`) | As you saw them | Theirs | The golfer's | Those of the player you follow | No |
 | Crosshair (`ShowCrosshairs`) | As you saw it | Theirs, for what they aim | The golfer's, for what they aim | No | No |
 | Lock-on marks (`ShowCrosshairs`) | As you saw them | No | Only yours | Only yours | No |
@@ -135,7 +139,7 @@ In first person, what hangs on the golfer's own head or over it isn't shown, suc
 
 The game never sends some things about other players, so a replay can't have them:
 
-- How far up or down they looked, but for while they aimed an item.
+- How far up or down they looked, except while they aimed most items. With a few, such as a storm or a wall, it isn't known.
 - On another player's swing meter, the flag and the marks of the ground ahead.
 - What they locked on to, and the line of their shots.
 - Whether a storm or a wall could go where they pointed: the crosshair always looks as if it could.
@@ -146,7 +150,7 @@ In a match, names also fade behind walls and over players who lie on the ground,
 
 ### Mouse and keys
 
-While the panels show, the mouse is a pointer. Press N to hide them, and it turns the camera, as far as in a match. In the clean recording view it does, too. A click on the match lets go of the player: the free camera starts exactly where the view was. If the player leaves, so it does by itself. While they are only hidden, such as before they come back on the course, the camera waits.
+While the panels show, the mouse is a pointer. Press N to hide them, and it turns the camera in third person, around the ball and in the free camera, as far as in a match. In the clean recording view it does, too. A click on the match lets go of the player: the free camera starts exactly where the view was. If the player leaves, so it does by itself. While they are only hidden, such as before they come back on the course, the camera waits.
 
 | Key | What it does |
 | --- | --- |
