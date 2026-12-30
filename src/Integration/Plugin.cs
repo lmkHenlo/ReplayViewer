@@ -1,6 +1,7 @@
 using System.Reflection;
 using BepInEx;
 using BepInEx.Logging;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using UnityEngine;
 
@@ -58,10 +59,16 @@ namespace ReplayViewer
                 new GuardedStep(GameAccess.QuickChats, EventLog.ListenToQuickChat).Run();
             if (GameAccess.Works(GameAccess.Overhead))
                 new GuardedStep(GameAccess.Overhead, EventLog.ListenToOverhead).Run();
+            if (GameAccess.Works(GameAccess.Sounds))
+                ListenToSounds();
             new GuardedStep(GameAccess.Matches, StartRecorder).Run();
             new GuardedStep(GameAccess.ReplaysButton, StartMenu).Run();
             Log.LogInfo($"{Name} {Release} ready");
         }
+
+        /// <summary>On its own, as this would be needed even for compiling the method that it stands in.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ListenToSounds() => new GuardedStep(GameAccess.Sounds, SoundLog.Listen, SoundLog.Quit).Run();
 
         private void StartRecorder()
         {

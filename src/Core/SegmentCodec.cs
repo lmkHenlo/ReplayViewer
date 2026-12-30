@@ -54,6 +54,12 @@ namespace ReplayViewer
     ///
     /// bursts     number start | number end - start | number of texts | each text | a list like those above
     ///   Bursts     x, y, z in metres * 512, turn, size x, y, z * 1024, none of them ~            id = place of the key text
+    ///
+    /// sounds     number start | number end - start | number of texts | each text | number of hashes | each hash | four lists
+    ///   Sounds       change, name text, age in ticks                                           id = the sound's own
+    ///   SoundPlaces  ~x, ~y, ~z in metres * 32, on what                                        id = the sound's own
+    ///   SoundValues  ~value * 1024                                                             id = the sound's own, node = which
+    ///   SoundNames   the four parts of its number                                              id = place of the name text
     /// </code>
     /// </remarks>
     internal static class SegmentCodec
@@ -68,17 +74,17 @@ namespace ReplayViewer
         internal const float MaxDistance = 20_000;
 
         internal const int MaxTexts = 1 << 16;
-        internal const int PlaceSteps = 512, PhaseSteps = 8192, NumberSteps = 1024, FovSteps = 64;
+        internal const int PlaceSteps = 512, SoundSteps = 32, PhaseSteps = 8192, NumberSteps = 1024, FovSteps = 64;
         internal const int MaxPhase = 200_000, MaxNumber = 2_000_000;
 
         // The columns every list starts with.
         internal const int Track = 0, Id = 1, Node = 2, Part = 3, Time = 4, FirstValue = 5;
         internal const int MostValues = 10;
-        /// <summary>How many columns of its own each list has, in the order of the lists. The last one is that of the bursts.</summary>
-        internal static readonly int[] ValuesOf = { 4, 10, 6, 1, 2, 10, 4, 4, 9, 10, 1, 5, 10 };
-        internal const int BurstList = 12;
+        /// <summary>How many columns of its own each list has, in the order of the lists. After those of a segment comes that of the bursts and the four of the sounds.</summary>
+        internal static readonly int[] ValuesOf = { 4, 10, 6, 1, 2, 10, 4, 4, 9, 10, 1, 5, 10, 3, 4, 1, 4 };
+        internal const int BurstList = 12, SoundList = 13;
         /// <summary>The lists whose own columns are all floats: Shaders and Calls.</summary>
-        internal static readonly bool[] AreFloats = { false, false, false, false, false, false, true, false, true, false, false, false, false };
+        internal static readonly bool[] AreFloats = { false, false, false, false, false, false, true, false, true, false, false, false, false, false, false, false, false };
 
         // The packer keeps its buffers from one segment to the next. There is one per thread that packs.
         [ThreadStatic] private static SegmentPacker _packer;
@@ -111,5 +117,11 @@ namespace ReplayViewer
 
         /// <summary>Adds the bursts of a block to a list. When it is refused, some may be in it already.</summary>
         internal static void UnpackBursts(ByteReader from, List<BurstSample> to) => new SegmentUnpacker(from).UnpackBursts(to);
+
+        /// <summary>The same as <see cref="Pack"/> for a segment's sounds alone.</summary>
+        internal static void PackSounds(SegmentData data, ByteWriter to) => (_packer ??= new SegmentPacker()).PackSounds(data, to);
+
+        /// <summary>Replaces the sounds in <paramref name="to"/>, its start and its end by those of a block, as <see cref="Unpack"/> does.</summary>
+        internal static void UnpackSounds(ByteReader from, SegmentData to) => new SegmentUnpacker(from).UnpackSounds(to);
     }
 }

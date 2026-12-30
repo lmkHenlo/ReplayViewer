@@ -46,7 +46,7 @@ namespace ReplayViewer
             Scores = "recording scores", Outfits = "recording outfits", Pictures = "recording players' pictures", Balls = "recording balls", View = "recording your camera",
             ScreenEffects = "recording screen effects", FlashTeams = "recording the team colours of explosion flashes", Crosshairs = "recording crosshairs",
             Items = "recording everyone's items", LockOns = "recording what you lock on to", Meter = "recording the swing meter", Slots = "recording your item slots", Preview = "recording the line of a shot",
-            Events = "recording what happens", Feed = "recording hits, knockouts and finishes", QuickChats = "recording quick chat", Overhead = "recording texts over heads",
+            Events = "recording what happens", Feed = "recording hits, knockouts and finishes", QuickChats = "recording quick chat", Overhead = "recording texts over heads", Sounds = "recording sounds",
             Objects = "recording carts and other objects", Hazards = "recording pendulums and lava spitters",
             ThrownItems = "recording thrown items", HitTees = "recording tees that fly off", Ice = "recording ice around frozen things", HeldItems = "recording items in hand",
             Extras = "recording effects on players", Effects = "recording effects", Storms = "recording storm clouds",
@@ -81,6 +81,9 @@ namespace ReplayViewer
         private const string TrailLibrary = "AraTrail";
         /// <summary>How the types of the engine's renderer begin, which is a library, too.</summary>
         private const string Renderer = "UnityEngine.Rendering.Universal.", RendererLibrary = "Unity.RenderPipelines.Universal.Runtime";
+
+        /// <summary>And those of its sound engine.</summary>
+        private const string SoundEngine = "FMOD", SoundLibrary = "FMODUnity";
 
         internal static readonly Need[] Needs =
         {
@@ -237,6 +240,13 @@ namespace ReplayViewer
             new Need("QuickChatMessageType", null, Kind.Type, QuickChats),
             new Need("PlayerInfo", "PlayerId", Kind.Property, QuickChats),
             new Need("PlayerId", "Guid", Kind.Property, QuickChats),
+
+            new Need("FMOD.Studio.EventInstance", "start", Kind.Method, Sounds),
+            new Need("FMOD.Studio.EventInstance", "stop", Kind.Method, Sounds),
+            new Need("FMODUnity.RuntimeManager", "FindOrAddAttachedInstance", Kind.Method, Sounds),
+            new Need("FMODUnity.RuntimeManager", "DetachInstanceFromGameObject", Kind.Method, Sounds),
+            new Need("FMODUnity.RuntimeManager", "StudioSystem", Kind.Property, Sounds),
+            new Need("GameManager", "Camera", Kind.Property, Sounds),
 
             new Need("PlayerInfo", "PopUpText", Kind.Method, Overhead),
             new Need("PlayerInfo", "Movement", Kind.Property, Overhead),
@@ -1177,6 +1187,8 @@ namespace ReplayViewer
                 // name alone, and would seem to be gone.
                 if (name == Trail)
                     type = Type.GetType(name + ", " + TrailLibrary);
+                else if (name.StartsWith(SoundEngine, StringComparison.Ordinal))
+                    type = Type.GetType(name + ", " + SoundLibrary);
                 else if (name.StartsWith(Renderer, StringComparison.Ordinal))
                     type = Type.GetType(name + ", " + RendererLibrary);
                 _types[name] = type ??= AccessTools.TypeByName(name);

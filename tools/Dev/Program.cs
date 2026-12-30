@@ -109,6 +109,7 @@ namespace ReplayViewer.Dev
             SharesByKind(reader, index, hole, to);
             Things(hole, to);
             Bursts(hole, index, to);
+            Sounds(hole, index, to);
             Pictures(reader, index, to);
             Items(hole, to);
 
@@ -279,6 +280,29 @@ namespace ReplayViewer.Dev
             var keys = bursts.All.Take(bursts.Count).GroupBy(b => bursts.Keys[b.Key]).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal);
             long stored = index.Chunks.Where(c => c.Type == ChunkType.Bursts).Sum(c => (long)c.Stored);
             to.WriteLine(Text($"\n  {bursts.Count:N0} bursts in {stored / 1000.0:N0} KB: ") + string.Join(", ", keys.Select(g => $"{g.Count()} {g.Key}")));
+        }
+
+        /// <summary>Which sounds there were, the most frequent first, and those that were going when the hole began or ended.</summary>
+        private static void Sounds(HoleTimeline hole, HoleIndex index, TextWriter to)
+        {
+            IReadOnlyList<Sound> all = hole.Sounds.All;
+            if (all.Count == 0)
+            {
+                to.WriteLine("\n  No sounds");
+                return;
+            }
+            long stored = index.Chunks.Where(c => c.Type == ChunkType.Sounds).Sum(c => (long)c.Stored);
+            int samples = all.Sum(s => (s.Place?.Count ?? 0) + s.Values.Sum(v => v.Count));
+            to.WriteLine(Text($"\n  {all.Count:N0} sounds in {stored / 1000.0:N0} KB, {samples:N0} places and settings, {all.Count(s => s.Stopped >= 0):N0} told to end, ")
+                         + Text($"{all.Count(s => s.Place != null && s.Place.Values[0].On > 0):N0} on something, {all.Count(s => s.From < 0):N0} from before the hole, {all.Count(s => s.To == hole.Length):N0} to its end"));
+            string Seconds(Sound s) => Text($"{(s.To - (long)s.From) / (double)Ticks.PerSecond:F1} s");
+            foreach (IGrouping<string, Sound> kind in all.GroupBy(s => s.Key).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal))
+            {
+                Sound longest = kind.OrderByDescending(s => s.To - (long)s.From).First();
+                string settings = string.Join(", ", kind.SelectMany(s => s.Values).GroupBy(v => v.Node).Select(g => (g.Key == SoundValueSample.Volume ? "volume" : g.Key.ToString("x8")) + " "
+                    + Text($"{g.Min(v => v.Values.Take(v.Count).Min()):0.##} to {g.Max(v => v.Values.Take(v.Count).Max()):0.##}")));
+                to.WriteLine($"  {kind.Count(),6}  {kind.Key}, {Seconds(longest)} at most" + (settings == "" ? "" : ", " + settings));
+            }
         }
 
         /// <summary>A segment with only one of its lists, or only its opening.</summary>

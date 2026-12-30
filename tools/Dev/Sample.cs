@@ -112,12 +112,14 @@ namespace ReplayViewer.Dev
         private static IEnumerable<SegmentData> WithThings(IEnumerable<SegmentData> parts)
         {
             var things = new SampleThings(6);
+            var sounds = new SampleSounds(7);
             foreach (SegmentData part in parts)
             {
                 if (part.End == 0)
                     things.Begin(part);
                 else
                     things.Continue(part);
+                sounds.Add(part);
                 yield return part;
             }
         }
@@ -155,11 +157,17 @@ namespace ReplayViewer.Dev
                     hole.Write(bytes);
                 SegmentCodec.Pack(part, bytes);
                 writer.Append(first ? ChunkType.HoleStart : ChunkType.Segment, 0, bytes.Buffer, bytes.Length);
-                if (part.Bursts.Count == 0)
+                if (part.Bursts.Count > 0)
+                {
+                    bytes.Clear();
+                    SegmentCodec.PackBursts(part, bytes);
+                    writer.Append(ChunkType.Bursts, 0, bytes.Buffer, bytes.Length);
+                }
+                if (!part.HasSounds)
                     continue;
                 bytes.Clear();
-                SegmentCodec.PackBursts(part, bytes);
-                writer.Append(ChunkType.Bursts, 0, bytes.Buffer, bytes.Length);
+                SegmentCodec.PackSounds(part, bytes);
+                writer.Append(ChunkType.Sounds, 0, bytes.Buffer, bytes.Length);
             }
             bytes.Clear();
             bytes.I32(Ticks.From(seconds));

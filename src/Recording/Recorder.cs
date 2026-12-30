@@ -63,6 +63,8 @@ namespace ReplayViewer
         private readonly LockOnCapture _lockOns;
         private readonly PictureCapture _pictures;
         private readonly EventCapture _events;
+        /// <summary>Null when this version of the game lacks something for it. Then nothing of the sound engine is touched.</summary>
+        private readonly SoundCapture _sounds;
         private readonly Newcomers _newcomers;
         private readonly RigShare _share;
         private readonly LevelGroup _objects, _hazards;
@@ -72,7 +74,7 @@ namespace ReplayViewer
         private readonly ThingGroup[] _groups;
 
         private readonly GuardedStep _everything, _writing;
-        private readonly GuardedStep _who, _bodies, _slots, _scores, _outfits, _records, _icons, _happened, _ball, _view, _exitCause;
+        private readonly GuardedStep _who, _bodies, _slots, _scores, _outfits, _records, _icons, _happened, _ball, _view, _heard, _exitCause;
         /// <summary>What was on your screen, each kind of thing on its own.</summary>
         private readonly GuardedStep[] _screen;
         private readonly List<GuardedStep> _steps = new List<GuardedStep>();
@@ -120,6 +122,8 @@ namespace ReplayViewer
             _lockOns = new LockOnCapture(this);
             _pictures = new PictureCapture(this, _players);
             _events = new EventCapture(this, _players);
+            if (GameAccess.Works(GameAccess.Sounds))
+                _sounds = new SoundCapture(this);
 
             _everything = new GuardedStep(GameAccess.Matches, Step, GiveUp);
             _writing = new GuardedStep("reporting on saved replays", LookAtFiles);
@@ -138,6 +142,7 @@ namespace ReplayViewer
                 Part(GameAccess.ScreenEffects, _display.SaveEffects), Part(GameAccess.FlashTeams, _display.SaveFlashTeam), Part(GameAccess.Crosshairs, _display.SaveCrosshair),
                 Part(GameAccess.Meter, _display.SaveMeter), Part(GameAccess.Slots, _display.SaveSlots), Part(GameAccess.Preview, _display.SavePreview), Part(GameAccess.LockOns, _lockOns.Save),
             };
+            _heard = _sounds == null ? null : Part(GameAccess.Sounds, _sounds.Save, _sounds.Quit);
             _exitCause = Part(GameAccess.ExitCause, SeeWhyExiting);
 
             _share = new RigShare(this);
@@ -293,6 +298,7 @@ namespace ReplayViewer
                     Send();
                     Out = _match.Rent();
                     Out.Start = Now;
+                    _sounds?.NewBlock();
                 }
             }
             _stats.Add(Stopwatch.GetTimestamp() - _from, Now);
@@ -355,6 +361,9 @@ namespace ReplayViewer
                 CompileAll(type);
             foreach (Type type in EventLog.Listeners())
                 CompileAll(type);
+            if (_sounds != null)
+                foreach (Type type in SoundCapture.UsedLater())
+                    CompileAll(type);
         }
 
         private static void CompileAll(Type type) =>
@@ -450,6 +459,7 @@ namespace ReplayViewer
             _lockOns.NewHole();
             _pictures.NewHole();
             _events.NewHole();
+            _sounds?.NewHole();
             _newcomers.NewHole();
             _share.NewHole();
             foreach (ThingGroup group in _groups)
@@ -495,6 +505,7 @@ namespace ReplayViewer
             Out.Players.Clear();
             _match.StartHole(info, Out);
             Out = _match.Rent();
+            _sounds?.NewBlock();
             _onHole = true;
         }
 
@@ -551,6 +562,7 @@ namespace ReplayViewer
             _things.Count(_stats);
             _effects.Count(_stats);
             _celebrations.Count(_stats);
+            _sounds?.Count(_stats);
             _result = _players.Result;
             _stats.Add(Stopwatch.GetTimestamp() - _from, Now);
             _match.EndHole(_stats);
@@ -623,6 +635,8 @@ namespace ReplayViewer
                 foreach (GuardedStep part in _screen)
                     Run(part);
             }
+            if (_heard != null && _heard.Run())
+                _stats?.AddSounds(_sounds.Cost, Now);
         }
 
         /// <summary>What hangs on players and balls, and the turns of all things.</summary>

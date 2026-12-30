@@ -14,6 +14,8 @@ namespace ReplayViewer
         Bursts = 4,
         /// <summary>Which picture a player of the hole has, and the picture if it is new.</summary>
         Pictures = 5,
+        /// <summary>The sounds of the segment before it. Only there when there were any or some went on.</summary>
+        Sounds = 6,
         /// <summary>Kept for a later version.</summary>
         ExactViews = 40,
     }

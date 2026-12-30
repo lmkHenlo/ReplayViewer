@@ -135,6 +135,64 @@ namespace ReplayViewer
         internal Vector3 S;
     }
 
+    /// <summary>What happens to a sound. The numbers are in the files: never change or reuse one.</summary>
+    internal enum SoundChange : byte
+    {
+        /// <summary>It began before the block and goes on. Every block begins with all of these, so that a lost one costs only what is in it.</summary>
+        GoesOn = 0,
+        Starts = 1,
+        /// <summary>It was told to end, and may fade out or play its ending first. <see cref="Over"/> follows once it is quiet.</summary>
+        Stops = 2,
+        /// <summary>It was cut off.</summary>
+        IsCut = 3,
+        Over = 4,
+    }
+
+    /// <summary>
+    /// One of the game's sounds begins, goes on or ends. No audio is saved, only its name, which it has when it begins and
+    /// when it goes on. The ids are a hole's own count of its sounds and have nothing to do with those of the things.
+    /// </summary>
+    internal struct SoundSample
+    {
+        internal int Id, Time;
+        internal SoundChange Change;
+        internal string Key;
+        /// <summary>How long it had been going, in ticks.</summary>
+        internal int Age;
+    }
+
+    /// <summary>Where a sound is.</summary>
+    internal struct SoundPlaceSample
+    {
+        /// <summary>It goes along with the camera, wherever that is.</summary>
+        internal const int OnCamera = -1;
+
+        internal int Id, Time;
+        internal Vector3 P;
+        /// <summary>The recorded thing that it is on and that <see cref="P"/> is relative to, 0 for the world or <see cref="OnCamera"/>.</summary>
+        internal int On;
+    }
+
+    /// <summary>How loud a sound was told to be, or one of its settings, such as how hard an engine runs.</summary>
+    internal struct SoundValueSample
+    {
+        /// <summary>The <see cref="Node"/> of the volume. It is 1 when none was saved.</summary>
+        internal const uint Volume = 0;
+
+        internal int Id, Time;
+        /// <summary><see cref="Volume"/>, or a setting's name as <see cref="NodePath.Hash"/> has it.</summary>
+        internal uint Node;
+        internal float Value;
+    }
+
+    /// <summary>The number that the sound engine knows a sound by, for when an update of the game renames it.</summary>
+    internal struct SoundNameSample
+    {
+        internal int Time;
+        internal string Key;
+        internal int A, B, C, D;
+    }
+
     /// <summary>The recording player's own view.</summary>
     internal struct CameraSample
     {
@@ -215,10 +273,15 @@ namespace ReplayViewer
         internal readonly List<MatchEvent> Events = new List<MatchEvent>();
         /// <summary>These are saved in a block of their own, and their times can go back a little.</summary>
         internal readonly List<BurstSample> Bursts = new List<BurstSample>();
+        /// <summary>These four are saved in a block of their own, too.</summary>
+        internal readonly List<SoundSample> Sounds = new List<SoundSample>();
+        internal readonly List<SoundPlaceSample> SoundPlaces = new List<SoundPlaceSample>();
+        internal readonly List<SoundValueSample> SoundValues = new List<SoundValueSample>();
+        internal readonly List<SoundNameSample> SoundNames = new List<SoundNameSample>();
         /// <summary>Players who are new or whose record changed. A record isn't changed once it is in here.</summary>
         internal readonly List<PlayerRecord> Players = new List<PlayerRecord>();
 
-        /// <summary>All samples of the segment itself: without the opening's and the bursts.</summary>
+        /// <summary>All samples of the segment itself: without the opening's, the bursts and the sounds.</summary>
         internal int Count => Entities.Count + Poses.Count + Anims.Count + Numbers.Count + Steps.Count + Nodes.Count + Shaders.Count
                               + Lines.Count + Calls.Count + Camera.Count + Screen.Count + Events.Count;
 
@@ -239,7 +302,18 @@ namespace ReplayViewer
             Screen.Clear();
             Events.Clear();
             Bursts.Clear();
+            ClearSounds();
             Players.Clear();
+        }
+
+        internal bool HasSounds => Sounds.Count + SoundPlaces.Count + SoundValues.Count + SoundNames.Count > 0;
+
+        internal void ClearSounds()
+        {
+            Sounds.Clear();
+            SoundPlaces.Clear();
+            SoundValues.Clear();
+            SoundNames.Clear();
         }
     }
 }

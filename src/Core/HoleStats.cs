@@ -15,7 +15,7 @@ namespace ReplayViewer
     {
         private const double Slow = .5;
         private static readonly string[] Types =
-            { "Entities", "Poses", "Anims", "Numbers", "Steps", "Nodes", "Shaders", "Lines", "Calls", "Camera", "Screen", "Events", "Records", "Bursts" };
+            { "Entities", "Poses", "Anims", "Numbers", "Steps", "Nodes", "Shaders", "Lines", "Calls", "Camera", "Screen", "Events", "Records", "Bursts", "Sounds", "SoundPlaces", "SoundValues" };
 
         internal readonly int Number;
         /// <summary>In ticks.</summary>
@@ -39,6 +39,11 @@ namespace ReplayViewer
         private int _thingFrames, _thingsWorstAt, _effectsWorstAt;
         private long _thingsFirst, _thingsTotal, _thingsWorst, _effectsTotal, _effectsWorst;
         private readonly List<(string Key, int Bursts, int Others)> _effects = new List<(string, int, int)>();
+        private readonly List<(string Name, int Count)> _sounds = new List<(string, int)>();
+        private long _soundsTotal, _soundsWorst;
+        private int _soundFrames, _soundsWorstAt;
+        /// <summary>Sounds of menus and of talking, which aren't recorded, and those there was no room for.</summary>
+        internal int SoundsLeftOut, SoundsMissed;
 
         /// <param name="number">The course's number of the hole, from 1.</param>
         internal HoleStats(int number) => Number = number;
@@ -97,6 +102,23 @@ namespace ReplayViewer
                 _effects.Add((key, bursts, others));
         }
 
+        /// <summary>Adds what a frame's work on sounds cost, with what listening to the game cost before it.</summary>
+        internal void AddSounds(long cost, int now)
+        {
+            _soundsTotal += cost;
+            if (_soundFrames++ == 0 || cost <= _soundsWorst)
+                return;
+            _soundsWorst = cost;
+            _soundsWorstAt = now;
+        }
+
+        /// <summary>Adds how many sounds with one name there were.</summary>
+        internal void CountSounds(string name, int count)
+        {
+            if (count > 0)
+                _sounds.Add((name, count));
+        }
+
         internal void CountThing(EntityKind kind) => _things[kind] = (_things.TryGetValue(kind, out int count) ? count : 0) + 1;
 
         internal void Count(SegmentData data)
@@ -115,6 +137,9 @@ namespace ReplayViewer
             _samples[11] += data.Events.Count;
             _samples[12] += data.Players.Count;
             _samples[13] += data.Bursts.Count;
+            _samples[14] += data.Sounds.Count;
+            _samples[15] += data.SoundPlaces.Count;
+            _samples[16] += data.SoundValues.Count;
             foreach (CallSample call in data.Calls)
                 _calls[call.Call]++;
             foreach (ScreenSample one in data.Screen)
@@ -163,6 +188,17 @@ namespace ReplayViewer
                 .Select(one => Text($"{one.Key} {one.Bursts + one.Others:N0}")));
             return Text($"Effects: {Many(_effects.Count, "kind")}, {_effects.Sum(one => one.Bursts):N0} bursts, {_effects.Sum(one => one.Others):N0} others. ")
                    + Text($"They cost {Milliseconds(_effectsTotal) / Math.Max(_thingFrames, 1):F3} ms a frame on average and {Milliseconds(_effectsWorst):F2} ms at worst after the first, at {Clock(_effectsWorstAt)}.")
+                   + (names == "" ? "" : " " + names + ".");
+        }
+
+        /// <summary>Which sounds there were, the most frequent first, and what listening to them and saving them cost.</summary>
+        internal string Sounds()
+        {
+            string names = string.Join(", ", _sounds.OrderByDescending(one => one.Count).ThenBy(one => one.Name, StringComparer.Ordinal)
+                .Select(one => Text($"{(one.Name.StartsWith("event:/", StringComparison.Ordinal) ? one.Name.Substring(7) : one.Name)} {one.Count:N0}")));
+            return Text($"Sounds: {Many(_sounds.Count, "kind")}, {_sounds.Sum(one => one.Count):N0} in all, {SoundsLeftOut:N0} of menus and voice chat left out")
+                   + (SoundsMissed == 0 ? ". " : Text($", {SoundsMissed:N0} missed, as too many were going. "))
+                   + Text($"They cost {Milliseconds(_soundsTotal) / Math.Max(_soundFrames, 1):F3} ms a frame on average and {Milliseconds(_soundsWorst):F2} ms at worst after the first, at {Clock(_soundsWorstAt)}.")
                    + (names == "" ? "" : " " + names + ".");
         }
 

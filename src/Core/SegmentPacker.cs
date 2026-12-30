@@ -35,15 +35,7 @@ namespace ReplayViewer
 
         internal void Pack(SegmentData data, ByteWriter to)
         {
-            _texts.Clear();
-            _hashes.Clear();
-            _textTable.Clear();
-            _hashTable.Clear();
-            _lists.Clear();
-            foreach (Dictionary<TrackKey, int> tracks in _tracksOf)
-                tracks.Clear();
-            TextAt("");
-            HashAt(0);
+            StartOver();
             int start = Math.Max(data.Start, 0), end = Math.Max(data.End, start);
             if (data.Opening != null)
                 Lists(data.Opening, 0, start);
@@ -61,14 +53,7 @@ namespace ReplayViewer
 
         internal void PackBursts(SegmentData data, ByteWriter to)
         {
-            _texts.Clear();
-            _hashes.Clear();
-            _textTable.Clear();
-            _hashTable.Clear();
-            _lists.Clear();
-            _tracksOf[BurstList].Clear();
-            TextAt("");
-            HashAt(0);
+            StartOver();
             _start = Math.Max(data.Start, 0);
             _end = Math.Max(data.End, _start);
             _list = BurstList;
@@ -94,6 +79,75 @@ namespace ReplayViewer
             to.VarU((ulong)_texts.Count);
             to.Bytes(_textTable.Buffer, 0, _textTable.Length);
             to.Bytes(_lists.Buffer, 0, _lists.Length);
+        }
+
+        internal void PackSounds(SegmentData data, ByteWriter to)
+        {
+            StartOver();
+            _start = Math.Max(data.Start, 0);
+            _end = Math.Max(data.End, _start);
+            _list = SoundList;
+            Begin();
+            foreach (SoundSample s in data.Sounds)
+            {
+                Sample(s.Id, 0, 0, s.Time);
+                Whole((int)s.Change);
+                Whole(TextAt(s.Key));
+                Whole(Math.Max(s.Age, 0));
+            }
+            End();
+
+            Begin();
+            foreach (SoundPlaceSample s in data.SoundPlaces)
+            {
+                if (!CanSave(s.P))
+                    continue;
+                Sample(s.Id, 0, 0, s.Time);
+                Stepped(s.P.x, SoundSteps, MaxNumber);
+                Stepped(s.P.y, SoundSteps, MaxNumber);
+                Stepped(s.P.z, SoundSteps, MaxNumber);
+                Whole(s.On);
+            }
+            End();
+
+            Begin();
+            foreach (SoundValueSample s in data.SoundValues)
+            {
+                Sample(s.Id, s.Node, 0, s.Time);
+                Number(s.Value);
+            }
+            End();
+
+            Begin();
+            foreach (SoundNameSample s in data.SoundNames)
+            {
+                Sample(TextAt(s.Key), 0, 0, s.Time);
+                Whole(s.A);
+                Whole(s.B);
+                Whole(s.C);
+                Whole(s.D);
+            }
+            End();
+            to.VarU((ulong)_start);
+            to.VarU((ulong)(_end - _start));
+            to.VarU((ulong)_texts.Count);
+            to.Bytes(_textTable.Buffer, 0, _textTable.Length);
+            to.VarU((ulong)_hashes.Count);
+            to.Bytes(_hashTable.Buffer, 0, _hashTable.Length);
+            to.Bytes(_lists.Buffer, 0, _lists.Length);
+        }
+
+        private void StartOver()
+        {
+            _texts.Clear();
+            _hashes.Clear();
+            _textTable.Clear();
+            _hashTable.Clear();
+            _lists.Clear();
+            foreach (Dictionary<TrackKey, int> tracks in _tracksOf)
+                tracks.Clear();
+            TextAt("");
+            HashAt(0);
         }
 
         private void Lists(SegmentData data, int start, int end)

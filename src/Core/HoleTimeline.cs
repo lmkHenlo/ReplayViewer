@@ -47,6 +47,8 @@ namespace ReplayViewer
         internal readonly ScreenTrack Screen = new ScreenTrack();
         /// <summary>The effects that only play once where they are. In order of time.</summary>
         internal readonly BurstTrack Bursts = new BurstTrack();
+        /// <summary>The sounds that were heard. None in a replay from before they were recorded.</summary>
+        internal readonly SoundBook Sounds = new SoundBook();
         /// <summary>What <see cref="PictureBook"/> has of its players.</summary>
         internal IReadOnlyDictionary<int, byte[]> Pictures = new Dictionary<int, byte[]>();
 
@@ -122,8 +124,13 @@ namespace ReplayViewer
             var hole = new HoleTimeline(parts.Start(out SegmentData first), budget);
             hole.Add(first);
             var bursts = new List<BurstSample>();
+            var sounds = new SegmentData();
             while (parts.Next())
             {
+                if (parts.Chunk.Type == ChunkType.Segment || parts.Chunk.Type == ChunkType.HoleEnd)
+                    hole.Sounds.NextSegment();
+                else if (parts.Chunk.Type == ChunkType.Sounds)
+                    hole.LoadSounds(reader, parts.Chunk, sounds);
                 if (parts.Chunk.Type == ChunkType.Bursts)
                     hole.LoadBursts(reader, parts.Chunk, bursts);
                 else if (parts.Part != null)
@@ -149,6 +156,21 @@ namespace ReplayViewer
             }
         }
 
+        /// <summary>The same goes for sounds.</summary>
+        private void LoadSounds(ReplayReader reader, ChunkRef chunk, SegmentData sounds)
+        {
+            try
+            {
+                SegmentCodec.UnpackSounds(new ByteReader(reader.Read(chunk)), sounds);
+                Sounds.Add(sounds, _budget);
+            }
+            catch (ReplayFormatException e) when (e.Message == ReplayFormatException.Damaged)
+            {
+                Sounds.Lost();
+                LostBlocks++;
+            }
+        }
+
         private void Add(SegmentData part)
         {
             if (part.Opening != null)
@@ -161,6 +183,8 @@ namespace ReplayViewer
             AddEntities(part, false);
             AddSamples(part);
             Bursts.Add(part.Bursts, _budget);
+            if (part.HasSounds)
+                Sounds.Add(part, _budget);
             foreach (MatchEvent e in part.Events)
             {
                 MatchEvent kept = e;
@@ -175,6 +199,7 @@ namespace ReplayViewer
         {
             Length = length;
             Bursts.Sort();
+            Sounds.End(length);
             PutInOrder(_events);
         }
 

@@ -39,12 +39,8 @@ namespace ReplayViewer
             byte opening = _from.U8();
             if (opening > 1)
                 throw new ReplayFormatException();
-            _texts = new string[_from.Count(Math.Min(MaxTexts, _from.Left))];
-            for (int i = 0; i < _texts.Length; i++)
-                _texts[i] = _from.Text(MaxText);
-            _hashes = new uint[_from.Count(_from.Left / 4)];
-            for (int i = 0; i < _hashes.Length; i++)
-                _hashes[i] = _from.U32();
+            Texts();
+            Hashes();
             if (opening == 1)
             {
                 to.Opening = new SegmentData { End = to.Start };
@@ -59,9 +55,7 @@ namespace ReplayViewer
         {
             _start = _from.Count(int.MaxValue);
             _end = _start + _from.Count(int.MaxValue - _start);
-            _texts = new string[_from.Count(Math.Min(MaxTexts, _from.Left))];
-            for (int i = 0; i < _texts.Length; i++)
-                _texts[i] = _from.Text(MaxText);
+            Texts();
             _hashes = new uint[1];
             _list = BurstList;
             for (int i = Begin(to); i > 0; i--)
@@ -80,6 +74,61 @@ namespace ReplayViewer
             End();
             if (_from.Left != 0)
                 throw new ReplayFormatException();
+        }
+
+        internal void UnpackSounds(SegmentData to)
+        {
+            to.ClearSounds();
+            to.Start = _start = _from.Count(int.MaxValue);
+            to.End = _end = _start + _from.Count(int.MaxValue - _start);
+            Texts();
+            Hashes();
+            _list = SoundList;
+            for (int i = Begin(to.Sounds); i > 0; i--)
+            {
+                Sample();
+                to.Sounds.Add(new SoundSample { Id = _key.Id, Time = _time, Change = (SoundChange)Byte(), Key = Text(), Age = Whole(0) });
+            }
+            End();
+
+            for (int i = Begin(to.SoundPlaces); i > 0; i--)
+            {
+                Sample();
+                to.SoundPlaces.Add(new SoundPlaceSample { Id = _key.Id, Time = _time, P = Place(steps: SoundSteps), On = Whole() });
+            }
+            End();
+
+            for (int i = Begin(to.SoundValues); i > 0; i--)
+            {
+                Sample();
+                to.SoundValues.Add(new SoundValueSample { Id = _key.Id, Time = _time, Node = _key.Node, Value = Number() });
+            }
+            End();
+
+            for (int i = Begin(to.SoundNames); i > 0; i--)
+            {
+                Sample();
+                if (_key.Id < 0 || _key.Id >= _texts.Length)
+                    throw new ReplayFormatException();
+                to.SoundNames.Add(new SoundNameSample { Time = _time, Key = _texts[_key.Id], A = Whole(), B = Whole(), C = Whole(), D = Whole() });
+            }
+            End();
+            if (_from.Left != 0)
+                throw new ReplayFormatException();
+        }
+
+        private void Texts()
+        {
+            _texts = new string[_from.Count(Math.Min(MaxTexts, _from.Left))];
+            for (int i = 0; i < _texts.Length; i++)
+                _texts[i] = _from.Text(MaxText);
+        }
+
+        private void Hashes()
+        {
+            _hashes = new uint[_from.Count(_from.Left / 4)];
+            for (int i = 0; i < _hashes.Length; i++)
+                _hashes[i] = _from.U32();
         }
 
         private void Lists(SegmentData to)
@@ -265,10 +314,10 @@ namespace ReplayViewer
 
         private uint Hash() => _hashes[Whole(0, _hashes.Length - 1)];
 
-        private Vector3 Place(bool moving = true)
+        private Vector3 Place(bool moving = true, int steps = PlaceSteps)
         {
-            const int Most = (int)MaxDistance * PlaceSteps;
-            float Next() => Whole(-Most, Most, moving) / (float)PlaceSteps;
+            int most = (int)MaxDistance * steps;
+            float Next() => Whole(-most, most, moving) / (float)steps;
             var p = new Vector3(Next(), Next(), Next());
             // Rounding to a step may have put a place at the limit just over it.
             if (p.magnitude > MaxDistance + 1)

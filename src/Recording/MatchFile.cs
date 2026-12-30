@@ -90,6 +90,10 @@ namespace ReplayViewer
             data.Screen.Add(new ScreenSample());
             data.Events.Add(new MatchEvent { Text = "" });
             data.Bursts.Add(new BurstSample { Key = "", R = Quaternion.identity });
+            data.Sounds.Add(new SoundSample { Id = 1, Key = "" });
+            data.SoundPlaces.Add(new SoundPlaceSample { Id = 1 });
+            data.SoundValues.Add(new SoundValueSample { Id = 1 });
+            data.SoundNames.Add(new SoundNameSample { Key = "" });
             return data;
         }
 

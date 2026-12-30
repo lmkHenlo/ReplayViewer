@@ -269,6 +269,7 @@ namespace ReplayViewer
                     SegmentCodec.Pack(job.Data, _packed);
                     Append(ChunkType.HoleStart, job.Hole);
                     AppendBursts(job);
+                    AppendSounds(job);
                     _writer.SaveInfo(NotFinished(job.Description));
                     _blocks++;
                     Recycle(job.Data);
@@ -280,6 +281,7 @@ namespace ReplayViewer
                     SegmentCodec.Pack(job.Data, _packed);
                     Append(ChunkType.Segment, job.Hole);
                     AppendBursts(job);
+                    AppendSounds(job);
                     _state.Fold(job.Data);
                     _blocks++;
                     Recycle(job.Data);
@@ -314,6 +316,15 @@ namespace ReplayViewer
             _packed.Clear();
             SegmentCodec.PackBursts(job.Data, _packed);
             Append(ChunkType.Bursts, job.Hole);
+        }
+
+        private void AppendSounds(in Job job)
+        {
+            if (!job.Data.HasSounds)
+                return;
+            _packed.Clear();
+            SegmentCodec.PackSounds(job.Data, _packed);
+            Append(ChunkType.Sounds, job.Hole);
         }
 
         private void Append(ChunkType type, int hole)
