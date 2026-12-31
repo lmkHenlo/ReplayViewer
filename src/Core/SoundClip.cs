@@ -24,6 +24,8 @@ namespace ReplayViewer
         internal readonly int[] Attacks;
         /// <summary>How loud its loudest twentieth of a second is.</summary>
         internal readonly float Loudness;
+        /// <summary>The way through it at the speed that was used last.</summary>
+        private SoundPath _path;
 
         /// <param name="left">Without the lead.</param>
         /// <param name="right">As long as the left.</param>
@@ -53,6 +55,9 @@ namespace ReplayViewer
 
         /// <summary>What it takes in memory.</summary>
         internal long Bytes => (long)Length * sizeof(short) * (Right == Left ? 1 : 2) + (long)Coarse.Length * sizeof(float) + 200;
+
+        /// <summary>Where to read it at a speed. Only for the thread that makes the sound.</summary>
+        internal SoundPath PathAt(double speed) => _path != null && _path.Speed == speed ? _path : _path = new SoundPath(this, speed);
 
         private static short[] Pack(float[] side, float peak)
         {

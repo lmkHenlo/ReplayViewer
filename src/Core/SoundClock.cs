@@ -6,7 +6,7 @@ namespace ReplayViewer
     /// <summary>
     /// The replay's time for every 10 ms of sound that is made. The game's thread says once a frame what the time is, and in
     /// between it goes on by itself, as the picture will. Sound is made a little ahead, so what it asks for is what the picture
-    /// shows then. For now it only runs forward at normal speed. For two threads.
+    /// shows then. Another speed or direction is a new start. For two threads.
     /// </summary>
     internal sealed class SoundClock
     {
@@ -14,20 +14,21 @@ namespace ReplayViewer
         internal const int Step = Ticks.PerSecond * Stretcher.Hop / SoundClip.Rate;
         /// <summary>The picture stands still when nobody says the time for this long, and so does the sound. In seconds, with what it is ahead.</summary>
         private const double Longest = .3;
-        // In ticks. More than the first is a jump. Less is made up for by running faster or slower by a hundredth, which nobody
-        // hears, from the second on and until the third.
+        // In ticks of real time. More than the first is a jump. Less is made up for by running faster or slower by a hundredth,
+        // which nobody hears, from the second on and until the third.
         private const double Jump = .06 * Ticks.PerSecond, Off = .005 * Ticks.PerSecond, Right = .001 * Ticks.PerSecond;
         private const double Haste = Step / 100.0;
 
         private readonly object _lock = new object();
         private long _stamp;
-        private double _time;
-        private bool _plays;
+        private double _time, _newRate;
 
         // Only for the thread that makes the sound.
         private double _next, _drift;
         private int _haste;
 
+        /// <summary>How fast the replay's time goes by: 1 at normal speed, and below 0 in reverse.</summary>
+        internal double Rate { get; private set; }
         /// <summary>It gives out times.</summary>
         internal bool Runs { get; private set; }
         /// <summary>How often it had to begin anew.</summary>
@@ -36,14 +37,15 @@ namespace ReplayViewer
         /// <summary>From the game's thread, every frame.</summary>
         /// <param name="now">By the <see cref="Stopwatch"/>.</param>
         /// <param name="time">The replay's, in ticks.</param>
-        internal void Post(long now, double time, bool plays)
+        /// <param name="rate">How fast it goes on from there, below 0 in reverse, and 0 when it stands still.</param>
+        internal void Post(long now, double time, double rate)
         {
             lock (_lock)
-                (_stamp, _time, _plays) = (now, time, plays);
+                (_stamp, _time, _newRate) = (now, time, rate);
         }
 
-        /// <summary>Whether what was made for a moment isn't what the picture shows then, as somebody has paused, gone on or jumped.</summary>
-        internal bool IsOff(long heardAt) => TryFind(heardAt, out double time) ? !Runs || Math.Abs(time - _next) > Jump : Runs;
+        /// <summary>Whether what was made for a moment isn't what the picture shows then, as somebody has paused, gone on, jumped, or changed the speed or the direction.</summary>
+        internal bool IsOff(long heardAt) => TryFind(heardAt, out double time, out double rate) ? !Runs || rate != Rate || Math.Abs(time - _next) > Jump * Math.Abs(rate) : Runs;
 
         /// <summary>What comes next doesn't go on from what was made last.</summary>
         internal void Stop() => Runs = false;
@@ -54,12 +56,14 @@ namespace ReplayViewer
         internal bool Next(long heardAt, out double time, out bool isNew)
         {
             isNew = false;
-            if (!TryFind(heardAt, out time))
+            if (!TryFind(heardAt, out time, out double rate))
                 return Runs = false;
-            double off = time - _next;
-            if (!Runs || Math.Abs(off) > Jump)
+            // How far the picture is ahead.
+            double off = (time - _next) / rate;
+            if (!Runs || rate != Rate || Math.Abs(off) > Jump)
             {
                 isNew = Runs = true;
+                Rate = rate;
                 Starts++;
                 _drift = _haste = 0;
                 _next = time;
@@ -74,18 +78,19 @@ namespace ReplayViewer
                     _haste = 0;
             }
             time = _next;
-            _next += Step + _haste * Haste;
+            _next += (Step + _haste * Haste) * rate;
             _drift -= _haste * Haste;
             return true;
         }
 
-        private bool TryFind(long heardAt, out double time)
+        private bool TryFind(long heardAt, out double time, out double rate)
         {
             lock (_lock)
             {
                 double since = (heardAt - _stamp) / (double)Stopwatch.Frequency;
-                time = _time + since * Ticks.PerSecond;
-                return _plays && since < Longest;
+                rate = _newRate;
+                time = _time + since * rate * Ticks.PerSecond;
+                return rate != 0 && since < Longest;
             }
         }
     }

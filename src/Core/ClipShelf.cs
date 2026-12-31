@@ -25,8 +25,9 @@ namespace ReplayViewer
         /// <summary>What the hole needs that is shown now.</summary>
         private readonly HashSet<CopyKey> _needed = new HashSet<CopyKey>();
         private SoundPlan _plan;
-        /// <summary>The next sound of the plan to look at, and the one it began with.</summary>
-        private int _next, _first;
+        /// <summary>The sound of the plan to look at first, how many have been looked at since, and whether it goes back from there.</summary>
+        private int _first, _looked;
+        private bool _backward;
         /// <summary>How many places have each clip, as takes that turn out to be the same share one.</summary>
         private readonly Dictionary<SoundClip, int> _shared = new Dictionary<SoundClip, int>();
         private long _uses;
@@ -49,7 +50,7 @@ namespace ReplayViewer
             lock (_all)
             {
                 _plan = plan;
-                _next = _first = 0;
+                _first = _looked = 0;
                 _full = false;
                 _needed.Clear();
                 if (plan != null)
@@ -58,23 +59,16 @@ namespace ReplayViewer
             }
         }
 
-        /// <summary>The replay went to another time, so what comes after it is needed first.</summary>
-        internal void GoTo(int time)
+        /// <summary>The replay went to another time or turned around, so what comes after it is needed first, or in reverse what came before.</summary>
+        internal void GoTo(int time, bool backward)
         {
             lock (_all)
             {
                 if (_plan == null)
                     return;
-                int low = 0, high = _plan.All.Count;
-                while (low < high)
-                {
-                    int middle = (low + high) / 2;
-                    if (_plan.All[middle].From < time - Before)
-                        low = middle + 1;
-                    else
-                        high = middle;
-                }
-                _next = _first = low;
+                _first = backward ? _plan.FirstFrom(time) - 1 : _plan.FirstFrom((double)time - Before);
+                _backward = backward;
+                _looked = 0;
             }
         }
 
@@ -97,7 +91,7 @@ namespace ReplayViewer
                 return _all.ContainsKey(key);
         }
 
-        /// <summary>The copy to make now: of what comes next in the replay, and after its end of what comes before. Null when nothing is missing.</summary>
+        /// <summary>The copy to make now: of what comes next in the replay, and after that of the rest. Null when nothing is missing.</summary>
         internal CopyKey Next()
         {
             lock (_all)
@@ -105,9 +99,9 @@ namespace ReplayViewer
                 if (_plan == null || _full)
                     return null;
                 List<PlannedSound> all = _plan.All;
-                for (; _next < _first + all.Count; _next++)
+                for (; _looked < all.Count; _looked++)
                 {
-                    CopyKey key = all[_next % all.Count].Copy;
+                    CopyKey key = all[(_first + (_backward ? all.Count - _looked : _looked)) % all.Count].Copy;
                     if (!_all.ContainsKey(key))
                         return key;
                 }

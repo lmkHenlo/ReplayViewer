@@ -380,7 +380,7 @@ namespace ReplayViewer
                 Reporter?.Report.Camera(Now() - filming);
                 FilmAll();
                 View.Check(seconds);
-                _sounds.Follow(_time, _played && IsShowing && !Clock.Reverse && Clock.Speed == 1, _stage.Camera, View.IsOwn);
+                _sounds.Follow(_time, !_played || !IsShowing ? 0 : Clock.Reverse ? -Clock.Speed : Clock.Speed, _stage.Camera, View.IsOwn);
                 _stage.MoveWind();
                 if (IsShowing)
                     _panels.Show();
@@ -763,7 +763,7 @@ namespace ReplayViewer
             LetGo();
             _leftMenu = true;
             _watched = Reporter?.Report.Begin(hole.Info);
-            _sounds.Begin(hole, _flow.Stale ? 0 : _flow.Wanted.Value.Time, _watched?.Sounds ?? new HoleSounds());
+            _sounds.Begin(hole, _flow.Stale ? 0 : _flow.Wanted.Value.Time, Clock.Reverse, _watched?.Sounds ?? new HoleSounds());
             long from = Now();
             yield return _stage.Load(hole.Info);
             if (_watched != null)

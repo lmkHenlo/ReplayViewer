@@ -28,7 +28,8 @@ namespace ReplayViewer
         private HoleTimeline _hole;
         private HoleSounds _about;
         private bool _isOther;
-        private volatile int _time;
+        /// <summary>Where the replay is, and whether it goes back from there.</summary>
+        private (int At, bool Backward) _time;
         private volatile bool _stop;
         private volatile Exception _problem;
 
@@ -76,11 +77,12 @@ namespace ReplayViewer
             }
         }
 
-        /// <summary>Where the replay is, in ticks.</summary>
-        internal void GoTo(int time)
+        /// <summary>Where the replay is, in ticks, and which way it goes from there.</summary>
+        internal void GoTo(int time, bool backward)
         {
-            _time = time;
-            _shelf.GoTo(time);
+            lock (_lock)
+                _time = (time, backward);
+            _shelf.GoTo(time, backward);
         }
 
         /// <summary>False when it doesn't end in time. The second engine must stay then.</summary>
@@ -180,10 +182,13 @@ namespace ReplayViewer
             SoundPlan plan = SoundPlan.Of(hole.Sounds, hole.Length, About);
             (_current.All, _current.Playable, _current.Copies, _current.Kept, _current.Unknown) = (hole.Sounds.Count, plan.All.Count, plan.Copies, plan.Kept, plan.Unknown);
             _shelf.Want(plan);
-            int time = _time;
-            _shelf.GoTo(time);
+            (int time, bool backward) at;
+            lock (_lock)
+                at = _time;
+            _shelf.GoTo(at.time, at.backward);
+            int from = at.backward ? at.time - First : at.time;
             foreach (PlannedSound sound in plan.All)
-                if (sound.From >= time && sound.From < time + First)
+                if (sound.From >= from && sound.From < from + First)
                     _first.Add(sound.Copy);
             _first.RemoveWhere(_shelf.IsDone);
             if (_first.Count == 0)

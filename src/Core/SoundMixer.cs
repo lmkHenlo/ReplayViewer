@@ -54,8 +54,8 @@ namespace ReplayViewer
         internal const float Overall = .5f;
         /// <summary>No short sound of the game lasts longer. In ticks.</summary>
         private const int Longest = 15 * Ticks.PerSecond;
-        /// <summary>No match has so many at once. A file made by hand can.</summary>
-        private const int MostAtOnce = 1000;
+        /// <summary>No match has so many at once, nor so many in <see cref="Longest"/>, which all wait in reverse. A file made by hand can.</summary>
+        private const int MostAtOnce = 1000, MostWaiting = 4000;
         /// <summary>One that is heard already counts this much more, or two that are about as loud would take turns.</summary>
         private const float Lead = 1.5f;
         /// <summary>-100 dB. Below it nothing is heard.</summary>
@@ -179,25 +179,19 @@ namespace ReplayViewer
             _going.Clear();
         }
 
-        /// <summary>What has begun by a time and can still be heard then, wherever the clock was before.</summary>
-        private void Find(double time)
-        {
-            List<PlannedSound> all = _plan.All;
-            int low = 0, high = all.Count;
-            while (low < high)
-            {
-                int middle = (low + high) / 2;
-                if (all[middle].From < time - Longest)
-                    low = middle + 1;
-                else
-                    high = middle;
-            }
-            _next = low;
-        }
+        private bool IsBackward => Clock.Rate < 0;
+
+        /// <summary>What can be heard at a time or from then on, wherever the clock was before. In reverse that is all that has begun by then.</summary>
+        private void Find(double time) => _next = IsBackward ? _plan.FirstFrom(time) - 1 : _plan.FirstFrom(time - Longest);
 
         private void Mix(double time, Vector3 ear, Quaternion back, bool isOwn)
         {
-            Take(time);
+            if (IsBackward)
+                TakeBackward(time);
+            else
+                Take(time);
+            // In reverse a sound is over once its beginning is, with the last slice.
+            double behind = SoundClock.Step * Clock.Rate;
             int now = (int)Math.Min(Math.Max(time, 0), _plan.Length), heard = 0;
             PanLaw law = Volatile.Read(ref _law);
             for (int i = _going.Count - 1; i >= 0; i--)
@@ -209,13 +203,17 @@ namespace ReplayViewer
                     _counts.Late++;
                 }
                 float left = one.Clip == null ? 1 : one.Sound.Left(time, one.Clip, _plan.Length);
-                if (left <= 0 || time >= (one.Clip == null ? one.Sound.From + (double)Longest : one.Sound.End(one.Clip)))
+                bool isOut = left <= 0 || time >= (one.Clip == null ? one.Sound.From + (double)Longest : one.Sound.End(one.Clip));
+                if (IsBackward ? time < one.Sound.From + behind : isOut)
                 {
                     Forget(i);
                     continue;
                 }
                 one.Loudness = 0;
                 one.IsChosen = false;
+                // In reverse it comes later.
+                if (isOut)
+                    continue;
                 one.WasGoing = true;
                 if (one.Clip == null || one.Sound.OnlyOwn && !isOwn)
                     continue;
@@ -242,21 +240,44 @@ namespace ReplayViewer
             _counts.MostVoices = Math.Max(_counts.MostVoices, voices);
         }
 
-        /// <summary>What begins now. The lead of a clip is heard before it does.</summary>
+        /// <summary>What begins now. The lead of a clip is heard before it does, and at a high speed more of the hole goes by in a slice.</summary>
         private void Take(double time)
         {
             List<PlannedSound> all = _plan.All;
-            for (; _next < all.Count && all[_next].From < time + 3 * SoundClock.Step; _next++)
+            double soon = time + 3 * SoundClock.Step * Math.Max(1, Clock.Rate);
+            for (; _next < all.Count && all[_next].From < soon; _next++)
             {
                 if (_going.Count == MostAtOnce)
                 {
                     _counts.Count(all[_next], Became.Crowded);
                     continue;
                 }
-                Going one = _spares.Count > 0 ? _spares.Pop() : new Going();
-                one.Sound = all[_next];
-                _going.Add(one);
+                Go(all[_next]);
             }
+        }
+
+        /// <summary>
+        /// The same in reverse, where a sound begins with its end. When that is isn't known before there is a copy, so all of
+        /// them wait here that can be so long.
+        /// </summary>
+        private void TakeBackward(double time)
+        {
+            List<PlannedSound> all = _plan.All;
+            for (; _next >= 0 && all[_next].From > time - Longest; _next--)
+                if (_going.Count < MostWaiting)
+                    Go(all[_next]);
+                // The others wait until there is room.
+                else if (all[_next].From <= time)
+                    return;
+                else
+                    _counts.Count(all[_next], Became.Crowded);
+        }
+
+        private void Go(PlannedSound sound)
+        {
+            Going one = _spares.Count > 0 ? _spares.Pop() : new Going();
+            one.Sound = sound;
+            _going.Add(one);
         }
 
         private void Choose(int heard)
@@ -289,8 +310,8 @@ namespace ReplayViewer
             Array.Clear(_oneLeft, 0, Hop);
             Array.Clear(_oneRight, 0, Hop);
             // The slice begins now, and its middle is what the voice is told.
-            double middle = (time - one.Sound.From) / Ticks.PerSecond * SoundClip.Rate + SoundClip.Lead + Hop;
-            one.Voice.Add(_oneLeft, _oneRight, middle, 1, 1);
+            double middle = (time - one.Sound.From) / Ticks.PerSecond * SoundClip.Rate + SoundClip.Lead + Hop * Clock.Rate;
+            one.Voice.Add(_oneLeft, _oneRight, middle, IsBackward ? -1 : 1, Math.Abs(Clock.Rate));
             Pour(one.Before, one.Gains);
             one.Before = one.Gains;
         }

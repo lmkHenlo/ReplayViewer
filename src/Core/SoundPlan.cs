@@ -144,6 +144,21 @@ namespace ReplayViewer
         internal int Copies { get; private set; }
         internal int Length { get; private set; }
 
+        /// <summary>The number of the first sound that begins at a time or later.</summary>
+        internal int FirstFrom(double time)
+        {
+            int low = 0, high = All.Count;
+            while (low < high)
+            {
+                int middle = (low + high) / 2;
+                if (All[middle].From < time)
+                    low = middle + 1;
+                else
+                    high = middle;
+            }
+            return low;
+        }
+
         /// <summary>How many different takes a sound gets that is heard so often in a hole.</summary>
         internal static int Takes(int times) => times < 3 ? 1 : times < 20 ? 3 : 6;
 

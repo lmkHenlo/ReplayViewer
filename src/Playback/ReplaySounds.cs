@@ -19,7 +19,7 @@ namespace ReplayViewer
         private const string Failure = "Sounds can't be played in this replay.", SomeFailed = "Some sounds can't be played in this replay.";
         /// <summary>In milliseconds. Making a few milliseconds of a sound takes far less.</summary>
         private const int Patience = 2000;
-        /// <summary>In ticks. Going on by more than this in one frame is a jump.</summary>
+        /// <summary>In ticks at normal speed. Going on by more than this in one frame is a jump.</summary>
         private const int Jump = Ticks.PerSecond / 2;
 
         private static readonly string[] Buses = { "bus:/", "bus:/SFX", "bus:/Announcer", "bus:/Music", "bus:/UI", "bus:/Voice", "bus:/Ambience" };
@@ -42,8 +42,9 @@ namespace ReplayViewer
         /// <summary>The game's, before the replay and after it.</summary>
         private string _before, _after;
         private int _time;
+        private bool _backward;
         /// <summary>What <see cref="Follow"/> was told, and when this frame began, by the <see cref="Stopwatch"/>.</summary>
-        private (int Time, bool Plays, Camera Camera, bool IsOwn) _shown;
+        private (int Time, float Rate, Camera Camera, bool IsOwn) _shown;
         private long _frame;
         /// <summary>The report's lines, once the sound has ended.</summary>
         private string[] _lines;
@@ -59,15 +60,16 @@ namespace ReplayViewer
 
         /// <summary>A hole is about to be put up. Its copies are made from now on, behind the loading screen.</summary>
         /// <param name="time">Where it will begin.</param>
+        /// <param name="backward">It will go back from there.</param>
         /// <param name="about">For the report.</param>
-        internal void Begin(HoleTimeline hole, double time, HoleSounds about) => Guard(() =>
+        internal void Begin(HoleTimeline hole, double time, bool backward, HoleSounds about) => Guard(() =>
         {
             if (hole.Sounds.Count == 0)
                 return;
             if (_maker == null)
                 Open();
             _time = (int)Math.Min(Math.Max(time, 0), hole.Length);
-            _maker.GoTo(_time);
+            _maker.GoTo(_time, _backward = backward);
             _maker.Want(hole, about);
         });
 
@@ -104,28 +106,32 @@ namespace ReplayViewer
 
         /// <summary>Once a frame, when the camera is where it is in it.</summary>
         /// <param name="time">What the frame shows, in ticks.</param>
-        /// <param name="plays">Time goes on from here, forward and at normal speed.</param>
+        /// <param name="rate">How fast time goes on from here, below 0 in reverse, and 0 when it stands still.</param>
         /// <param name="isOwn">It is the view of the player who recorded the replay.</param>
-        internal void Follow(int time, bool plays, Camera camera, bool isOwn)
+        internal void Follow(int time, float rate, Camera camera, bool isOwn)
         {
             if (_maker == null)
                 return;
-            _shown = (time, plays, camera, isOwn);
+            _shown = (time, rate, camera, isOwn);
             Guard(_follow);
         }
 
         private void FollowOn()
         {
-            (int time, bool plays, Camera camera, bool isOwn) = _shown;
+            (int time, float rate, Camera camera, bool isOwn) = _shown;
             if (!_knowsListener)
                 LookAtListener(camera);
             Transform ear = camera.transform;
             _mixer.Ear(ear.position, ear.rotation, isOwn);
             // The time goes by how long the last frame took, so it is the one of this frame's beginning.
-            _mixer.Clock.Post(_frame, time, plays);
-            if (time < _time || time > _time + Jump)
-                _maker.GoTo(time);
+            _mixer.Clock.Post(_frame, time, rate);
+            // While it stands still it stays as it was.
+            bool backward = rate == 0 ? _backward : rate < 0;
+            int passed = backward ? _time - time : time - _time;
+            if (backward != _backward || passed < 0 || passed > Jump * Math.Max(1, Math.Abs(rate)))
+                _maker.GoTo(time, backward);
             _time = time;
+            _backward = backward;
         }
 
         /// <summary>For the check report.</summary>

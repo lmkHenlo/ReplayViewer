@@ -11,7 +11,7 @@ namespace ReplayViewer
     internal sealed unsafe class Stretcher
     {
         internal const int Hop = 480, Slice = 2 * Hop;
-        private const int Reach = 480, Half = Slice / 2, KeptAfterHit = 45 * SoundClip.Rate / 1000;
+        private const int Reach = 480, Half = Slice / 2;
         /// <summary>
         /// At normal speed one that has begun goes on as it is until it is this far off, in samples, as small corrections of the
         /// clock are for what begins next.
@@ -25,7 +25,6 @@ namespace ReplayViewer
         private readonly float[] _wanted = new float[Slice / SoundClip.Coarser];
         private double _last = double.NaN;
         private int _lastWay;
-        private Path _path;
 
         /// <summary>The clip that it plays. Null when it is free for one.</summary>
         internal SoundClip Clip => _clip;
@@ -37,7 +36,6 @@ namespace ReplayViewer
             _clip = clip;
             _keepHits = keepHits;
             _last = double.NaN;
-            _path = null;
             Array.Clear(_tailLeft, 0, Hop);
             Array.Clear(_tailRight, 0, Hop);
         }
@@ -51,7 +49,6 @@ namespace ReplayViewer
                 right[i] += _tailRight[i];
             }
             _clip = null;
-            _path = null;
         }
 
         /// <summary>Adds the next 10 ms to both sides.</summary>
@@ -63,7 +60,7 @@ namespace ReplayViewer
             bool kept = false;
             double latest = double.MaxValue;
             // At normal speed everything passes as it is.
-            double want = _keepHits && Math.Abs(speed - 1) >= 1e-3 ? PathAt(speed).Place(middle, speed, out kept, out latest) : middle;
+            double want = _keepHits && Math.Abs(speed - 1) >= 1e-3 ? _clip.PathAt(speed).Place(middle, out kept, out latest) : middle;
             double at = want;
             if (!double.IsNaN(_last) && way == _lastWay)
             {
@@ -172,76 +169,6 @@ namespace ReplayViewer
                 }
             }
             return product <= 0 ? product : product * product / power;
-        }
-
-        private Path PathAt(double speed)
-        {
-            if (_path == null || _path.Speed != speed)
-                _path = new Path(_clip, speed);
-            return _path;
-        }
-
-        /// <summary>
-        /// Where in the clip to read at each moment of the replay. Every hit is exactly on its time and passes at normal
-        /// speed; what that takes or leaves is made up in the calmer part before the next.
-        /// </summary>
-        private sealed class Path
-        {
-            internal readonly double Speed;
-            private readonly List<double> _times = new List<double> { 0 }, _places = new List<double> { 0 };
-            private readonly List<bool> _kept = new List<bool> { false };
-
-            internal Path(SoundClip clip, double speed)
-            {
-                Speed = speed;
-                double length = clip.Length;
-                for (int k = 0; k < clip.Attacks.Length; k++)
-                {
-                    double hit = clip.Attacks[k], time = Last(_times), place = Last(_places);
-                    double after = k + 1 < clip.Attacks.Length ? clip.Attacks[k + 1] : length;
-                    double from = Math.Max(hit - Half * speed, time), start = hit - (hit - from) / speed;
-                    // Too close to the hit before to give it room of its own.
-                    if (start < place || from < time || (hit - from) / speed < Half * 0.5 && hit > Half)
-                        continue;
-                    if (from > time)
-                        Add(from, start, true);
-                    else
-                        _kept[_kept.Count - 1] = true;
-                    double keep = Math.Min(KeptAfterHit, 0.6 * (after - hit) / Math.Max(speed, 1));
-                    Add(hit + keep * speed, hit + keep, false);
-                }
-                Add(length, length, false);
-            }
-
-            /// <param name="kept">Whether it passes at normal speed here.</param>
-            /// <param name="latest">No slice may be read from after this, or a hit would sound twice.</param>
-            internal double Place(double time, double speed, out bool kept, out double latest)
-            {
-                kept = false;
-                latest = double.MaxValue;
-                int last = _times.Count - 1;
-                if (time < 0)
-                    return time / speed;
-                if (time >= _times[last])
-                    return _places[last] + (time - _times[last]) / speed;
-                int i = last - 1;
-                while (i > 0 && _times[i] > time)
-                    i--;
-                kept = _kept[i];
-                if (i + 2 <= last)
-                    latest = _places[i + 1];
-                double width = _times[i + 1] - _times[i];
-                return width <= 0 ? _places[i] : _places[i] + (time - _times[i]) / width * (_places[i + 1] - _places[i]);
-            }
-
-            private void Add(double time, double place, bool kept)
-            {
-                _times.Add(time);
-                _places.Add(place);
-                _kept.Add(kept);
-            }
-
-            private static double Last(List<double> all) => all[all.Count - 1];
         }
     }
 }
