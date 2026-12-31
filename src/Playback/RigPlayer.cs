@@ -86,8 +86,8 @@ namespace ReplayViewer
         private bool _again;
         /// <summary>None of it is drawn, though it goes on as ever.</summary>
         private bool _isHidden;
-        /// <summary>What isn't drawn through the scope of the railgun that this charges. Null until somebody looked through it.</summary>
-        private List<Renderer> _outside;
+        /// <summary>Null when it is no charging railgun, or when that can't be told.</summary>
+        private readonly ScopeParts _scope;
         private bool _isInScope;
 
         /// <param name="book">Null when the materials are left alone, as is <paramref name="first"/>.</param>
@@ -95,8 +95,9 @@ namespace ReplayViewer
         /// <param name="systems">Its particle systems. All models with a key share this.</param>
         /// <param name="marks">Null for a model without scorch marks.</param>
         /// <param name="calls">Null for a model whose scripts are told nothing.</param>
+        /// <param name="scope">Null for a model that is no charging railgun.</param>
         internal RigPlayer(RigShape shape, MaterialBook book, FirstMaterials first, Vector3 scale, Gaps gaps, EffectPlayer effects, RigSystems systems,
-            ScorchMarks marks = null, RigCalls calls = null)
+            ScorchMarks marks = null, RigCalls calls = null, ScopeParts scope = null)
         {
             _shape = shape;
             _book = book;
@@ -104,6 +105,7 @@ namespace ReplayViewer
             _scale = scale;
             _marks = marks;
             _calls = calls;
+            _scope = scope;
             _particles = systems.Nodes.Length == 0 ? null : new RigParticles(shape, systems, effects);
             _trails = RigTrails.Of(shape, effects);
             _given = new Given[shape.Parts.Length];
@@ -279,34 +281,33 @@ namespace ReplayViewer
         }
 
         /// <summary>
-        /// Through a railgun's scope the game draws other particles of its charge than for everyone else (RailgunChargeUpVfx). Only
-        /// those that it drew were recorded, so what has no counterpart among the others isn't drawn: rings and spikes around the barrel.
+        /// Shows what the game shows of a charge through the scope, or what everyone else sees of it. While it is through the scope this
+        /// has to be told in every frame, as what was recorded says otherwise.
         /// </summary>
         internal void ShowThroughScope(bool isInScope)
         {
-            if (isInScope == _isInScope)
+            if (_scope == null)
+            {
+                // Without knowing which parts are which nothing of it is better than all of it: it would hide what they aim at.
+                HideDrawing(isInScope);
+                return;
+            }
+            if (!isInScope && !_isInScope)
                 return;
             _isInScope = isInScope;
-            _outside ??= FindOutside();
-            foreach (Renderer one in _outside)
-                if (one != null)
-                    one.forceRenderingOff = isInScope;
-        }
-
-        private List<Renderer> FindOutside()
-        {
-            var found = new List<Renderer>();
-            Transform outside = Body.transform.Find("Pivot/Third Person"), inside = Body.transform.Find("Pivot/First Person");
-            // Another version of the game may have it otherwise. Then all of it stays.
-            if (outside == null || inside == null)
-                return found;
-            for (int i = 0; i < outside.childCount; i++)
+            foreach (int at in _scope.Outside)
             {
-                Transform part = outside.GetChild(i);
-                if (inside.Find(part.name) == null && part.TryGetComponent(out Renderer drawn))
-                    found.Add(drawn);
+                Renderer one = _shape.Parts[at].Renderer;
+                if (one != null && one.forceRenderingOff != isInScope)
+                    one.forceRenderingOff = isInScope;
             }
-            return found;
+            foreach (int at in _scope.Inside)
+            {
+                Renderer one = _shape.Parts[at].Renderer;
+                bool isDrawn = isInScope || _given[at].Drawn != 0;
+                if (one != null && one.enabled != isDrawn)
+                    one.enabled = isDrawn;
+            }
         }
 
         /// <summary>For the check report: compares what it shows with what was recorded.</summary>

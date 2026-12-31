@@ -14,8 +14,13 @@ namespace ReplayViewer
         internal int EyesOf;
         /// <summary>The other player through whose railgun's scope it is, or 0. Nothing of their body shows then.</summary>
         internal int ScopeOf;
+        /// <summary>Into whose scope the camera glides, and out of whose. 0 for nobody.</summary>
+        internal int ScopeTo, ScopeLeft;
         /// <summary>Whose eyes the camera is near to while it glides there, or away from them.</summary>
         internal CloseTo To, Left;
+
+        /// <summary>What a player charges is seen from the scope, or from close to it on the way there or back.</summary>
+        internal bool IsAtScopeOf(int player) => player != 0 && (player == ScopeOf || player == ScopeTo || player == ScopeLeft);
 
         /// <summary>How near the camera is to somebody's eyes, see <see cref="NearEyes"/>: 1 at them, and 0 for all but two at most.</summary>
         internal float ClosenessOf(int player) =>

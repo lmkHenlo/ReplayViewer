@@ -177,7 +177,7 @@ namespace ReplayViewer
                         system.IsOff |= IsNever(parts[at].Shown, came);
                     }
                 // What the game hides by where the camera is, isn't recorded.
-                system.Facts.Draws &= shape[system.At].IsUpToCamera ? shape[system.At].Renderer.enabled : !IsNever(parts[system.At].Drawn, came);
+                system.Facts.Draws &= shape[system.At].IsUpToCamera ? shape[system.At].Renderer.enabled : system.IsInScope || !IsNever(parts[system.At].Drawn, came);
                 system.Shown = shown.ToArray();
                 system.Runs = ParticleRun.Of(particles[system.At], system.Facts, shown, system.Above < 0 ? null : played[system.Above].Runs);
             }

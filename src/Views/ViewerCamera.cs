@@ -48,6 +48,8 @@ namespace ReplayViewer
         private readonly RebuiltAims _aims;
         /// <summary>Null once it has failed.</summary>
         private EyeCamera _eyes;
+        /// <summary>The other player through whose scope the view was when the camera last stood still, or 0.</summary>
+        private int _scopeLeft;
         /// <summary>You looked through a scope then, which the game shows in first person itself.</summary>
         private bool _hasScope;
         /// <summary>When others did. Null when this version of the game doesn't say what they see there, or once that has failed.</summary>
@@ -144,6 +146,10 @@ namespace ReplayViewer
 
         /// <summary>The other player through whose scope the view is, or 0. Nothing of them shows in it. While the camera is on its way there, they are still seen from outside.</summary>
         internal int ScopeOf => HasTheirScope && !_glide.IsOn && _aims.TryGet(Choice.Watched, out _) ? Of : 0;
+
+        /// <summary>The other players into whose scope the camera glides, or out of whose, or 0.</summary>
+        internal int ScopeTo => HasTheirScope && _glide.IsOn ? Of : 0;
+        internal int ScopeLeft => _glide.IsOn ? _scopeLeft : 0;
 
         /// <summary>The player through whose eyes the view is, or 0. While the camera is on its way there, they are still seen from outside.</summary>
         internal int EyesOf => HasEyes && !_glide.IsOn && (Choice.Watched == Watchables.Me || _aims.TryGet(Choice.Watched, out _)) ? Of : 0;
@@ -368,6 +374,8 @@ namespace ReplayViewer
             if (isFound)
                 _shown = _glide.Toward(view);
             FindNear(isFound && _isAtEyes, view.P);
+            if (!_glide.IsOn)
+                _scopeLeft = ScopeOf;
             _at.SetPositionAndRotation(_shown.P, _shown.R);
             _camera.fieldOfView = _shown.Fov;
             if (!_toldProblem && _aims.Problem is Exception problem)
