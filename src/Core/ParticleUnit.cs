@@ -19,6 +19,8 @@ namespace ReplayViewer
         internal StepTrack[] Shown;
         /// <summary>It, or what it is in, was never on, so it does nothing whatever it is told.</summary>
         internal bool IsOff;
+        /// <summary>It is drawn when somebody looks through a scope, whatever was recorded, see <see cref="ScopeParts"/>.</summary>
+        internal bool IsInScope;
         /// <summary>Null when it never played.</summary>
         internal ParticleRun[] Runs;
     }

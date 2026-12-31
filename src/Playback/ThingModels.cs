@@ -24,6 +24,8 @@ namespace ReplayViewer
             internal ScorchMarks Marks;
             /// <summary>The same for scripts that are told something.</summary>
             internal RigCalls.Places Calls;
+            /// <summary>What changes when somebody looks through the scope. Null for all but a charging railgun.</summary>
+            internal ScopeParts Scope;
             /// <summary>How it looks when nothing else is said of it, and how long its particles then last, in ticks. Null until it is asked for.</summary>
             internal RigTracks AsMade;
             internal int Length;
@@ -165,7 +167,7 @@ namespace ReplayViewer
                 shape.Root.SetParent(null, false);
             }
             var model = new RigPlayer(shape, _book, template.Materials, template.Scale, _gaps, _effects, template.Systems, template.Marks,
-                RigCalls.Of(shape, template.Calls, _gaps, _effects.Report));
+                RigCalls.Of(shape, template.Calls, _gaps, _effects.Report), template.Scope);
             _made.Add(model);
             _reporter?.Made(model.Body);
             return model;
@@ -232,7 +234,10 @@ namespace ReplayViewer
             template.Shape = RigShape.Of(copy.transform);
             template.Places = RigTracks.PlacesOf(template.Shape.Parts);
             template.Materials = new FirstMaterials(template.Shape, _book);
-            template.Systems = new RigSystems(key, template.Shape, ParticleReader.SystemsOf(template.Shape));
+            ParticleNode[] systems = ParticleReader.SystemsOf(template.Shape);
+            _gaps.Try(GameAccess.OthersScope, () => template.Scope = ScopeParts.Of(template.Shape));
+            template.Scope?.Mark(systems);
+            template.Systems = new RigSystems(key, template.Shape, systems);
             if (GameAccess.Works(GameAccess.ShowScorches))
                 template.Marks = ScorchMarks.Of(template.Shape);
             else if (!_toldOfMarks && Array.Exists(template.Shape.Parts, part => !(part.Decal is null)))

@@ -470,6 +470,24 @@ namespace ReplayViewer.Dev
             var shape = new[] { new RigPart { Node = 0, End = 1 } };
             var tracks = new RigTracks(hole.Entity(1), shape, RigTracks.PlacesOf(shape), null);
             Check(tracks.NotFound == 2 && tracks.NotFoundWithParticles == 1, "parts with particles that the model doesn't have are told apart from others");
+
+            // What only shows through a scope plays in every match, and of others it is recorded as not drawn.
+            int Units(bool isInScope)
+            {
+                HoleTimeline charge = Build(new[]
+                {
+                    Part(0, 6, d =>
+                    {
+                        d.Comes(1, 0, EntityKind.Effect);
+                        d.Steps.Add(new StepSample { Id = 1, Kind = StepKind.Particles, Node = 5, Value = 5, Text = "" });
+                        d.Steps.Add(new StepSample { Id = 1, Kind = StepKind.Drawn, Node = 5, Value = 0, Text = "" });
+                    }),
+                });
+                var parts = new[] { new RigPart { Node = 0, End = 2, Up = -1 }, new RigPart { Node = 5, End = 2 } };
+                var systems = new[] { new ParticleNode { At = 1, Above = -1, IsInScope = isInScope, Facts = new ParticleFacts { Draws = true, Loops = true, Duration = 1, Life = 1, FedBy = -1 } } };
+                return new RigTracks(charge.Entity(1), parts, RigTracks.PlacesOf(parts), systems).Particles.Length;
+            }
+            Check(Units(false) == 0 && Units(true) == 1, $"particles that are never drawn cost nothing, but those that a scope shows are played: {Units(false)}, {Units(true)}");
         }
     }
 }

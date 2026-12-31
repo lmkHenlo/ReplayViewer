@@ -438,6 +438,8 @@ namespace ReplayViewer
             new Need("ItemSettings", "RailgunZoomInitialFov", Kind.Property, OthersScope),
             new Need("ItemSettings", "RailgunZoomFinalFov", Kind.Property, OthersScope),
             new Need("ItemSettings", "RailgunZoomFovChangeDuration", Kind.Property, OthersScope),
+            new Need("RailgunChargeUpVfx", "thirdPersonParticles", Kind.Field, OthersScope),
+            new Need("RailgunChargeUpVfx", "firstPersonParticles", Kind.Field, OthersScope),
 
             new Need("CameraModuleController", "TryGetOrbitModule", Kind.Method, Orbiting),
             new Need("OrbitCameraModule", "initialPitch", Kind.Field, Orbiting),
