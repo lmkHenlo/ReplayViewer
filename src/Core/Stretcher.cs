@@ -12,6 +12,8 @@ namespace ReplayViewer
     {
         internal const int Hop = 480, Slice = 2 * Hop;
         private const int Reach = 480, Half = Slice / 2;
+        /// <summary>A hit may be this far off its time, in samples, so that what rings after it joins in reverse.</summary>
+        private const int ReachAtHit = SoundClip.Rate / 400;
         /// <summary>
         /// At normal speed one that has begun goes on as it is until it is this far off, in samples, as small corrections of the
         /// clock are for what begins next.
@@ -25,6 +27,7 @@ namespace ReplayViewer
         private readonly float[] _wanted = new float[Slice / SoundClip.Coarser];
         private double _last = double.NaN;
         private int _lastWay;
+        private bool _wasKept;
 
         /// <summary>The clip that it plays. Null when it is free for one.</summary>
         internal SoundClip Clip => _clip;
@@ -65,16 +68,20 @@ namespace ReplayViewer
             if (!double.IsNaN(_last) && way == _lastWay)
             {
                 double next = _last + way * Hop;
-                if (Math.Abs(next - want) < (speed == 1 ? Loose : 2))
+                if (Math.Abs(next - want) < (speed == 1 ? Loose : kept && _wasKept ? 2 * ReachAtHit : 2))
                     at = next;
                 else if (!kept)
-                    at = BestNear(next, want, way, latest);
+                    at = BestNear(next, want, way, Reach, latest);
+                // Forward it is calm where such a part begins. In reverse it begins while the hit still rings.
+                else if (way < 0)
+                    at = BestNear(next, want, way, ReachAtHit, double.MaxValue);
             }
             int start = (int)Math.Round(at) - way * Half;
             Lay(_clip.Left, _clip.Gain, left, _tailLeft, start, way);
             Lay(_clip.Right, _clip.Gain, right, _tailRight, start, way);
             _last = at;
             _lastWay = way;
+            _wasKept = kept;
         }
 
         private static float[] MakeWindow()
@@ -112,15 +119,16 @@ namespace ReplayViewer
         private static float At(float[] side, int i) => (uint)i < (uint)side.Length ? side[i] : 0;
 
         /// <summary>The place near the wanted one whose sound goes on best from the slice before.</summary>
-        private double BestNear(double next, double want, int way, double latest)
+        private double BestNear(double next, double want, int way, int reach, double latest)
         {
-            const int By = SoundClip.Coarser, Count = Slice / By, Far = Reach / By;
+            const int By = SoundClip.Coarser, Count = Slice / By;
+            int far = reach / By;
             float[] coarse = _clip.Coarse;
             int goesOn = (int)Math.Round(next / By) - way * Count / 2, middle = (int)Math.Round(want / By) - way * Count / 2;
             for (int i = 0; i < Count; i++)
                 _wanted[i] = At(coarse, goesOn + way * i);
-            int from = -Far, to = latest < double.MaxValue ? Math.Max(from, Math.Min(Far, (int)((latest - want) / By))) : Far;
-            bool inside = middle + Math.Min(0, way * Count) - Far >= 0 && middle + Math.Max(0, way * Count) + Far < coarse.Length;
+            int from = -far, to = latest < double.MaxValue ? Math.Max(from, Math.Min(far, (int)((latest - want) / By))) : far;
+            bool inside = middle + Math.Min(0, way * Count) - far >= 0 && middle + Math.Max(0, way * Count) + far < coarse.Length;
             // In silence every place is as good, and the wanted one is right.
             int best = Math.Min(Math.Max(0, from), to);
             fixed (float* all = coarse, wanted = _wanted)

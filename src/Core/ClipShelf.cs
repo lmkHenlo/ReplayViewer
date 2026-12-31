@@ -51,6 +51,7 @@ namespace ReplayViewer
             {
                 _plan = plan;
                 _first = _looked = 0;
+                _backward = false;
                 _full = false;
                 _needed.Clear();
                 if (plan != null)

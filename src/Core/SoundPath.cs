@@ -50,7 +50,10 @@ namespace ReplayViewer
             latest = double.MaxValue;
             int last = _times.Count - 1;
             if (time < _times[0])
-                return _places[0] + (time - _times[0]) / Speed;
+            {
+                latest = _places[0];
+                return latest + (time - _times[0]) / Speed;
+            }
             if (time >= _times[last])
                 return _places[last] + (time - _times[last]) / Speed;
             int i = last - 1;

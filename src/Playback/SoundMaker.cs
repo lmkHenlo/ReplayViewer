@@ -80,9 +80,12 @@ namespace ReplayViewer
         /// <summary>Where the replay is, in ticks, and which way it goes from there.</summary>
         internal void GoTo(int time, bool backward)
         {
+            // Both at once, or the shelf could be told an older time after this one.
             lock (_lock)
+            {
                 _time = (time, backward);
-            _shelf.GoTo(time, backward);
+                _shelf.GoTo(time, backward);
+            }
         }
 
         /// <summary>False when it doesn't end in time. The second engine must stay then.</summary>
@@ -184,8 +187,10 @@ namespace ReplayViewer
             _shelf.Want(plan);
             (int time, bool backward) at;
             lock (_lock)
+            {
                 at = _time;
-            _shelf.GoTo(at.time, at.backward);
+                _shelf.GoTo(at.time, at.backward);
+            }
             int from = at.backward ? at.time - First : at.time;
             foreach (PlannedSound sound in plan.All)
                 if (sound.From >= from && sound.From < from + First)

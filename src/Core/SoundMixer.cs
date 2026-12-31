@@ -8,7 +8,7 @@ namespace ReplayViewer
     /// <summary>What became of a hole's sounds, for the check report.</summary>
     internal sealed class SoundCounts
     {
-        /// <summary>Those that were heard, that had no copy yet when they began, that never had a voice as others were louder, and that were in nobody's hearing. Each counts once.</summary>
+        /// <summary>Those that were heard, that had no copy yet when they began, or in reverse when their end did, that never had a voice as others were louder, and that were in nobody's hearing. Each counts once.</summary>
         internal int Played, Late, Crowded, Faint;
 
         internal void Count(PlannedSound sound, Became now)
@@ -69,7 +69,7 @@ namespace ReplayViewer
             internal Stretcher Voice;
             internal Gains Gains, Before;
             internal float Loudness;
-            internal bool IsChosen, WasGoing, WasHeard, WasCrowded;
+            internal bool IsChosen, WasGoing, WasHeard, WasCrowded, WasMissing;
         }
 
         internal readonly SoundClock Clock = new SoundClock();
@@ -197,10 +197,21 @@ namespace ReplayViewer
             for (int i = _going.Count - 1; i >= 0; i--)
             {
                 Going one = _going[i];
-                if (one.Clip == null && (one.Clip = _shelf.Find(one.Sound.Copy)) == null && !one.Sound.WasLate && time < one.Sound.From + Ticks.PerSecond && !_shelf.IsDone(one.Sound.Copy))
+                if (one.Clip == null)
                 {
-                    one.Sound.WasLate = true;
-                    _counts.Late++;
+                    one.Clip = _shelf.Find(one.Sound.Copy);
+                    if (one.Clip != null)
+                    {
+                        // In reverse this is the first that is known of when it should have begun.
+                        if (IsBackward && one.WasMissing && time < one.Sound.End(one.Clip) + behind)
+                            CountLate(one.Sound);
+                    }
+                    else if (!_shelf.IsDone(one.Sound.Copy))
+                    {
+                        one.WasMissing = true;
+                        if (IsBackward ? time < one.Sound.From : time < one.Sound.From + Ticks.PerSecond)
+                            CountLate(one.Sound);
+                    }
                 }
                 float left = one.Clip == null ? 1 : one.Sound.Left(time, one.Clip, _plan.Length);
                 bool isOut = left <= 0 || time >= (one.Clip == null ? one.Sound.From + (double)Longest : one.Sound.End(one.Clip));
@@ -214,7 +225,7 @@ namespace ReplayViewer
                 // In reverse it comes later.
                 if (isOut)
                     continue;
-                one.WasGoing = true;
+                one.WasGoing |= one.Clip != null;
                 if (one.Clip == null || one.Sound.OnlyOwn && !isOwn)
                     continue;
                 one.Gains = GainsOf(one.Sound, now, ear, back, law) * (left * one.Sound.Volume(now));
@@ -271,6 +282,13 @@ namespace ReplayViewer
                     return;
                 else
                     _counts.Count(all[_next], Became.Crowded);
+        }
+
+        private void CountLate(PlannedSound sound)
+        {
+            if (!sound.WasLate)
+                _counts.Late++;
+            sound.WasLate = true;
         }
 
         private void Go(PlannedSound sound)
@@ -364,7 +382,7 @@ namespace ReplayViewer
                 _counts.Count(one.Sound, one.WasCrowded ? Became.Crowded : Became.Faint);
             one.Sound = null;
             one.Clip = null;
-            one.WasGoing = one.WasHeard = one.WasCrowded = false;
+            one.WasGoing = one.WasHeard = one.WasCrowded = one.WasMissing = false;
             _spares.Push(one);
         }
 
