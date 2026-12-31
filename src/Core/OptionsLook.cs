@@ -81,8 +81,9 @@ namespace ReplayViewer
 
         internal static Place SwitchKnob(bool isOn) => new Place(SwitchBox.X + (isOn ? 20 : 2), RowStep / 2 - 6, 14, 12);
 
+        // The words of this row are short, so the name of the look may begin where those of other rows would still go on.
         private const float SquareStep = 30, SquareSize = 22;
-        internal static readonly Place SquareDot = new Place(6, 6, SquareSize - 12, SquareSize - 12), SquareWords = ValueBefore(End - 124);
+        internal static readonly Place SquareDot = new Place(6, 6, SquareSize - 12, SquareSize - 12), SquareWords = new Place(200, 0, End - ListPalette.Count * SquareStep - 4 - 200, RowStep);
 
         /// <summary>One of the squares for the colours.</summary>
         internal static Place Square(int number) => new Place(End - (ListPalette.Count - number) * SquareStep + SquareStep - SquareSize, RowStep / 2 - SquareSize / 2, SquareSize, SquareSize);

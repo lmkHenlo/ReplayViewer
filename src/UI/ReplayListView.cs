@@ -36,7 +36,7 @@ namespace ReplayViewer
         private readonly Image[] _waves = new Image[ListPalette.Of(default).Waves.Length];
         private readonly List<Image> _rings = new List<Image>();
         private readonly TextMeshProUGUI _title, _empty, _line;
-        /// <summary>What each row of squares is for.</summary>
+        /// <summary>What the squares of each choice are for.</summary>
         private readonly TextMeshProUGUI[] _squareLabels = new TextMeshProUGUI[RowNames.Length];
         private Vector2 _size;
         private float _width;
@@ -292,13 +292,13 @@ namespace ReplayViewer
         /// <summary>
         /// Where a controller goes from each part: up and down the rows, to the filters at their left and to the buttons at their
         /// right. The buttons lead back to the row that is selected. Below the filters are the squares, beginning at the one in
-        /// use: the list's and then the viewer's. From the last of each it goes on to the buttons.
+        /// use: the list's and then the viewer's, line by line. From the last of each line it goes on to the buttons.
         /// </summary>
         private void Connect(int from, int to, ReplayList list)
         {
             Selectable filter = Filters[(int)list.Filter].Button, watch = Buttons[0].Button;
             Selectable selected = RowOf(list.Selected);
-            Selectable above = null;
+            Selectable rowAbove = null;
             ReplayRow last = null;
             for (int i = from; i < to; i++)
             {
@@ -306,18 +306,26 @@ namespace ReplayViewer
                 if (row == null)
                     continue;
                 if (last != null)
-                    Lead(last, above, row, filter, watch);
-                above = last;
+                    Lead(last, rowAbove, row, filter, watch);
+                rowAbove = last;
                 last = row;
             }
             if (last != null)
-                Lead(last, above, to == list.Lines.Count ? watch : null, filter, watch);
+                Lead(last, rowAbove, to == list.Lines.Count ? watch : null, filter, watch);
             for (int i = 0; i < Filters.Length; i++)
                 Lead(Filters[i].Button, i > 0 ? Filters[i - 1].Button : null, i + 1 < Filters.Length ? Filters[i + 1].Button : Squares[InUse(ColourChoice.List)].Button, null, selected != null ? selected : watch);
+            const int line = ListLook.SquaresInLine;
+            int lastLine = (Squares.Length - 1) / line * line;
             for (int i = 0; i < Squares.Length; i++)
             {
-                Lead(Squares[i].Button, Filters[Filters.Length - 1].Button, ViewerSquares[i].Button, i > 0 ? Squares[i - 1].Button : null, i + 1 < Squares.Length ? Squares[i + 1].Button : watch);
-                Lead(ViewerSquares[i].Button, Squares[i].Button, null, i > 0 ? ViewerSquares[i - 1].Button : null, i + 1 < Squares.Length ? ViewerSquares[i + 1].Button : watch);
+                int column = i % line;
+                bool isFirstLine = i < line, isLastLine = i >= lastLine, isLastOfLine = column == line - 1 || i == Squares.Length - 1;
+                // Where the last line is shorter, its last square is below all that are further to the right.
+                int above = i - line, below = Math.Min(i + line, Squares.Length - 1);
+                Lead(Squares[i].Button, isFirstLine ? Filters[Filters.Length - 1].Button : Squares[above].Button, isLastLine ? ViewerSquares[column].Button : Squares[below].Button,
+                    column > 0 ? Squares[i - 1].Button : null, isLastOfLine ? watch : Squares[i + 1].Button);
+                Lead(ViewerSquares[i].Button, isFirstLine ? Squares[Math.Min(lastLine + column, Squares.Length - 1)].Button : ViewerSquares[above].Button, isLastLine ? null : ViewerSquares[below].Button,
+                    column > 0 ? ViewerSquares[i - 1].Button : null, isLastOfLine ? watch : ViewerSquares[i + 1].Button);
             }
             for (int i = 0; i < Buttons.Length; i++)
                 Lead(Buttons[i].Button, selected != null ? selected : filter, null, i > 0 ? Buttons[i - 1].Button : filter, i + 1 < Buttons.Length ? Buttons[i + 1].Button : null);

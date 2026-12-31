@@ -68,9 +68,9 @@ namespace ReplayViewer.Dev
         /// <summary>The replay list's colours. What stands for none of them is Graphite.</summary>
         private static void Colours()
         {
-            Check(Settings.ReplayListColors.Value == ListPreset.Graphite && ListPalette.Count == 4 && System.Enum.GetNames(typeof(ListPreset)).SequenceEqual(new[] { "Graphite", "Cream", "Charcoal", "LightGray" }), "the list is Graphite by default, the first of four");
+            Check(Settings.ReplayListColors.Value == ListPreset.Graphite && System.Enum.GetNames(typeof(ListPreset)).SequenceEqual(new[] { "Graphite", "Cream", "Charcoal", "LightGray", "Peach", "Mint", "Sky", "Lava" }), "the list is Graphite by default, and the four looks of the betas have kept their places");
             string path = Sample.TempPath("cfg");
-            foreach ((string text, ListPreset preset) in new[] { ("LightGray", ListPreset.LightGray), ("cream", ListPreset.Cream), ("Pink", ListPreset.Graphite), ("17", ListPreset.Graphite), ("-1", ListPreset.Graphite), ("", ListPreset.Graphite) })
+            foreach ((string text, ListPreset preset) in new[] { ("LightGray", ListPreset.LightGray), ("cream", ListPreset.Cream), ("Charcoal", ListPreset.Charcoal), ("Graphite", ListPreset.Graphite), ("Peach", ListPreset.Peach), ("Mint", ListPreset.Mint), ("Sky", ListPreset.Sky), ("Lava", ListPreset.Lava), ("Pink", ListPreset.Graphite), ("17", ListPreset.Graphite), ("-1", ListPreset.Graphite), ("", ListPreset.Graphite) })
             {
                 File.WriteAllText(path, "[General]\nReplayListColors = " + text + "\n");
                 Settings.Bind(new ConfigFile(path, false));

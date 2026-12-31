@@ -66,8 +66,8 @@ namespace ReplayViewer.Dev
             foreach (bool isOn in new[] { false, true })
                 Check(IsIn(OptionsLook.SwitchKnob(isOn), OptionsLook.SwitchBox), "the knob is in the switch");
             Check(OptionsLook.SwitchKnob(true).X - OptionsLook.SwitchBox.X == 20 && OptionsLook.SwitchKnob(false).X - OptionsLook.SwitchBox.X == 2, "at the right when it is on");
-            Place[] squares = Enumerable.Range(0, 4).Select(OptionsLook.Square).ToArray();
-            Check(AreApart(squares.Select(one => one.Inside(-OptionsLook.SquareRing))) && Same(squares[3], new Place(512, 5, 22, 22)) && IsIn(squares[0].Inside(-OptionsLook.SquareRing), OptionsLook.RowBox), "four squares, with room for the line around each");
+            Place[] squares = Enumerable.Range(0, ListPalette.Count).Select(OptionsLook.Square).ToArray();
+            Check(AreApart(squares.Select(one => one.Inside(-OptionsLook.SquareRing))) && squares.Length == 8 && Same(squares[7], new Place(512, 5, 22, 22)) && Same(squares[0], new Place(302, 5, 22, 22)), "eight squares, with room for the line around each");
             Check(Same(OptionsLook.SliderRail, new Place(384, 14, 150, 4)) && Same(OptionsLook.SliderDone(.5f), new Place(384, 14, 75, 4)), "the slider");
             foreach (float part in new[] { 0, .3f, 1 })
             {
@@ -75,7 +75,9 @@ namespace ReplayViewer.Dev
                 Check(IsIn(knob, OptionsLook.SliderArea) && Near(OptionsLook.SliderPart(knob.X + 3), part, .001), "its knob is where it is taken hold of, and is picked there: " + part);
             }
             Check(OptionsLook.SliderPart(-50) == 0 && OptionsLook.SliderPart(5000) == 1, "beyond the ends is the end");
-            foreach ((string what, Place words, Place right) in new[] { ("switch", OptionsLook.SwitchWords, OptionsLook.SwitchBox), ("squares", OptionsLook.SquareWords, squares[0].Inside(-OptionsLook.SquareRing)), ("slider", OptionsLook.SliderWords, OptionsLook.SliderKnob(0)) })
+            // How wide "Colors" and the names of the looks are is looked at with the game's letters (Pictures.cs).
+            Check(AreApart(new[] { new Place(OptionsLook.RowWords.X, 0, 80, OptionsLook.RowStep), OptionsLook.SquareWords, squares[0].Inside(-OptionsLook.SquareRing) }) && OptionsLook.SquareWords.Width == 90, "the name of the look has its place between the words and the squares");
+            foreach ((string what, Place words, Place right) in new[] { ("switch", OptionsLook.SwitchWords, OptionsLook.SwitchBox), ("slider", OptionsLook.SliderWords, OptionsLook.SliderKnob(0)) })
                 Check(AreApart(new[] { OptionsLook.RowWords, words, right }), "the words, the value and the " + what + " are beside each other");
         }
 
@@ -222,7 +224,7 @@ namespace ReplayViewer.Dev
             OptionTab tab = ViewerTab();
             var row = RowOf<ColoursRow>(tab, "Colors");
             Check(row.Chosen == 0 && row.Value == "Graphite", "Graphite at first");
-            foreach ((int number, string name) in new[] { (1, "Cream"), (2, "Charcoal"), (3, "Light gray"), (0, "Graphite") })
+            foreach ((int number, string name) in new[] { (1, "Cream"), (2, "Charcoal"), (3, "Light gray"), (4, "Peach"), (5, "Mint"), (6, "Sky"), (7, "Lava"), (0, "Graphite") })
             {
                 Place square = OptionsLook.Square(number);
                 int part = row.At(square.X + 1);
@@ -230,7 +232,7 @@ namespace ReplayViewer.Dev
                 row.Press(part);
                 Check((int)Settings.ViewerColors.Value == number && row.Chosen == number && row.Value == name && row.State == number, "and picks its look: " + name);
             }
-            Check(row.At(300) == OptionRow.Nothing && Settings.ReplayListColors.Value == ListPreset.Graphite, "beside them is nothing, and the list has colors of its own");
+            Check(row.At(298) == OptionRow.Nothing && row.At(328) == OptionRow.Nothing && Settings.ReplayListColors.Value == ListPreset.Graphite, "beside them is nothing, and the list has colors of its own");
             Settings.ViewerColors.Value = (ListPreset)17;
             Check(row.Chosen == 0 && row.Value == "Graphite", "a number that stands for none is the first");
         }

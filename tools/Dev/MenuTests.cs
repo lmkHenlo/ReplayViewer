@@ -370,13 +370,13 @@ namespace ReplayViewer.Dev
             {
                 Place[] Row(ColourChoice of) => Enumerable.Range(0, ListPalette.Count).Select(i => ListLook.Square(of, i, height)).ToArray();
                 Place[] list = Row(ColourChoice.List), viewer = Row(ColourChoice.Viewer);
-                Check(viewer.Select((s, i) => s.X == 62 + 62 * i && s.Y == height - 110 && s.Bottom == height - 62 && s.Width == 48).All(x => x), $"{height} high: the viewer's squares are at the bottom left");
-                Check(list.Select((s, i) => s.X == viewer[i].X && s.Y == viewer[i].Y - 108 && s.Width == 48 && s.Height == 48).All(x => x), "and the list's 108 above them");
+                Check(viewer.Length == 8 && viewer.Select((s, i) => s.X == 62 + 62 * (i % 4) && s.Y == height - (i < 4 ? 172 : 110) && s.Width == 48).All(x => x) && viewer[7].Bottom == height - 62, $"{height} high: the viewer's squares are at the bottom left, in two lines of four");
+                Check(list.Select((s, i) => s.X == viewer[i].X && s.Y == viewer[i].Y - 170 && s.Width == 48 && s.Height == 48).All(x => x), "and the list's above them");
                 Place overList = ListLook.SquareLabel(ColourChoice.List, height), overViewer = ListLook.SquareLabel(ColourChoice.Viewer, height);
-                Check(overList.X == 61 && overViewer.X == 61 && overList.Y == height - 259 && overViewer.Y == height - 151 && overList.Height == 35, "each with its name above it");
-                Check(overList.Bottom <= list[0].Y - ListLook.SquareRing && overViewer.Bottom <= viewer[0].Y - ListLook.SquareRing && list[0].Bottom + ListLook.SquareRing < overViewer.Y, "which no ring touches");
+                Check(overList.X == 61 && overViewer.X == 61 && overList.Y == height - 383 && overViewer.Y == height - 213 && overList.Height == 35, "each with its name above it");
+                Check(overList.Bottom <= list[0].Y - ListLook.SquareRing && overViewer.Bottom <= viewer[0].Y - ListLook.SquareRing && list[7].Bottom + ListLook.SquareRing < overViewer.Y, "which no ring touches");
                 Check(list.Concat(viewer).All(s => s.Right + ListLook.SquareRing < ListLook.Sidebar(height).Width) && overList.Right < ListLook.Sidebar(height).Width && overList.Y > ListLook.Filter(ListFilter.Joined, true).Bottom + 60, "beside and below everything else there");
-                Check(list[1].X - ListLook.SquareRing > list[0].Right + ListLook.SquareFocus, "a ring and a frame next to each other don't touch");
+                Check(list[1].X - ListLook.SquareRing > list[0].Right + ListLook.SquareFocus && list[4].Y - ListLook.SquareRing > list[0].Bottom + ListLook.SquareFocus, "a ring and a frame next to each other don't touch, nor one above the other");
             }
             Check(ListLook.Dot.X == 15 && ListLook.Dot.Y == 15 && ListLook.Dot.Width == 18, "with a dot in the middle");
             Check(ListLook.SquareRing - ListLook.SquareRingWidth > ListLook.SquareFocus, "on the one in use both the ring and the frame are seen");
@@ -470,12 +470,16 @@ namespace ReplayViewer.Dev
                 Check(!p.SquareFocus.Equals(p.SquareRing), $"{preset}: and it isn't the ring around the square in use");
                 Seen("the ring around the square in use", p.SquareRing, p.Side, 2.2);
                 Reads("the names over the squares", ListLook.SquareText, p.SquareLabel, p.Side);
+                if (p.HasScenery)
+                    Reads("the names over the squares where they are on the next wave", ListLook.SquareText, p.SquareLabel, p.Waves[1]);
                 Seen("the edge of the field for a note", p.FieldLine, p.RowSelected, 2.2);
                 Seen("the bar's handle on its track", p.Grip, p.Rail, 2.2);
                 // Only what lets the menu's scenery through, or marks a text, can be seen through.
                 Check(new[] { p.Back, p.Side, p.Panel, p.Strip, p.Row, p.RowSelected, p.RowOff, p.Field, p.Button, p.Watch, p.ButtonOff, p.Result, p.Filter, p.FilterOn, p.Tag }.All(c => c.a == 1), $"{preset}: no box can be seen through");
             }
-            Check(Enumerable.Range(0, ListPalette.Count).Select(i => ListPalette.Of((ListPreset)i)).Distinct().Count() == 4 && ListPalette.Of(ListPreset.Cream).HasScenery && !ListPalette.Of(ListPreset.Graphite).HasScenery, "four looks, and only Cream shows the menu's scenery");
+            ListPreset[] all = Enum.GetValues(typeof(ListPreset)).Cast<ListPreset>().ToArray();
+            Check(ListPalette.Count == all.Length && all.Select(ListPalette.Of).Distinct().Count() == 8 && all.Where(one => ListPalette.Of(one).HasScenery).SequenceEqual(new[] { ListPreset.Cream }), "eight looks, and only Cream shows the menu's scenery");
+            Check(all.Select(one => (ListPalette.Of(one).Square, ListPalette.Of(one).Dot)).Distinct().Count() == 8, "each with a square of its own");
         }
 
         private static void OnePressOneStep()

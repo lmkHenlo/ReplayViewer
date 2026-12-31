@@ -90,8 +90,11 @@ namespace ReplayViewer
         internal static Place Filter(ListFilter filter, bool isOn) =>
             new Place(-OffScreen, FilterTop + (int)filter * FilterStep, OffScreen + (isOn ? 354 : 300), FilterHeight);
 
-        // The squares that pick the colours, at the bottom left: a row for the list, and below it one for the viewer.
-        private const float SquareX = 62, SquareStep = 62, SquareSize = 48, BelowSquares = 62, SquareRows = 108, DotSize = 18;
+        // The squares that pick the colours, at the bottom left: those for the list, and below them those for the viewer.
+        private const float SquareX = 62, SquareStep = 62, SquareSize = 48, BelowSquares = 62, BetweenChoices = 108, DotSize = 18;
+        /// <summary>How many squares are beside each other, and how many lines of them each choice has.</summary>
+        internal const int SquaresInLine = 4;
+        private static int SquareLines => (ListPalette.Count + SquaresInLine - 1) / SquaresInLine;
         /// <summary>How round a square is, and how wide its edge.</summary>
         internal const float SquareRadius = 11, SquareLine = 2;
         /// <summary>How far the ring around the one in use goes out, how wide it is, and how round.</summary>
@@ -99,11 +102,17 @@ namespace ReplayViewer
         /// <summary>How far the frame of a controller goes out. It covers the edge, and leaves the ring free.</summary>
         internal const float SquareFocus = 2;
 
-        private static float SquareTop(ColourChoice of, float height) => height - BelowSquares - SquareSize - (of == ColourChoice.List ? SquareRows : 0);
+        /// <summary>Where the first line of a choice begins.</summary>
+        private static float SquareTop(ColourChoice of, float height)
+        {
+            float moreLines = (SquareLines - 1) * SquareStep;
+            return height - BelowSquares - SquareSize - moreLines - (of == ColourChoice.List ? BetweenChoices + moreLines : 0);
+        }
 
-        internal static Place Square(ColourChoice of, int square, float height) => new Place(SquareX + square * SquareStep, SquareTop(of, height), SquareSize, SquareSize);
+        internal static Place Square(ColourChoice of, int square, float height) =>
+            new Place(SquareX + square % SquaresInLine * SquareStep, SquareTop(of, height) + square / SquaresInLine * SquareStep, SquareSize, SquareSize);
 
-        /// <summary>What a row of them is for, above it.</summary>
+        /// <summary>What the squares of a choice are for, above them.</summary>
         internal static Place SquareLabel(ColourChoice of, float height) => new Place(SquareX - 1, SquareTop(of, height) - 41, 300, 35);
 
         internal static readonly TextLook SquareText = new TextLook(Lettering.Heading, 27);
@@ -248,7 +257,7 @@ namespace ReplayViewer
         internal const float Highlight = 6;
     }
 
-    /// <summary>What a row of squares picks the colours of, from top to bottom.</summary>
+    /// <summary>What squares pick the colours of, from top to bottom.</summary>
     internal enum ColourChoice { List, Viewer }
 
     /// <summary>The buttons under the list, from left to right.</summary>

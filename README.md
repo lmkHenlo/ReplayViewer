@@ -34,7 +34,7 @@ Open an [issue](https://github.com/lmkHenlo/ReplayViewer/issues) and say what yo
 
 Pinned replays come first, then the newest. **All**, **Hosted** and **Joined** at the left pick which ones you see. A click selects a replay, and a double click watches it. When you leave a replay, the list is as you left it.
 
-The squares at the bottom left change the colors: Graphite, Cream, Charcoal and Light gray. The row under **Replay list** is for the list, where Cream shows the main menu's scenery behind it. The row under **Viewer** is for the panels you see in a replay. The two can differ. `ReplayListColors` and `ViewerColors` in the settings do the same, and a change there shows at once.
+The squares at the bottom left change the colors. There are eight looks: Graphite, Cream, Charcoal, Light gray, Peach, Mint, Sky and Lava. The squares under **Replay list** are for the list, where Cream shows the main menu's scenery behind it. Those under **Viewer** are for the panels you see in a replay. The two can differ. `ReplayListColors` and `ViewerColors` in the settings do the same, and a change there shows at once.
 
 | Button | What it does |
 | --- | --- |

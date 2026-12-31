@@ -59,9 +59,9 @@ namespace ReplayViewer
             _newProblem = null;
             RecordMatches = cfg.Bind("General", "RecordMatches", true, "Save a replay of every match you play.");
             ReplaysToKeep = cfg.Bind("General", "ReplaysToKeep", 99, new ConfigDescription("How many replays to keep; older ones are deleted. 0 keeps all. Pinned replays and replays recorded by someone else are never deleted.", new AcceptableValueRange<int>(0, 10000)));
-            ReplayListColors = cfg.Bind("General", "ReplayListColors", ListPreset.Graphite, "The colors of the replay list. The upper squares at its bottom left change them, too.");
+            ReplayListColors = cfg.Bind("General", "ReplayListColors", ListPreset.Graphite, "The colors of the replay list. The squares under Replay list at its bottom left change them, too.");
 
-            ViewerColors = cfg.Bind("Viewer", "ViewerColors", ListPreset.Graphite, "The colors of the viewer. The lower squares at the bottom left of the replay list change them, too.");
+            ViewerColors = cfg.Bind("Viewer", "ViewerColors", ListPreset.Graphite, "The colors of the viewer. The squares under Viewer at the bottom left of the replay list and those in the options window change them, too.");
             ShowPlayerRow = cfg.Bind("Viewer", "ShowPlayerRow", true, "Show the players along the top while the panels show.");
             ShowHoleSign = cfg.Bind("Viewer", "ShowHoleSign", true, "Show the number, name and par of the hole at the top right while the panels show.");
             StartWithEventList = cfg.Bind("Viewer", "StartWithEventList", true, "Whether the list of events is there when you open a replay. Its key and the arrow at its edge hide or show it at any time.");

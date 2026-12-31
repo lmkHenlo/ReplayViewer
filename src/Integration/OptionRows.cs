@@ -127,7 +127,7 @@ namespace ReplayViewer
     internal sealed class ColoursRow : OptionRow
     {
         /// <summary>In the order of <see cref="ListPreset"/>.</summary>
-        private static readonly string[] Names = { "Graphite", "Cream", "Charcoal", "Light gray" };
+        private static readonly string[] Names = { "Graphite", "Cream", "Charcoal", "Light gray", "Peach", "Mint", "Sky", "Lava" };
 
         private readonly ConfigEntry<ListPreset> _entry;
 
