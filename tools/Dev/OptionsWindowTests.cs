@@ -21,6 +21,7 @@ namespace ReplayViewer.Dev
             FootOfTheRows();
             SwitchRows();
             ColourRow();
+            PartsOfTheRows();
             SliderRows();
             SlidersInTheFile();
             RowsUnderTheMouse();
@@ -75,7 +76,7 @@ namespace ReplayViewer.Dev
                 Check(IsIn(knob, OptionsLook.SliderArea) && Near(OptionsLook.SliderPart(knob.X + 3), part, .001), "its knob is where it is taken hold of, and is picked there: " + part);
             }
             Check(OptionsLook.SliderPart(-50) == 0 && OptionsLook.SliderPart(5000) == 1, "beyond the ends is the end");
-            // How wide "Colors" and the names of the looks are is looked at with the game's letters (Pictures.cs).
+            // "Colors" is 48 wide in the letters of the game, and the longest name of a look 69.
             Check(AreApart(new[] { new Place(OptionsLook.RowWords.X, 0, 80, OptionsLook.RowStep), OptionsLook.SquareWords, squares[0].Inside(-OptionsLook.SquareRing) }) && OptionsLook.SquareWords.Width == 90, "the name of the look has its place between the words and the squares");
             foreach ((string what, Place words, Place right) in new[] { ("switch", OptionsLook.SwitchWords, OptionsLook.SwitchBox), ("slider", OptionsLook.SliderWords, OptionsLook.SliderKnob(0)) })
                 Check(AreApart(new[] { OptionsLook.RowWords, words, right }), "the words, the value and the " + what + " are beside each other");
@@ -235,6 +236,17 @@ namespace ReplayViewer.Dev
             Check(row.At(298) == OptionRow.Nothing && row.At(328) == OptionRow.Nothing && Settings.ReplayListColors.Value == ListPreset.Graphite, "beside them is nothing, and the list has colors of its own");
             Settings.ViewerColors.Value = (ListPreset)17;
             Check(row.Chosen == 0 && row.Value == "Graphite", "a number that stands for none is the first");
+        }
+
+        /// <summary>The window has one number for each part of all rows, so none may have more than there is room for.</summary>
+        private static void PartsOfTheRows()
+        {
+            Settings.Bind(new ConfigFile(Sample.TempPath("cfg"), false));
+            foreach (OptionTab tab in new OptionTabs().All)
+            {
+                int most = tab.Rows.Max(row => Enumerable.Range(0, (int)OptionsLook.RowBox.Right).Max(x => row.At(x)));
+                Check(tab.Rows.Length > 0 && most > 0 && most < OptionsLook.PartsOfRow, tab.Name + ": the window has a number for each part of its rows, of which one has " + most);
+            }
         }
 
         /// <summary>Where on a slider's row a part of its way is.</summary>

@@ -24,7 +24,7 @@ namespace ReplayViewer
         private static readonly string[] FilterNames = { "All", "Hosted", "Joined" }, ButtonNames = { "Watch", "Pin", "Edit note", "Delete", "Open folder", "Back" }, RowNames = { "Replay list", "Viewer" };
 
         internal readonly TextButton[] Filters = new TextButton[FilterNames.Length], Buttons = new TextButton[ButtonNames.Length];
-        /// <summary>The list's row, and the viewer's below it.</summary>
+        /// <summary>The list's, and the viewer's below them.</summary>
         internal readonly ColourSquare[] Squares = new ColourSquare[ListPalette.Count], ViewerSquares = new ColourSquare[ListPalette.Count];
         internal readonly Scrollbar Bar;
         internal readonly WheelArea Wheel;

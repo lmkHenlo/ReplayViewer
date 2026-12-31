@@ -15,8 +15,7 @@ namespace ReplayViewer
     {
         private const string Esc = "Esc", UseIt = "Use it here", CancelIt = "Cancel", CantSave = "The options can't be saved for next time. Details are in the log.";
         private const int Close = 1, Reset = 2, Rail = 3, FirstTab = 4, Use = 8, Cancel = 9, FirstRow = 10;
-        /// <summary>The parts of one row: itself, and what can be pressed in it.</summary>
-        private const int PartsOfRow = 8;
+        private const int PartsOfRow = OptionsLook.PartsOfRow;
 
         // ---- the rows ----
 

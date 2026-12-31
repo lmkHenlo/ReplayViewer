@@ -67,6 +67,12 @@ namespace ReplayViewer
         /// <summary>Where the mouse takes hold of it: it is thin.</summary>
         internal static Place RailArea(Place window) => new Place(RowBox.Right + 1, View(window).Y, Width - RowBox.Right - 1, View(window).Height);
 
+        /// <summary>
+        /// How many parts a row can have at most: itself, and what can be pressed in it. The window counts them through all rows,
+        /// so a row with more would take those of the next one.
+        /// </summary>
+        internal const int PartsOfRow = 16;
+
         // In a row. What it changes ends at the right.
         private const float WordsLeft = 20, End = Width - 26;
         internal static readonly TextLook HeadingText = new TextLook(Lettering.Heavy, 15), RowText = new TextLook(Lettering.Medium, 16.5f), ValueText = new TextLook(Lettering.Medium, 15.5f, Side.Right);

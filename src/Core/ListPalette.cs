@@ -142,7 +142,7 @@ namespace ReplayViewer
             ButtonOff = Of(0xf0aea5), ButtonOffLine = Of(0xdd978f), ButtonOffText = Of(0x8a4a4c),
             Focus = Of(0x4a1f2b), FocusInside = Of(0xfffbf0), SquareFocus = Of(0x4a1f2b),
             Square = Of(0xffcfca), Dot = Of(0xb02a4c), SquareLine = Of(0xd99a90), SquareRing = Of(0xb02a4c), SquareLabel = Of(0x7a3f49),
-            Hit = Of(0xd43d1f), Finish = Of(0x0b5f52), Other = Of(0x6a4fc4),
+            Hit = Of(0xb52f16), Finish = Of(0x0b5f52), Other = Of(0x6a4fc4),
         };
 
         private static readonly ListPalette Mint = new ListPalette
@@ -157,8 +157,8 @@ namespace ReplayViewer
             Watch = Of(0xf4faf4), WatchLine = Of(0x1c7446), WatchText = Of(0x186a3f), Button = Of(0xe3fae4), ButtonLine = Of(0x4f9a66), ButtonText = Of(0x12382b),
             ButtonOff = Of(0x7fc18b), ButtonOffLine = Of(0x6bb079), ButtonOffText = Of(0x2f6644),
             Focus = Of(0x12382b), FocusInside = Of(0xffffff), SquareFocus = Of(0x12382b),
-            Square = Of(0xace1af), Dot = Of(0x1c7446), SquareLine = Of(0x79b885), SquareRing = Of(0x1c7446), SquareLabel = Of(0x35604a),
-            Hit = Of(0xd43d1f), Finish = Of(0x0a6468), Other = Of(0x6a4fc4),
+            Square = Of(0x8fd29a), Dot = Of(0x0f4a2c), SquareLine = Of(0x79b885), SquareRing = Of(0x1c7446), SquareLabel = Of(0x35604a),
+            Hit = Of(0xb52f16), Finish = Of(0x0a6468), Other = Of(0x6a4fc4),
         };
 
         private static readonly ListPalette Sky = new ListPalette
@@ -174,7 +174,7 @@ namespace ReplayViewer
             ButtonOff = Of(0x98d1ef), ButtonOffLine = Of(0x5fabd6), ButtonOffText = Of(0x245f8a),
             Focus = Of(0x12304f), FocusInside = Of(0xfefbba), SquareFocus = Of(0x12304f),
             Square = Of(0x4cb4f0), Dot = Of(0xfefbba), SquareLine = Of(0x7fb4d0), SquareRing = Of(0x1566a8), SquareLabel = Of(0x345a7a),
-            Hit = Of(0xd0361f), Finish = Of(0x0a6350), Other = Of(0x8a3fb8),
+            Hit = Of(0xb52f16), Finish = Of(0x0a6350), Other = Of(0x8a3fb8),
         };
 
         private static readonly ListPalette Lava = new ListPalette

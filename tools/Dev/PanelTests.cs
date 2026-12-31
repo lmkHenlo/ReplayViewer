@@ -56,6 +56,7 @@ namespace ReplayViewer.Dev
             RoundBoxes();
             TouchedColours();
             ViewerColours();
+            ViewerContrast();
             ColoursSeenThrough();
         }
 
@@ -892,6 +893,38 @@ namespace ReplayViewer.Dev
                 ListPalette palette = ListPalette.Of(preset);
                 Check(new[] { palette.Hit, palette.Finish, palette.Other }.Distinct().Count() == 3 && palette.Record.r > .8f, preset + " has all the colours of the viewer");
             }
+        }
+
+        /// <summary>
+        /// The viewer's texts and marks on its panels, whatever the match behind them is like and however the screen mixes. The
+        /// looks of the betas were picked by eye, and some of their texts have less.
+        /// </summary>
+        private static void ViewerContrast()
+        {
+            foreach (ListPreset preset in Enum.GetValues(typeof(ListPreset)))
+                foreach (bool light in new[] { false, true })
+                {
+                    var p = new ViewerPalette(ListPalette.Of(preset), light);
+                    Color On(Color top, Color below)
+                    {
+                        float One(float a, float b) => light ? Mathf.Pow(Mathf.Pow(a, 2.2f) * top.a + Mathf.Pow(b, 2.2f) * (1 - top.a), 1 / 2.2f) : a * top.a + b * (1 - top.a);
+                        return new Color(One(top.r, below.r), One(top.g, below.g), One(top.b, below.b), 1);
+                    }
+                    double texts = 21, marks = 21;
+                    foreach (Color match in new[] { Color.black, Color.white, Color.gray, Color.blue, new Color(1, .5f, 0) })
+                    {
+                        Color[] grounds = { On(p.Ground, match), On(p.GroundOfMore, match), On(p.GroundOfOptions, match), p.GroundOnTop };
+                        foreach (Color ground in grounds.Concat(grounds.Skip(1).Select(one => On(p.Cell, one))))
+                        {
+                            texts = Math.Min(texts, new[] { p.Text, p.Dim, p.Hot }.Min(text => Contrast(text, ground)));
+                            marks = Math.Min(marks, new[] { p.Hit, p.Finish, p.Other }.Min(mark => Contrast(mark, ground)));
+                        }
+                        // The question about a key that something else has is written in it.
+                        texts = Math.Min(texts, Contrast(p.Hit, grounds[2]));
+                    }
+                    bool isNew = preset > ListPreset.LightGray;
+                    Check(texts >= (isNew ? 4.5 : 3) && marks >= (isNew ? 3 : 2.8), $"{preset}{(light ? ", mixed as light" : "")}: the viewer's texts can be read on its panels, and the marks are seen: {texts:0.00} and {marks:0.00} to 1");
+                }
         }
 
         /// <summary>Most games mix colours as light, but the looks were picked with their numbers mixed. Both have to look the same.</summary>
