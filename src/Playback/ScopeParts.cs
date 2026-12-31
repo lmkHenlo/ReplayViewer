@@ -42,10 +42,9 @@ namespace ReplayViewer
                     ParticleSystem.MainModule main = shape.Parts[i].Particles.main;
                     main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
                 }
-                return parts.ToArray();
+                return parts.Count > 0 ? parts.ToArray() : throw new InvalidOperationException($"{Script}.{field} has none of its parts");
             }
-            int[] outside = Find("thirdPersonParticles");
-            return outside.Length == 0 ? null : new ScopeParts(outside, Find("firstPersonParticles"));
+            return new ScopeParts(Find("thirdPersonParticles"), Find("firstPersonParticles"));
         }
 
         /// <summary>Says of the systems which ones count although the recording never has them drawn.</summary>

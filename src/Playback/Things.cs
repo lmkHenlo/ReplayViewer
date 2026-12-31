@@ -190,7 +190,7 @@ namespace ReplayViewer
                     bool isHidden = thing.IsByHead && IsInTheWay(thing.Track, time);
                     thing.Model.HideDrawing(isHidden);
                     if (thing.IsCharge)
-                        thing.Model.ShowThroughScope(_view.ScopeOf != 0 && HeadEffects.CarrierOf(thing.Track, time) == _view.ScopeOf);
+                        thing.Model.ShowThroughScope(_view.IsAtScopeOf(HeadEffects.CarrierOf(thing.Track, time)));
                     if (_reporter != null && _view.EyesOf != 0)
                         Note(thing.Track, time, isHidden);
                 }

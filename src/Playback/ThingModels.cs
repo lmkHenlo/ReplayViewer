@@ -235,7 +235,7 @@ namespace ReplayViewer
             template.Places = RigTracks.PlacesOf(template.Shape.Parts);
             template.Materials = new FirstMaterials(template.Shape, _book);
             ParticleNode[] systems = ParticleReader.SystemsOf(template.Shape);
-            _gaps.Try(GameAccess.OthersScope, () => template.Scope = ScopeParts.Of(template.Shape));
+            _gaps.Try("showing what a railgun charges with through its scope", () => template.Scope = ScopeParts.Of(template.Shape));
             template.Scope?.Mark(systems);
             template.Systems = new RigSystems(key, template.Shape, systems);
             if (GameAccess.Works(GameAccess.ShowScorches))
