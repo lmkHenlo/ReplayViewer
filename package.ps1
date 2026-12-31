@@ -25,7 +25,9 @@ $stage = Join-Path ([IO.Path]::GetTempPath()) ("replayviewer-package-" + [Guid]:
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 try {
     Copy-Item (Join-Path $PSScriptRoot "thunderstore/manifest.json"), (Join-Path $PSScriptRoot "thunderstore/icon.png"),
-              (Join-Path $PSScriptRoot "README.md"), (Join-Path $PSScriptRoot "CHANGELOG.md"), (Join-Path $PSScriptRoot "LICENSE"), $dll -Destination $stage
+              (Join-Path $PSScriptRoot "CHANGELOG.md"), (Join-Path $PSScriptRoot "LICENSE"), $dll -Destination $stage
+    $tsReadme = (Get-Content (Join-Path $PSScriptRoot "README.md") -Raw) -replace '(?m)^\[!\[standard-readme compliant\][^\r\n]*\r?\n', ''
+    [IO.File]::WriteAllText((Join-Path $stage "README.md"), $tsReadme, [Text.UTF8Encoding]::new($false))
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
     $zip = Join-Path $OutDir "lmkHenlo-ReplayViewer-$release.zip"
     if (Test-Path $zip) { Remove-Item $zip }
