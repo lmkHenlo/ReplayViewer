@@ -15,15 +15,16 @@ namespace ReplayViewer
             internal string Name;
             internal float Least, Most, First;
 
+            /// <summary>One that the sound can have, whatever a file says.</summary>
+            internal float Clean(float value) => Math.Min(Math.Max(float.IsNaN(value) ? First : value, Least), Most);
+
             /// <summary>
             /// The value to make a copy with. Whole ones stay, as they stand for something. The rest go to the next eighth, or
             /// every one of them would need a copy of its own.
             /// </summary>
             internal float ForCopy(float value)
             {
-                if (float.IsNaN(value))
-                    value = First;
-                value = Math.Min(Math.Max(value, Least), Most);
+                value = Clean(value);
                 float whole = (float)Math.Round(value), eighth = (Most - Least) / 8;
                 if (Math.Abs(value - whole) < 1e-3f)
                     return whole;
@@ -43,29 +44,35 @@ namespace ReplayViewer
         internal Setting[] Settings = Array.Empty<Setting>();
     }
 
-    /// <summary>One copy: which sound, with what settings, and which of its takes, as many of them never sound the same twice.</summary>
+    /// <summary>
+    /// One copy: which sound, with what settings, which of its takes, as many of them never sound the same twice, and what is
+    /// done to it meanwhile.
+    /// </summary>
     internal sealed class CopyKey : IEquatable<CopyKey>
     {
         internal readonly SoundAbout About;
         /// <summary>In the order of its settings.</summary>
         internal readonly float[] Values;
         internal readonly int Take;
+        /// <summary>Null for all of a sound that ends by itself.</summary>
+        internal readonly SoundScript Script;
         private readonly int _hash;
 
-        internal CopyKey(SoundAbout about, float[] values, int take)
+        internal CopyKey(SoundAbout about, float[] values, int take, SoundScript script = null)
         {
+            Script = script;
             About = about;
             Values = values;
             Take = take;
             int hash = StringComparer.Ordinal.GetHashCode(about.Name) * 31 + take;
             foreach (float value in values)
                 hash = hash * 31 + value.GetHashCode();
-            _hash = hash;
+            _hash = hash * 31 + (script?.GetHashCode() ?? 0);
         }
 
-        internal CopyKey With(int take) => new CopyKey(About, Values, take);
+        internal CopyKey With(int take) => new CopyKey(About, Values, take, Script);
 
-        public bool Equals(CopyKey other) => other != null && _hash == other._hash && Take == other.Take && About.Name == other.About.Name && Values.SequenceEqual(other.Values);
+        public bool Equals(CopyKey other) => other != null && _hash == other._hash && Take == other.Take && About.Name == other.About.Name && Equals(Script, other.Script) && Values.SequenceEqual(other.Values);
 
         public override bool Equals(object other) => Equals(other as CopyKey);
 

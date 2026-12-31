@@ -17,6 +17,7 @@ namespace ReplayViewer.Dev
             ClipsAtOtherSpeeds();
             ClipsThatRing();
             ClipsWithAClockThatDrifts();
+            ClipsThatGoRound();
             StretchingIsCheap();
             WhatIsPlayed();
             HowSoundsEnd();
@@ -263,6 +264,65 @@ namespace ReplayViewer.Dev
                 double rough = Roughest(played), alone = Roughest(Noise.Tone(.1)), low = Enumerable.Range(0, played.Length / 480).Min(i => Peak(played.Skip(i * 480).Take(480)));
                 Check(rough < 1.5 * alone && low > .4, $"a clock that is off by 1% for a second makes no click and no hole: {rough:0.0000} next to {alone:0.0000}, down to {low:0.00}");
             }
+        }
+
+        /// <summary>A sound that goes on, such as an engine: a tone with its overtones, and some noise.</summary>
+        private static (float[] Left, float[] Right) Hum(double hz, double seconds, double noise)
+        {
+            var random = new System.Random(7);
+            var left = new float[(int)(seconds * SoundClip.Rate)];
+            var right = new float[left.Length];
+            for (int i = 0; i < left.Length; i++)
+            {
+                double angle = 2 * Math.PI * hz * i / SoundClip.Rate, tone = .3 * Math.Sin(angle) + .1 * Math.Sin(2 * angle);
+                left[i] = (float)(tone + noise * (random.NextDouble() - .5));
+                right[i] = (float)(.5 * tone + noise * (random.NextDouble() - .5));
+            }
+            return (left, right);
+        }
+
+        private static void ClipsThatGoRound()
+        {
+            foreach (double noise in new[] { 0, .5 })
+            {
+                (float[] left, float[] right) = Hum(83.7, 6, noise);
+                double level = Math.Sqrt(left.Average(x => (double)x * x)), rough = Roughest(left);
+                SoundClip clip = SoundClip.GoingRound(left, right);
+                Check(clip.Loop > 4 * SoundClip.Rate && clip.LoopFrom < 2 * SoundClip.Rate && Math.Abs(clip.Seconds - 6.1) < .01, $"most of it comes again: {clip.Loop / 48000.0:0.00} s from {clip.LoopFrom / 48000.0:0.00}");
+                foreach (double rate in new[] { 1, .25, 4, -1, -.5, -4 })
+                {
+                    var voice = new Stretcher();
+                    voice.Begin(clip, false);
+                    int way = Math.Sign(rate), hops = (int)(40 / Math.Abs(rate) * 100);
+                    var heard = new float[hops * Stretcher.Hop];
+                    var hop = new float[Stretcher.Hop];
+                    var other = new float[Stretcher.Hop];
+                    for (int i = 0; i < hops; i++)
+                    {
+                        Array.Clear(hop, 0, hop.Length);
+                        voice.Add(hop, other, (rate > 0 ? 0 : 40 * 48000) + SoundClip.Lead + (i + 1) * Stretcher.Hop * rate, way, Math.Abs(rate));
+                        hop.CopyTo(heard, i * Stretcher.Hop);
+                    }
+                    const int Part = 4800;
+                    double least = double.MaxValue, most = 0;
+                    for (int at = Part; at + 2 * Part < heard.Length; at += Part)
+                    {
+                        double now = Math.Sqrt(heard.Skip(at).Take(Part).Average(x => (double)x * x)) / level;
+                        least = Math.Min(least, now);
+                        most = Math.Max(most, now);
+                    }
+                    // At other speeds noise is laid over noise, which is never quite as even.
+                    double worst = noise == 0 ? .1 : rate == 1 ? .15 : .35;
+                    Check(least > 1 - worst && most < 1 + worst, $"with noise {noise} at {rate}x for 40 s it is always as loud: {least:0.000} to {most:0.000}");
+                    Check(Roughest(heard) < 1.4 * rough + .001, $"and never jumps: {Roughest(heard):0.000}, itself {rough:0.000}");
+                    if (noise == 0)
+                        Check(Enumerable.Range(1, 9).All(i => Math.Abs(Pitch(heard, heard.Length / 10 * i, 9600) - 83.7) < 2), $"nor is its pitch another at {rate}x");
+                }
+            }
+            (float[] little, float[] same) = Hum(200, .8, 0);
+            Check(SoundClip.GoingRound(little, same).Loop == 0, "too short a one is a clip that ends");
+            var silence = new float[96000];
+            Check(SoundClip.GoingRound(silence, new float[96000]).Loop > 0, "silence can go round");
         }
 
         private static void StretchingIsCheap()

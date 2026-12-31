@@ -64,6 +64,12 @@ namespace ReplayViewer
             double latest = double.MaxValue;
             // At normal speed everything passes as it is.
             double want = _keepHits && Math.Abs(speed - 1) >= 1e-3 ? _clip.PathAt(speed).Place(middle, out kept, out latest) : middle;
+            if (_clip.Loop > 0)
+            {
+                want = InLoop(want);
+                // The same sound comes again a whole round later.
+                _last -= Math.Round((_last - want) / _clip.Loop) * _clip.Loop;
+            }
             double at = want;
             if (!double.IsNaN(_last) && way == _lastWay)
             {
@@ -82,6 +88,12 @@ namespace ReplayViewer
             _last = at;
             _lastWay = way;
             _wasKept = kept;
+        }
+
+        private double InLoop(double at)
+        {
+            double over = at - _clip.LoopFrom;
+            return over < _clip.Loop ? at : _clip.LoopFrom + over % _clip.Loop;
         }
 
         private static float[] MakeWindow()
