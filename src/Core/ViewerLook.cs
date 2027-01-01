@@ -172,7 +172,7 @@ namespace ReplayViewer
         // The list of events, at the left.
         private const float ListTop = 98, ListWidth = 380, InList = 8, UnderLines = 10, AboveBar = 16;
         /// <summary>Where the first of its lines begins.</summary>
-        internal const float LinesTop = ListTop + 46;
+        internal const float LinesTop = ListTop + 80;
 
         /// <param name="lines">How high all of its lines are together.</param>
         internal static Place Events(float lines, float height) =>
@@ -189,6 +189,11 @@ namespace ReplayViewer
         // In a filter, from its top left.
         internal static readonly Place FilterWords = new Place(10, 0, 145, 30), FilterArrow = Arrow(new Vector2(166, 15), 4.5f, Symbol.Down);
         internal static readonly TextLook FilterText = new TextLook(Lettering.Medium, 16);
+
+        /// <summary>The two buttons for all holes at once, each under a filter and as wide.</summary>
+        internal static Place AllButton(int which) => new Place(Filter(which).X, Filter(which).Bottom + 6, Filter(which).Width, 26);
+
+        internal static readonly TextLook AllText = new TextLook(Lettering.Medium, 15, Side.Center);
 
         internal const int HeadingStep = 36, EventStep = 28;
         /// <summary>What is free below the last line of a hole that is open.</summary>

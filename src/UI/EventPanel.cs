@@ -13,10 +13,10 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class EventPanel : ViewerPanel
     {
-        private const string Everyone = "Everyone", You = " (you)", StartOfHole = "Start of the hole", HideList = "Hide the list of events", ShowList = "Show the list of events";
+        private const string Everyone = "Everyone", You = " (you)", StartOfHole = "Start of the hole", HideList = "Hide the list of events", ShowList = "Show the list of events", CloseAll = "Collapse all", OpenAll = "Expand all";
         /// <summary>In the order of <see cref="EventGroup"/>.</summary>
         private static readonly string[] Groups = { "All events", "Hits", "Knockouts", "Scores", "Chat" };
-        private const int Who = 1, What = 2, Tab = 3, FirstLine = 4;
+        private const int Who = 1, What = 2, Tab = 3, Close = 4, Open = 5, FirstLine = 6;
         /// <summary>The parts of one line: itself, and the two buttons that one can have.</summary>
         private const int PartsOfLine = 3;
 
@@ -215,6 +215,8 @@ namespace ReplayViewer
         private readonly KeyCap _showKey;
         private readonly RectTransform _view;
         private readonly FilterBox _who, _what;
+        /// <summary>For all holes at once.</summary>
+        private readonly PanelBox _closeAll, _openAll;
         private readonly List<Row> _rows = new List<Row>();
         /// <summary>The players whose view the chosen event offers, by their places in the list of all, or -1.</summary>
         private readonly int[] _watchers = { Nothing, Nothing };
@@ -241,6 +243,8 @@ namespace ReplayViewer
             _back = new PanelBox(kit, "Background", _list, ViewerLook.Radius);
             _who = new FilterBox(kit, _list, 0);
             _what = new FilterBox(kit, _list, 1);
+            _closeAll = MakeAll(0, CloseAll);
+            _openAll = MakeAll(1, OpenAll);
             _view = UiKit.Part("Lines", _list, default);
             _view.gameObject.AddComponent<RectMask2D>();
             _hide = new PanelBox(kit, "Hide", _list, ViewerLook.Radius, Corners.Right);
@@ -250,6 +254,13 @@ namespace ReplayViewer
             _show = new PanelBox(kit, "Show", _away, ViewerLook.Radius, Corners.Right);
             _showArrow = kit.Shape("Arrow", _show.Part, default, Symbol.Right);
             _showKey = new KeyCap(kit, _show.Part, ViewerLook.TabKeyText);
+        }
+
+        private PanelBox MakeAll(int which, string words)
+        {
+            var box = new PanelBox(Kit, words, _list, ViewerLook.SmallRadius, ViewerLook.AllText, words);
+            box.Put(ViewerLook.AllButton(which));
+            return box;
         }
 
         private EventBook Book => Session.Book;
@@ -358,6 +369,8 @@ namespace ReplayViewer
             _hideArrow.color = Palette.Text;
             _who.Show(Lines.Player == null ? Everyone : Called(Lines.Player), _menus.IsOf(this, Who), TouchOf(Who), Palette);
             _what.Show(Groups[(int)Lines.Group], _menus.IsOf(this, What), TouchOf(What), Palette);
+            PaintAll(_closeAll, Lines.CanCloseAll, TouchOf(Close));
+            PaintAll(_openAll, Lines.CanOpenAll, TouchOf(Open));
 
             Place view = ViewerLook.LinesView(_box);
             UiKit.Put(_view, view);
@@ -372,6 +385,13 @@ namespace ReplayViewer
                 if (i < to)
                     row.Show(Lines.All[i], i, Lines.All[i].Y - Lines.Scroll, this);
             }
+        }
+
+        /// <param name="isUseful">There is something for it to do.</param>
+        private void PaintAll(PanelBox box, bool isUseful, Touch touch)
+        {
+            box.Colour = Palette.Touched(isUseful ? Palette.Cell : Palette.FaintCell, isUseful ? touch : Touch.None);
+            box.Label.color = isUseful ? Palette.Text : Palette.OffText;
         }
 
         private void PaintTab()
@@ -403,6 +423,10 @@ namespace ReplayViewer
                 return Who;
             if (ViewerLook.Filter(1).Contains(at))
                 return What;
+            if (ViewerLook.AllButton(0).Contains(at))
+                return Lines.CanCloseAll ? Close : Itself;
+            if (ViewerLook.AllButton(1).Contains(at))
+                return Lines.CanOpenAll ? Open : Itself;
             int number = Lines.At(at.y - ViewerLook.LinesTop);
             if (number < 0)
                 return Itself;
@@ -441,6 +465,8 @@ namespace ReplayViewer
                 _menus.Open(this, What, new MenuRows(Groups.Length, (int)Lines.Group, ViewerLook.Filter(1).X, MenuTop, ViewerLook.Filter(1).Width, ViewerLook.MenuLimit(_height)), Groups, (int)Lines.Group, false, chosen => Lines.Show(Lines.Player, (EventGroup)chosen));
             else if (part == Tab)
                 Session.Shows.ToggleList();
+            else if (part == Close || part == Open)
+                Lines.OpenAll(part == Open);
             else if (part >= FirstLine)
                 Press(Lines.All[(part - FirstLine) / PartsOfLine], (part - FirstLine) % PartsOfLine);
         }

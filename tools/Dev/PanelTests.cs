@@ -37,6 +37,10 @@ namespace ReplayViewer.Dev
             LinesFiltered();
             LinesChosen();
             LinesScroll();
+            AllLinesOpen();
+            AllLinesClose();
+            WhatIsInViewStays();
+            AllOfALongMatch();
             EventsOfOtherHoles();
             ReadingMakesRoom();
             ReadingFails();
@@ -372,6 +376,117 @@ namespace ReplayViewer.Dev
             float was = list.Scroll;
             list.Refresh();
             Check(list.Scroll == was, "and nothing else moves it");
+        }
+
+        private static void AllLinesOpen()
+        {
+            EventLines list = TheHoles(out HoleEvents[] known);
+            Check(list.CanOpenAll && !list.CanCloseAll, "all closed there is nothing to close");
+            list.OpenAll(true);
+            Check(Lines(list) == "H1 start 0 2 3 4 H2 start \"Reading...\" H3 H4 \"This hole is damaged.\" H5 start \"No events\" \"Parts of this hole are damaged.\"", "every hole opens that can be: " + Lines(list));
+            Check(!list.CanOpenAll && list.CanCloseAll && list.IsWanted(1) && !list.IsOpen(2) && !list.IsWanted(2), "the one that can't be played stays closed, and doesn't count as one that could be opened");
+            int version = list.Version;
+            list.OpenAll(true);
+            Check(list.Version == version, "once more changes nothing");
+            list.Toggle(0);
+            Check(list.CanOpenAll && list.CanCloseAll, "with one closed there is something to do both ways");
+            list.Show("Mossy", EventGroup.All);
+            list.OpenAll(true);
+            Check(Lines(list).StartsWith("H1 start 2 3 H2 start") && list.Player == "Mossy", "a filter stays as it is: " + Lines(list));
+            var none = new EventLines(2, _ => false, _ => null);
+            none.OpenAll(true);
+            Check(!none.CanOpenAll && !none.CanCloseAll && Lines(none) == "H1 H2", "with no hole to play there is nothing to do");
+            // A hole can turn out to be one that can't be shown.
+            bool fine = true;
+            var one = new EventLines(1, _ => fine, _ => known[0]);
+            one.OpenAll(true);
+            fine = false;
+            one.Refresh();
+            Check(!one.CanOpenAll && !one.CanCloseAll, "nor with one that was open until then");
+        }
+
+        private static void AllLinesClose()
+        {
+            EventLines list = TheHoles(out _);
+            list.Room = 100;
+            list.OpenAll(true);
+            list.Choose(0, 2);
+            list.Below = 58;
+            list.ScrollBy(150);
+            list.OpenAll(false);
+            Check(Lines(list) == "H1 H2 H3 H4 H5" && list.Scroll == 0 && !list.IsWanted(1), "every hole closes, and the list is at its top: " + Lines(list));
+            Check(list.CanOpenAll && !list.CanCloseAll && list.Chosen == (0, 2), "the event that is chosen stays that");
+            int version = list.Version;
+            list.OpenAll(false);
+            Check(list.Version == version, "once more changes nothing");
+            list.Comes(1);
+            Check(list.IsOpen(1) && !list.IsOpen(0), "the next hole that begins opens by itself");
+        }
+
+        private static void WhatIsInViewStays()
+        {
+            HoleEvents Many(int count) => new HoleEvents(new EventList(Enumerable.Range(0, count).Select(i => new MatchEvent { Time = i * 100, Kind = EventKind.Finished, Actor = 1, Text = "" }).ToArray(), At("5:00")), People(), false);
+            var known = new HoleEvents[9];
+            known[4] = Many(30);
+            var list = new EventLines(9, _ => true, hole => known[hole]) { Room = 600 };
+            float TopOf(LineKind kind, int hole, int number = -1) => list.All.First(line => line.Kind == kind && line.Hole == hole && line.Event == number).Y - list.Scroll;
+            list.Comes(4);
+            list.Choose(4, 3);
+            float was = TopOf(LineKind.Event, 4, 3);
+            Check(list.Scroll == 0 && was > 0 && was < 600, "an event that is chosen, in view");
+            list.OpenAll(true);
+            Check(TopOf(LineKind.Event, 4, 3) == was && list.Scroll > 0, $"it is where it was when all open: {TopOf(LineKind.Event, 4, 3)}, {was} before");
+            foreach (int hole in new[] { 0, 1, 2, 3, 5 })
+            {
+                known[hole] = Many(20 + hole);
+                list.Refresh();
+                Check(TopOf(LineKind.Event, 4, 3) == was, $"and stays there while hole {hole + 1} is read: {TopOf(LineKind.Event, 4, 3)}");
+            }
+            list.ScrollBy(-900);
+            float top = TopOf(LineKind.Event, 2, 5);
+            known[6] = Many(5);
+            list.Refresh();
+            Check(TopOf(LineKind.Event, 2, 5) == top, "once it is scrolled, what is in view then stays");
+
+            // Opening one by hand keeps the heading under the mouse.
+            known = new HoleEvents[9];
+            known[1] = Many(3);
+            known[4] = Many(30);
+            list = new EventLines(9, _ => true, hole => known[hole]) { Room = 600 };
+            list.Comes(4);
+            list.Choose(4, 0);
+            list.Toggle(1);
+            Check(list.Scroll == 0, "a hole that is opened by hand stays where it was clicked");
+            list.OpenAll(false);
+            list.OpenAll(true);
+            Check(list.Scroll == 0 && TopOf(LineKind.Heading, 0) == 0, "with the event not in view, the top line stays");
+
+            // The one that is chosen is further down than what is seen.
+            list = new EventLines(9, _ => true, _ => Many(30)) { Room = 600 };
+            list.Comes(4);
+            list.Choose(4, 29);
+            list.ScrollBy(-9999);
+            list.OpenAll(true);
+            Check(list.Scroll == 0, "nor does the list go to one that wasn't in view");
+        }
+
+        private static void AllOfALongMatch()
+        {
+            HoleEvents[] holes = Enumerable.Range(0, 99).Select(_ => new HoleEvents(new EventList(Enumerable.Range(0, 2000).Select(i => new MatchEvent { Time = i * 100, Kind = EventKind.ItemHit, Actor = Mossy, Target = Henlo, Text = "" }).ToArray(), At("5:00")), People(), false)).ToArray();
+            var list = new EventLines(99, _ => true, hole => holes[hole]) { Room = 600 };
+            list.Show("Henlo", EventGroup.Hits);
+            list.OpenAll(true);
+            list.OpenAll(false);
+            double best = double.MaxValue;
+            for (int i = 0; i < 5; i++)
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                list.OpenAll(true);
+                best = Math.Min(best, watch.Elapsed.TotalMilliseconds);
+                Check(list.All.Count == 99 * 2002, "99 holes of 2000 events");
+                list.OpenAll(false);
+            }
+            Check(best < 50, $"they open within a frame that nobody notices: {best:F1} ms");
         }
 
         // ---- reading the events of holes that aren't shown ----

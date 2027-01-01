@@ -31,6 +31,7 @@ namespace ReplayViewer.Dev
             ["ViewerLook.CountdownText"] = new[] { At(("box", ViewerLook.CountdownNumber(ViewerLook.Countdown(50, 0, 1920)).Height)) },
             ["ViewerLook.OvertimeText"] = new[] { At(("box", ViewerLook.CountdownWord(ViewerLook.Countdown(50, 60, 1920)).Height)) },
             ["ViewerLook.FilterText"] = new[] { At(("filter", ViewerLook.FilterWords.Height)) },
+            ["ViewerLook.AllText"] = new[] { At(("button", ViewerLook.AllButton(0).Height)) },
             ["ViewerLook.HeadingText"] = new[] { At(("heading", ViewerLook.HeadingWords.Height)) },
             ["ViewerLook.RefusalText"] = new[] { At(("heading", ViewerLook.Refusal.Height)) },
             ["ViewerLook.TimeText"] = new[] { At(("event", ViewerLook.EventTime.Height)) },

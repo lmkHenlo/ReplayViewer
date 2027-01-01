@@ -168,8 +168,11 @@ namespace ReplayViewer.Dev
         private static void PlacesInTheList()
         {
             Place list = ViewerLook.Events(3 * 36 + 10 * 28 + 58 + 4, 1080);
-            Check(Same(list, new Place(24, 98, 380, 506)), "the list of the picture: " + Say(list));
+            Check(Same(list, new Place(24, 98, 380, 540)), "the list of the picture: " + Say(list));
             Check(IsIn(ViewerLook.Filter(0), list) && IsIn(ViewerLook.Filter(1), list) && AreApart(new[] { ViewerLook.Filter(0), ViewerLook.Filter(1) }) && Same(ViewerLook.Filter(1), new Place(216, 106, 180, 30)), "with both filters");
+            Place close = ViewerLook.AllButton(0), open = ViewerLook.AllButton(1);
+            Check(IsIn(close, list) && IsIn(open, list) && AreApart(new[] { ViewerLook.Filter(0), ViewerLook.Filter(1), close, open, ViewerLook.LinesView(list) }), "the buttons for all holes are between the filters and the lines");
+            Check(Same(close, new Place(32, 142, 180, 26)) && Same(open, new Place(216, 142, 180, 26)) && ViewerLook.LinesTop == 178, "each as wide as the filter over it: " + Say(close) + " " + Say(open));
             Place heading = ViewerLook.Heading(200), line = ViewerLook.Event(200);
             Check(heading.X == 32 && heading.Right == 396 && line.X == 32 && line.Right == 396 && heading.Height < ViewerLook.HeadingStep && line.Height == ViewerLook.EventStep, "headings and events are inside");
             Place whole = new Place(0, 0, line.Width, line.Height);

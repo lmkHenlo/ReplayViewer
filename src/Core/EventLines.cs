@@ -45,6 +45,8 @@ namespace ReplayViewer
         private readonly List<EventLine> _lines = new List<EventLine>();
         private int _below;
         private float _room;
+        /// <summary>All holes were opened at once. Until the list is moved, the chosen event stays where it is while they are read.</summary>
+        private bool _keepsChosen;
 
         /// <param name="canOpen">Whether a hole can be played.</param>
         /// <param name="known">What is known of a hole's events. Null while they are still to be read.</param>
@@ -111,6 +113,7 @@ namespace ReplayViewer
             if (hole < 0 || hole >= _isOpen.Length || !_canOpen(hole))
                 return false;
             _isOpen[hole] = !_isOpen[hole];
+            _keepsChosen = false;
             Refresh();
             if (_isOpen[hole])
                 Reveal(hole);
@@ -121,6 +124,36 @@ namespace ReplayViewer
         {
             if (!_isOpen[hole])
                 Toggle(hole);
+        }
+
+        /// <summary>A hole is closed that could be open.</summary>
+        internal bool CanOpenAll => Any(false);
+
+        /// <summary>A hole is open.</summary>
+        internal bool CanCloseAll => Any(true);
+
+        private bool Any(bool open)
+        {
+            for (int hole = 0; hole < _isOpen.Length; hole++)
+                if (_isOpen[hole] == open && _canOpen(hole))
+                    return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Opens every hole that can be opened, and what is in view stays there: the chosen event, or else the top line. Or closes
+        /// all of them, which leads to the top.
+        /// </summary>
+        internal void OpenAll(bool open)
+        {
+            if (!Any(!open))
+                return;
+            for (int hole = 0; hole < _isOpen.Length; hole++)
+                _isOpen[hole] = open && _canOpen(hole);
+            _keepsChosen = open;
+            if (!open)
+                Scroll = 0;
+            Refresh();
         }
 
         /// <summary>A hole is shown from now on. An event that was chosen in another is no longer.</summary>
@@ -152,7 +185,7 @@ namespace ReplayViewer
         /// <summary>To be called when something else is known of a hole. What is seen of the list stays in view as far as it is still there.</summary>
         internal void Refresh()
         {
-            EventLine? top = _lines.Count > 0 && Scroll > 0 ? _lines[LineAt(Scroll)] : (EventLine?)null;
+            EventLine? held = Held();
             _lines.Clear();
             int y = 0;
             for (int hole = 0; hole < _isOpen.Length; hole++)
@@ -165,7 +198,7 @@ namespace ReplayViewer
             }
             Height = y;
             Version++;
-            if (top is EventLine was)
+            if (held is EventLine was)
                 foreach (EventLine line in _lines)
                     if (line.Hole == was.Hole && line.Kind == was.Kind && line.Event == was.Event)
                     {
@@ -173,6 +206,19 @@ namespace ReplayViewer
                         break;
                     }
             ScrollTo(Scroll);
+        }
+
+        /// <summary>The line that stays where it is seen, whatever comes above it. Null at the top of the list.</summary>
+        private EventLine? Held()
+        {
+            if (_keepsChosen && Chosen != null)
+            {
+                (int from, int to) = Seen();
+                for (int i = from; i < to; i++)
+                    if (IsChosen(_lines[i]))
+                        return _lines[i];
+            }
+            return _lines.Count > 0 && Scroll > 0 ? _lines[LineAt(Scroll)] : (EventLine?)null;
         }
 
         private void Add(LineKind kind, int hole, ref int y, int step, int number = -1, string words = null)
@@ -243,8 +289,10 @@ namespace ReplayViewer
         {
             float was = Scroll;
             ScrollTo(Scroll + by);
-            if (Scroll != was)
-                Version++;
+            if (Scroll == was)
+                return;
+            _keepsChosen = false;
+            Version++;
         }
 
         private void ScrollTo(float to) => Scroll = Math.Max(Math.Min(to, Height - _room), 0);
@@ -256,6 +304,7 @@ namespace ReplayViewer
             if (_room > 0 && (y < Scroll || y + Math.Min(Comfort, Height - y) > Scroll + _room))
             {
                 ScrollTo(y);
+                _keepsChosen = false;
                 Version++;
             }
         }
