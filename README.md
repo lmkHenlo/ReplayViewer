@@ -220,4 +220,4 @@ In the settings file a second key stands after a bar, and the buttons are `Middl
 
 ## Credits
 
-The mod's icon uses the [Video](https://fontawesome.com/icons/video) icon from [Font Awesome Free](https://fontawesome.com) 7.3.1 by Fonticons, Inc., licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It was recolored and put on a background.
+The mod's icon uses the [Clapperboard](https://fontawesome.com/icons/clapperboard) icon from [Font Awesome Free](https://fontawesome.com) 7.3.1 by Fonticons, Inc., licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It was recolored and put on a background.
