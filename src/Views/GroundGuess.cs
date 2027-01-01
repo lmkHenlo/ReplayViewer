@@ -29,6 +29,10 @@ namespace ReplayViewer
         private readonly HoleTimeline _hole;
         private readonly Vector3 _cup;
         private readonly float _strength, _lavaTop;
+        /// <summary>The sea around the hole, which can be lava that rises: what it is, how high it is in the scene, and the recorded thing that moves it, if one does.</summary>
+        private readonly OutOfBoundsHazard _sea;
+        private readonly float _seaHeight;
+        private readonly EntityTrack _seaThing;
         private readonly SwingHittableSettings _swings;
         private readonly Rigidbody _body;
         private readonly float _radius, _spin;
@@ -36,6 +40,8 @@ namespace ReplayViewer
         private readonly BoundsManager.LevelHazardInstance[] _ice;
         private readonly EntityTrack[] _iceThings;
         private readonly bool[] _isBroken;
+        /// <summary>Some of it is, so what isn't had broken before the recording began.</summary>
+        private readonly bool _isIceKnown;
 
         private NativeArray<float> _speeds;
         private NativeArray<PlayerGolfer.SwingDistanceEstimation> _distances;
@@ -85,6 +91,19 @@ namespace ReplayViewer
             _lavaTop = float.MinValue;
             foreach (LevelHazardHeightController lava in Object.FindObjectsByType<LevelHazardHeightController>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 _lavaTop = Mathf.Max(_lavaTop, lava.TargetHeight, lava.transform.position.y);
+            Dictionary<GameObject, EntityTrack> things = ThingsOf(hole);
+            MainOutOfBoundsHazard[] seas = Object.FindObjectsByType<MainOutOfBoundsHazard>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            // As the game has it without one.
+            _sea = seas.Length == 0 ? OutOfBoundsHazard.Water : ScreenCanvas.Part<OutOfBoundsHazard>(seas[0], "type");
+            if (seas.Length > 0)
+            {
+                _seaHeight = seas[0].transform.position.y;
+                if (ThingOf(things, seas[0].transform, out Transform moved) is EntityTrack sea)
+                {
+                    _seaThing = sea;
+                    _seaHeight -= moved.position.y;
+                }
+            }
             LevelHazard[] ice = Object.FindObjectsByType<LevelHazard>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             _ice = new BoundsManager.LevelHazardInstance[ice.Length];
             _iceThings = new EntityTrack[ice.Length];
@@ -92,9 +111,35 @@ namespace ReplayViewer
             for (int i = 0; i < ice.Length; i++)
             {
                 _ice[i] = new BoundsManager.LevelHazardInstance(ice[i]);
-                _iceThings[i] = ThingAt(hole, ice[i].transform.position);
+                _iceThings[i] = ThingOf(things, ice[i].transform, out _) ?? ThingAt(hole, ice[i].transform.position);
+                _isIceKnown |= _iceThings[i] != null;
             }
         }
+
+        /// <summary>The level's own objects, each with the recorded thing that it is.</summary>
+        private static Dictionary<GameObject, EntityTrack> ThingsOf(HoleTimeline hole)
+        {
+            var recorded = new List<EntityTrack>();
+            var byKey = new Dictionary<string, EntityTrack>(FileText.Keys);
+            foreach (EntityTrack thing in hole.Entities)
+                if (thing.Kind == EntityKind.Level && thing.HasPlace && byKey.TryAdd(thing.Key, thing))
+                    recorded.Add(thing);
+            var things = new Dictionary<GameObject, EntityTrack>();
+            foreach (KeyValuePair<string, GameObject> one in LevelMatch.Find(recorded, new ThingCounts()))
+                things[one.Value] = byKey[one.Key];
+            return things;
+        }
+
+        /// <summary>The recorded thing that a part is or belongs to. Null for none.</summary>
+        private static EntityTrack ThingOf(Dictionary<GameObject, EntityTrack> things, Transform part, out Transform whole)
+        {
+            for (whole = part; whole != null; whole = whole.parent)
+                if (things.TryGetValue(whole.gameObject, out EntityTrack thing))
+                    return thing;
+            return null;
+        }
+
+        private float SeaAt(int time) => _seaThing != null && _hole.PlaceOf(_seaThing, time, out Vector3 at, out _) ? at.y + _seaHeight : _seaHeight;
 
         private static EntityTrack ThingAt(HoleTimeline hole, Vector3 place)
         {
@@ -178,7 +223,7 @@ namespace ReplayViewer
             bool isOther = isFirst;
             for (int i = 0; i < _ice.Length; i++)
             {
-                bool isBroken = _iceThings[i] != null && !_iceThings[i].Here(time);
+                bool isBroken = _iceThings[i] == null ? _isIceKnown : !_iceThings[i].Here(time);
                 isOther |= isBroken != _isBroken[i];
                 _isBroken[i] = isBroken;
             }
@@ -201,13 +246,15 @@ namespace ReplayViewer
             bool isPutt = swing.Degrees <= 0;
             SpeedsOf(swing.Kind, isPutt, out float least, out float most);
             var ball = new float2(swing.Ball.x, swing.Ball.z);
-            JobHandle ground = isPutt ? Roll(swing, ball, new float2(Mathf.Sin(yaw), Mathf.Cos(yaw)), least, most) : Fly(swing, ball, yaw, least, most);
-            _job = Judge(ground, isPutt, cupAway);
-            JobHandle.ScheduleBatchedJobs();
             _asked = swing;
             _askedFor = time;
             _askedAt = Time.realtimeSinceStartup;
+            // From the first job on, so that whatever fails waits for those that run before their arrays go.
+            _job = default;
             _works = _isWanted = true;
+            _job = isPutt ? Roll(swing, time, ball, new float2(Mathf.Sin(yaw), Mathf.Cos(yaw)), least, most) : Fly(swing, time, ball, yaw, least, most);
+            Judge(isPutt, cupAway);
+            JobHandle.ScheduleBatchedJobs();
         }
 
         private void SpeedsOf(SwingKind kind, bool isPutt, out float least, out float most)
@@ -231,7 +278,7 @@ namespace ReplayViewer
             most *= _strength;
         }
 
-        private JobHandle Fly(in SwingPlace swing, float2 ball, float yaw, float least, float most)
+        private JobHandle Fly(in SwingPlace swing, int time, float2 ball, float yaw, float least, float most)
         {
             GolfBallSettings drag = GameManager.GolfBallSettings;
             return new CalculateFirstGroundHitDistancesJob
@@ -247,8 +294,8 @@ namespace ReplayViewer
                 levelHazards = _whole,
                 estimatedDistances = _distances,
                 mainOutOfBoundsHazardMaxHeight = _lavaTop,
-                mainOutOfBoundsHazardHeight = MainOutOfBoundsHazard.Height,
-                mainOutOfBoundsHazardType = MainOutOfBoundsHazard.Type,
+                mainOutOfBoundsHazardHeight = SeaAt(time),
+                mainOutOfBoundsHazardType = _sea,
                 terrainSize = TerrainManager.TerrainSize,
                 initialWorldPosition2d = ball,
                 yawRad = yaw,
@@ -262,7 +309,7 @@ namespace ReplayViewer
             }.Schedule(Powers, 1);
         }
 
-        private JobHandle Roll(in SwingPlace swing, float2 ball, float2 ahead, float least, float most)
+        private JobHandle Roll(in SwingPlace swing, int time, float2 ball, float2 ahead, float least, float most)
         {
             GolfBallSettings stops = GameManager.GolfBallSettings;
             float spin = swing.Kind == SwingKind.RocketDriver ? _swings.RocketDriverSwingHitSpinSpeed : swing.Kind == SwingKind.Giant ? _swings.JumboBurgerGiantSwingHitSpinSpeed : _swings.SwingHitSpinSpeed;
@@ -281,8 +328,8 @@ namespace ReplayViewer
                 levelHazards = _whole,
                 estimatedDistances = _distances,
                 mainOutOfBoundsHazardMaxHeight = _lavaTop,
-                mainOutOfBoundsHazardHeight = MainOutOfBoundsHazard.Height,
-                mainOutOfBoundsHazardType = MainOutOfBoundsHazard.Type,
+                mainOutOfBoundsHazardHeight = SeaAt(time),
+                mainOutOfBoundsHazardType = _sea,
                 baseInitialSpeed = least,
                 fullInitialSpeed = most,
                 horizontalDirection = ahead,
@@ -301,25 +348,25 @@ namespace ReplayViewer
         }
 
         /// <summary>Which of the places are outside of the course, and what stretches of the meter they make.</summary>
-        private JobHandle Judge(JobHandle after, bool isPutt, float cupAway)
+        private void Judge(bool isPutt, float cupAway)
         {
             int curves = BoundsManager.LevelBoundsWorldCurves.Length, rings = BoundsManager.LevelBoundsCurveStartIndices.Length;
-            JobHandle angles = new GetBezierWindingAnglesSwingDistanceEstimationJob
+            _job = new GetBezierWindingAnglesSwingDistanceEstimationJob
             {
                 curves = BoundsManager.LevelBoundsWorldCurves, estimatedDistances = _distances, windingAnglesRad = _angles,
-            }.Schedule(curves * Powers, 1, after);
-            JobHandle windings = new GetWindingNumbersFromAnglesSwingDistanceEstimationJob
+            }.Schedule(curves * Powers, 1, _job);
+            _job = new GetWindingNumbersFromAnglesSwingDistanceEstimationJob
             {
                 windingAnglesRad = _angles, splineCurveStartIndices = BoundsManager.LevelBoundsCurveStartIndices, windingNumbers = _windings, splineCount = rings, curveCount = curves,
-            }.Schedule(rings * Powers, 1, angles);
-            JobHandle bounds = new ProcessLevelBoundsUpdateSwingDistanceEstimationResultsJob
+            }.Schedule(rings * Powers, 1, _job);
+            _job = new ProcessLevelBoundsUpdateSwingDistanceEstimationResultsJob
             {
                 levelBoundsWindingNumbers = _windings, estimatedDistances = _distances, levelBoundsSplineCount = rings,
-            }.Schedule(Powers, 1, windings);
-            return new ProcessDistanceEstimationsJob
+            }.Schedule(Powers, 1, _job);
+            _job = new ProcessDistanceEstimationsJob
             {
                 normalizedInitialSpeeds = _speeds, estimatedDistances = _distances, requiredNormalizedSpeed = _reaches, terrainLayerNormalizedSwingPowers = _found, isPutt = isPutt, desiredDistance = cupAway,
-            }.Schedule(bounds);
+            }.Schedule(_job);
         }
 
         private void Finish()

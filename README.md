@@ -80,7 +80,7 @@ Hold H and turn the wheel to zoom, in all views but your own and a railgun's sco
 | --- | --- |
 | Players, along the top (`ShowPlayerRow`) | Everyone's golfer in their outfit, or their profile picture if that can't be drawn, with their strokes, a flag for whoever has finished the hole, and a line in the color of their team. Click one to watch them. When there are more than fit, use the arrows or the wheel |
 | Hole, at the top right (`ShowHoleSign`) | Its number, its name and its par |
-| Countdown, in the middle under the players (`ShowCountdown`) | The seconds that are left after somebody has finished the hole, in red for the last ones, and those of the overtime. Replays from before 0.1.0 don't have it |
+| Countdown, in the middle under the players (`ShowCountdown`) | The seconds that are left for the hole once somebody has finished it, in red for the last ones, and those of the overtime. Replays from before 0.1.0 don't have it |
 | Events, at the left | What happened in each hole of the replay: who hit whom, and with what. Click a hole to open or close it, and an event to go to 5 seconds before it, or 5 seconds after it in reverse. Under the event you clicked it says more, with buttons to watch it from the players in it. The two menus on top pick a player, and hits, knockouts, scores or quick chat. The wheel scrolls the list. L or the arrow at its edge hides it until you close the replay, and a small tab at the edge of the screen brings it back. With `StartWithEventList` off, a replay opens without the list |
 | Timeline, at the bottom | Click or drag it to go to another time. Its marks are the events: red for hits and knockouts, green flags for finishes, purple for the rest. The tall ones are those that the menus of the list pick, and the others are short and gray |
 | Buttons under it | Skip 5 seconds back or ahead, or 20 (`LongSkipSeconds`, 10 to 60), reverse, play or pause, pick the speed (`FinerSpeeds` adds 1.25x and 1.75x), and go to the previous or next event. In the middle are the views: the player's own, first person, third person, their ball, or the free camera. At the right you open the options, mute the sound, start the clean recording view, hide the panels or go back to the list of replays |
@@ -106,7 +106,7 @@ The button at the top right puts everything in the open tab back to how it was a
 
 C, or the button with the red dot, takes everything off the picture so that you can record it with a program like OBS. The mod doesn't record video itself.
 
-- **Gone:** the panels, names, texts over heads, crosshairs, lock-on marks, the swing meter, item slots, the wind, the bar toward the hole, distance markers, the line of a shot, the time, the mod's messages and the mouse pointer.
+- **Gone:** the panels, names, texts over heads, crosshairs, lock-on marks, the swing meter, item slots, the wind, the countdown, the bar toward the hole, distance markers, the line of a shot, the time, the mod's messages and the mouse pointer.
 - **Still there:** the match, and in your own view or through your own eyes the camera flashes, explosion flashes, the smoke bomb's tint and the old television.
 - The keys work as ever, but N, B and L do nothing, and the mouse turns the camera in third person, around the ball and in the free camera. It goes on when the next hole begins. The game's loading screen shows in between.
 - C or Esc ends it and brings back what was there before. Messages that came up meanwhile show then. A second Esc goes back to the list.
@@ -123,7 +123,7 @@ What other programs or mods draw over the game stays.
 | Crosshair (`ShowCrosshairs`) | As you saw it | Theirs, for what they aim | The golfer's, for what they aim | No | No |
 | Lock-on marks (`ShowCrosshairs`) | As you saw them | No | Only yours | Only yours | No |
 | Tints, flashes and the old television (`ShowScreenEffects`) | As you saw them | No | Only yours | No | No |
-| Countdown after somebody has finished (`ShowCountdown`) | Yes | Yes | Yes | Yes | Yes |
+| Countdown to the end of the hole (`ShowCountdown`) | Yes | Yes | Yes | Yes | Yes |
 | Wind (`ShowWind`) | Yes | Yes | Yes | Yes | Yes |
 | Bar toward the hole (`ShowProgressBar`) | Yes | Yes, with their strokes | Yes, with the golfer's strokes | Yes, with the strokes of the player you follow | Yes, without strokes |
 | Distance markers (`ShowDistanceMarkers`) | Flag and ball | Flag and their ball | Flag and the golfer's ball | Flag and ball; from the ball only the flag | Flag |

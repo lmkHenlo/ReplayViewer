@@ -56,16 +56,20 @@ namespace ReplayViewer
                 }
                 if (from < 0)
                     continue;
-                int end = phases.Times[i];
+                int end = phases.Times[i], next = i;
+                while (next < phases.Count && phases.Values[next] != MeterState.Charging && phases.Values[next] != MeterState.Over)
+                    next++;
+                // What happens to the ball after the next swing has begun isn't of this one.
+                int until = (int)Math.Min((long)end + Leaves, next < phases.Count ? phases.Times[next] - 1 : hole.Length);
                 var swing = new Swing { From = from, To = end, Degrees = IsPutt(arms, end - 1) ? 0 : -1 };
-                if (phase == MeterState.Released && Launch(hole, player, ballAt(end), end, out float degrees, out int left))
+                if (phase == MeterState.Released && Launch(hole, player, ballAt(end), end, until, out float degrees, out int left))
                 {
                     swing.To = left;
                     if (swing.Degrees < 0)
                         last = swing.Degrees = degrees;
                 }
                 else if (phase == MeterState.Released)
-                    swing.To = end + Leaves;
+                    swing.To = until;
                 if (swing.Degrees < 0)
                     swing.Degrees = last;
                 _swings.Add(swing);
@@ -101,8 +105,9 @@ namespace ReplayViewer
         }
 
         /// <summary>How steeply the ball goes up in the first tenth of a second, without what gravity took of it.</summary>
+        /// <param name="until">It has to leave before that.</param>
         /// <param name="left">When it leaves.</param>
-        private static bool Launch(HoleTimeline hole, EntityTrack player, EntityTrack ball, int from, out float degrees, out int left)
+        private static bool Launch(HoleTimeline hole, EntityTrack player, EntityTrack ball, int from, int until, out float degrees, out int left)
         {
             const int first = Ticks.PerSecond / 30, second = Ticks.PerSecond / 10;
             const float gravity = 9.81f;
@@ -111,7 +116,7 @@ namespace ReplayViewer
             if (ball == null || !ball.Here(from) || !hole.PlaceOf(ball, from, out Vector3 rests, out _) || !hole.PlaceOf(player, from, out Vector3 stands, out Quaternion turn)
                 || (rests - stands).sqrMagnitude > Near * Near)
                 return false;
-            for (; left < from + Leaves && left + second < hole.Length; left += Look)
+            for (; left < until && left + second < hole.Length; left += Look)
             {
                 if (!hole.PlaceOf(ball, left, out Vector3 a, out _) || !hole.PlaceOf(ball, left + first, out Vector3 b, out _) || (b - a).magnitude < Slowest * Eased.Seconds(first))
                     continue;

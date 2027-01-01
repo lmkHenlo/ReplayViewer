@@ -183,6 +183,7 @@ Field MainMenu.animator aa96457b
 Field MainMenu.startGameButton feffc5a6
 Field MainMenuButton.defaultFontSize 82424f3e
 Field MainMenuButton.defaultWidth 82424f3e
+Field MainOutOfBoundsHazard.type db7d297b
 Field MatchEndCountdown.displayedTime f92d023a
 Field MatchEndCountdown.isInOvertime 14b01c5e
 Field MatchEndCountdown.isVisible 14b01c5e
@@ -567,7 +568,6 @@ Property LoadingScreen.IsFadingScreenOut 14b01c5e
 Property LoadingScreen.IsVisible 14b01c5e
 Property LocalizationManager.CurrentLanguage fa6bbba7
 Property LockOnTarget.AsEntity c09b32fa
-Property MainOutOfBoundsHazard.Height 82424f3e
 Property MainOutOfBoundsHazard.Type db7d297b
 Property MatchSetupMenu.CurrentGameMode 5792e860
 Property MenuNavigation.Selected 4da60e09

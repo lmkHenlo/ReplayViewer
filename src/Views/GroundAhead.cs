@@ -88,7 +88,7 @@ namespace ReplayViewer
             bool isOwn = ReferenceEquals(screen, _hole.Screen);
             if (_guess == null || isOwn && screen.At(time, ScreenSlots.MarksAreSaved) > 0)
             {
-                if (_guess != null && _report != null && IsReady(time, whose, screen, isOwn, out SwingPlace own))
+                if (_guess != null && _report != null && screen.At(time, ScreenSlots.MeterOpen) > 0 && IsReady(time, whose, screen, isOwn, out SwingPlace own))
                     Compare(_guess.At(own, time), screen);
                 else
                     Rest();
@@ -133,8 +133,13 @@ namespace ReplayViewer
         private bool IsReady(int time, in WhoseScreen whose, ScreenTrack screen, bool isOwn, out SwingPlace swing)
         {
             swing = default;
+            // While the meter goes it has what it had last.
+            NumberTrack open = screen.Slot(ScreenSlots.MeterOpen);
+            int at = open == null ? -1 : open.Find(time);
+            if (at > 0 && open.Values[at] <= 0)
+                time = open.Times[at--] - 1;
             EntityTrack player = whose.Player, ball = whose.BallAt(time);
-            if (player == null || ball == null || screen.At(time, ScreenSlots.MeterOpen) <= 0 || !ball.Here(time)
+            if (player == null || ball == null || at < 0 || open.Values[at] <= 0 || !ball.Here(time)
                 || !_hole.PlaceOf(player, time, out Vector3 stands, out Quaternion turn) || !_hole.PlaceOf(ball, time, out swing.Ball, out _))
                 return false;
             swing.Player = player.Id;

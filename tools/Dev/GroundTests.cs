@@ -55,6 +55,17 @@ namespace ReplayViewer.Dev
             HoleOf putts = DrawsBack(DrawsBack(Flies(DrawsBack(Pair(), 2, 2.8, true), AtTheirBall, 2.95, 30, 30), 8, 8.5, true, state: DrawsPutt), 12, 12.5, false);
             Check(At(putts, 8.2) == 0 && At(putts, 12.2) == 30, "a putt says nothing about the next swing that is none");
 
+            HoleOf again = DrawsBack(DrawsBack(Pair(), 2, 2.5, true, state: DrawsPutt), 2.9, 3.6, true);
+            Check(At(again, 2.45) == 0 && At(again, 3) == 45, "a swing right after a putt that missed is a swing: " + At(again, 3));
+
+            var many = new ScreenTrack();
+            for (int i = 0; i < 400_000; i++)
+                many.Add(new ScreenSample { Slot = ScreenSlots.MeterPhase, Time = i / 8, Value = i % 2 == 0 ? MeterState.Charging : MeterState.Released }, new MemoryBudget());
+            var still = new ScreensOf(Pair().Make(20));
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            new SwingAngles(still.Hole, still.Hole.Entity(Other), many, _ => still.Hole.Entity(TheirBall)).At(5);
+            Check(clock.ElapsedMilliseconds < 1000, $"a file with more swings than anybody can make takes no time: {clock.ElapsedMilliseconds} ms");
+
             Check(At(Flies(DrawsBack(Pair(), 2, 2.8, true), AtTheirBall, 2.95, 30, 40, yaw: 100), 2.5) == 45, "a ball that goes another way was hit by something else");
             Check(At(Flies(DrawsBack(Pair().Pose(TheirBall, 0, AtThem + new Vector3(30, 0, 0)), 2, 2.8, true), AtThem + new Vector3(30, 0, 0), 2.95, 30, 40), 2.5) == 45, "and so was one that is far away");
             Check(At(Flies(DrawsBack(Pair(), 2, 2.8, true), AtTheirBall, 4.5, 30, 40), 2.5) == 45, "or that leaves much later");
@@ -135,6 +146,15 @@ namespace ReplayViewer.Dev
                 Check(ahead.Marks.Count == 2, $"it shows in {kind}, too");
             }
 
+            // Given up: the meter fades with what it had.
+            views = new ScreensOf(DrawsBack(Ready(Pair()), 2, 2.8, false).Make(20));
+            ahead = new GroundAhead(views.Hole, cup, Club, guess = new MadeUpGround());
+            NumberTrack opens = views.Of(Other).Slot(ScreenSlots.MeterOpen);
+            double closes = opens.Times[opens.Count - 1] / (double)Ticks.PerSecond;
+            Look(closes - .01);
+            Look(closes + .05);
+            Check(opens.Values[opens.Count - 1] == 0 && ahead.Marks.Count == 2 && ahead.HasFlag, "the ground stays while the meter goes");
+
             // A replay from before this: your own marks are missing, or stand there from another swing.
             HoleOf Mine() => Ready(Pair()).Screen(ScreenSlots.MeterOpen, 0, 1).Screen(ScreenSlots.Angle, 0, 40).Screen(ScreenSlots.MarkCount, 0, 1).Screen(ScreenSlots.Marks, 0, new GroundMark { Layer = 9, Hazard = -1, OutOfBounds = -1 }.Kind)
                 .Screen(ScreenSlots.Marks + 1, 0, .1f).Screen(ScreenSlots.Marks + 2, 0, .9f).Screen(ScreenSlots.FlagShown, 0, 1).Screen(ScreenSlots.FlagPower, 0, .7f);
@@ -179,13 +199,13 @@ namespace ReplayViewer.Dev
             var report = new GroundReport();
             Check(report.Line() == null, "nothing is said when nothing was compared");
             report.Add(new List<GroundMark>(), new List<GroundMark> { Mark(1, 0, 1) });
-            Check(report.Line() == null, "nor when the game had no marks");
+            Check(report.Line().Contains("none in 1 more, and 1 of those"), "what is made up where the game had none is said: " + report.Line());
             report.Add(new List<GroundMark> { Mark(1, 0, .5f), Mark(2, .5f, 1) }, new List<GroundMark> { Mark(1, 0, .6f), Mark(2, .6f, 1) });
             report.Add(new List<GroundMark> { Mark(1, 0, 1) }, new List<GroundMark> { Mark(1, 0, 1) });
             report.AddFlag(.5f, .52f);
             report.AddFlag(.5f, -1);
             report.AddFlag(-1, -1);
-            Check(report.Line() == "The ground ahead, worked out for 2 looks at your own meter: 95% of it is as the game had it, and 1 are right as a whole. The flag is 2.0% of the meter off, and 1 of 2 times only one of them has it.", report.Line());
+            Check(report.Line() == "The ground ahead, worked out for 2 looks at your own meter: 95% of it is as the game had it, and 1 are right as a whole. The game had none in 1 more, and 1 of those have some here. The flag is 2.0% of the meter off, and 1 of 2 times only one of them has it.", report.Line());
         }
     }
 }
