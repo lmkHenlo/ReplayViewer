@@ -10,7 +10,7 @@ namespace ReplayViewer
     {
         internal static Dictionary<(EntityKind Kind, string Key), int> Of(IEnumerable<EntityTrack> things)
         {
-            var changes = new Dictionary<(EntityKind, string), List<(int Time, int Change)>>();
+            var changes = new Dictionary<(EntityKind, string), List<(int Time, int Change)>>(FileText.Keys);
             foreach (EntityTrack thing in things)
             {
                 if (!changes.TryGetValue((thing.Kind, thing.Key), out List<(int, int)> list))
@@ -25,7 +25,7 @@ namespace ReplayViewer
                 }
             }
 
-            var most = new Dictionary<(EntityKind, string), int>();
+            var most = new Dictionary<(EntityKind, string), int>(FileText.Keys);
             foreach (KeyValuePair<(EntityKind, string), List<(int, int)>> one in changes)
             {
                 // At the same moment those that leave go first, and theirs can be used again.

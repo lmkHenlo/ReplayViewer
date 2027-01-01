@@ -10,7 +10,7 @@ namespace ReplayViewer
     internal sealed class AnimationSets
     {
         private readonly RuntimeAnimatorController _usual;
-        private readonly Dictionary<string, RuntimeAnimatorController> _byName = new Dictionary<string, RuntimeAnimatorController>();
+        private readonly Dictionary<string, RuntimeAnimatorController> _byName = new Dictionary<string, RuntimeAnimatorController>(FileText.Keys);
         internal readonly Gaps Gaps;
 
         /// <param name="usual">The one the body comes with.</param>

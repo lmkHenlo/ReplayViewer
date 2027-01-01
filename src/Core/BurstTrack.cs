@@ -23,7 +23,7 @@ namespace ReplayViewer
         /// <summary>What one takes in memory, and a key with its name.</summary>
         private const int Bytes = 48, KeyBytes = 300;
 
-        private readonly Dictionary<string, int> _byName = new Dictionary<string, int>();
+        private readonly Dictionary<string, int> _byName = new Dictionary<string, int>(FileText.Keys);
 
         internal readonly List<string> Keys = new List<string>();
         internal Burst[] All = Array.Empty<Burst>();

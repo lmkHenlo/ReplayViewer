@@ -15,10 +15,10 @@ namespace ReplayViewer
 
         private readonly Dictionary<string, Material> _byName = new Dictionary<string, Material>();
         /// <summary>The materials for a part, by the text that is recorded, for those that were all found.</summary>
-        private readonly Dictionary<string, Material[]> _sets = new Dictionary<string, Material[]>();
+        private readonly Dictionary<string, Material[]> _sets = new Dictionary<string, Material[]>(FileText.Keys);
         /// <summary>A name is a new text each time the engine is asked for it.</summary>
         private readonly Dictionary<Material, string> _names = new Dictionary<Material, string>();
-        private readonly HashSet<string> _missing = new HashSet<string>();
+        private readonly HashSet<string> _missing = new HashSet<string>(FileText.Keys);
         private readonly List<string> _joined = new List<string>();
         private readonly Gaps _gaps;
 

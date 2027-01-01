@@ -16,7 +16,7 @@ namespace ReplayViewer
         private readonly ChargeRules? _rules;
         private readonly Func<EntityTrack, ScreenTrack> _build;
         /// <summary>What charges on whom, by player.</summary>
-        private readonly Dictionary<int, List<EntityTrack>> _charges;
+        private readonly Dictionary<TrackKey, List<EntityTrack>> _charges;
         /// <summary>One for everyone, as a file can be made to say a lot about a lot of players.</summary>
         private readonly MemoryBudget _budget = new MemoryBudget();
         private readonly Dictionary<int, ScreenTrack> _done = new Dictionary<int, ScreenTrack>();
@@ -80,7 +80,7 @@ namespace ReplayViewer
             if (_rules is ChargeRules rules)
             {
                 RebuiltMeter.Add(made, player, rules);
-                if (_charges.TryGetValue(player.Id, out List<EntityTrack> charges))
+                if (_charges.TryGetValue(new TrackKey(player.Id), out List<EntityTrack> charges))
                     RebuiltCrosshair.AddCharges(made, charges, rules);
             }
             return made.Track;

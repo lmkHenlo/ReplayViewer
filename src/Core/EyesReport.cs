@@ -64,13 +64,13 @@ namespace ReplayViewer
         }
 
         private readonly Kind[] _all = new Kind[Names.Length];
-        private readonly Dictionary<string, int> _near = new Dictionary<string, int>();
+        private readonly Dictionary<string, int> _near = new Dictionary<string, int>(FileText.Keys);
         /// <summary>How long, by how much of the head's movement showed, in percent.</summary>
         private readonly SortedDictionary<int, double> _shares = new SortedDictionary<int, double>();
         /// <summary>The same by the player's size, in halves.</summary>
         private readonly SortedDictionary<int, double> _sizes = new SortedDictionary<int, double>();
         /// <summary>How long each effect was hidden, and how long it was left there near the eyes.</summary>
-        private readonly Dictionary<string, double> _hiddenEffects = new Dictionary<string, double>(), _shownEffects = new Dictionary<string, double>();
+        private readonly Dictionary<string, double> _hiddenEffects = new Dictionary<string, double>(FileText.Keys), _shownEffects = new Dictionary<string, double>(FileText.Keys);
         /// <summary>What they were doing when the eyes were pulled back, and for how long they are by now. Null while they aren't.</summary>
         private Kind _pulled;
         private double _pulledFor;

@@ -34,8 +34,8 @@ namespace ReplayViewer
         internal void Unpack(SegmentData to)
         {
             to.Clear();
-            to.Start = _from.Count(int.MaxValue);
-            to.End = to.Start + _from.Count(int.MaxValue - to.Start);
+            to.Start = _from.Count(ReplayLimits.MaxTicks);
+            to.End = to.Start + _from.Count(ReplayLimits.MaxTicks - to.Start);
             byte opening = _from.U8();
             if (opening > 1)
                 throw new ReplayFormatException();
@@ -53,8 +53,8 @@ namespace ReplayViewer
 
         internal void UnpackBursts(List<BurstSample> to)
         {
-            _start = _from.Count(int.MaxValue);
-            _end = _start + _from.Count(int.MaxValue - _start);
+            _start = _from.Count(ReplayLimits.MaxTicks);
+            _end = _start + _from.Count(ReplayLimits.MaxTicks - _start);
             Texts();
             _hashes = new uint[1];
             _list = BurstList;
@@ -79,8 +79,8 @@ namespace ReplayViewer
         internal void UnpackSounds(SegmentData to)
         {
             to.ClearSounds();
-            to.Start = _start = _from.Count(int.MaxValue);
-            to.End = _end = _start + _from.Count(int.MaxValue - _start);
+            to.Start = _start = _from.Count(ReplayLimits.MaxTicks);
+            to.End = _end = _start + _from.Count(ReplayLimits.MaxTicks - _start);
             Texts();
             Hashes();
             _list = SoundList;

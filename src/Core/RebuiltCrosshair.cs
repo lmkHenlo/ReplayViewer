@@ -89,16 +89,17 @@ namespace ReplayViewer
         }
 
         /// <summary>The effects of all that charged in a hole, in order of time, by the player they were on.</summary>
-        internal static Dictionary<int, List<EntityTrack>> Charges(HoleTimeline hole)
+        internal static Dictionary<TrackKey, List<EntityTrack>> Charges(HoleTimeline hole)
         {
-            var all = new Dictionary<int, List<EntityTrack>>();
+            var all = new Dictionary<TrackKey, List<EntityTrack>>();
             foreach (EntityTrack thing in hole.Entities)
             {
                 if (thing.Kind != EntityKind.Effect || thing.Key != Railgun && thing.Key != Fireball || !thing.HasPlace)
                     continue;
                 thing.Pose.At(thing.Presence.Times[0], out _, out _, out int player, out _);
-                if (!all.TryGetValue(player, out List<EntityTrack> theirs))
-                    all.Add(player, theirs = new List<EntityTrack>());
+                var key = new TrackKey(player);
+                if (!all.TryGetValue(key, out List<EntityTrack> theirs))
+                    all.Add(key, theirs = new List<EntityTrack>());
                 theirs.Add(thing);
             }
             foreach (List<EntityTrack> theirs in all.Values)

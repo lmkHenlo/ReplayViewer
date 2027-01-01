@@ -100,9 +100,9 @@ namespace ReplayViewer
         private readonly Dictionary<TrackKey, Sound> _going = new Dictionary<TrackKey, Sound>();
         private readonly HashSet<TrackKey> _named = new HashSet<TrackKey>();
         private readonly List<TrackKey> _gone = new List<TrackKey>();
-        private readonly Dictionary<string, SoundNameSample> _names = new Dictionary<string, SoundNameSample>();
+        private readonly Dictionary<string, SoundNameSample> _names = new Dictionary<string, SoundNameSample>(FileText.Keys);
         /// <summary>One copy of every name, as each block brings its own.</summary>
-        private readonly Dictionary<string, string> _keys = new Dictionary<string, string>();
+        private readonly Dictionary<string, string> _keys = new Dictionary<string, string>(FileText.Keys);
         /// <summary>Up to when it is known what was going.</summary>
         private int _known;
         /// <summary>Whether the last segment brought its sounds, or lost them. One without any says that nothing goes on.</summary>

@@ -47,7 +47,7 @@ namespace ReplayViewer
         {
             if (_held == null)
             {
-                _held = new Dictionary<(int, string), List<EntityTrack>>();
+                _held = new Dictionary<(int, string), List<EntityTrack>>(FileText.Keys);
                 foreach (EntityTrack thing in Hole.Entities)
                 {
                     if (thing.Kind != EntityKind.Held)

@@ -10,7 +10,7 @@ namespace ReplayViewer
     {
         internal const long Bytes = 400_000_000;
 
-        /// <summary>Pieces smaller than this are left to the runtime. A real match has no bigger ones.</summary>
+        /// <summary>Pieces smaller than this are left to the runtime. A real hole has few bigger ones, and only when it is long.</summary>
         private const long BigPiece = 1_000_000;
         private const long MaxGarbage = 100_000_000;
 

@@ -36,7 +36,7 @@ namespace ReplayViewer
         internal static GameObject Thrown(string key)
         {
             Dictionary<ThrownUsedItemType, ThrownUsedItem> prefabs = GameAccess.ThrownFields.Prefabs();
-            return Enum.TryParse(key, out ThrownUsedItemType type) && prefabs.TryGetValue(type, out ThrownUsedItem item) && item != null ? item.gameObject : null;
+            return FileText.TryName(key, out ThrownUsedItemType type) && prefabs.TryGetValue(type, out ThrownUsedItem item) && item != null ? item.gameObject : null;
         }
 
         internal static GameObject HitTee()
@@ -74,7 +74,7 @@ namespace ReplayViewer
         internal static bool IsEffectReady(string key) => PoolOf(key)?.PrefabLoaded != false;
 
         private static ObjectPool<PoolableParticleSystem> PoolOf(string key) =>
-            SingletonBehaviour<VfxPersistentData>.HasInstance && Enum.TryParse(key, out VfxType type)
+            SingletonBehaviour<VfxPersistentData>.HasInstance && FileText.TryName(key, out VfxType type)
             && GameAccess.EffectFields.Pools(SingletonBehaviour<VfxPersistentData>.Instance).TryGetValue(type, out ObjectPool<PoolableParticleSystem> pool)
                 ? pool
                 : null;

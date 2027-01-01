@@ -32,6 +32,18 @@ namespace ReplayViewer
         internal const int MaxHoles = 255;
         /// <summary>Far more people than a match ever meets.</summary>
         internal const int MaxPlayers = 1000;
+        /// <summary>
+        /// A day in one hole, in ticks: many times what its memory has room for. No time in a file is later, so that there is room
+        /// to count on from any of them.
+        /// </summary>
+        internal const int MaxTicks = 24 * 60 * 60 * Ticks.PerSecond;
+        /// <summary>
+        /// Everything that is ever in a hole. A real one of 25 players has up to 1,500 things, and a long one of 64 some ten
+        /// thousands.
+        /// </summary>
+        internal const int MaxThings = 100_000;
+        /// <summary>Of those, balls. Everybody has one at a time.</summary>
+        internal const int MaxBalls = 4 * MaxPlayers;
         /// <summary>Characters in a note, a result or the reason a replay is partial.</summary>
         internal const int MaxNote = 280;
         /// <summary>Characters in a name and the other short texts.</summary>

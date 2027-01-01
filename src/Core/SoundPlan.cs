@@ -198,7 +198,7 @@ namespace ReplayViewer
         /// <summary>Those whose copy is for them alone.</summary>
         internal readonly List<PlannedSound> Own = new List<PlannedSound>();
         /// <summary>How many there are by name that this can't play yet, and that this version of the game doesn't have.</summary>
-        internal readonly Dictionary<string, int> Kept = new Dictionary<string, int>(), Unknown = new Dictionary<string, int>();
+        internal readonly Dictionary<string, int> Kept = new Dictionary<string, int>(FileText.Keys), Unknown = new Dictionary<string, int>(FileText.Keys);
         /// <summary>How many copies it needs, and how many sounds it plays.</summary>
         internal int Copies { get; private set; }
         internal int Playable { get; private set; }
@@ -228,7 +228,7 @@ namespace ReplayViewer
         internal static SoundPlan Of(SoundBook sounds, int length, Func<string, SoundNameSample, SoundAbout> about)
         {
             var plan = new SoundPlan { Length = length };
-            var known = new Dictionary<string, SoundAbout>();
+            var known = new Dictionary<string, SoundAbout>(FileText.Keys);
             var times = new Dictionary<CopyKey, int>();
             var steady = new List<(Sound Sound, CopyKey Settings, bool OnlyOwn, int End)>();
             foreach (Sound sound in sounds.All)

@@ -12,6 +12,12 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class RebuiltAims
     {
+        /// <summary>
+        /// Moments for all of them together: 64 players in a hole of an hour and a half. Each takes memory for as long as the hole
+        /// shows, and a file can have a thousand players who all stay for days.
+        /// </summary>
+        internal const int Most = 10_000_000;
+
         private readonly HoleTimeline _hole;
         private readonly List<Watchable> _people;
         private readonly float _restingPitch;
@@ -25,6 +31,7 @@ namespace ReplayViewer
         private volatile Exception _problem;
         private volatile int _count;
         private long _took;
+        private int _moments;
 
         /// <param name="restingPitch">How far down the game's camera looks when nobody has turned it.</param>
         /// <param name="build">Only for tests.</param>
@@ -71,6 +78,9 @@ namespace ReplayViewer
                 long from = Stopwatch.GetTimestamp();
                 try
                 {
+                    _moments += RebuiltAim.CountFor(_hole, _people[player].Track);
+                    if (_moments > Most)
+                        throw new ReplayFormatException(ReplayFormatException.HoleTooBig);
                     Volatile.Write(ref _aims[player], _build(_hole, _people[player].Track, _restingPitch));
                     _count++;
                 }

@@ -70,8 +70,9 @@ namespace ReplayViewer
             {
                 // The meter is shown as finely as your own, which is saved more often than players are.
                 int time = charge.Times[i], moves = Math.Max(time - Stretch.Moving(charge.Times[i - 1], time, Stretch.Interval), from);
-                for (int at = moves + Stretch.CameraInterval; at < time && moves > from; at += Stretch.CameraInterval)
-                    Add(to, at, charge.At(at), kind, rules);
+                // It counts in more than a time has room for: the last one can be near the end of that, and it would go round.
+                for (long at = (long)moves + Stretch.CameraInterval; at < time && moves > from; at += Stretch.CameraInterval)
+                    Add(to, (int)at, charge.At((int)at), kind, rules);
                 Add(to, time, charge.Values[i], kind, rules);
             }
         }

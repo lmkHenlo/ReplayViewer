@@ -109,6 +109,7 @@ namespace ReplayViewer
         {
             _shots ??= Shots();
             int nearest = Apart + 1;
+            Vector3 start = default;
             foreach ((int time, int by, Vector3 from, Vector3 to) in _shots)
             {
                 int apart = Math.Abs(time - stay.To);
@@ -117,8 +118,11 @@ namespace ReplayViewer
                 nearest = apart;
                 stay.Hit = to;
                 stay.Fired = time;
-                stay.Passed = Passed(player, time, from, to);
+                start = from;
             }
+            // Only for the one it was: this goes through all players, and a file can hold shots that each come closer.
+            if (stay.Hit is Vector3 hit)
+                stay.Passed = Passed(player, stay.Fired, start, hit);
         }
 
         /// <summary>

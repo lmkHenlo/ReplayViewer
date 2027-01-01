@@ -28,6 +28,7 @@ namespace ReplayViewer
         internal const string NotNow = "Try again in a moment.";
         private const string NoHoles = "None of this replay's holes are in this version of the game.";
         private const string NoSuchHole = "This hole isn't in this version of the game.";
+        private const string EndsBefore = "This hole is too long to show all of it, so its end is missing here.";
         private const string PartsLost = "Parts of this hole are damaged and can't be shown.";
         private const string NoSounds = "No sound was saved with this replay.";
         private const string EndsEarly = "This replay ends early: the file wasn't finished.";
@@ -842,6 +843,10 @@ namespace ReplayViewer
             HasSounds = hole.Sounds.Count > 0;
             if (hole.LostBlocks > 0)
                 Notices.Say(PartsLost);
+            if (hole.IsCut)
+                Notices.Say(EndsBefore);
+            if (hole.HasMore)
+                Notices.SayTooMany();
             if (_hasShown)
                 return;
             _hasShown = true;

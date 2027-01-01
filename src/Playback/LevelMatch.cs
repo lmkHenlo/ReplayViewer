@@ -17,11 +17,11 @@ namespace ReplayViewer
             if (GameAccess.Works(GameAccess.ShowHazards))
                 objects.AddRange(LevelObjects.Made());
 
-            var byKey = new Dictionary<string, GameObject>();
+            var byKey = new Dictionary<string, GameObject>(FileText.Keys);
             foreach ((string key, GameObject thing) in objects)
                 byKey.TryAdd(key, thing);
-            var found = new Dictionary<string, GameObject>();
-            var lost = new Dictionary<string, EntityTrack>();
+            var found = new Dictionary<string, GameObject>(FileText.Keys);
+            var lost = new Dictionary<string, EntityTrack>(FileText.Keys);
             foreach (EntityTrack thing in things)
                 if (byKey.TryGetValue(thing.Key, out GameObject own))
                     found.TryAdd(thing.Key, own);

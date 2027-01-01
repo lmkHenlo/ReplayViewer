@@ -11,17 +11,17 @@ namespace ReplayViewer
         internal readonly EntityTrack Track;
         /// <summary>One of their balls shows at some time in the hole.</summary>
         internal readonly bool HasBall;
-        private readonly List<EntityTrack> _balls = new List<EntityTrack>();
+        private readonly List<EntityTrack> _balls;
 
-        internal Watchable(int id, string name, EntityTrack track, HoleTimeline hole)
+        /// <param name="balls">Theirs, as far as they have a place.</param>
+        /// <param name="length">The hole's.</param>
+        internal Watchable(int id, string name, EntityTrack track, List<EntityTrack> balls, int length)
         {
             Id = id;
             Name = name;
             Track = track;
-            foreach (EntityTrack thing in hole.Entities)
-                if (thing.Kind == EntityKind.Ball && thing.Owner == id && thing.HasPlace)
-                    _balls.Add(thing);
-            HasBall = BallAt(0) != null || BallAt(hole.Length) != null;
+            _balls = balls;
+            HasBall = BallAt(0) != null || BallAt(length) != null;
         }
 
         /// <summary>What the player is told when they can't be shown.</summary>
@@ -64,20 +64,31 @@ namespace ReplayViewer
         internal const string Nobody = "You";
 
         internal readonly List<Watchable> All = new List<Watchable>();
+        /// <summary>Everybody's balls, gone through once for all of them.</summary>
+        private readonly Dictionary<TrackKey, List<EntityTrack>> _balls = new Dictionary<TrackKey, List<EntityTrack>>();
 
         internal Watchables(HoleTimeline hole)
         {
+            foreach (EntityTrack thing in hole.Entities)
+                if (thing.Kind == EntityKind.Ball && thing.HasPlace)
+                {
+                    List<EntityTrack> theirs = BallsOf(thing.Owner);
+                    theirs.Add(thing);
+                    _balls[new TrackKey(thing.Owner)] = theirs;
+                }
             PlayerRecord me = hole.Info.Players.Find(player => player.Me);
-            All.Add(me == null ? new Watchable(0, Nobody, null, hole) : Make(me, hole));
+            All.Add(me == null ? new Watchable(0, Nobody, null, BallsOf(0), hole.Length) : Make(me, hole));
             foreach (PlayerRecord player in hole.Info.Players)
                 if (!ReferenceEquals(player, me) && !player.Spectator && hole.Entity(player.Id)?.HasPlace == true)
                     All.Add(Make(player, hole));
         }
 
-        private static Watchable Make(PlayerRecord player, HoleTimeline hole)
+        private List<EntityTrack> BallsOf(int player) => _balls.TryGetValue(new TrackKey(player), out List<EntityTrack> theirs) ? theirs : new List<EntityTrack>();
+
+        private Watchable Make(PlayerRecord player, HoleTimeline hole)
         {
             EntityTrack track = hole.Entity(player.Id);
-            return new Watchable(player.Id, player.Name, track?.HasPlace == true ? track : null, hole);
+            return new Watchable(player.Id, player.Name, track?.HasPlace == true ? track : null, BallsOf(player.Id), hole.Length);
         }
 
         /// <summary>

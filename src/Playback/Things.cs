@@ -453,7 +453,7 @@ namespace ReplayViewer
         /// </summary>
         private List<EntityTrack> ModelsToMake()
         {
-            var needs = new Dictionary<(EntityKind, string), EntityTrack>();
+            var needs = new Dictionary<(EntityKind, string), EntityTrack>(FileText.Keys);
             foreach (Thing thing in _things)
                 needs.TryAdd((thing.Track.Kind, thing.Track.Key), thing.Track);
             var all = new List<EntityTrack>();
@@ -559,7 +559,7 @@ namespace ReplayViewer
         /// <summary>How many effects there are, for the check report.</summary>
         private void CountEffects(EffectReport report)
         {
-            var kinds = new HashSet<string>(_hole.Bursts.Keys);
+            var kinds = new HashSet<string>(_hole.Bursts.Keys, FileText.Keys);
             // The same hole can be put up twice.
             report.Others = 0;
             foreach (EntityTrack thing in _hole.Entities)

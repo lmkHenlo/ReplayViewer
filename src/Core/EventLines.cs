@@ -126,7 +126,8 @@ namespace ReplayViewer
         /// <summary>A hole is shown from now on. An event that was chosen in another is no longer.</summary>
         internal void Comes(int hole)
         {
-            if (Chosen?.Hole != hole)
+            // One that is too big ends early, and only then is it known that there is less of it.
+            if (Chosen?.Hole != hole || !(Chosen?.Event < _known(hole)?.List?.All.Count))
                 Chosen = null;
             Open(hole);
             Refresh();

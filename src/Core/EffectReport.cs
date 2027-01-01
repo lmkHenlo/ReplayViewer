@@ -38,7 +38,7 @@ namespace ReplayViewer
         /// <summary>How often a script was told something, by the number of the call. 0 is for what the size of a part says.</summary>
         private readonly int[] _told = new int[byte.MaxValue + 1];
         private readonly SortedDictionary<string, string> _notShown = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        private readonly Dictionary<string, Cost> _costs = new Dictionary<string, Cost>();
+        private readonly Dictionary<string, Cost> _costs = new Dictionary<string, Cost>(FileText.Keys);
         private readonly Cost _all = new Cost();
         private int _turns, _hiding, _mostHidden;
         /// <summary>How many particles an effect had at an age, by who it is, when it started and which quarter of a second it was.</summary>

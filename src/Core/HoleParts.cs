@@ -3,8 +3,8 @@ using System;
 namespace ReplayViewer
 {
     /// <summary>
-    /// Goes through a hole's blocks in a file, one at a time. Damaged segments are left out and counted; a hole that can't be
-    /// shown at all is a <see cref="ReplayFormatException"/>.
+    /// Goes through a hole's blocks in a file, one at a time. Damaged segments are left out and counted, and one that is too big
+    /// ends early; a hole that can't be shown at all is a <see cref="ReplayFormatException"/>.
     /// </summary>
     internal sealed class HoleParts
     {
@@ -18,16 +18,13 @@ namespace ReplayViewer
         private readonly MemoryBudget _budget;
         private SegmentData _data = new SegmentData();
         private int _next, _end, _failed;
+        /// <summary>What the blocks up to now unpacked to.</summary>
+        private long _raw;
         private int? _length;
 
         /// <param name="budget">Is told of what isn't used any more.</param>
         internal HoleParts(ReplayReader reader, HoleIndex index, MemoryBudget budget)
         {
-            long raw = 0;
-            foreach (ChunkRef chunk in index.Chunks)
-                raw += chunk.Raw;
-            if (raw > MaxRaw)
-                throw new ReplayFormatException(ReplayFormatException.HoleTooBig);
             _reader = reader;
             _index = index;
             _budget = budget;
@@ -42,8 +39,11 @@ namespace ReplayViewer
         /// <summary>Blocks that were damaged or missing. Known at the end, like <see cref="Length"/>.</summary>
         internal int LostBlocks { get; private set; }
 
+        /// <summary>It is too big to go through all of it. What came up to now is the whole of it, as far as anybody is shown.</summary>
+        internal bool IsCut { get; private set; }
+
         /// <summary>The hole's, in ticks.</summary>
-        internal int Length => _length ?? _end;
+        internal int Length => IsCut ? _end : _length ?? _end;
 
         /// <summary>The hole's description and its first state. To be called once, before all else.</summary>
         internal HoleInfo Start(out SegmentData first)
@@ -76,13 +76,24 @@ namespace ReplayViewer
             if (Part != null && Part.Count > BigSegment)
                 LetGo();
             Part = null;
+            if (IsCut)
+                return false;
             if (_next == _index.Chunks.Count)
             {
                 LostBlocks += Math.Max(_failed, _length > _end ? 1 : 0);
                 _failed = 0;
                 return false;
             }
-            Chunk = _index.Chunks[_next++];
+            ChunkRef chunk = _index.Chunks[_next++];
+            _raw += chunk.Raw;
+            if (_raw > MaxRaw)
+            {
+                if (_end == 0)
+                    throw new ReplayFormatException(ReplayFormatException.HoleTooBig);
+                Cut();
+                return false;
+            }
+            Chunk = chunk;
             if (Chunk.Type != ChunkType.Segment && Chunk.Type != ChunkType.HoleEnd)
                 return true;
             try
@@ -106,6 +117,8 @@ namespace ReplayViewer
             if (_data.Start < _end)
             {
                 _failed++;
+                if (_data.Count > BigSegment)
+                    LetGo();
                 return true;
             }
             // A block that failed leaves a gap, and so does one that isn't in the index at all.
@@ -116,10 +129,18 @@ namespace ReplayViewer
             return true;
         }
 
+        /// <summary>There is no room for more.</summary>
+        internal void Cut()
+        {
+            IsCut = true;
+            LostBlocks += _failed;
+            _failed = 0;
+        }
+
         private static int ReadEnd(ByteReader bytes)
         {
             int length = bytes.I32();
-            if (length < 0 || bytes.Left != 0)
+            if (length < 0 || length > ReplayLimits.MaxTicks || bytes.Left != 0)
                 throw new ReplayFormatException();
             return length;
         }

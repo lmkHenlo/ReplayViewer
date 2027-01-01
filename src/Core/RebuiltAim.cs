@@ -70,8 +70,7 @@ namespace ReplayViewer
         /// <param name="restingPitch">How far down the game's camera looks when nobody has turned it.</param>
         internal static AimTrack Build(HoleTimeline hole, EntityTrack player, float restingPitch)
         {
-            int end = Math.Min(hole.Length, player.Pose.Times[player.Pose.Count - 1]);
-            var aim = new AimTrack(Math.Min(Math.Max(end, 0) / AimTrack.Interval + 2, Most));
+            var aim = new AimTrack(CountFor(hole, player));
             int count = aim.Yaw.Length;
             float[] turns = new float[count], tilts = new float[count], turnCounts = new float[count], tiltCounts = new float[count];
             bool[] turnKnown = new bool[count], tiltKnown = new bool[count];
@@ -80,6 +79,13 @@ namespace ReplayViewer
             Smooth(turns, turnCounts, turnKnown, aim.Cut, aim.Yaw);
             Smooth(tilts, tiltCounts, tiltKnown, aim.Cut, aim.Pitch);
             return aim;
+        }
+
+        /// <summary>How many moments there are to work out for somebody who has a place.</summary>
+        internal static int CountFor(HoleTimeline hole, EntityTrack player)
+        {
+            int end = Math.Min(hole.Length, player.Pose.Times[player.Pose.Count - 1]);
+            return Math.Min(Math.Max(end, 0) / AimTrack.Interval + 2, Most);
         }
 
         /// <summary>What each moment says about the camera, and how much that counts.</summary>

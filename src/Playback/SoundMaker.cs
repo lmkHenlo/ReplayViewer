@@ -34,7 +34,7 @@ namespace ReplayViewer
         private volatile Exception _problem;
 
         // Only for the thread.
-        private readonly Dictionary<string, SoundAbout> _known = new Dictionary<string, SoundAbout>();
+        private readonly Dictionary<string, SoundAbout> _known = new Dictionary<string, SoundAbout>(FileText.Keys);
         /// <summary>For each sound of the hole that has several takes: the first of them that was made, and how many were the same as that, or below 0 when one wasn't.</summary>
         private readonly Dictionary<CopyKey, (SoundClip Clip, int Same)> _takes = new Dictionary<CopyKey, (SoundClip, int)>();
         /// <summary>Sounds of which a take couldn't be copied, so nobody tries the others.</summary>

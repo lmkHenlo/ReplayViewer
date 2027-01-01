@@ -49,6 +49,12 @@ namespace ReplayViewer
             "UniversalAdditionalLightData", "DecalProjector", "AraTrail",
         };
 
+        /// <summary>
+        /// Kinds of things that models are made for, beside the level's own: several times what the game has. A key can name one of
+        /// them by its number with any words before it.
+        /// </summary>
+        private const int MostKinds = 500;
+
         private readonly HoleInfo _hole;
         /// <summary>The level's things, by the keys that the recording has for them.</summary>
         private readonly Dictionary<string, GameObject> _level;
@@ -61,7 +67,9 @@ namespace ReplayViewer
         private readonly WatchReporter _reporter;
         private readonly ModelHolder _holder = new ModelHolder();
         /// <summary>Null for one there is no model for.</summary>
-        private readonly Dictionary<(EntityKind Kind, string Key), Template> _templates = new Dictionary<(EntityKind, string), Template>();
+        private readonly Dictionary<(EntityKind Kind, string Key), Template> _templates = new Dictionary<(EntityKind, string), Template>(FileText.Keys);
+        /// <summary>How many of them came with the recording.</summary>
+        private int _kinds;
         private readonly List<RigPlayer> _made = new List<RigPlayer>();
         /// <summary>It was said that scorch marks aren't as they were.</summary>
         private bool _toldOfMarks;
@@ -180,9 +188,14 @@ namespace ReplayViewer
             // One that can't be made isn't tried again.
             _templates.Add((kind, key), null);
             GameObject source = Source(kind, key);
-            if (source != null)
-                _templates[(kind, key)] = template = Copy(kind, key, source);
-            return template;
+            if (source == null)
+                return null;
+            if (kind != EntityKind.Level && ++_kinds > MostKinds)
+            {
+                Notices.SayTooMany();
+                return null;
+            }
+            return _templates[(kind, key)] = Copy(kind, key, source);
         }
 
         private GameObject Source(EntityKind kind, string key)

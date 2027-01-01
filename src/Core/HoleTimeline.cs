@@ -26,9 +26,9 @@ namespace ReplayViewer
         /// <summary>Where each player is in the list.</summary>
         private readonly Dictionary<TrackKey, int> _players = new Dictionary<TrackKey, int>();
         /// <summary>One copy of every text, as each segment brings its own.</summary>
-        private readonly Dictionary<string, string> _texts = new Dictionary<string, string>();
+        private readonly Dictionary<string, string> _texts = new Dictionary<string, string>(FileText.Keys);
         private readonly MemoryBudget _budget;
-        private int _end, _openings;
+        private int _end, _openings, _playerThings, _balls;
 
         /// <summary>The hole's description. Its players include those who joined later.</summary>
         internal readonly HoleInfo Info;
@@ -36,6 +36,10 @@ namespace ReplayViewer
         internal int Length;
         /// <summary>Blocks that were damaged or missing. What they held isn't here.</summary>
         internal int LostBlocks;
+        /// <summary>It has more than there is room for, so it ends before its end.</summary>
+        internal bool IsCut;
+        /// <summary>There were more things in it than any real hole has, and only the first are here.</summary>
+        internal bool HasMore;
         /// <summary>What it takes in memory.</summary>
         internal long Bytes => _budget.Used;
         /// <summary>In the order they came.</summary>
@@ -56,8 +60,9 @@ namespace ReplayViewer
         {
             _budget = budget;
             Info = info.Copy();
-            for (int i = 0; i < Info.Players.Count; i++)
-                _players.TryAdd(new TrackKey(Info.Players[i].Id), i);
+            Info.Players.Clear();
+            foreach (PlayerRecord player in info.Players)
+                Add(player);
         }
 
         /// <summary>Null for an id that never appeared.</summary>
@@ -125,19 +130,28 @@ namespace ReplayViewer
             hole.Add(first);
             var bursts = new List<BurstSample>();
             var sounds = new SegmentData();
-            while (parts.Next())
+            try
             {
-                if (parts.Chunk.Type == ChunkType.Segment || parts.Chunk.Type == ChunkType.HoleEnd)
-                    hole.Sounds.NextSegment();
-                else if (parts.Chunk.Type == ChunkType.Sounds)
-                    hole.LoadSounds(reader, parts.Chunk, sounds);
-                if (parts.Chunk.Type == ChunkType.Bursts)
-                    hole.LoadBursts(reader, parts.Chunk, bursts);
-                else if (parts.Part != null)
-                    hole.Add(parts.Part);
+                while (parts.Next())
+                {
+                    if (parts.Chunk.Type == ChunkType.Segment || parts.Chunk.Type == ChunkType.HoleEnd)
+                        hole.Sounds.NextSegment();
+                    else if (parts.Chunk.Type == ChunkType.Sounds)
+                        hole.LoadSounds(reader, parts.Chunk, sounds);
+                    if (parts.Chunk.Type == ChunkType.Bursts)
+                        hole.LoadBursts(reader, parts.Chunk, bursts);
+                    else if (parts.Part != null)
+                        hole.Add(parts.Part);
+                }
+            }
+            catch (ReplayFormatException e) when (e.Message == ReplayFormatException.HoleTooBig && hole._end > 0)
+            {
+                // Some of the part that had no room is there. It is after the end, so nobody gets to see it.
+                parts.Cut();
             }
             hole.LostBlocks += parts.LostBlocks;
-            hole.Finish(parts.Length);
+            hole.IsCut = parts.IsCut;
+            hole.Finish(hole.IsCut ? hole._end : parts.Length);
             return hole;
         }
 
@@ -223,7 +237,7 @@ namespace ReplayViewer
                 var key = new TrackKey(s.Id);
                 if (!_tracks.Entities.TryGetValue(key, out EntityTrack entity))
                 {
-                    if (!s.Here)
+                    if (!s.Here || !HasRoomFor(s.Kind))
                         continue;
                     _budget.Take(EntityBytes);
                     entity = new EntityTrack(_tracks, s.Id, s.Kind, !opening && part.End == 0);
@@ -244,14 +258,37 @@ namespace ReplayViewer
                 }
             }
             foreach (PlayerRecord player in part.Players)
+                Add(player);
+        }
+
+        /// <summary>
+        /// A limit for each kind that something goes through all of: everyone's display is worked out, and everyone's balls are
+        /// looked through to find the one that shows.
+        /// </summary>
+        private bool HasRoomFor(EntityKind kind)
+        {
+            bool isFull = _entities.Count == ReplayLimits.MaxThings || kind == EntityKind.Player && _playerThings == ReplayLimits.MaxPlayers
+                          || kind == EntityKind.Ball && _balls == ReplayLimits.MaxBalls;
+            HasMore |= isFull;
+            if (isFull)
+                return false;
+            if (kind == EntityKind.Player)
+                _playerThings++;
+            else if (kind == EntityKind.Ball)
+                _balls++;
+            return true;
+        }
+
+        /// <summary>Each id once. What is said of it last holds.</summary>
+        private void Add(PlayerRecord player)
+        {
+            var key = new TrackKey(player.Id);
+            if (_players.TryGetValue(key, out int at))
+                Info.Players[at] = player;
+            else if (Info.Players.Count < ReplayLimits.MaxPlayers)
             {
-                if (_players.TryGetValue(new TrackKey(player.Id), out int at))
-                    Info.Players[at] = player;
-                else if (Info.Players.Count < ReplayLimits.MaxPlayers)
-                {
-                    _players.Add(new TrackKey(player.Id), Info.Players.Count);
-                    Info.Players.Add(player);
-                }
+                _players.Add(key, Info.Players.Count);
+                Info.Players.Add(player);
             }
         }
 

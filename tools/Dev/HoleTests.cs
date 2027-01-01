@@ -735,7 +735,9 @@ namespace ReplayViewer.Dev
             Fails(() => Load(Broken(match, chunks[0])), "a hole with a damaged start", HoleDamaged);
             Fails(() => Load(match, hole => hole.Chunks.RemoveAt(0)), "a hole with no start", HoleDamaged);
             Fails(() => Load(WithBlocks(ByHandStart(end: 5))), "a first state that isn't the start", HoleDamaged);
-            Fails(() => Load(match, hole => hole.Chunks.AddRange(Enumerable.Repeat(new ChunkRef { Type = ChunkType.Segment, Raw = 16 << 20 }, 17))), "a hole over 256 MB", "This hole is too big to open.");
+            HoleTimeline big = Load(match, hole => hole.Chunks.InsertRange(20, Enumerable.Repeat(new ChunkRef { Type = ChunkType.Segment, Raw = 16 << 20 }, 17)));
+            Check(big.IsCut && big.Length == 38 * Second && !all.IsCut, "a hole over 256 MB is shown up to there");
+            Fails(() => Load(match, hole => hole.Chunks.InsertRange(1, Enumerable.Repeat(new ChunkRef { Type = ChunkType.Segment, Raw = 16 << 20 }, 17))), "one that is over it before anything came", "This hole is too big to open.");
 
             string small = Sample.TempPath("sbgreplay");
             Sample.WriteMatch(small, 3, 6);
@@ -762,7 +764,6 @@ namespace ReplayViewer.Dev
         /// <summary>Small files made to claim memory or time.</summary>
         private static void HostileFiles()
         {
-            const string TooBig = "This hole is too big to open.";
             Check(Unsafe.SizeOf<PoseSample>() + 4 == PoseTrack.Bytes && Unsafe.SizeOf<AnimSample>() + 4 == AnimTrack.Bytes && Unsafe.SizeOf<StepSample>() + 4 == StepTrack.Bytes
                   && Unsafe.SizeOf<NodeSample>() + 4 == NodeTrack.Bytes && Unsafe.SizeOf<LineSample>() + 4 == PointTrack.Bytes && Unsafe.SizeOf<CallSample>() + 4 == CallTrack.Bytes
                   && Unsafe.SizeOf<CameraSample>() + 4 == CameraTrack.Bytes, "samples are counted at their size");
@@ -789,14 +790,18 @@ namespace ReplayViewer.Dev
             byte[][] columns = Enumerable.Range(0, 15).Select(i => i == 0 ? track : i == 1 ? V(1) : i < 4 ? U(0) : i == 4 ? ticks : zeros).ToArray();
             string bomb = WithBlocks(Enumerable.Range(-1, 7).Select(i => i < 0 ? start : ByHand(5, Many, columns, i * Many, Many)).ToArray());
             Check(new FileInfo(bomb).Length < 400_000, "a small file");
-            long peak = PeakOf(() => Fails(() => Load(bomb), "a hole of millions of places", TooBig));
+            HoleTimeline some = null;
+            long peak = PeakOf(() => some = Load(bomb));
+            Check(some.IsCut && some.Length >= Many && some.Length < 6 * Many && some.Length % Many == 0, $"a hole of millions of places is shown as far as there is room ({some.Length / Many} of 6 parts)");
+            some = null;
             Check(peak < 1_000_000_000, $"never takes over 1 GB ({peak / 1e6:F0} MB)");
 
             var crowd = new SegmentData { End = 1 };
             for (int i = 0; i < 600_000; i++)
                 crowd.Entities.Add(new EntitySample { Id = 2 + i, Here = true });
             string crowded = WithBlocks(start, Packed(crowd));
-            peak = PeakOf(() => Fails(() => Load(crowded), "a hole of 600,000 things", TooBig));
+            peak = PeakOf(() => some = Load(crowded));
+            Check(some.Entities.Count == ReplayLimits.MaxThings && some.HasMore, "of 600,000 things only the first are kept");
             Check(peak < 1_000_000_000, $"nor do they ({peak / 1e6:F0} MB)");
 
             // Something comes and goes all the time, then thousands of empty segments follow.
@@ -834,9 +839,15 @@ namespace ReplayViewer.Dev
                 }
             });
             watcher.Start();
-            action();
-            Volatile.Write(ref done, true);
-            watcher.Join();
+            try
+            {
+                action();
+            }
+            finally
+            {
+                Volatile.Write(ref done, true);
+                watcher.Join();
+            }
             return peak - before;
         }
 
