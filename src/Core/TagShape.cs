@@ -31,10 +31,14 @@ namespace ReplayViewer
         /// <param name="widthOf">How wide a text is in letters of the usual size.</param>
         internal static TagShape Of(string text, float width, bool underNote, Func<string, float> widthOf)
         {
+            // Nothing that the mod writes has line breaks, but a file can have any.
+            string[] words = text.Split(new[] { ' ', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+            text = string.Join(" ", words);
             float whole = widthOf(text), room = ListLook.MostTag(width) - 2 * ListLook.TagPadding;
             if (whole <= room)
                 return new TagShape(new List<string> { text }, Sizes[0], ListLook.Tag(width, whole, underNote));
-            string[] words = text.Split(new[] { ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            Func<string, float> wholeOf = widthOf;
+            widthOf = ByWords(words, wholeOf);
             List<string> lines = null;
             float size = 0;
             foreach (float one in Sizes)
@@ -56,9 +60,27 @@ namespace ReplayViewer
                     lines.RemoveRange(most, lines.Count - most);
                 }
                 for (int i = 0; i < lines.Count; i++)
-                    lines[i] = Shortened.To(lines[i], wide, widthOf);
+                    lines[i] = widthOf(lines[i]) <= wide ? lines[i] : Shortened.To(lines[i], wide, wholeOf);
             }
-            return new TagShape(lines, size, ListLook.Tag(width, LongestOf(lines, widthOf) * size / Sizes[0], size, lines.Count, underNote));
+            return new TagShape(lines, size, ListLook.Tag(width, LongestOf(lines, wholeOf) * size / Sizes[0], size, lines.Count, underNote));
+        }
+
+        /// <summary>How wide a line of these words is. Each is measured once, as the letters do that slowly.</summary>
+        private static Func<string, float> ByWords(string[] words, Func<string, float> widthOf)
+        {
+            var known = new Dictionary<string, float>();
+            foreach (string word in words)
+                if (!known.ContainsKey(word))
+                    known.Add(word, widthOf(word));
+            float space = widthOf("o o") - widthOf("oo");
+            return line =>
+            {
+                string[] parts = line.Split(' ');
+                float all = (parts.Length - 1) * space;
+                foreach (string part in parts)
+                    all += known[part];
+                return all;
+            };
         }
 
         /// <summary>As many words on each line as have room.</summary>

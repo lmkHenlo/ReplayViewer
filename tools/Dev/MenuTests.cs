@@ -387,6 +387,11 @@ namespace ReplayViewer.Dev
             }
             string older = RowText.Tag(new ReplayInfo { GameVersion = "SBG 1.5.0-850-steam" }, "SBG 1.5.1-868-steam");
             Check(TagShape.Of(older, usual, false, text => text.Length * 8.61f).Lines == 1, "what is said of an older version has one line");
+            foreach (string breaks in new[] { "Partial: a\nb\r\nc", "Partial:  a b c " })
+                Check(TagShape.Of(breaks, usual, false, Wide) is TagShape plain && plain.Text == "Partial: a b c" && plain.Lines == 1, "line breaks of a file's own are spaces");
+            int asked = 0;
+            TagShape.Of("Partial: joined on hole 1, connection lost after hole 9", usual, false, text => { asked++; return Wide(text); });
+            Check(asked <= 15, "few texts are measured for it: " + asked);
             // Only a file that was made up says more, or in words without end.
             foreach (string odd in new[] { "Partial: " + new string('W', 280), string.Concat(Enumerable.Repeat("so much to say ", 40)), new string(' ', 200), "a\nb\n\n\nc" + new string('d', 60), "Partial: " + string.Concat(Enumerable.Repeat("\ud83d\ude00", 100)) })
                 foreach (bool underNote in new[] { false, true })
