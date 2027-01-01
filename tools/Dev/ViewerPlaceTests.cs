@@ -100,7 +100,7 @@ namespace ReplayViewer.Dev
             // The numbers of the approved pictures.
             Check(Same(ViewerLook.Rail(1920, 1080), new Place(24, 1019, 1872, 4)) && Same(ViewerLook.Bar(1920, 1080), new Place(0, 992, 1920, 88)), "the bar of the picture");
             Place card = new Place(130, 16, 100, 66);
-            Check(IsIn(ViewerLook.CardWord, ViewerLook.CardCell) && ViewerLook.CardWord.Right <= ViewerLook.CardSquare.X && ViewerLook.CardLongWord.Right <= ViewerLook.CardSquare.X && Same(ViewerLook.CardTile, new Place(34, 0, 66, 46)) && Same(ViewerLook.CardSquare, new Place(54, 0, 46, 46)), "words on a card are beside a profile picture");
+            Check(IsIn(ViewerLook.CardWord, ViewerLook.CardCell) && ViewerLook.CardWord.Right <= ViewerLook.CardSquare.X && Same(ViewerLook.CardTile, new Place(34, 0, 66, 46)) && Same(ViewerLook.CardSquare, new Place(54, 0, 46, 46)), "words on a card are beside a profile picture");
             Place[] frame = Enumerable.Range(0, 4).Select(side => ViewerLook.Frame(card, side)).ToArray();
             Check(AreApart(frame.Append(card)) && Same(frame[0], new Place(128, 14, 104, 2)) && Same(frame[1], new Place(128, 82, 104, 2)) && frame[2].X == 128 && frame[3].X == 230 && ViewerLook.CardGap > 4, "the line around the card that is watched");
             foreach ((int display, int? loading, int ours) in new (int, int?, int)[] { (0, 100, 1), (5, 6, 5), (0, null, 1), (10, 5, 4), (0, 32767, 1), (32767, null, 32767) })
@@ -120,7 +120,7 @@ namespace ReplayViewer.Dev
                 Check(you.Bottom < ViewerLook.CardStrip.Y && you.Right < picture.X, "that sign is over the name");
             }
             // Beside a square there is more room, and an empty strip where a golfer would begin looks like a mistake.
-            foreach (Place at in new[] { ViewerLook.Strokes(false), ViewerLook.Strokes(true), ViewerLook.CardFlag(false), ViewerLook.CardFlag(true), ViewerLook.CardWord, ViewerLook.CardLongWord, ViewerLook.YouBox })
+            foreach (Place at in new[] { ViewerLook.Strokes(false), ViewerLook.Strokes(true), ViewerLook.CardFlag(false), ViewerLook.CardFlag(true), ViewerLook.CardWord, ViewerLook.YouBox })
             {
                 Place beside = ViewerLook.InCell(at, false);
                 Check(Near(beside.X + beside.Width / 2, ViewerLook.CardSquare.X / 2, .01) && beside.X >= 0 && beside.Y == at.Y && beside.Width == at.Width && beside.Height == at.Height, "in the middle beside a profile picture: " + Say(beside));

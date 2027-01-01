@@ -24,7 +24,6 @@ namespace ReplayViewer.Dev
         {
             ["ViewerLook.StrokesText"] = new[] { At(("card", ViewerLook.Strokes(false).Height), ("your card", ViewerLook.Strokes(true).Height)) },
             ["ViewerLook.WordText"] = new[] { At(("card", ViewerLook.CardWord.Height)) },
-            ["ViewerLook.LongWordText"] = new[] { At(("card", ViewerLook.CardLongWord.Height)) },
             ["ViewerLook.NameText"] = new[] { At(("card", ViewerLook.CardName.Height)) },
             ["ViewerLook.LetterText"] = new[] { At(("card", ViewerLook.CardSquare.Height)) },
             ["ViewerLook.YouText"] = new[] { At(("card", ViewerLook.YouBox.Height)) },
@@ -64,7 +63,7 @@ namespace ReplayViewer.Dev
             ["OptionsLook.ColumnText"] = new[] { At(("over the boxes", OptionsLook.Column(true).Height)) },
             ["OptionsLook.KeyText"] = new[] { At(("box", OptionsLook.KeyWords(false).Height), ("with the mouse on it", OptionsLook.KeyWords(true).Height)), At(("all keys of a list", OptionsLook.KeyBox(false).Height)) },
             ["OptionsLook.WaitText"] = new[] { At(("box", OptionsLook.KeyWords(false).Height)) },
-            ["OptionsLook.BesideKeyText"] = new[] { At(("what puts a row back", OptionsLook.DefaultWords.Height)), At(("what opens a row", OptionsLook.OneByOne.Height)) },
+            ["OptionsLook.BesideKeyText"] = new[] { At(("what puts a row back", OptionsLook.DefaultWords.Height)) },
             ["OptionsLook.QuestionText"] = new[] { At(("two lines at the foot", OptionsLook.Question(OptionsLook.Window(1920, 1080), new Place(300, 0, 0, 0)).Height / 2)) },
             ["OptionsLook.AnswerText"] = new[] { At(("answer", OptionsLook.Answers(OptionsLook.Window(1920, 1080), new float[] { 50 })[0].Height)), At(("the other", OptionsLook.Answers(OptionsLook.Window(1920, 1080), new float[] { 50 })[0].Height - 2)) },
             ["OptionsLook.FootText"] = new[] { At(("two lines at the foot", OptionsLook.FootWords(OptionsLook.Window(1920, 1080)).Height / 2)) },

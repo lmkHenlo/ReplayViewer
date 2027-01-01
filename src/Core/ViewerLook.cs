@@ -46,14 +46,14 @@ namespace ReplayViewer
         // In a card, from its top left: at the left the strokes, at the right a picture, and the name under both.
         internal static readonly Place CardCell = new Place(0, 0, CardWidth, PictureHeight), CardTile = new Place(CardWidth - WidePicture, 0, WidePicture, PictureHeight), CardSquare = new Place(CardWidth - PictureHeight, 0, PictureHeight, PictureHeight);
         internal static readonly Place CardStrip = new Place(0, PictureHeight, CardWidth, StripHeight), CardName = new Place(5, PictureHeight, CardWidth - 10, StripHeight), CardTeam = new Place(0, PictureHeight, CardWidth, 2);
-        /// <summary>In place of the strokes. The picture gives way to a longer word, which is smaller.</summary>
-        internal static readonly Place CardWord = new Place(7, 14, 45, StripHeight), CardLongWord = new Place(4, 14, 49, StripHeight);
+        /// <summary>In place of the strokes.</summary>
+        internal static readonly Place CardWord = new Place(3.5f, 14, 50, StripHeight);
         internal static readonly Place YouBox = new Place(5, 33.5f, 25, 11);
         internal static readonly Place RowArrowAt = Arrow(new Vector2(ArrowWidth / 2, CardHeight / 2), 5, Symbol.Left), RowArrowOnAt = Arrow(new Vector2(ArrowWidth / 2, CardHeight / 2), 5, Symbol.Right);
-        internal static readonly TextLook StrokesText = new TextLook(Lettering.Heading, 25), WordText = new TextLook(Lettering.Medium, 14), LongWordText = new TextLook(Lettering.Medium, 11);
+        internal static readonly TextLook StrokesText = new TextLook(Lettering.Heading, 25);
+        /// <summary>One size for all words, the largest at which "Watching" has room.</summary>
+        internal static readonly TextLook WordText = new TextLook(Lettering.Medium, 11.5f);
         internal static readonly TextLook NameText = new TextLook(Lettering.Medium, 14, Side.Center), LetterText = new TextLook(Lettering.Heavy, 27, Side.Center), YouText = new TextLook(Lettering.Heavy, 9, Side.Center);
-        /// <summary>How long a word may be to stand there in the larger letters.</summary>
-        internal const int ShortWord = 4;
 
         /// <summary>In place of the strokes when they are done.</summary>
         /// <param name="isMe">The small sign that says so is under it.</param>

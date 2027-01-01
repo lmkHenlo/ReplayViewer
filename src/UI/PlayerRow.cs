@@ -17,7 +17,7 @@ namespace ReplayViewer
         {
             private readonly RectTransform _part;
             private readonly Image _ground, _cell, _tile, _letterTile, _picture, _strip, _flag, _youBox, _team;
-            private readonly TextMeshProUGUI _strokes, _word, _longWord, _name, _letter, _you;
+            private readonly TextMeshProUGUI _strokes, _word, _name, _letter, _you;
             private int _player = Nothing;
             /// <summary>It is a golfer who stands there, and not a square picture or a letter.</summary>
             private bool _isWide;
@@ -34,7 +34,6 @@ namespace ReplayViewer
                 _picture = UiKit.Picture("Picture", _part, default, null);
                 _strokes = UiKit.Label("Strokes", _part, default, ViewerLook.StrokesText);
                 _word = UiKit.Label("Word", _part, ViewerLook.CardWord, ViewerLook.WordText);
-                _longWord = UiKit.Label("Long word", _part, ViewerLook.CardLongWord, ViewerLook.LongWordText);
                 _flag = kit.Shape("Flag", _part, default, Symbol.Flag);
                 _youBox = kit.Box("You", _part, ViewerLook.YouBox, ViewerLook.SmallRadius);
                 _you = UiKit.Label("Text", _youBox.transform, default, ViewerLook.YouText, You);
@@ -56,17 +55,14 @@ namespace ReplayViewer
                     _name.text = name;
                     ShowPicture(name, portraits.Of(who.Id));
                 }
-                bool isMe = player == Watchables.Me, isFaint = now.IsDim, isLong = now.Words.Length > ViewerLook.ShortWord;
+                bool isMe = player == Watchables.Me, isFaint = now.IsDim;
                 PanelBox.Switch(_strokes, now.IsNumber);
                 PanelBox.Switch(_flag, now.IsHoled);
-                PanelBox.Switch(_word, !now.IsNumber && !now.IsHoled && !isLong);
-                PanelBox.Switch(_longWord, !now.IsNumber && !now.IsHoled && isLong);
-                TextMeshProUGUI words = now.IsNumber ? _strokes : isLong ? _longWord : _word;
+                PanelBox.Switch(_word, !now.IsNumber && !now.IsHoled);
                 if (!now.IsHoled)
-                    words.text = now.Words;
+                    (now.IsNumber ? _strokes : _word).text = now.Words;
                 Put(_strokes, ViewerLook.Strokes(isMe));
                 Put(_word, ViewerLook.CardWord);
-                Put(_longWord, ViewerLook.CardLongWord);
                 PanelKit.PutShape(_flag, ViewerLook.InCell(ViewerLook.CardFlag(isMe), _isWide));
                 UiKit.Put(_youBox.rectTransform, ViewerLook.InCell(ViewerLook.YouBox, _isWide));
                 PanelBox.Switch(_youBox, isMe);
@@ -79,7 +75,7 @@ namespace ReplayViewer
                 _letterTile.color = isFaint ? palette.FaintLetterTile : palette.LetterTile;
                 _picture.color = _letter.color = isFaint ? palette.PictureOfGone : Color.white;
                 _strokes.color = palette.Text;
-                _word.color = _longWord.color = palette.Dim;
+                _word.color = palette.Dim;
                 _flag.color = palette.Finish;
                 _youBox.color = _strip.color = palette.Hot;
                 _you.color = palette.OnHot;
