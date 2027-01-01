@@ -64,7 +64,7 @@ A replay opens on what you saw. From there you can go to any other view while it
 | First person | The match from a golfer's own eyes, yours or anyone's, with their arms, club and body. It isn't what they saw, as the game shows them from behind |
 | Third person | The same player, with a camera that you turn around them |
 | Ball | The same around their ball |
-| Free camera | A camera that floats anywhere, even through walls. `FreeCameraSoftness` sets how much it floats, and 0 makes it follow the keys and the mouse exactly. `FreeCameraSpeed` is how fast it flies. `WidestFreeCamera` (100 degrees) is how far it zooms out, or your field of view in the game when that is wider. T keeps it on the player you watched last while you fly and zoom, until you press it again. Their card is marked meanwhile |
+| Free camera | A camera that floats anywhere, even through walls. `FreeCameraSoftness` sets how much it floats, and 0 makes it follow the keys and the mouse exactly. `FreeCameraSpeed` is how fast it flies. `WidestFreeCamera` (100 degrees) is how far it zooms out, or your field of view in the game when that is wider. T keeps it on the player you watched last while you fly and zoom, and the mouse doesn't turn it then. Flying toward them stops 3 m away. T again, another view, 0 or a saved spot lets go. Their card is marked meanwhile |
 
 In first person your eyes look where your camera did, but at most 60 degrees to the side of your body: when your camera was turned further around, they turn back toward straight ahead. While you looked through the scope of your railgun, you look through it again. For other players, left and right come from how they moved, as in their own view. Up and down is known only while they aim most items, and is level otherwise.
 

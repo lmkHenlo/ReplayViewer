@@ -137,7 +137,7 @@ namespace ReplayViewer
                 return;
             _zoom.Keep(_shown.Fov);
             // Not on you when it was on somebody who isn't in this hole.
-            IsFacing = before.IsFacing && before.IsMe == (now == Watchables.Me) && People.All[now].Track != null;
+            IsFacing = before.IsFacing && before.IsMe == (now == Watchables.Me) && CanFace();
         }
 
         /// <summary>What the next hole has to know of this one.</summary>
@@ -187,13 +187,16 @@ namespace ReplayViewer
         /// <returns>False when they are never on the hole. Then nothing has changed.</returns>
         internal bool ToggleFacing()
         {
-            if (!IsFacing && !(People.All[Choice.Watched].Track is EntityTrack who && LastSeen.Of(who, _time, out _facedAt)))
+            if (!IsFacing && !CanFace())
                 return false;
             IsFacing = !IsFacing;
             _facesAtOnce = false;
             _fly.FaceAnew();
             return true;
         }
+
+        /// <summary>The one who was watched last shows at some time in this hole.</summary>
+        private bool CanFace() => People.All[Choice.Watched].Track is EntityTrack who && LastSeen.Of(who, _time, out _facedAt);
 
         /// <summary>Who isn't there is faced where they were last.</summary>
         private void Face(float realSeconds)
@@ -337,10 +340,10 @@ namespace ReplayViewer
         /// <param name="degrees">To the right and down.</param>
         internal void Turn(Vector2 degrees)
         {
-            // Closer up, the same turn moves the picture further.
-            degrees *= Mathf.Min(1, _shown.Fov / _usualFov);
             if (IsFacing)
                 return;
+            // Closer up, the same turn moves the picture further.
+            degrees *= Mathf.Min(1, _shown.Fov / _usualFov);
             if (Choice.Kind == ViewKind.Free)
                 _fly.Turn(degrees.x, degrees.y);
             else if (IsTurned && float.IsFinite(degrees.x) && float.IsFinite(degrees.y))

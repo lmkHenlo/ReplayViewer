@@ -18,6 +18,8 @@ namespace ReplayViewer
         /// <summary>What was still missing when it began, in degrees.</summary>
         private float _yawLeft, _pitchLeft;
         private float _passed;
+        /// <summary>Which way they were.</summary>
+        private float _yawTo;
         private bool _isOn;
 
         /// <summary>It begins anew from where the camera looks: for somebody else, or when they are somewhere else all of a sudden.</summary>
@@ -35,17 +37,19 @@ namespace ReplayViewer
                 return;
             }
             float yawTo = Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg, pitchTo = -Mathf.Atan2(way.y, level) * Mathf.Rad2Deg;
-            if (!_isOn)
+            // From before it to behind it in one frame, right above or below them: it swings round.
+            if (!_isOn || Mathf.Abs(Rotation.Between(_yawTo, yawTo)) > 90)
             {
                 _isOn = true;
                 _passed = 0;
                 _yawLeft = Rotation.Between(yawTo, yaw);
                 _pitchLeft = pitch - pitchTo;
             }
+            _yawTo = yawTo;
             _passed = atOnce ? Length : _passed + seconds;
             float done = Mathf.Clamp01(_passed / Length), left = 1 - done * done * (3 - 2 * done);
             yaw = Rotation.Between(0, yawTo + _yawLeft * left);
-            pitch = pitchTo + _pitchLeft * left;
+            pitch = Mathf.Clamp(pitchTo + _pitchLeft * left, -FreeFly.Steepest, FreeFly.Steepest);
         }
     }
 }

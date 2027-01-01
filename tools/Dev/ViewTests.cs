@@ -30,6 +30,7 @@ namespace ReplayViewer.Dev
             Facing();
             FacingWhoMoves();
             FacingFromAbove();
+            FacingWhoIsNear();
             Zooming();
             SmoothZooming();
             Spots();
@@ -828,11 +829,115 @@ namespace ReplayViewer.Dev
                 before = now;
             }
             Check(isSteep && most < 15 && Off(fly, who) < .1, $"over them it turns round without a jump: {most:F1} degrees in a frame");
+            // So near under it that one frame takes them from before it to behind it.
+            foreach (float side in new[] { 0, .02f, .05f, .3f })
+                for (float phase = 0; phase < .2f; phase += .02f)
+                {
+                    fly.Start(Pose(new Vector3(side, 2, 0)));
+                    fly.FaceAnew();
+                    fly.Face(new Vector3(0, 0, 4 + phase), 1);
+                    most = 0;
+                    before = fly.Pose(60);
+                    for (int i = 1; i < 60; i++)
+                    {
+                        fly.Face(new Vector3(0, 0, 4 + phase - i * .2f), 1 / 60f);
+                        most = Math.Max(most, Rotation.Angle(before.R, fly.Pose(60).R));
+                        before = fly.Pose(60);
+                    }
+                    Check(most < 45, $"nor right under it, {side} to the side from {phase:F2}: {most:F1}");
+                }
+            // They come under it while it still swings to them from looking down.
+            foreach (float fast in new[] { 7, 20, 40 })
+                for (float from = 1; from < 12; from += .5f)
+                {
+                    fly.Start(Pose(new Vector3(0, 3, 0), 20, 88));
+                    fly.FaceAnew();
+                    for (int i = 0; i < 40; i++)
+                    {
+                        fly.Face(new Vector3(.3f, 0, from - i * fast / 60), 1 / 60f);
+                        Quaternion now = fly.Pose(60).R;
+                        Check((now * Vector3.up).y > .02f, $"nor while it swings there, at {fast} m/s from {from}");
+                    }
+                }
             fly.Start(Pose(Vector3.zero, 40, 10));
             fly.FaceAnew();
             fly.Face(new Vector3(.2f, .3f, 0), 1);
             fly.Face(Vector3.zero, 1);
             Check(Rotation.Angle(fly.Pose(60).R, Rotation.FromAngles(40, 10)) < .01, "nearer than half a metre it keeps looking where it does");
+        }
+
+        /// <summary>Flying ahead goes up to them, and not through them and round again.</summary>
+        private static void FacingWhoIsNear()
+        {
+            foreach (int fps in new[] { 30, 60, 240 })
+                foreach (float softness in new[] { 0, .8f, 3 })
+                    foreach (Vector3 ways in new[] { new Vector3(0, 0, 12), new Vector3(0, 0, 200), new Vector3(0, 0, -48) })
+                    {
+                        string how = $"at {ways.z} m/s, {fps} frames and softness {softness}";
+                        var fly = new FreeFly(Vector3.zero);
+                        Vector3 who = new Vector3(3, 1, 20);
+                        // The last one looks away from them, and flies back into them while it turns.
+                        fly.Start(Pose(ways.z > 0 ? Vector3.zero : new Vector3(3, 1, 27), ways.z > 0 ? 30 : 0, 5));
+                        fly.FaceAnew();
+                        float nearest = float.MaxValue, last = 0, fastest = 0;
+                        double most = 0;
+                        for (int i = 1; i <= 8 * fps; i++)
+                        {
+                            CameraPose before = fly.Pose(60);
+                            fly.Move(ways, 1f / fps, softness);
+                            fly.Face(who, 1f / fps);
+                            CameraPose now = fly.Pose(60);
+                            last = (now.P - who).magnitude;
+                            nearest = Mathf.Min(nearest, last);
+                            if (i > fps / 2)
+                                most = Math.Max(most, Rotation.Angle(before.R, now.R) * fps);
+                            if (i > 4 * fps && ways.z > 0)
+                                fastest = Mathf.Max(fastest, (now.P - before.P).magnitude * fps);
+                        }
+                        Check(nearest > 2.99f && most < Math.Max(60, ways.z * .6), $"it doesn't fly through them {how}: {nearest:F2} m, {most:F0} degrees a second");
+                        if (ways.z > 0)
+                            Check(last < 3.1f && fastest < .2f, $"it comes to rest in front of them {how}: {last:F2} m, {fastest:F2} m/s");
+                    }
+            // Away again it flies at once, without the speed it had toward them.
+            var camera = new FreeFly(Vector3.zero);
+            Vector3 there = new Vector3(0, 0, 20);
+            camera.Start(Pose(Vector3.zero));
+            camera.FaceAnew();
+            void Fly(Vector3 speed, int frames)
+            {
+                for (int i = 0; i < frames; i++)
+                {
+                    camera.Move(speed, 1 / 60f, .8f);
+                    camera.Face(there, 1 / 60f);
+                }
+            }
+            Fly(new Vector3(0, 0, 12), 300);
+            float rest = (camera.Pose(60).P - there).magnitude;
+            Fly(new Vector3(0, 0, -12), 30);
+            Check((camera.Pose(60).P - there).magnitude > rest + 2, "back away from them goes at once");
+            // Nearer already, such as where T was pressed: it stays as near, and they can come nearer themselves.
+            camera.Start(Pose(new Vector3(0, 0, 18)));
+            camera.FaceAnew();
+            Fly(new Vector3(0, 0, 12), 60);
+            Check(Math.Abs((camera.Pose(60).P - there).magnitude - 2) < .01, "who is nearer already stays as near");
+            there.z = 19;
+            Fly(Vector3.zero, 60);
+            Check(Math.Abs((camera.Pose(60).P - there).magnitude - 1) < .01, "and can come nearer");
+            // One who runs away is followed.
+            camera.Start(Pose(Vector3.zero));
+            camera.FaceAnew();
+            there.z = 10;
+            for (int i = 0; i < 300; i++)
+            {
+                there.z += 8 / 60f;
+                Fly(new Vector3(0, 0, 12), 1);
+            }
+            float behind = (camera.Pose(60).P - there).magnitude;
+            Check(behind > 3 && behind < 7, $"who runs away is followed: {behind:F1} m");
+            // Let go of, nothing holds it.
+            for (int i = 0; i < 120; i++)
+                camera.Move(new Vector3(0, 0, 12), 1 / 60f, .8f);
+            Check(camera.Pose(60).P.z > there.z + 5, "let go of, it flies on through them");
         }
 
         private static void Zooming()

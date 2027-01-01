@@ -19,9 +19,17 @@ namespace ReplayViewer
         /// the turn in one, as it is felt at once when that lags.
         /// </summary>
         private const float SpeedStep = .25f, TurnStep = .12f;
+        /// <summary>
+        /// Flying doesn't get it nearer to who it faces than this, in metres: it would go through them, turn round and come
+        /// back without end. On the last of the way, in this many seconds it does most of what is left.
+        /// </summary>
+        private const float Nearest = 3, BrakeStep = .25f;
 
         private readonly Vector3 _middle;
         private Vector3 _at;
+        /// <summary>Where it was before it flew, and for how many seconds it did.</summary>
+        private Vector3 _from;
+        private float _flown;
         private float _yaw, _pitch;
         /// <summary>How far it is still to be turned, in degrees.</summary>
         private float _yawLeft, _pitchLeft;
@@ -32,7 +40,7 @@ namespace ReplayViewer
         private readonly FaceTurn _face = new FaceTurn();
 
         /// <param name="middle">Where the hole is.</param>
-        internal FreeFly(Vector3 middle) => _at = _middle = middle;
+        internal FreeFly(Vector3 middle) => _at = _from = _middle = middle;
 
         internal CameraPose Pose(float fov) => new CameraPose { P = _at, R = Rotation.Normalized(Rotation.FromAngles(_yaw, _pitch) * _askew), Fov = fov };
 
@@ -43,7 +51,7 @@ namespace ReplayViewer
                 return;
             _speed = _wanted = Vector3.zero;
             _yawLeft = _pitchLeft = 0;
-            _at = Within(from.P);
+            _at = _from = Within(from.P);
             Rotation.Angles(from.R, out _yaw, out _pitch);
             _pitch = Mathf.Clamp(_pitch, -Steepest, Steepest);
             _askew = Rotation.Normalized(Rotation.Conjugate(Rotation.FromAngles(_yaw, _pitch)) * from.R);
@@ -66,7 +74,33 @@ namespace ReplayViewer
         internal void Face(Vector3 target, float realSeconds, bool atOnce = false)
         {
             _yawLeft = _pitchLeft = 0;
+            StopBefore(target);
+            Quaternion before = Rotation.FromAngles(_yaw, _pitch);
             _face.Turn(target - _at, realSeconds, atOnce, ref _yaw, ref _pitch);
+            // Its speed turns with it. One that only came after would take it round them in a circle while it flies ahead.
+            Quaternion turned = Rotation.FromAngles(_yaw, _pitch) * Rotation.Conjugate(before);
+            _speed = turned * _speed;
+            _wanted = turned * _wanted;
+        }
+
+        /// <summary>Takes back what it flew too near to them. Past them to the sides and away from them it flies as ever.</summary>
+        private void StopBefore(Vector3 target)
+        {
+            Vector3 way = target - _from, flew = _at - _from;
+            _from = _at;
+            float far = way.magnitude;
+            if (!(far > 0 && far < float.PositiveInfinity && _flown > 0))
+                return;
+            way /= far;
+            float ahead = Vector3.Dot(flew, way), most = Mathf.Max(0, far - Nearest) * (1 - Left(_flown, BrakeStep));
+            if (!(ahead > most))
+                return;
+            _at -= way * (ahead - most);
+            _from = _at;
+            // Nor is there a speed left that would have to fade before it can fly back.
+            float fastest = most / _flown;
+            _speed -= way * Mathf.Max(0, Vector3.Dot(_speed, way) - fastest);
+            _wanted -= way * Mathf.Max(0, Vector3.Dot(_wanted, way) - fastest);
         }
 
         /// <summary>To be called every frame.</summary>
@@ -80,6 +114,8 @@ namespace ReplayViewer
             _yawLeft -= _yawLeft * turned;
             _pitchLeft -= _pitchLeft * turned;
             _askew = Rotation.Slerp(_askew, Quaternion.identity, 1 - Mathf.Exp(-Levels * realSeconds));
+            _from = _at;
+            _flown = realSeconds;
             Vector3 asked = Rotation.FromAngles(_yaw, 0) * new Vector3(speed.x, speed.y, 0) + Rotation.FromAngles(_yaw, _pitch) * new Vector3(0, 0, speed.z);
             if (IsFinite(asked))
                 Fly(asked, realSeconds, softness * SpeedStep);
