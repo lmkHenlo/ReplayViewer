@@ -236,7 +236,7 @@ namespace ReplayViewer.Dev
             Is("Waffle", 30.5, "Out (word)");
             Is("Waffle", 35, "Out (word), dim");
             Is("Biscuit", 45, "Time up (word), dim");
-            Is("Zoe", 2, "Not yet (word), dim");
+            Is("Zoe", 2, "Joining (word), dim");
             Is("Zoe", 16, "0");
             Is("Mossy", 51, "Left (word), dim");
             Is("Mossy", 49, "0");

@@ -39,7 +39,7 @@ namespace ReplayViewer
         /// <summary>Isn't written.</summary>
         internal const string Holed = "In the hole";
         /// <summary>There is only room for a few letters.</summary>
-        private const string Watching = "Watching", NotYet = "Not yet", Gone = "Left", OutOfTime = "Time up", Out = "Out";
+        private const string Watching = "Watching", Joining = "Joining", Gone = "Left", OutOfTime = "Time up", Out = "Out";
 
         private static readonly string[] _strokes = new string[MostStrokes + 1];
 
@@ -70,7 +70,7 @@ namespace ReplayViewer
                 return new Standing(Watching, true);
             int here = track.Presence.Find(time);
             if (here < 0)
-                return new Standing(NotYet, true);
+                return new Standing(Joining, true);
             if (!track.Presence.Values[here])
                 return new Standing(Gone, true);
             StepTrack result = track.Step(StepKind.Result, 0);
