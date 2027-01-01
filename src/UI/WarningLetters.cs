@@ -41,13 +41,15 @@ namespace ReplayViewer
 
             internal Material Material => _material;
 
-            internal void PutOn(TMP_Text text)
+            /// <param name="asDrawn">Also as a button has faded it.</param>
+            internal void PutOn(TMP_Text text, bool asDrawn)
             {
                 text.color = _color;
                 text.enableVertexGradient = _hasGradient;
                 text.colorGradient = _gradient;
                 text.colorGradientPreset = _preset;
-                text.canvasRenderer.SetColor(_drawn);
+                if (asDrawn)
+                    text.canvasRenderer.SetColor(_drawn);
             }
 
             public override string ToString() =>
@@ -80,7 +82,7 @@ namespace ReplayViewer
             _question = question;
             _usual = other;
             _warning = warning;
-            like.PutOn(warning);
+            like.PutOn(warning, true);
             Material theirs = before.Material, white = like.Material;
             if (theirs == null || white == null || !theirs.HasProperty(Face) || !white.HasProperty(Face))
                 return;
@@ -97,7 +99,7 @@ namespace ReplayViewer
         {
             if (_warning is null)
                 return;
-            if (_warning == null || _usual == null || _question == null || !_warning.isActiveAndEnabled || _question.text != _asks || _warning.text != _warns)
+            if (!IsOurs() || _usual == null || !_warning.isActiveAndEnabled)
             {
                 PutBack();
                 return;
@@ -107,9 +109,13 @@ namespace ReplayViewer
                 _warning.canvasRenderer.SetColor(drawn);
         }
 
+        /// <summary>The message still says what we ask.</summary>
+        private static bool IsOurs() => _warning != null && _question != null && _question.text == _asks && _warning.text == _warns;
+
         internal static void PutBack()
         {
             TMP_Text warning = _warning;
+            bool isOurs = IsOurs();
             Look before = _before;
             _question = _warning = _usual = null;
             _before = default;
@@ -117,7 +123,8 @@ namespace ReplayViewer
             if (warning == null)
                 return;
             Tell($"{_warns} was shown with {new Look(warning)}.");
-            before.PutOn(warning);
+            // A message that the game has put in place of ours fades its buttons by itself.
+            before.PutOn(warning, isOurs);
             if (_ours != null && warning.fontSharedMaterial == _ours)
                 warning.fontSharedMaterial = before.Material;
         }
