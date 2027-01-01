@@ -30,6 +30,7 @@ namespace ReplayViewer
 
         private static readonly ReplayList _list = new ReplayList();
         private static readonly LibraryWork _work = new LibraryWork();
+        private static readonly GuardedStep _lettering = new GuardedStep("lightening the letters of Delete", () => WarningLetters.Lighten(FullScreenMessage.Instance, DeleteText, KeepText));
         private static ReplayListScreen _open;
         private static string _gameVersion;
 
@@ -636,6 +637,7 @@ namespace ReplayViewer
             // The first is the one that a controller begins on.
             FullScreenMessage.Show(new FullScreenMessage.MessageOptions(_question), new FullScreenMessage.ButtonEntry(KeepText, Keep, cancel: true),
                 new FullScreenMessage.ButtonEntry(DeleteText, () => Delete(entry), useWarningColor: true));
+            _lettering.Run();
         }
 
         private void Keep()
