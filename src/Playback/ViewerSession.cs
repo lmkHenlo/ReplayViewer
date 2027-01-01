@@ -241,13 +241,13 @@ namespace ReplayViewer
 
         /// <summary>
         /// Goes to the next event of this hole, or to the one before, early enough to see it coming in the direction it plays,
-        /// and says what it is. It goes on playing or waiting as it did. For while a hole is showing.
+        /// watches who did it and says what it is. It goes on playing or waiting as it did. For while a hole is showing.
         /// </summary>
         internal void GoToEvent(bool before)
         {
             EventPlace place = before ? _events.Previous(Clock) : _events.Next(Clock);
             if (place != null)
-                Clock.Seek(place.Landing);
+                GoToAny(HoleNumber, place.Landing, EventView.WhoOf(place.First));
             string line = place != null ? EventWords.Line(place, NameOf) : _events.IsBare ? NoEvents : NoMoreEvents;
             Notices.ShowInstead(_eventLine, line);
             _eventLine = line;

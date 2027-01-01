@@ -194,7 +194,7 @@ While the panels show, the mouse is a pointer. Press N to hide them, and it turn
 | R | Forward or reverse |
 | Wheel, or Up and Down | The speed, from 0.25x to 4x. Over a panel the wheel scrolls that instead |
 | Left, Right | 5 seconds back or ahead, or 20 with Shift (`LongSkipSeconds`) |
-| Comma, Period | The previous or next event |
+| Comma, Period | The previous or next event, and the player who did it |
 | M | Mute the sound, or bring it back |
 | N | Hide or show the panels |
 | L | Hide or show the list of events |
