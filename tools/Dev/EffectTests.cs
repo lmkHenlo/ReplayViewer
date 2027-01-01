@@ -222,7 +222,7 @@ namespace ReplayViewer.Dev
             string Of(params ParticleNode[] nodes)
             {
                 return string.Join(", ", ParticleUnit.Of(nodes).Select(unit => FormattableString.Invariant(
-                    $"{unit.Top}{(unit.WithBelow ? "+" : "")}{(unit.Loops ? $" loops {unit.Window:0.##}" : "")}{(unit.Fed == null ? "" : " feeds " + string.Join("&", unit.Fed))}: {Text(unit.Runs)}")));
+                    $"{unit.Top}{(unit.WithBelow ? "+" : "")}{(unit.Loops ? FormattableString.Invariant($" loops {unit.Window:0.##}") : "")}{(unit.Fed == null ? "" : " feeds " + string.Join("&", unit.Fed))}: {Text(unit.Runs)}")));
             }
             void Same(string got, string wanted, string what) => Check(got == wanted, $"{what}: {got}");
             ParticleFacts once = Plays(1, .5f), shorter = Plays(.25f, .1f), loop = Plays(1, 1, loops: true), hidden = Plays(1, 1, loops: true, draws: false);
@@ -377,12 +377,14 @@ namespace ReplayViewer.Dev
         private static byte[] FileOf(SegmentData[] parts)
         {
             var file = new System.IO.MemoryStream();
+            // The pump takes the parts for its own, and empties them for other uses once they are saved.
+            int end = parts[parts.Length - 1].End;
             using (var pump = new SegmentPump(() => file, new ReplayInfo()))
             {
                 pump.StartHole(0, new HoleInfo(), parts[0], new ReplayInfo());
                 foreach (SegmentData part in parts.Skip(1))
                     pump.Send(0, part);
-                pump.EndHole(0, parts[parts.Length - 1].End, new ReplayInfo());
+                pump.EndHole(0, end, new ReplayInfo());
                 pump.Finish(new ReplayInfo());
             }
             return file.ToArray();

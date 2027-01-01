@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Diagnostics;
 using System.Linq;
 using UnityEngine;
@@ -35,7 +36,8 @@ namespace ReplayViewer.Dev
         private static string Told(PlannedSound part)
         {
             SoundScript script = part.Copy.Script;
-            return FormattableString.Invariant($"{part.From / 1e4:0.##}-{(part.Until == PlannedSound.WithCopy ? "" : (part.Until / 1e4).ToString("0.##"))} {(script.Of != null ? "own" : script.GoesRound ? "round" : "")}{script.From / 48000.0:0.##}+{script.Length / 48000.0:0.##}{(script.Stop < 0 ? "" : " stop " + (script.Stop / 48000.0).ToString("0.##"))}");
+            string In(double seconds) => seconds.ToString("0.##", CultureInfo.InvariantCulture);
+            return $"{In(part.From / 1e4)}-{(part.Until == PlannedSound.WithCopy ? "" : In(part.Until / 1e4))} {(script.Of != null ? "own" : script.GoesRound ? "round" : "")}{In(script.From / 48000.0)}+{In(script.Length / 48000.0)}{(script.Stop < 0 ? "" : " stop " + In(script.Stop / 48000.0))}";
         }
 
         private static void PartsOfLongSounds()

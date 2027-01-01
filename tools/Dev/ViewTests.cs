@@ -247,7 +247,7 @@ namespace ReplayViewer.Dev
                 .Step(1, StepKind.Look, 1, 0).Step(1, StepKind.Look, 2, Shown).Step(1, StepKind.Look, 4, 0).Step(1, StepKind.Look, 6, Shown)
                 .Step(3, StepKind.Shown, 0, 1).Step(3, StepKind.Shown, 3, 0).Step(4, StepKind.Shown, 5, 1).Step(4, StepKind.Shown, 7, 0).Make(10);
             EntityTrack player = hole.Entity(1);
-            string Seen(EntityTrack one, double time) => LastSeen.Of(one, Ticks.From(time), out int seen) ? $"{seen / (double)Ticks.PerSecond:0.0}" : "never";
+            string Seen(EntityTrack one, double time) => LastSeen.Of(one, Ticks.From(time), out int seen) ? FormattableString.Invariant($"{seen / (double)Ticks.PerSecond:0.0}") : "never";
             Check(Seen(player, 3) == "3.0" && Seen(player, 7) == "7.0", "while somebody shows, the camera is with them as they are now");
             Check(Seen(player, 5) == "4.0" && Seen(player, 5.9) == "4.0", "while they are hidden, it stays where they last showed");
             Check(Seen(player, 9.5) == "9.0", "and so it does after they have left");
@@ -535,7 +535,7 @@ namespace ReplayViewer.Dev
         private static CameraPose Pose(Vector3 at, float yaw = 0, float pitch = 0, float fov = 60) => new CameraPose { P = at, R = Rotation.FromAngles(yaw, pitch), Fov = fov };
 
         private static bool Same(CameraPose a, CameraPose b, double off = 1e-4) =>
-            (a.P - b.P).magnitude < off && Rotation.Angle(a.R, b.R) < off * 100 && Math.Abs(a.Fov - b.Fov) < off * 10;
+            IsUnit(a.R) && IsUnit(b.R) && (a.P - b.P).magnitude < off && Rotation.Angle(a.R, b.R) < off * 100 && Math.Abs(a.Fov - b.Fov) < off * 10;
 
         private static void Gliding()
         {
