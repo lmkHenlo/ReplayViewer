@@ -27,6 +27,10 @@ namespace ReplayViewer.Dev
             AimsOfOthers();
             ChargesOfOthers();
             OthersHoweverReached();
+            AnglesOfOthers();
+            BallInReach();
+            GroundOfEveryone();
+            GroundInTheReport();
         }
 
         /// <summary>As the game's settings have them in build 1.5.1-868.</summary>

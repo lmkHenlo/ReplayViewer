@@ -62,6 +62,9 @@ namespace ReplayViewer
 
         internal ScreenTrack Meter => Saved ?? (_isMe ? null : Theirs);
 
+        /// <summary>The ball that they would swing at. Null when there is none.</summary>
+        internal EntityTrack BallAt(int time) => _who != null && ReferenceEquals(_who.Track, Player) ? _who.BallAt(time) : null;
+
         /// <summary>One belongs to the middle of the picture that a player saw, so it waits until the camera is there.</summary>
         internal ScreenTrack Crosshair => _glides || !IsTheirs(_kind) ? null : Saved ?? Theirs;
 

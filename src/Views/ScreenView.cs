@@ -40,7 +40,7 @@ namespace ReplayViewer
             Hole = hole;
             _report = report;
             _watched = watched;
-            _kit = new ScreenKit(hole, camera, cup, chestOf);
+            _kit = new ScreenKit(hole, camera, cup, chestOf) { Report = report };
             bool Has(byte slot) => hole.Screen.Slot(slot) != null;
             bool flashes = Flashes(hole.Screen.Slot(ScreenSlots.FlashOn));
             _all = new[]

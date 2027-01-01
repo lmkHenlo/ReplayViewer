@@ -127,7 +127,7 @@ What other programs or mods draw over the game stays.
 | Distance markers (`ShowDistanceMarkers`) | Flag and ball | Flag and their ball | Flag and the golfer's ball | Flag and ball; from the ball only the flag | Flag |
 | Line of a shot (`ShowShotPreview`) | As you saw it | No | Only yours | Only yours | No |
 
-The last four are off until you turn on their setting, and the others are on until you turn it off. The swing meter always has its own wind. While the panels show, the item slots and the bar toward the hole are hidden, as the panels are in their place, the swing meter stands beside the list of events, and the wind is at the top right. Press N to hide the panels, and everything is where the game has it.
+The last four are off until you turn on their setting, and the others are on until you turn it off. The swing meter always has its own wind. Replays from before 0.1.0 miss most of the ground on your own swing meter when the game ran faster than 60 frames a second. There it is worked out, too. While the panels show, the item slots and the bar toward the hole are hidden, as the panels are in their place, the swing meter stands beside the list of events, and the wind is at the top right. Press N to hide the panels, and everything is where the game has it.
 
 Names are in the colors of the teams in a team match. Far away they are smaller and fade, as in a match. They stay when you hide the panels with N. A name or a text over a head that would be behind a panel isn't shown.
 
@@ -163,7 +163,7 @@ Trails are only drawn while a replay runs forward. In reverse, when a frame has 
 The game never sends some things about other players, so a replay can't have them:
 
 - How far up or down they looked, except while they aimed most items. With a few, such as a storm or a wall, it isn't known.
-- On another player's swing meter, the flag and the marks of the ground ahead.
+- The angle they swing at, and what their swing meter says about the ground ahead and the flag. Both are worked out here: the way a ball flew tells the angle it was hit at, and the ground is that of the hole. They can be off while somebody still changes the angle, or when a swing misses the ball.
 - What they locked on to, and the line of their shots.
 - Whether a storm or a wall could go where they pointed: the crosshair always looks as if it could.
 - Whether they let go of their railgun's scope while they charged it. In first person they look through it for as long as they aim.

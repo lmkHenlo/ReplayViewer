@@ -20,6 +20,8 @@ namespace ReplayViewer
         internal readonly PlayerPictures Pictures;
         /// <summary>The displays of everyone else.</summary>
         internal readonly RebuiltScreens Others;
+        /// <summary>Null when reports are off.</summary>
+        internal WatchReport Report;
         /// <summary>What the viewer's panels take up of the screen, for whatever they would cover.</summary>
         internal PanelRoom Panels = new PanelRoom();
         private ScreenCanvas _canvas;

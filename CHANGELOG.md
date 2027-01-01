@@ -28,6 +28,7 @@ The first release. What is new since beta 2, whose replays still open:
   - `ZoomStep` and `ZoomSmoothness` for the zoom, and `WidestFreeCamera` for how far the free camera zooms out.
 - The middle and side buttons of the mouse can be set for everything that a key can (`MiddleButton`, `BackButton`, `ForwardButton`), and `CutButtons` takes keys as well.
 - The check reports name the settings that you have changed.
+- The swing meter of other players has the ground ahead and the flag, in every replay. The game doesn't send those, so they are worked out.
 
 ### Changed
 
@@ -36,6 +37,7 @@ The first release. What is new since beta 2, whose replays still open:
 
 ### Fixed
 
+- The ground ahead on your own swing meter is saved when the game runs faster than 60 frames a second. Before, most of it was missing. Older replays show it, too: there it is worked out.
 - An Esc that closes a message of the game's no longer closes the replay as well.
 - When another player comes back on the course, their view points the right way at once.
 - When something of a match can't be recorded because of an error, a message says so, the replay's row in the list says what it is without, and the next match tries it again. Before, it stayed off until you restarted the game, and only the log said so.

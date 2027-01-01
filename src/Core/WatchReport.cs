@@ -48,6 +48,8 @@ namespace ReplayViewer
         internal readonly AnimatorChecks Animations = new AnimatorChecks();
         internal readonly ViewTimes Views = new ViewTimes();
         internal readonly EyesReport Eyes = new EyesReport();
+        /// <summary>How close the marks of the ground are that are worked out.</summary>
+        internal readonly GroundReport Ground = new GroundReport();
         /// <summary>The players' portraits, for a file beside the report. Null when nobody makes any.</summary>
         internal PortraitSheet Sheet;
         /// <summary>Names the settings that somebody has changed.</summary>
@@ -177,6 +179,8 @@ namespace ReplayViewer
             string[] eyes = Eyes.Lines().ToArray();
             if (eyes.Length > 0)
                 text.Append("First person: ").Append(string.Join("\n  ", eyes)).Append('\n');
+            if (Ground.Line() is string ground)
+                text.Append(ground).Append('\n');
             string[] sound = Sound().ToArray();
             if (sound.Length > 0)
                 MatchReport.List(text, "Sound", sound);

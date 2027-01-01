@@ -43,11 +43,19 @@ namespace ReplayViewer
             now.IsOver = now.Power > 1;
             now.Move(screen.Slot(ScreenSlots.MeterPhase), time, style);
 
-            float yaw = screen.At(time, ScreenSlots.FlagYaw), away = style.FlagMaxYaw > 0 ? Mathf.Clamp01(Math.Abs(yaw) / style.FlagMaxYaw) : 1;
-            now.FlagX = (yaw < 0 ? -away : away) * style.FlagMaxX;
-            now.FlagAlpha = screen.At(time, ScreenSlots.FlagShown) > 0 ? 1 - away : 0;
-            now.FlagHeight = Mathf.Clamp(screen.At(time, ScreenSlots.FlagPower), 0, MaxPower);
+            if (screen.At(time, ScreenSlots.FlagShown) > 0)
+                now.PutFlag(screen.At(time, ScreenSlots.FlagYaw), screen.At(time, ScreenSlots.FlagPower), style);
             return now;
+        }
+
+        /// <param name="yaw">How far the hole is to the side, in degrees.</param>
+        /// <param name="power">What reaches it.</param>
+        internal void PutFlag(float yaw, float power, in MeterStyle style)
+        {
+            float away = style.FlagMaxYaw > 0 ? Mathf.Clamp01(Math.Abs(yaw) / style.FlagMaxYaw) : 1;
+            FlagX = (yaw < 0 ? -away : away) * style.FlagMaxX;
+            FlagAlpha = 1 - away;
+            FlagHeight = Mathf.Clamp(power, 0, MaxPower);
         }
 
         private void Move(NumberTrack phases, int time, in MeterStyle style)

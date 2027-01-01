@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using TMPro;
@@ -21,6 +22,7 @@ namespace ReplayViewer
         private readonly TextMeshProUGUI _label;
         private readonly Color _powerColour, _overColour;
         private readonly GroundMarks _ground;
+        private readonly GroundAhead _ahead;
         private readonly WindSign _wind;
         private int _percent = -1;
 
@@ -53,6 +55,7 @@ namespace ReplayViewer
             var bar = ScreenCanvas.Part<RectTransform>(copy, "terrainLayerSectionParent");
             _ground = new GroundMarks(bar, ScreenCanvas.Part<Image>(copy, "terrainLayerSectionTemplate"),
                 ScreenCanvas.Part<float>(copy, "terrainLayerBrightness"));
+            _ahead = Ahead(kit);
             var wind = copy.GetComponentInChildren<WindInfoUi>(true);
             if (wind != null)
                 _wind = new WindSign(wind, kit.Hole.Info);
@@ -75,7 +78,10 @@ namespace ReplayViewer
             ScreenTrack screen = whose.Meter;
             MeterState now = screen == null ? default : MeterState.At(screen, time, _style);
             if (!Switch(now.IsThere && now.Alpha > 0))
+            {
+                _ahead.Rest();
                 return;
+            }
             MakeRoom(_kit.Panels.IsTaken);
             _whole.alpha = now.Alpha;
             Shown.transform.localScale = Vector3.one * now.Scale;
@@ -95,6 +101,9 @@ namespace ReplayViewer
                 _label.text = now.Percent.ToString(CultureInfo.InvariantCulture);
             }
 
+            LookAhead(time, whose, screen);
+            if (_ahead.HasFlag)
+                now.PutFlag(_ahead.FlagYaw, _ahead.FlagPower, _style);
             Color flag = _flag.color;
             flag.a = now.FlagAlpha;
             _flag.color = flag;
@@ -103,8 +112,41 @@ namespace ReplayViewer
             place.x = now.FlagX;
             _flag.rectTransform.localPosition = place;
 
-            _ground.Show(screen, time);
+            _ground.Show(_ahead.Marks, time);
             _wind?.Show(time, _camera);
+        }
+
+        private static GroundAhead Ahead(ScreenKit kit)
+        {
+            GroundAhead ahead = null;
+            if (GameAccess.Works(GameAccess.ShowGroundAhead))
+                new GuardedStep(GameAccess.ShowGroundAhead, () => ahead = GroundGuess.Ahead(kit.Hole, kit.Cup, kit.Report?.Ground)).Run();
+            if (ahead != null)
+                return ahead;
+            Notices.ShowMissing(GameAccess.ShowGroundAhead);
+            return new GroundAhead(kit.Hole, kit.Cup, default, null);
+        }
+
+        /// <summary>The meter does without the grounds when they fail.</summary>
+        private void LookAhead(int time, in WhoseScreen whose, ScreenTrack screen)
+        {
+            try
+            {
+                _ahead.Look(time, whose, screen);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError($"Failed: {GameAccess.ShowGroundAhead} ({MessageTally.Causes(e)}).\n{e.StackTrace}");
+                Notices.ShowMissing(GameAccess.ShowGroundAhead);
+                _ahead.GiveUp();
+            }
+        }
+
+        /// <summary>They are worked out with what is in the hole's scene, so this has to end before that goes.</summary>
+        internal override void LetGo()
+        {
+            _ahead.GiveUp();
+            base.LetGo();
         }
 
         internal static void SetHeight(RectTransform part, float from, float to)
@@ -126,7 +168,6 @@ namespace ReplayViewer
         private readonly Image _model;
         private readonly float _brightness;
         private readonly List<Image> _sections = new List<Image>();
-        private readonly List<GroundMark> _marks = new List<GroundMark>();
 
         internal GroundMarks(RectTransform within, Image model, float brightness)
         {
@@ -135,17 +176,17 @@ namespace ReplayViewer
             _brightness = brightness;
         }
 
-        internal void Show(ScreenTrack screen, int time)
+        /// <param name="marks">In the order the game draws them.</param>
+        internal void Show(List<GroundMark> marks, int time)
         {
-            GroundMark.At(screen, time, _marks);
             int used = 0;
             float height = Mathf.Max(_within.rect.height, 1);
-            foreach (GroundMark mark in _marks)
+            foreach (GroundMark mark in marks)
             {
                 if (!LooksOf(mark, out Color colour, out Texture texture, out Color over, out Vector2 offset, out float size, out bool moves))
                     continue;
                 if (used == _sections.Count)
-                    _sections.Add(Object.Instantiate(_model, _model.transform.parent));
+                    _sections.Add(UnityEngine.Object.Instantiate(_model, _model.transform.parent));
                 Image section = _sections[used++];
                 section.gameObject.SetActive(true);
                 SwingMeter.SetHeight(section.rectTransform, Mathf.Clamp01(mark.Start - Overlap / height), Mathf.Clamp01(mark.End + Overlap / height));

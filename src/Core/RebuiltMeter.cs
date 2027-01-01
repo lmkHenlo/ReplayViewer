@@ -5,7 +5,7 @@ namespace ReplayViewer
 {
     /// <summary>
     /// Somebody's swing meter, from their aim and their animator. The flag and the marks of the ground beside it are worked out
-    /// on each player's own computer and never sent, so those aren't there.
+    /// on each player's own computer and never sent, so those aren't here: <see cref="GroundAhead"/> works them out.
     /// </summary>
     internal static class RebuiltMeter
     {
@@ -52,7 +52,7 @@ namespace ReplayViewer
                 AddByNumber(screen, charge, from, to, kind, rules);
         }
 
-        private static SwingKind KindOf(EntityTrack player, int time)
+        internal static SwingKind KindOf(EntityTrack player, int time)
         {
             if (player.Node(PlayerNodes.Bones) is NodeTrack bones)
             {

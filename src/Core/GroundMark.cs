@@ -45,10 +45,21 @@ namespace ReplayViewer
                 GroundMark mark = Of(screen.Whole(time, slot, 0, int.MaxValue >> 8));
                 mark.Start = Mathf.Clamp(screen.At(time, (byte)(slot + 1)), 0, Highest);
                 mark.End = Mathf.Clamp(screen.At(time, (byte)(slot + 2)), 0, Highest);
-                int at = marks.Count;
-                while (at > 0 && IsOver(marks[at - 1], mark))
-                    at--;
-                marks.Insert(at, mark);
+                marks.Add(mark);
+            }
+            PutInOrder(marks);
+        }
+
+        /// <summary>Puts them in the order the game draws them.</summary>
+        internal static void PutInOrder(List<GroundMark> marks)
+        {
+            for (int i = 1; i < marks.Count; i++)
+            {
+                GroundMark mark = marks[i];
+                int at = i;
+                for (; at > 0 && IsOver(marks[at - 1], mark); at--)
+                    marks[at] = marks[at - 1];
+                marks[at] = mark;
             }
         }
 
