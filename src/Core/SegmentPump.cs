@@ -57,9 +57,6 @@ namespace ReplayViewer
         private readonly ByteWriter _packed = new ByteWriter(1 << 16);
         private Stream _stream;
         private ReplayWriter _writer;
-        /// <summary>The newest description that was saved, and what else makes it partial.</summary>
-        private ReplayInfo _last;
-        private string _otherReason;
 
         /// <param name="open">Makes the empty file; called on the pump's thread.</param>
         /// <param name="report">
@@ -217,9 +214,10 @@ namespace ReplayViewer
             try
             {
                 // In place of "the game closed". The file is opened again, as what couldn't be written may still wait in the stream.
-                // The description has its place in it already, so this needs no room on the disk.
+                // The description has its place in it already, so this needs no room on the disk. After a slow disk the replay may
+                // have been pinned by now.
                 if (_failed != null && _writer != null && _stream is FileStream file)
-                    ReplayReader.SaveInfo(file.Name, Partial(_last, ReasonOf(_failed)));
+                    ReplayReader.ChangeInfo(file.Name, info => SayWhy(info, ReasonOf(_failed)));
             }
             catch (Exception)
             {
@@ -268,18 +266,17 @@ namespace ReplayViewer
             }
         }
 
-        private ReplayInfo NotFinished(ReplayInfo info)
+        private static ReplayInfo NotFinished(ReplayInfo info)
         {
-            _last = info;
-            _otherReason = info.Partial ? info.PartialReason : null;
-            return Partial(info, Unfinished);
-        }
-
-        private ReplayInfo Partial(ReplayInfo info, string reason)
-        {
-            info.PartialReason = _otherReason == null ? reason : reason + ", " + _otherReason;
+            info.PartialReason = info.Partial ? Unfinished + ", " + info.PartialReason : Unfinished;
             info.Partial = true;
             return info;
+        }
+
+        private static void SayWhy(ReplayInfo info, string reason)
+        {
+            if (info.Partial && info.PartialReason.StartsWith(Unfinished, StringComparison.Ordinal))
+                info.PartialReason = reason + info.PartialReason.Substring(Unfinished.Length);
         }
 
         private void Do(in Job job)

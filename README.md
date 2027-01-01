@@ -209,7 +209,7 @@ The middle button and the side buttons of the mouse can be set for everything th
 
 The viewer calls each key by what is printed on it, whatever language your keyboard has. The table above, and the names in the settings file, go by the places on a US keyboard: on a French one, `Z` is the key with the W on it. A key whose print has a long name, like the circumflex of a French keyboard, keeps the name that it has on a US one.
 
-In the settings file a second key stands after a bar, and the buttons are `MiddleButton`, `BackButton` and `ForwardButton`: `PlayPause = LeftCtrl+P | BackButton`. The keys for the players and the spots are lists: `Players = F1 | Numpad1, F2, F3`. `CutButtons` can have more than two, separated by commas. Keys can also be written the way the viewer shows them: `Ctrl+R`, `1`, `Esc`, `Mouse 4`. Letters count by their places on a US keyboard there, too. A key that isn't understood is named on the screen when you open a replay, and the action has its usual key until you change it.
+In the settings file a second key stands after a bar, and the buttons are `MiddleButton`, `BackButton` and `ForwardButton`: `PlayPause = LeftCtrl+P | BackButton`. The keys for the players and the spots are lists: `Players = F1 | Numpad1, F2, F3`. `CutButtons` can have more than two, separated by commas. Keys can also be written the way the viewer shows them: `Ctrl+R`, `1`, `Esc`, `Mouse 4`. Letters and marks count by their places on a US keyboard there, too, and one that a US keyboard doesn't have can't be written. A key that isn't understood is named on the screen when you open a replay, and the action has its usual key until you change it.
 
 ## Building
 

@@ -108,7 +108,7 @@ namespace ReplayViewer
             ShowShotPreview = cfg.Bind("Viewer", "ShowShotPreview", false, "Show the line of a shot while the player who recorded the replay aims it. The game doesn't send where others aim.");
 
             _allKeys.Clear();
-            ThirdPerson = Key(cfg, "ThirdPerson", "Space", "Switches between the player's view and third person. Clear a key setting to turn that key off. Any of them can have a second key that does the same, after a bar: Space | Tab. MiddleButton, BackButton and ForwardButton are the middle and side buttons of the mouse, for any of them. Keys can also be written the way the viewer shows them: Ctrl+R, 1, Esc, Mouse 4.");
+            ThirdPerson = Key(cfg, "ThirdPerson", "Space", "Switches between the player's view and third person. Clear a key setting to turn that key off. Any of them can have a second key that does the same, after a bar: Space | Tab. MiddleButton, BackButton and ForwardButton are the middle and side buttons of the mouse, for any of them. Ctrl+R, 1, Esc or Mouse 4, as the viewer shows them, are understood, too.");
             FirstPerson = Key(cfg, "FirstPerson", "F", "Switches between first person, through the player's own eyes, and the view before.");
             // Not "Ball" in the file: early builds saved B as that, which is for something else.
             Ball = Key(cfg, "BallView", "V", "Switches between the player and their ball.");

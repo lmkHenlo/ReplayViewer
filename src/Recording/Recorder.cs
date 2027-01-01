@@ -208,17 +208,15 @@ namespace ReplayViewer
 
         /// <summary>
         /// The game calls its parts one after another, this one last, and when one of them fails it calls none of the rest. To be
-        /// called at the beginning of every frame: it makes up for the last one. Little has moved since.
+        /// called at the end of every frame, when everything is still where it was drawn.
         /// </summary>
         internal void CatchUp()
         {
-            if (!_listening || _disposed || Time.frameCount - _lastFrame < 2)
+            if (!_listening || _disposed || Time.frameCount == _lastFrame)
                 return;
             if (_onHole && _late++ == 0)
-                Note("Another part of the game failed just before recording. What it missed is recorded a frame late.");
+                Note("Another part of the game failed just before recording. What it missed is recorded at the end of the frame.");
             OnPostPostLateBUpdate();
-            // It counts for the frame that is over. This one is still to come.
-            _lastFrame--;
         }
 
         /// <summary>
@@ -667,7 +665,7 @@ namespace ReplayViewer
                 _match.Report.TurnedOff = () => off;
             }
             if (_late > 0)
-                _match.Report?.Say($"{_late} frames were recorded late.");
+                _match.Report?.Say($"{_late} frames were recorded at their end, as another part of the game failed in them.");
             _late = 0;
             _match.Finish(partial);
             _closing.Add(_match);

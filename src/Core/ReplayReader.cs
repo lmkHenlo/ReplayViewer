@@ -71,6 +71,15 @@ namespace ReplayViewer
             ReplayWriter.WriteInfo(file, info);
         }
 
+        /// <summary>Changes the description that the file has now.</summary>
+        internal static void ChangeInfo(string path, Action<ReplayInfo> change)
+        {
+            using FileStream file = OpenFile(path, FileAccess.ReadWrite);
+            ReplayInfo info = InfoOf(file, out _);
+            change(info);
+            ReplayWriter.WriteInfo(file, info);
+        }
+
         /// <summary>
         /// Opens a file so that nobody else can open it until it is closed again. It can still be deleted. Fails when anyone
         /// has it open.

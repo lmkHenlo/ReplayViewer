@@ -203,9 +203,6 @@ namespace ReplayViewer
             };
             _panels = new ViewerPanels(this);
             Keys = new ViewerKeys(this, _panels);
-            foreach (KeySetting setting in Settings.AllKeys)
-                if (setting.Problem != null)
-                    Notices.Show(setting.Problem);
             // Which hole is first is known once the file is open.
             _flow.Open(0, 0);
             GamePatches.Watch();
@@ -347,7 +344,7 @@ namespace ReplayViewer
 
         /// <summary>
         /// Not in a replay without sounds, where nobody would see it. The speaker in the bar shows which it is. Without the bar a line
-        /// says so, or a video could end up silent after a slip of a finger.
+        /// says so, in the clean view at its end, or a video could end up silent without anybody noticing.
         /// </summary>
         internal void ToggleMute()
         {
@@ -866,6 +863,9 @@ namespace ReplayViewer
             if (_hasShown)
                 return;
             _hasShown = true;
+            foreach (KeySetting setting in Settings.AllKeys)
+                if (setting.Problem != null)
+                    Notices.Show(setting.Problem);
             if (!HasSounds && hole.LostBlocks == 0)
                 Notices.Say(NoSounds);
             if (_missing > 0)

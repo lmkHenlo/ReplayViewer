@@ -639,6 +639,18 @@ namespace ReplayViewer.Dev
             messages.Came.Wait(20000);
             pump.Dispose();
             Check(messages.Count == 1 && messages.Last == Slow && pump.Blocks == 0, "with one message, and nothing that waited is written");
+            Check(InfoOf(path).PartialReason == "the disk was too slow", "the replay says so as well: " + InfoOf(path).PartialReason);
+
+            ReplayInfo info = Description();
+            info.Partial = true;
+            info.PartialReason = "the game closed, without balls";
+            info.Pinned = true;
+            path = Sample.TempPath("sbgreplay");
+            using (new ReplayWriter(new FileStream(path, FileMode.CreateNew), info))
+            {
+            }
+            ReplayReader.ChangeInfo(path, now => now.PartialReason = "changed");
+            Check(InfoOf(path).Pinned && InfoOf(path).PartialReason == "changed", "a change leaves the rest of a description as it is");
 
             release.Reset();
             writing.Reset();
