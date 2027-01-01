@@ -57,6 +57,9 @@ namespace ReplayViewer
 
         internal FMOD.System Core => _engine.Core;
 
+        /// <summary>Told what is played in a hole as soon as it's known, on the thread that makes the copies. Before it starts.</summary>
+        internal Action<HoleTimeline, SoundPlan> Planned;
+
         /// <summary>What ended the work before its time.</summary>
         internal Exception Problem => _problem;
 
@@ -74,6 +77,7 @@ namespace ReplayViewer
                 (_hole, _about, _isOther) = (hole, about, true);
                 // Not in its own time, as nothing of the hole before may be heard.
                 _mixer.Play(null, null, null);
+                Planned?.Invoke(null, null);
             }
         }
 
@@ -200,7 +204,10 @@ namespace ReplayViewer
                 _current.FirstReady = Since(_wanted);
             lock (_lock)
                 if (!_isOther)
+                {
                     _mixer.Play(hole, plan, _current.Counts);
+                    Planned?.Invoke(hole, plan);
+                }
         }
 
         private SoundAbout About(string name, SoundNameSample number)

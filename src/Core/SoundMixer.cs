@@ -81,6 +81,8 @@ namespace ReplayViewer
         }
 
         internal readonly SoundClock Clock = new SoundClock();
+        /// <summary>What goes on behind the hole, made elsewhere.</summary>
+        internal readonly BackdropFeed Backdrops = new BackdropFeed();
 
         private readonly ClipShelf _shelf;
         private readonly object _lock = new object();
@@ -116,12 +118,14 @@ namespace ReplayViewer
             internal bool IsUsed;
         }
 
+        private readonly Action<BackdropFeed.Track, int, float, float> _add;
         private readonly float[] _muffled = new float[4];
         private readonly Group[] _groups = { new Group(), new Group(), new Group(), new Group() };
 
         internal SoundMixer(ClipShelf shelf)
         {
             _shelf = shelf;
+            _add = AddBackdrop;
             for (int i = 0; i < MostVoices; i++)
                 _voices.Push(new Stretcher());
         }
@@ -201,11 +205,26 @@ namespace ReplayViewer
                     Find(time);
                 Mix(time, ear, back, isOwn);
             }
+            Backdrops.Next(heardAt, isAnew, runs && _plan != null, _add);
             Array.Clear(into, 0, 2 * Hop);
             bool isMuffled = runs && isOwn && _plan != null && LookAtMufflings(time);
             for (int i = 0; i < _groups.Length; i++)
                 Pour(_groups[i], isMuffled ? ToneOf((SoundGroup)i) : Tone.AsItIs, levels.Of((SoundGroup)i), into);
             _limiter.Go(into);
+        }
+
+        private void AddBackdrop(BackdropFeed.Track track, int place, float from, float to)
+        {
+            Group group = _groups[(int)track.Group];
+            group.IsUsed = true;
+            float by = (to - from) / Hop;
+            for (int i = 0; i < Hop; i++)
+            {
+                float now = from + by * (i + 1);
+                int at = (place + i) % BackdropFeed.Room;
+                group.Left[i] += now * track.Left[at];
+                group.Right[i] += now * track.Right[at];
+            }
         }
 
         /// <summary>Whether something muffles the player's hearing at a time, and how much of each kind.</summary>

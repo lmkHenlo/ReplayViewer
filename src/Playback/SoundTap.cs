@@ -19,9 +19,11 @@ namespace ReplayViewer
         internal const float Quiet = 1e-5f;
         private float[] _passing = Array.Empty<float>();
         private bool _on;
+        private Action<float[], int, int, long> _passes;
         private long _base, _next;
         private int _used;
 
+        /// <param name="room">Null for one that only passes on what it hears, see <see cref="Passes"/>.</param>
         /// <param name="isLast">It hears everything, so no sound waits for it. It goes on in silence too.</param>
         internal SoundTap(FMOD.System system, Room room, bool isLast = false)
         {
@@ -33,6 +35,8 @@ namespace ReplayViewer
         }
 
         internal DSP Dsp => _dsp;
+        /// <summary>Gets each piece in place of the room: the samples, how many there are on each channel, how many channels, and when the first of them is by the engine's clock.</summary>
+        internal Action<float[], int, int, long> Passes { set { _passes = value; _on = true; } }
         /// <summary>1 or 2, or more if the sound has more, of which only the first two are kept. 0 before anything passed.</summary>
         internal int Channels { get; private set; }
         /// <summary>What went wrong inside a call. Nothing may be thrown into FMOD.</summary>
@@ -130,6 +134,12 @@ namespace ReplayViewer
         private void Keep(int length, int channels)
         {
             Channels = Math.Max(Channels, channels);
+            if (_passes != null)
+            {
+                _passes(_passing, length, channels, _next);
+                _next += length;
+                return;
+            }
             int at = (int)(_next - _base);
             _next += length;
             if (at < 0)

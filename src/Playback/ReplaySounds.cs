@@ -36,9 +36,11 @@ namespace ReplayViewer
         private SoundMixer _mixer;
         private SoundMaker _maker;
         private SoundOut _out;
+        /// <summary>Null when it couldn't be made. Then only wind, music and the like are missing.</summary>
+        private BackdropMaker _backdrop;
         /// <summary>The game's files with sounds that the second engine hasn't got yet.</summary>
-        private Queue<string> _files;
-        private bool _isOver, _isGone, _makerIsOver, _knowsListener;
+        private Queue<Action> _files;
+        private bool _isOver, _isGone, _makerIsOver, _backdropIsOver, _knowsListener;
         /// <summary>The game's, before the replay and after it.</summary>
         private string _before, _after;
         private int _time;
@@ -89,14 +91,20 @@ namespace ReplayViewer
             if (_files.Count > 0)
             {
                 // One takes a few milliseconds.
-                _maker.Load(_files.Dequeue());
+                _files.Dequeue()();
                 if (_files.Count > 0)
                     return;
                 _maker.Start();
+                _backdrop?.Start();
                 _out = new SoundOut(RuntimeManager.CoreSystem, _mixer);
             }
             if (_out?.Problem is Exception problem)
                 throw new InvalidOperationException("Making the sound stopped.", problem);
+            if (!_backdropIsOver && _backdrop?.Problem is Exception behind)
+            {
+                _backdropIsOver = true;
+                Say(SomeFailed, behind);
+            }
             if (_makerIsOver || _maker.Problem == null)
                 return;
             // What is there already is still played.
@@ -123,6 +131,9 @@ namespace ReplayViewer
                 LookAtListener(camera);
             Transform ear = camera.transform;
             _mixer.Ear(ear.position, ear.rotation, isOwn);
+            SoundLevels levels = SoundLevels.Usual;
+            _mixer.Levels = levels;
+            _backdrop?.Follow(time, ear.right, levels.Music > 0);
             // The time goes by how long the last frame took, so it is the one of this frame's beginning.
             _mixer.Clock.Post(_frame, time, rate);
             // While it stands still it stays as it was.
@@ -164,6 +175,7 @@ namespace ReplayViewer
             if (ReferenceEquals(_open, this))
                 _open = null;
             SoundMaker maker = _maker;
+            BackdropMaker backdrop = _backdrop;
             try
             {
                 _out?.Dispose();
@@ -173,10 +185,14 @@ namespace ReplayViewer
             finally
             {
                 _maker = null;
-                // An engine that is still used must not be let go of.
-                if (maker != null && !maker.Stop(Patience))
-                    throw new TimeoutException("The thread that copies sounds didn't end, so its engine stays.");
+                _backdrop = null;
+                // An engine that is still used must not be let go of, nor one while another is used.
+                bool isStill = maker == null || maker.Stop(Patience);
+                isStill &= backdrop == null || backdrop.Stop(Patience);
+                if (!isStill)
+                    throw new TimeoutException("A thread that makes sounds didn't end, so the engines stay.");
                 maker?.Dispose();
+                backdrop?.Dispose();
                 _lines = MakeLines().ToArray();
                 _shelf = null;
                 _mixer = null;
@@ -196,18 +212,53 @@ namespace ReplayViewer
             // From here on it has to be let go of before the game's own engine.
             _open = this;
             _maker = new SoundMaker(RuntimeManager.CoreSystem, _shelf, _mixer, _report);
-            LoadPlugins();
-            _files = new Queue<string>(BankFiles());
-            if (_files.Count == 0)
+            LoadPlugins(_maker.Core);
+            string[] files = BankFiles().ToArray();
+            if (files.Length == 0)
                 throw new FileNotFoundException("The game's files with sounds weren't found.");
+            _files = new Queue<Action>(files.Select(file => (Action)(() => _maker.Load(file))));
+            try
+            {
+                _backdrop = new BackdropMaker(RuntimeManager.CoreSystem, _mixer.Backdrops, _report);
+                _maker.Planned = _backdrop.Want;
+                LoadPlugins(_backdrop.Core);
+                foreach (string file in files)
+                    _files.Enqueue(() => LoadBehind(file));
+            }
+            catch (Exception e)
+            {
+                GiveUpBehind(e);
+            }
         }
 
-        /// <summary>Most sounds need none of them, and one that does can't be copied without.</summary>
-        private void LoadPlugins()
+        private void LoadBehind(string file)
         {
             try
             {
-                GameAccess.SoundFields.LoadPlugins(_maker.Core);
+                _backdrop?.Load(file);
+            }
+            catch (Exception e)
+            {
+                GiveUpBehind(e);
+            }
+        }
+
+        /// <summary>Before it has started. All other sounds are played without it.</summary>
+        private void GiveUpBehind(Exception e)
+        {
+            BackdropMaker backdrop = _backdrop;
+            _backdrop = null;
+            _maker.Planned = null;
+            Say(SomeFailed, e);
+            backdrop?.Dispose();
+        }
+
+        /// <summary>Most sounds need none of them, and one that does can't be copied without.</summary>
+        private void LoadPlugins(FMOD.System core)
+        {
+            try
+            {
+                GameAccess.SoundFields.LoadPlugins(core);
             }
             catch (Exception e)
             {

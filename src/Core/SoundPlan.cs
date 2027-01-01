@@ -185,12 +185,14 @@ namespace ReplayViewer
         /// <summary>In samples: how long ends are, at most, when they begin in a copy of their own, and how long a copy is that goes round.</summary>
         private const int MostEnd = 5 * SoundClip.Rate, EndAfter = 3 * SoundClip.Rate / 2, Round = 10 * SoundClip.Rate;
         /// <summary>No hole has nearly as many copies for one sound alone. A file made by hand can.</summary>
-        private const int MostOwn = 4000, MostMufflings = 500;
+        private const int MostOwn = 4000, MostMufflings = 500, MostBackdrops = 30;
 
         /// <summary>In the order they begin.</summary>
         internal readonly List<PlannedSound> All = new List<PlannedSound>();
         /// <summary>Those of them that can go on for more than <see cref="Longest"/>.</summary>
         internal readonly List<PlannedSound> Long = new List<PlannedSound>();
+        /// <summary>What goes on behind the hole at its own pace.</summary>
+        internal readonly List<Backdrop> Backdrops = new List<Backdrop>();
         /// <summary>What muffles the others, in the player's own view.</summary>
         internal readonly List<Muffling> Mufflings = new List<Muffling>();
         /// <summary>Those whose copy is for them alone.</summary>
@@ -258,6 +260,15 @@ namespace ReplayViewer
                     times.TryGetValue(copy, out int often);
                     times[copy] = often + 1;
                     plan.All.Add(new PlannedSound(sound, copy, onlyOwn));
+                }
+                else if (SoundRules.GroupOf(one.Name) is SoundGroup group && (group == SoundGroup.Music || group == SoundGroup.Ambience && (onCamera || !one.HasPlace)))
+                {
+                    if (plan.Backdrops.Count == MostBackdrops)
+                    {
+                        Count(plan.Kept, sound.Key);
+                        continue;
+                    }
+                    plan.Backdrops.Add(new Backdrop(sound, one));
                 }
                 else
                 {

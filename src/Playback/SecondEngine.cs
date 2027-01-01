@@ -180,17 +180,10 @@ namespace ReplayViewer
         /// </summary>
         internal EventInstance Hold(SoundAbout about, float[] values, out ChannelGroup group, out int place)
         {
-            EventDescription description = _events[about];
-            LoadSamples(description);
-            Direct.Create(description, out EventInstance instance).Must("making " + about.Name);
+            LoadSamples(_events[about]);
+            EventInstance instance = Make(about, values);
             try
             {
-                for (int i = 0; i < values.Length; i++)
-                    Direct.Set(instance, about.Settings[i].Name, values[i]).Must($"{about.Name}'s setting {about.Settings[i].Name}");
-                if (about.HasPlace)
-                    Direct.Place(instance, Here).Must("placing " + about.Name);
-                instance.setPaused(true).Must("holding " + about.Name);
-                Direct.Start(instance).Must("starting " + about.Name);
                 for (int i = 0; !instance.getChannelGroup(out group).Ok(); i++)
                 {
                     if (i == 500)
@@ -204,6 +197,27 @@ namespace ReplayViewer
                 for (int i = 0; i < count && place < 0; i++)
                     if (group.getDSP(i, out DSP dsp).Ok() && dsp.getType(out DSP_TYPE type).Ok() && type == DSP_TYPE.PAN)
                         place = i;
+                return instance;
+            }
+            catch
+            {
+                End(instance);
+                throw;
+            }
+        }
+
+        /// <summary>The same without waiting until it can be listened to.</summary>
+        internal EventInstance Make(SoundAbout about, float[] values)
+        {
+            Direct.Create(_events[about], out EventInstance instance).Must("making " + about.Name);
+            try
+            {
+                for (int i = 0; i < values.Length; i++)
+                    Direct.Set(instance, about.Settings[i].Name, values[i]).Must($"{about.Name}'s setting {about.Settings[i].Name}");
+                if (about.HasPlace)
+                    Direct.Place(instance, Here).Must("placing " + about.Name);
+                instance.setPaused(true).Must("holding " + about.Name);
+                Direct.Start(instance).Must("starting " + about.Name);
                 return instance;
             }
             catch
