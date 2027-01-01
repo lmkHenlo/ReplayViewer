@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ReplayViewer
@@ -15,6 +16,13 @@ namespace ReplayViewer
         private const float GiantSize = 2;
         /// <summary>The rocket driver's number says nothing any more once it is higher than this.</summary>
         private const float LastEased = .9f;
+        /// <summary>The numbers that say when a swing began: lower ones are too coarse for it, and a full swing rests.</summary>
+        private const float LeastTelling = .02f, MostTelling = .995f;
+        /// <summary>So many numbers have to agree on when a swing began, to within so many seconds.</summary>
+        private const int FewestTelling = 3;
+        private const float Agree = .06f;
+        /// <summary>More than come after the end of a swing that are still about it. A file that was made up can have any number.</summary>
+        private const int MostAfter = 10;
 
         internal static void Add(RebuiltScreen to, EntityTrack player, in ChargeRules rules)
         {
@@ -48,7 +56,7 @@ namespace ReplayViewer
             Add(screen, from, 0, kind, rules);
             if (kind == SwingKind.RocketDriver)
                 AddByTime(screen, charge, from, to, rules);
-            else
+            else if (!AddAsCharged(screen, charge, from, to, kind, rules))
                 AddByNumber(screen, charge, from, to, kind, rules);
         }
 
@@ -61,6 +69,53 @@ namespace ReplayViewer
                     return SwingKind.Giant;
             }
             return player.Step(StepKind.RightHand, 0)?.At(time) == (int)EquipmentType.RocketDriver ? SwingKind.RocketDriver : SwingKind.Regular;
+        }
+
+        /// <summary>
+        /// The number comes over the network unevenly, up to 30 ms early or late, and a level that follows it jitters. But the
+        /// game draws every swing back alike, so what matters is only when it began, which the numbers tell together, and where
+        /// it ended.
+        /// </summary>
+        /// <returns>False when the numbers are of something else, such as a swing that is too strong from the beginning.</returns>
+        private static bool AddAsCharged(RebuiltScreen to, NumberTrack charge, int from, int end, SwingKind kind, in ChargeRules rules)
+        {
+            int first = Math.Max(charge.Find(from), 0) + 1, after = Math.Max(charge.Find(end) + 1, first);
+            if (after == first || !(Began(charge, first, after, rules) is float began))
+                return false;
+            // With no end, the recording stopped while it was drawn back.
+            if (end == int.MaxValue)
+                end = charge.Times[after - 1];
+            // How strong it was in the end can come after the end itself. A lower number is the next swing's.
+            float last = charge.Values[after - 1];
+            for (int most = after + MostAfter; after < Math.Min(charge.Count, most) && charge.Times[after] <= (long)end + Apart && charge.Values[after] >= last; after++)
+                last = charge.Values[after];
+            last = Mathf.Min(last, 1 + rules.SwingOver);
+            float lasted = Eased.Seconds(end) - began, needs = rules.SecondsFor(last);
+            if (lasted * 2 < needs)
+                return false;
+            // It can have waited at the end for the arms to come round, but it can't end before it got there.
+            float speed = lasted < needs ? needs / lasted : 1, seconds = 0;
+            for (long at = Math.Max(from, Ticks.From(began)); at < end && seconds < needs; at += Stretch.CameraInterval)
+            {
+                seconds = (Eased.Seconds((int)at) - began) * speed;
+                Add(to, (int)at, Mathf.Min(rules.ChargeAfter(Mathf.Max(seconds, 0)), last), kind, rules);
+            }
+            Add(to, end, last, kind, rules);
+            return true;
+        }
+
+        /// <summary>When a swing began, in seconds: in the middle of what its numbers say, if most of them agree.</summary>
+        private static float? Began(NumberTrack charge, int first, int after, in ChargeRules rules)
+        {
+            var all = new List<float>();
+            for (int i = first; i < after; i++)
+                if (charge.Values[i] > LeastTelling && charge.Values[i] < MostTelling)
+                    all.Add(Eased.Seconds(charge.Times[i]) - rules.SecondsFor(charge.Values[i]));
+            if (all.Count < FewestTelling)
+                return null;
+            all.Sort();
+            float middle = all[all.Count / 2];
+            return all[all.Count / 4] > middle - Agree && all[all.Count * 3 / 4] < middle + Agree ? middle : (float?)null;
         }
 
         /// <summary>The number is how far it is drawn back. What it says at the very beginning is still about the swing before.</summary>

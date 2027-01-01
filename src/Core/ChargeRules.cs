@@ -30,8 +30,8 @@ namespace ReplayViewer
             return way * way * (1 + SwingOver);
         }
 
-        /// <summary>After how many seconds a swing that isn't full yet is drawn back so far.</summary>
-        internal readonly float SecondsFor(float charge) => SwingSeconds * Mathf.Sqrt(Mathf.Clamp01(charge) / (1 + SwingOver));
+        /// <summary>After how many seconds a swing is drawn back so far, for the first time.</summary>
+        internal readonly float SecondsFor(float charge) => SwingSeconds * Mathf.Sqrt(Mathf.Clamp(charge, 0, 1 + SwingOver) / (1 + SwingOver)) + (charge > 1 ? SwingRest : 0);
 
         /// <summary>What a charge is worth in percent, as the meter says it.</summary>
         internal readonly float Percent(SwingKind kind, float charge)

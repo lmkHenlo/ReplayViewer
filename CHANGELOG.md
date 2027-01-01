@@ -40,6 +40,7 @@ The first release. What is new since beta 2, whose replays still open:
 ### Fixed
 
 - The ground ahead on your own swing meter is saved when the game runs faster than 60 frames a second. Before, most of it was missing. Older replays show it, too: there it is worked out.
+- The power on other players' swing meters rises evenly, and ends at what their swing was worth. It jittered, as it comes over the network unevenly. This helps older replays, too.
 - An Esc that closes a message of the game's no longer closes the replay as well.
 - When another player comes back on the course, their view points the right way at once.
 - When something of a match can't be recorded because of an error, a message says so, the replay's row in the list says what it is without, and the next match tries it again. Before, it stayed off until you restarted the game, and only the log said so.

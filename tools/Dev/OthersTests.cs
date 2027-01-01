@@ -19,6 +19,7 @@ namespace ReplayViewer.Dev
             ItemsOfOldFiles();
             ItemsOfBadFiles();
             SwingsOfOthers();
+            SwingsThatComeUnevenly();
             SwingsLetGoAndGivenUp();
             StrongSwings();
             SwingsOfBadFiles();
@@ -268,6 +269,54 @@ namespace ReplayViewer.Dev
             var marks = new List<GroundMark>();
             GroundMark.At(screen, Ticks.From(2.3), marks);
             Check(marks.Count == 0, "and no marks of the ground");
+        }
+
+        /// <summary>Their number is sampled 30 times a second and comes over the network, so each says how far it was up to 30 ms before or after.</summary>
+        private static void SwingsThatComeUnevenly()
+        {
+            double[] late = { 4, -12, 20, -3, -21, 9, 0, 26, -8, 15, -18, 2, 22, -6, -14, 11, 30, -2, 7, -25 };
+            HoleOf Swing(double to, double lets, double size = 1)
+            {
+                HoleOf hole = Pair().Step(Other, StepKind.Look, 1.5, Swings).Step(Other, StepKind.Look, to + .6, Visible).Plays(Other, 1, 2, Draws).Plays(Other, 1, to, Rests).Plays(Other, 0, 0, 6).Plays(Other, 0, to, Swung)
+                    .Size(Other, 0, (float)size).Number(Other, 16, 2, 0);
+                for (int i = 1; 2 + i / 30.0 < to; i++)
+                    hole.Number(Other, 16, 2 + i / 30.0, (float)Drawn(Math.Min(Math.Max(i / 30.0 + late[i % late.Length] / 1000, 0), lets)));
+                return hole.Number(Other, 16, to + .03, (float)Drawn(lets));
+            }
+            foreach (double size in new[] { 1, 3 })
+            {
+                ScreenTrack screen = new ScreensOf(Swing(2.8, .8, size).Make(20)).Of(Other);
+                float Power(double time) => MeterState.At(screen, Ticks.From(time), Style).Power;
+                double worst = 0, uneven = 0;
+                for (double time = 2.05; time < 2.77; time += .01)
+                {
+                    worst = Math.Max(worst, Math.Abs(Power(time) - Drawn(time - 2)));
+                    uneven = Math.Max(uneven, Math.Abs(Power(time + .02) - 2 * Power(time + .01) + Power(time)));
+                }
+                Check(worst < .025 && uneven < .002, $"a swing that comes unevenly fills as evenly as it was, at size {size}: {worst:F4} off, {uneven:F4} uneven");
+                Check(Near(Power(2.8), Drawn(.8), .002) && Near(Power(3), Drawn(.8), .002), $"and ends where theirs did: {Power(2.8)}, {Drawn(.8)}");
+            }
+            // They let go later, or earlier, than what came says.
+            foreach (double lets in new[] { .7, .84 })
+            {
+                MeterState At(double time) => MeterOf(Swing(2.8, lets), time);
+                Check(Near(At(2.81).Power, Drawn(lets), .002) && At(2.81).Percent == Math.Round(100 * Drawn(lets)) && At(3).Percent == At(2.81).Percent, $"what it was worth is what they say, {Drawn(lets):F3}: {At(2.81).Power}");
+            }
+            MeterState Full(double time) => MeterOf(Swing(3, 1), time);
+            Check(Full(3.01).Percent == 104 && Full(3.01).IsOver, "over full, too: " + Full(3.01).Power);
+            MeterState JustFull(double time) => MeterOf(Swing(2.96, .95), time);
+            Check(JustFull(2.97).Percent == 100 && !JustFull(2.97).IsOver, "and just full is just full: " + JustFull(2.97).Power);
+            // Somebody who is made to fumble has all of it at once. That is no swing like the others, so it goes by what came.
+            MeterState Fumbled(double time) => MeterOf(DrawsBack(Pair(), 2, 2.5, true, c => c > 0 ? 1.15 : 0), time);
+            Check(Fumbled(2.1).IsOver && Near(Fumbled(2.1).Power, 1.15, .001) && Near(Fumbled(2.6).Power, 1.15, .001), "one that is too strong from the beginning is");
+            // Nothing follows: the recording ends while they draw back.
+            HoleOf open = Pair().Step(Other, StepKind.Look, 1.5, Swings).Plays(Other, 1, 2, Draws).Number(Other, 16, 2, 0);
+            for (int i = 1; i < 15; i++)
+                open.Number(Other, 16, 2 + i / 30.0, (float)Drawn(i / 30.0 + late[i] / 1000));
+            Check(Near(MeterOf(open, 2.4).Power, Drawn(.4), .025) && MeterOf(open, 9).Power < Drawn(.55), "one that the recording ends in goes no further than it came");
+            // The next one begins right after: what it says isn't what this one was worth.
+            HoleOf next = DrawsBack(DrawsBack(Pair(), 2, 2.5, true), 2.6, 3.1, true);
+            Check(Near(MeterOf(next, 2.55).Power, Drawn(.5), .01) && Near(MeterOf(next, 3).Power, Drawn(.4), .01), "nor is the next swing's beginning this one's end");
         }
 
         private static void SwingsLetGoAndGivenUp()
