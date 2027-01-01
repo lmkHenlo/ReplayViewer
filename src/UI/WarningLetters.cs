@@ -51,9 +51,6 @@ namespace ReplayViewer
                 if (asDrawn)
                     text.canvasRenderer.SetColor(_drawn);
             }
-
-            public override string ToString() =>
-                $"color {_color}, drawn {_drawn}, gradient {(_hasGradient ? $"{_gradient.topLeft} to {_gradient.bottomRight}" : "none")}{(_preset == null ? "" : " by a preset")}, {(_material == null ? "no material" : $"face {(_material.HasProperty(Face) ? _material.GetColor(Face).ToString() : "unknown")} of {_material.name}")}";
         }
 
         /// <param name="asks">The question, as the game shows it.</param>
@@ -70,12 +67,8 @@ namespace ReplayViewer
                 else if (text.text == usual)
                     other = text;
             if (question == null || warning == null || other == null)
-            {
-                Tell($"not found: {(question == null ? "the question " : "")}{(warning == null ? warns + " " : "")}{(other == null ? usual : "")}");
                 return;
-            }
             Look before = new Look(warning), like = new Look(other);
-            Tell($"{warns}: {before}. {usual}: {like}.");
             _before = before;
             _asks = asks;
             _warns = warns;
@@ -122,15 +115,10 @@ namespace ReplayViewer
             // It can be gone with the whole message.
             if (warning == null)
                 return;
-            Tell($"{_warns} was shown with {new Look(warning)}.");
             // A message that the game has put in place of ours fades its buttons by itself.
             before.PutOn(warning, isOurs);
             if (_ours != null && warning.fontSharedMaterial == _ours)
                 warning.fontSharedMaterial = before.Material;
         }
-
-        /// <summary>The game's own colors can't be looked up outside it, so builds for checking say them.</summary>
-        [System.Diagnostics.Conditional("DEV_BUILD")]
-        private static void Tell(string what) => Plugin.Log.LogInfo("Letters of the question. " + what);
     }
 }
