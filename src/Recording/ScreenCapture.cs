@@ -15,7 +15,7 @@ namespace ReplayViewer
     /// </summary>
     internal sealed class ScreenCapture
     {
-        private const int Percent = 100, Finest = 4096, Fine = 512, Coarse = 256, PlaceSteps = 128, AngleSteps = 4;
+        private const int Percent = 100, Fine = 512, Coarse = 256, PlaceSteps = 128, AngleSteps = 4;
         /// <summary>The game shows what can't be used at half strength.</summary>
         private const float Grey = .75f;
 
@@ -111,7 +111,7 @@ namespace ReplayViewer
             else if (_phase == MeterState.Charging || _phase == MeterState.Over)
                 _phase = me.IsSwinging ? MeterState.Released : MeterState.Cancelled;
             Set(ScreenSlots.MeterPhase, _phase);
-            Set(ScreenSlots.MeterPower, power, Finest);
+            Set(ScreenSlots.MeterPower, power);
             Set(ScreenSlots.MeterPercent, Mathf.Ceil(me.SwingNormalizedPower * Percent - .0001f));
             SaveMarks();
         }

@@ -309,6 +309,18 @@ namespace ReplayViewer.Dev
             // Somebody who is made to fumble has all of it at once. That is no swing like the others, so it goes by what came.
             MeterState Fumbled(double time) => MeterOf(DrawsBack(Pair(), 2, 2.5, true, c => c > 0 ? 1.15 : 0), time);
             Check(Fumbled(2.1).IsOver && Near(Fumbled(2.1).Power, 1.15, .001) && Near(Fumbled(2.6).Power, 1.15, .001), "one that is too strong from the beginning is");
+            // An airhorn can do that to somebody who is drawing back: what came before stays as it was.
+            foreach (double blown in new[] { .3, .55, .6, .7, .8 })
+            {
+                HoleOf startled = Pair().Step(Other, StepKind.Look, 1.5, Swings).Step(Other, StepKind.Look, 4, Visible).Plays(Other, 1, 2, Draws).Plays(Other, 1, 2 + blown, Rests).Plays(Other, 0, 0, 6).Plays(Other, 0, 2 + blown, Swung).Number(Other, 16, 2, 0);
+                for (int i = 1; i / 30.0 < blown; i++)
+                    startled.Number(Other, 16, 2 + i / 30.0, (float)Drawn(i / 30.0));
+                startled.Number(Other, 16, 2 + blown, 1.15f);
+                ScreenTrack screen = new ScreensOf(startled.Make(20)).Of(Other);
+                MeterState At(double time) => MeterState.At(screen, Ticks.From(time), Style);
+                double worst = Enumerable.Range(1, (int)((blown - .05) * 100)).Max(i => Math.Abs(At(2 + i * .01).Power - Drawn(i * .01)));
+                Check(worst < .01 && !At(2 + blown - .04).IsOver && Near(At(2 + blown + .1).Power, 1.15, .001), $"somebody who is startled after {blown} s drew back as usual before: {worst:F4} off");
+            }
             // Nothing follows: the recording ends while they draw back.
             HoleOf open = Pair().Step(Other, StepKind.Look, 1.5, Swings).Plays(Other, 1, 2, Draws).Number(Other, 16, 2, 0);
             for (int i = 1; i < 15; i++)

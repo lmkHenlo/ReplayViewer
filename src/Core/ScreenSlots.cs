@@ -22,7 +22,7 @@ namespace ReplayViewer
 
         /// <summary>
         /// The swing meter: whether it is there, what the swing does (see <see cref="ReplayViewer.MeterState"/>), how far it is
-        /// filled, from 0 to over 1 in steps of 1/512, and the percentage it says.
+        /// filled, from 0 to over 1 in steps of 1/1024, and the percentage it says.
         /// </summary>
         internal const byte MeterOpen = 14, MeterPhase = 15, MeterPower = 16, MeterPercent = 17;
         /// <summary>

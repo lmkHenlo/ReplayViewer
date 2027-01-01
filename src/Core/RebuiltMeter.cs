@@ -21,6 +21,11 @@ namespace ReplayViewer
         /// <summary>So many numbers have to agree on when a swing began, to within so many seconds.</summary>
         private const int FewestTelling = 3;
         private const float Agree = .06f;
+        /// <summary>
+        /// A swing can't end so many seconds before it could be as strong as it was. An airhorn does that: it makes the swing too
+        /// strong all at once, in the end.
+        /// </summary>
+        private const float MostSudden = .1f;
         /// <summary>More than come after the end of a swing that are still about it. A file that was made up can have any number.</summary>
         private const int MostAfter = 10;
 
@@ -91,7 +96,7 @@ namespace ReplayViewer
                 last = charge.Values[after];
             last = Mathf.Min(last, 1 + rules.SwingOver);
             float lasted = Eased.Seconds(end) - began, needs = rules.SecondsFor(last);
-            if (lasted * 2 < needs)
+            if (lasted * 2 < needs || needs - lasted > MostSudden)
                 return false;
             // It can have waited at the end for the arms to come round, but it can't end before it got there.
             float speed = lasted < needs ? needs / lasted : 1, seconds = 0;
