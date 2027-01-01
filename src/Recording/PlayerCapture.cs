@@ -74,7 +74,22 @@ namespace ReplayViewer
         private int _round, _nextOutfit, _outfitDue, _resultDue;
         private bool _toldOfCart;
 
-        internal PlayerCapture(Recorder to) => _to = to;
+        /// <summary>Each on its own: one that an update removed mustn't cost the players.</summary>
+        private readonly GuardedStep[] _details;
+        /// <summary>Who is being looked at, and what was seen of them.</summary>
+        private SeenPlayer _looked;
+        private Look _look;
+
+        internal PlayerCapture(Recorder to)
+        {
+            _to = to;
+            _details = new[]
+            {
+                Detail(GameAccess.Smoked, Look.SmokeHidden, seen => seen.Player.IsSmokeBombInvisibilityActive), Detail(GameAccess.Blinded, Look.Blinded, seen => seen.Player.IsBlinded),
+                Detail(GameAccess.SpringBoots, Look.SpringBoots, seen => seen.Player.SpringBoots.activeSelf),
+                Detail(GameAccess.Aiming, Look.AimingSwing, IsAimingSwing), Detail(GameAccess.Aiming, Look.AimingItem, IsAimingItem),
+            };
+        }
 
         /// <summary>Who is in the hole now.</summary>
         internal List<SeenPlayer> All => _all;
@@ -196,29 +211,51 @@ namespace ReplayViewer
         /// <summary>One odd cart costs only that: who is in it is saved like anyone else.</summary>
         private int InCart(SeenPlayer seen, ref Vector3 p, ref Quaternion r)
         {
-            GolfCartSeat seat = seen.Player.ActiveGolfCartSeat;
-            if (!seat.IsValid())
-                return 0;
             try
             {
-                return PutInCart(seat, ref p, ref r);
+                return PutInCart(seen.Player, ref p, ref r);
             }
             catch (Exception e)
             {
-                if (!_toldOfCart && !_to.Practising)
-                    _to.Note($"Couldn't tell which cart someone is in ({MessageTally.Causes(e)}). They are recorded without it.");
-                _toldOfCart = true;
+                CartFailed(e);
                 return 0;
             }
         }
+
+        /// <summary>Whether somebody sits in a cart. Not when that can't be told.</summary>
+        internal bool Rides(SeenPlayer seen)
+        {
+            try
+            {
+                return IsSeated(seen.Player);
+            }
+            catch (Exception e)
+            {
+                CartFailed(e);
+                return false;
+            }
+        }
+
+        private void CartFailed(Exception e)
+        {
+            if (!_toldOfCart && !_to.Practising)
+                _to.Note($"Couldn't tell which cart someone is in ({MessageTally.Causes(e)}). They are recorded without it.");
+            _toldOfCart = true;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool IsSeated(PlayerInfo player) => player.ActiveGolfCartSeat.IsValid();
 
         /// <summary>
         /// Turns a rider's place into one in the cart. Gives the cart's id, or 0 when it isn't recorded. A method of its own:
         /// one that names something the game no longer has can't run, and nobody would be recorded.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private int PutInCart(GolfCartSeat seat, ref Vector3 p, ref Quaternion r)
+        private int PutInCart(PlayerInfo player, ref Vector3 p, ref Quaternion r)
         {
+            GolfCartSeat seat = player.ActiveGolfCartSeat;
+            if (!seat.IsValid())
+                return 0;
             // What the game puts a rider on, so it is what a cart's own place has to be saved from.
             Transform cart = seat.golfCart.AsEntity.PredictedRigidbody.GetFirstVisualsContainer();
             int carrier = _to.EntityOf(cart);
@@ -234,26 +271,37 @@ namespace ReplayViewer
         private void SaveLook(SeenPlayer seen)
         {
             PlayerInfo player = seen.Player;
-            Look look = 0;
+            _look = 0;
             if (player.Movement.IsVisible)
-                look |= Look.Visible;
-            if (player.IsSmokeBombInvisibilityActive)
-                look |= Look.SmokeHidden;
-            if (player.IsBlinded)
-                look |= Look.Blinded;
+                _look |= Look.Visible;
             if (player.Movement.IsKnockedOut)
-                look |= Look.KnockedOut;
-            if (player.SpringBoots.activeSelf)
-                look |= Look.SpringBoots;
-            // What the game sends about others isn't filled in for yourself.
-            if (seen.Me ? player.AsGolfer.IsAimingSwing : player.NetworkedIsAimingSwing)
-                look |= Look.AimingSwing;
-            if (seen.Me ? player.Inventory.IsAimingItem : player.NetworkedIsAimingItem)
-                look |= Look.AimingItem;
+                _look |= Look.KnockedOut;
+            _looked = seen;
+            foreach (GuardedStep detail in _details)
+                if (_to.Practising)
+                    detail?.Try();
+                else
+                    detail?.Run();
+            _looked = null;
+            Look look = _look;
             _to.SaveStep(seen.Id, StepKind.Look, ref seen.Look, (int)look);
             _to.SaveStep(seen.Id, StepKind.RightHand, ref seen.RightHand, (int)player.RightHandEquipmentSwitcher.NetworkequipmentType);
             _to.SaveStep(seen.Id, StepKind.LeftHand, ref seen.LeftHand, (int)player.LeftHandEquipmentSwitcher.NetworkequipmentType);
         }
+
+        /// <summary>One of the smaller things about how somebody looks. Without it all else of them is recorded.</summary>
+        /// <param name="isSo">Names of the game only what it needs.</param>
+        private GuardedStep Detail(string feature, Look look, Func<SeenPlayer, bool> isSo) => _to.Part(feature, () =>
+        {
+            if (_looked != null && isSo(_looked))
+                _look |= look;
+        });
+
+        // What the game sends about others isn't filled in for yourself.
+
+        private static bool IsAimingSwing(SeenPlayer seen) => seen.Me ? seen.Player.AsGolfer.IsAimingSwing : seen.Player.NetworkedIsAimingSwing;
+
+        private static bool IsAimingItem(SeenPlayer seen) => seen.Me ? seen.Player.Inventory.IsAimingItem : seen.Player.NetworkedIsAimingItem;
 
         internal void SaveScores()
         {

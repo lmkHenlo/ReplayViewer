@@ -102,6 +102,9 @@ namespace ReplayViewer
 
         internal bool Failed => _pump.Failed != null;
 
+        /// <summary>Recording itself failed in this match.</summary>
+        internal bool IsBroken;
+
         /// <summary>Everything is in the file, and it is closed.</summary>
         internal bool IsSaved { get; private set; }
 
@@ -139,7 +142,7 @@ namespace ReplayViewer
         /// <param name="partial">Why the replay isn't whole, or null.</param>
         internal void Finish(string partial)
         {
-            _partial = partial;
+            _partial = Description.WhyPartial(partial);
             _finished = true;
             _pump.Finish(Description.Make(partial));
         }

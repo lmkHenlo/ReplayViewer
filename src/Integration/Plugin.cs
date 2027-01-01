@@ -1,3 +1,4 @@
+using System;
 using System.Reflection;
 using BepInEx;
 using BepInEx.Logging;
@@ -39,52 +40,56 @@ namespace ReplayViewer
             Home.AddComponent<NoticeBoard>();
             // These only listen, from before the first scene on. A replay needs the first of them, too.
             if (GameAccess.Works(GameAccess.Hazards) || GameAccess.Works(GameAccess.ShowHazards))
-                new GuardedStep(GameAccess.Hazards, SpawnerLog.Listen).Run();
-            if (GameAccess.Works(GameAccess.Ice))
-                new GuardedStep(GameAccess.Ice, IceBlocks.Listen).Run();
-            if (GameAccess.Works(GameAccess.HitTees))
-                new GuardedStep(GameAccess.HitTees, HitTees.Listen).Run();
-            if (GameAccess.Works(GameAccess.Effects))
-                new GuardedStep(GameAccess.Effects, EffectLog.Listen).Run();
-            if (GameAccess.Works(GameAccess.Storms))
-                new GuardedStep(GameAccess.Storms, EffectLog.ListenToStorms).Run();
+                if (!new GuardedStep(GameAccess.Hazards, SpawnerLog.Listen).Run())
+                {
+                    GameAccess.Lose(GameAccess.Hazards);
+                    GameAccess.Lose(GameAccess.ShowHazards);
+                }
+            Begin(GameAccess.Ice, IceBlocks.Listen);
+            Begin(GameAccess.HitTees, HitTees.Listen);
+            Begin(GameAccess.Effects, EffectLog.Listen);
+            Begin(GameAccess.Storms, EffectLog.ListenToStorms);
             foreach (RigTables.Call call in RigTables.Calls)
-                if (GameAccess.Works(call.Recording))
-                    new GuardedStep(call.Recording, () => CallLog.Listen(call)).Run();
-            if (GameAccess.Works(GameAccess.Meter))
-                new GuardedStep(GameAccess.Meter, MeterLog.Listen).Run();
-            if (GameAccess.Works(GameAccess.Feed))
-                new GuardedStep(GameAccess.Feed, EventLog.ListenToFeed).Run();
-            if (GameAccess.Works(GameAccess.QuickChats))
-                new GuardedStep(GameAccess.QuickChats, EventLog.ListenToQuickChat).Run();
-            if (GameAccess.Works(GameAccess.Overhead))
-                new GuardedStep(GameAccess.Overhead, EventLog.ListenToOverhead).Run();
+                Begin(call.Recording, () => CallLog.Listen(call));
+            Begin(GameAccess.Meter, MeterLog.Listen);
+            Begin(GameAccess.Marks, MeterLog.ListenToMarks);
+            Begin(GameAccess.Feed, EventLog.ListenToFeed);
+            Begin(GameAccess.QuickChats, EventLog.ListenToQuickChat);
+            Begin(GameAccess.Overhead, EventLog.ListenToOverhead);
             if (GameAccess.Works(GameAccess.Sounds))
                 ListenToSounds();
-            new GuardedStep(GameAccess.Matches, StartRecorder).Run();
-            new GuardedStep(GameAccess.ReplaysButton, StartMenu).Run();
+            Begin(GameAccess.Matches, StartRecorder);
+            if (GameAccess.Works(GameAccess.Playback) && GameAccess.Works(GameAccess.ReplayList))
+                Begin(GameAccess.ReplaysButton, StartMenu);
+            if (StartWords.Of(GameAccess.BrokenFeatures) is string trouble)
+                MenuNotice.Say(trouble);
             Log.LogInfo($"{Name} {Release} ready");
+        }
+
+        /// <summary>Starts a feature, unless this version of the game lacks something for it. One that can't be started is as good as missing.</summary>
+        private static void Begin(string feature, Action start)
+        {
+            if (GameAccess.Works(feature) && !new GuardedStep(feature, start).Run())
+                GameAccess.Lose(feature);
         }
 
         /// <summary>On its own, as this would be needed even for compiling the method that it stands in.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void ListenToSounds() => new GuardedStep(GameAccess.Sounds, SoundLog.Listen, SoundLog.Quit).Run();
+        private static void ListenToSounds()
+        {
+            if (!new GuardedStep(GameAccess.Sounds, SoundLog.Listen, SoundLog.Quit).Run())
+                GameAccess.Lose(GameAccess.Sounds);
+        }
 
         private void StartRecorder()
         {
-            if (!GameAccess.Works(GameAccess.Matches))
-                return;
             _recorder = new Recorder();
             // The game calls the last to register first. Registered before anything of the game's is, this one comes after
             // all of them, the camera included.
             BUpdate.RegisterCallback(_recorder);
         }
 
-        private static void StartMenu()
-        {
-            if (GameAccess.Works(GameAccess.Playback) && GameAccess.Works(GameAccess.ReplaysButton) && GameAccess.Works(GameAccess.ReplayList))
-                Home.AddComponent<MenuButton>();
-        }
+        private static void StartMenu() => Home.AddComponent<MenuButton>();
 
         private void OnDestroy() => _recorder?.Dispose();
     }

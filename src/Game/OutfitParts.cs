@@ -1,12 +1,19 @@
+using System;
 using CosmeticKey = PlayerCosmeticsSwitcher.CosmeticKey;
 using Loadout = PlayerCosmetics.Loadout;
 using LoadoutSlot = PlayerCosmetics.LoadoutSlot;
 
 namespace ReplayViewer
 {
-    /// <summary>The parts of the game's own loadout by their number in an <see cref="Outfit"/>.</summary>
+    /// <summary>
+    /// The parts of the game's own loadout by their number in an <see cref="Outfit"/>. Each has methods of its own, as one that
+    /// names a part that an update removed can't run: then an outfit is without that part, and not without all of them.
+    /// </summary>
     internal static class OutfitParts
     {
+        private delegate CosmeticKey Getter(in Loadout from);
+        private delegate void Setter(ref Loadout to, CosmeticKey key);
+
         internal const int Body = 5, Club = 6, GolfBall = 11, Shoes = 12, ScoreEffect = 13;
 
         /// <summary>For the log.</summary>
@@ -19,46 +26,59 @@ namespace ReplayViewer
             LoadoutSlot.Mouth, LoadoutSlot.Eyes, LoadoutSlot.Cheeks, LoadoutSlot.Brows, LoadoutSlot.GolfBall, LoadoutSlot.Shoes, LoadoutSlot.ScoreVfx,
         };
 
+        private static readonly Getter[] _get =
+        {
+            (in Loadout from) => from.head, (in Loadout from) => from.hair, (in Loadout from) => from.hat, (in Loadout from) => from.upperFace, (in Loadout from) => from.lowerFace,
+            (in Loadout from) => from.body, (in Loadout from) => from.club, (in Loadout from) => from.mouth, (in Loadout from) => from.eyes, (in Loadout from) => from.cheeks,
+            (in Loadout from) => from.brows, (in Loadout from) => from.golfBall, (in Loadout from) => from.shoes, (in Loadout from) => from.scoreVfx,
+        };
+
+        private static readonly Setter[] _set =
+        {
+            (ref Loadout to, CosmeticKey key) => to.head = key, (ref Loadout to, CosmeticKey key) => to.hair = key, (ref Loadout to, CosmeticKey key) => to.hat = key,
+            (ref Loadout to, CosmeticKey key) => to.upperFace = key, (ref Loadout to, CosmeticKey key) => to.lowerFace = key, (ref Loadout to, CosmeticKey key) => to.body = key,
+            (ref Loadout to, CosmeticKey key) => to.club = key, (ref Loadout to, CosmeticKey key) => to.mouth = key, (ref Loadout to, CosmeticKey key) => to.eyes = key,
+            (ref Loadout to, CosmeticKey key) => to.cheeks = key, (ref Loadout to, CosmeticKey key) => to.brows = key, (ref Loadout to, CosmeticKey key) => to.golfBall = key,
+            (ref Loadout to, CosmeticKey key) => to.shoes = key, (ref Loadout to, CosmeticKey key) => to.scoreVfx = key,
+        };
+
+        /// <summary>This version of the game doesn't have it.</summary>
+        private static readonly bool[] _isGone = new bool[Names.Length];
+
+        /// <summary>Null for one that the game has no more.</summary>
         internal static CosmeticKey Get(in Loadout from, int part)
         {
-            switch (part)
+            if (_isGone[part])
+                return null;
+            try
             {
-                case 0: return from.head;
-                case 1: return from.hair;
-                case 2: return from.hat;
-                case 3: return from.upperFace;
-                case 4: return from.lowerFace;
-                case Body: return from.body;
-                case Club: return from.club;
-                case 7: return from.mouth;
-                case 8: return from.eyes;
-                case 9: return from.cheeks;
-                case 10: return from.brows;
-                case GolfBall: return from.golfBall;
-                case Shoes: return from.shoes;
-                default: return from.scoreVfx;
+                return _get[part](from);
+            }
+            catch (MissingMemberException e)
+            {
+                Lose(part, e);
+                return null;
             }
         }
 
         internal static void Set(ref Loadout to, int part, CosmeticKey key)
         {
-            switch (part)
+            if (_isGone[part])
+                return;
+            try
             {
-                case 0: to.head = key; break;
-                case 1: to.hair = key; break;
-                case 2: to.hat = key; break;
-                case 3: to.upperFace = key; break;
-                case 4: to.lowerFace = key; break;
-                case Body: to.body = key; break;
-                case Club: to.club = key; break;
-                case 7: to.mouth = key; break;
-                case 8: to.eyes = key; break;
-                case 9: to.cheeks = key; break;
-                case 10: to.brows = key; break;
-                case GolfBall: to.golfBall = key; break;
-                case Shoes: to.shoes = key; break;
-                default: to.scoreVfx = key; break;
+                _set[part](ref to, key);
             }
+            catch (MissingMemberException e)
+            {
+                Lose(part, e);
+            }
+        }
+
+        private static void Lose(int part, Exception e)
+        {
+            _isGone[part] = true;
+            Plugin.Log?.LogWarning($"This version of the game has no outfit part \"{Names[part]}\" ({MessageTally.Causes(e)}), so it isn't recorded or shown.");
         }
     }
 }

@@ -133,7 +133,7 @@ namespace ReplayViewer
             if (_hands != null)
                 added |= Hold(time, look);
             if (_clothes != null)
-                added |= Wear(look, added);
+                added |= Dress(look, added);
             _added |= added;
             _kit.Fade?.Put(_fade, place, followed);
         }
@@ -261,7 +261,14 @@ namespace ReplayViewer
             _root = _body.transform;
             // It wakes up when it is switched on, and has to know its team by then.
             if (GameAccess.Works(GameAccess.ShowOutfits))
-                MakeClothes(player);
+                try
+                {
+                    MakeClothes(player);
+                }
+                catch (Exception e)
+                {
+                    Undress(e);
+                }
             _kit.Hole.PlaceOf(_track, int.MinValue, out Vector3 place, out Quaternion turn);
             _root.SetPositionAndRotation(place, turn);
             _body.SetActive(true);
@@ -282,7 +289,14 @@ namespace ReplayViewer
             if (_clothes == null)
                 return;
             _looks = PortraitBook<Sprite>.KeyOf(player.Outfit ?? new Outfit(), (int)_kit.TeamOf(player));
-            LoadClothes();
+            try
+            {
+                LoadClothes();
+            }
+            catch (Exception e)
+            {
+                Undress(e);
+            }
         }
 
         private void Switch(bool on)
@@ -303,6 +317,30 @@ namespace ReplayViewer
 
         private void LoadBall(GameObject ball) => _clothes.LoadBall(ball);
 
+        /// <summary>The same as <see cref="Wear"/>. When it fails, the player goes on without their outfit.</summary>
+        private bool Dress(in PlayerLook look, bool added)
+        {
+            try
+            {
+                return Wear(look, added);
+            }
+            catch (Exception e)
+            {
+                Undress(e);
+                return false;
+            }
+        }
+
+        /// <summary>Somebody in the game's plain look is better than nobody.</summary>
+        private void Undress(Exception why)
+        {
+            _kit.Gaps.Add($"Not working in this hole: {GameAccess.ShowOutfits} ({MessageTally.Causes(why)}).");
+            Notices.SayOnce(GameAccess.ShowOutfits, $"Not working in this hole: {GameAccess.ShowOutfits}.");
+            if (_clothes != null)
+                _kit.Gaps.Try("letting go of an outfit", LetGoOfClothes);
+            _clothes = null;
+        }
+
         /// <summary>Whether parts of the outfit have arrived.</summary>
         private bool Wear(in PlayerLook look, bool added)
         {
@@ -311,7 +349,7 @@ namespace ReplayViewer
             return arrived;
         }
 
-        private bool AddHead(List<Renderer> to) => _clothes.AddHead(to);
+        private bool AddHead(List<Renderer> to) => _clothes != null && _clothes.AddHead(to);
 
         private bool AreClothesOn() => _clothes.AreOn;
 

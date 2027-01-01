@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Mirror;
+using UnityEngine;
 
 namespace ReplayViewer
 {
@@ -26,14 +27,16 @@ namespace ReplayViewer
                     Save(all[i], all[i].Player.Inventory);
         }
 
-        private void Save(SeenPlayer seen, PlayerInventory items)
+        /// <param name="inventory">As a component only, here and below: these methods are looked at when the game starts, which ends it if one names a type that is gone.</param>
+        private void Save(SeenPlayer seen, Component inventory)
         {
+            var items = (PlayerInventory)inventory;
             SyncList<InventorySlot> slots = items.slots;
             // As Hotkeys.SetInventoryHotkeyData has it: only your own are ever yours to choose.
-            bool canChoose = seen.Me && !seen.Player.ActiveGolfCartSeat.IsValid() && items.CanSelectItemAtAll(false);
+            bool canChoose = seen.Me && !_players.Rides(seen) && items.CanSelectItemAtAll(false);
             for (int i = 0; i < seen.Slots.Length; i++)
             {
-                int now = i < slots.Count ? Read(items, i, canChoose).Number : 0;
+                int now = i < slots.Count ? Read(inventory, i, canChoose).Number : 0;
                 // A slot that nobody has needs no saying, unless they had it.
                 if (now != 0 || seen.Slots[i] != SeenPlayer.Nothing)
                     _to.SaveStep(seen.Id, StepKind.Slot, ref seen.Slots[i], now, (uint)(i + 1));
@@ -43,8 +46,9 @@ namespace ReplayViewer
             _to.SaveStep(seen.Id, StepKind.Selected, ref seen.Selected, inHand <= seen.Slots.Length ? inHand : -1);
         }
 
-        private static ItemSlot Read(PlayerInventory items, int at, bool canChoose)
+        private static ItemSlot Read(Component inventory, int at, bool canChoose)
         {
+            var items = (PlayerInventory)inventory;
             ItemType item = GameAccess.ItemFields.Item(items, at).itemType;
             if (item == ItemType.None)
                 return new ItemSlot { Kind = SlotKind.Empty };

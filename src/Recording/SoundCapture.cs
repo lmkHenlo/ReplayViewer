@@ -38,6 +38,8 @@ namespace ReplayViewer
         /// <summary>Recording sounds failed, so nobody listens any more.</summary>
         internal void Quit() => SoundLog.Quit();
 
+        internal void Resume() => SoundLog.Resume();
+
         internal void NewHole()
         {
             for (int i = 0; i < SoundLog.Going.Count; i++)

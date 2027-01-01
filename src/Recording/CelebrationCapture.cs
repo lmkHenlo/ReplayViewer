@@ -40,11 +40,12 @@ namespace ReplayViewer
 
         private static ParticleSystem EffectOf(PlayerInfo player)
         {
-            PlayerCosmeticsSwitcher switcher = SwitcherOf(player);
+            var switcher = (PlayerCosmeticsSwitcher)SwitcherOf(player);
             return switcher == null || switcher.scoreVfx == null ? null : switcher.scoreVfx.ParticleSystem;
         }
 
-        private static PlayerCosmeticsSwitcher SwitcherOf(PlayerInfo player) => player.Cosmetics == null ? null : player.Cosmetics.Switcher;
+        /// <summary>As a component only: these methods are looked at when the game starts, which ends it if one names a type that is gone.</summary>
+        private static Component SwitcherOf(PlayerInfo player) => player.Cosmetics == null ? null : player.Cosmetics.Switcher;
 
         private bool IsKnown(ParticleSystem effect)
         {
@@ -56,7 +57,7 @@ namespace ReplayViewer
 
         protected override void Enter(Object source, uint number, SeenPlayer player)
         {
-            string cosmetic = SwitcherOf(player.Player).CurrentScoreVfxRuntimeKey?.metadataKey;
+            string cosmetic = ((PlayerCosmeticsSwitcher)SwitcherOf(player.Player)).CurrentScoreVfxRuntimeKey?.metadataKey;
             Add(source, EntityKind.Effect, ThingKey.Celebration(cosmetic), RigShape.Of(((ParticleSystem)source).transform), Placed.AtItsTurn, player: player);
             _count++;
         }

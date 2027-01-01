@@ -45,7 +45,7 @@ namespace ReplayViewer
         internal const string Matches = "recording matches", Players = "recording players", Animation = "recording animations",
             Scores = "recording scores", Outfits = "recording outfits", Pictures = "recording players' pictures", Balls = "recording balls", View = "recording your camera",
             ScreenEffects = "recording screen effects", FlashTeams = "recording the team colours of explosion flashes", Crosshairs = "recording crosshairs",
-            Items = "recording everyone's items", LockOns = "recording what you lock on to", Meter = "recording the swing meter", Slots = "recording your item slots", Preview = "recording the line of a shot",
+            Items = "recording everyone's items", LockOns = "recording what you lock on to", Meter = "recording the swing meter", Marks = "recording the grounds on the swing meter", Slots = "recording your item slots", Preview = "recording the line of a shot",
             Events = "recording what happens", Feed = "recording hits, knockouts and finishes", QuickChats = "recording quick chat", Overhead = "recording texts over heads", Sounds = "recording sounds",
             Objects = "recording carts and other objects", Hazards = "recording pendulums and lava spitters",
             ThrownItems = "recording thrown items", HitTees = "recording tees that fly off", Ice = "recording ice around frozen things", HeldItems = "recording items in hand",
@@ -53,6 +53,7 @@ namespace ReplayViewer
             Teams = "recording the team colours of effects", Slashes = "recording how strong swings look", KnockoutColours = "recording the colours of knockouts",
             Fireballs = "recording how fireballs grow", Flames = "recording how flames grow", Lightning = "recording the size of lightning",
             Celebrations = "recording effects for holing out", Looks = "recording every change in how objects look",
+            Smoked = "recording who is hidden by smoke", Blinded = "recording who is blinded", SpringBoots = "recording spring boots", Aiming = "recording who aims",
             ExitCause = "telling a lost connection from leaving",
             Playback = "playing replays", Colours = "showing the course's colours", Scenery = "showing mist and other scenery effects",
             Shuffled = "showing shuffled objects", Wind = "showing the wind", Invites = "joining from an invite while a replay is open",
@@ -106,6 +107,15 @@ namespace ReplayViewer
             new Need("PlayerMovement", "IsVisible", Kind.Property, Players),
             new Need("PlayerMovement", "IsKnockedOut", Kind.Property, Players),
             new Need("EquipmentSwitcher", "NetworkequipmentType", Kind.Property, Players),
+
+            new Need("PlayerInfo", "IsSmokeBombInvisibilityActive", Kind.Property, Smoked),
+            new Need("PlayerInfo", "IsBlinded", Kind.Property, Blinded),
+            new Need("PlayerInfo", "SpringBoots", Kind.Property, SpringBoots),
+            new Need("PlayerInfo", "AsGolfer", Kind.Property, Aiming),
+            new Need("PlayerInfo", "NetworkedIsAimingSwing", Kind.Property, Aiming),
+            new Need("PlayerInfo", "NetworkedIsAimingItem", Kind.Property, Aiming),
+            new Need("PlayerGolfer", "IsAimingSwing", Kind.Property, Aiming),
+            new Need("PlayerInventory", "IsAimingItem", Kind.Property, Aiming),
 
             new Need("PlayerAnimatorIo", "animator", Kind.Field, Animation),
             new Need("PlayerAnimatorIo", "SpineStraighteningWeight", Kind.Property, Animation),
@@ -166,11 +176,18 @@ namespace ReplayViewer
             new Need("PlayerGolfer", "SwingNormalizedPower", Kind.Property, Meter),
             new Need("PlayerGolfer", "IsChargingSwing", Kind.Property, Meter),
             new Need("PlayerGolfer", "IsSwinging", Kind.Property, Meter),
-            new Need("PlayerGolfer+TerrainLayerNormalizedSwingPower", "startNormalizedPower", Kind.Field, Meter),
             new Need("SwingPowerBarUi", "SetFlagIconInternal", Kind.Method, Meter),
             new Need("SwingPowerBarUi", "HideFlagIconInternal", Kind.Method, Meter),
-            new Need("SwingPowerBarUi", "SetTerrainLayersInternal", Kind.Method, Meter),
-            new Need("SwingPowerBarUi", "HideTerrainLayersInternal", Kind.Method, Meter),
+            new Need("SwingPowerBarUi", "SetTerrainLayersInternal", Kind.Method, Marks),
+            new Need("SwingPowerBarUi", "HideTerrainLayersInternal", Kind.Method, Marks),
+            new Need("PlayerGolfer+TerrainLayerNormalizedSwingPower", "layer", Kind.Field, Marks),
+            new Need("PlayerGolfer+TerrainLayerNormalizedSwingPower", "levelHazard", Kind.Field, Marks),
+            new Need("PlayerGolfer+TerrainLayerNormalizedSwingPower", "outOfBoundsHazard", Kind.Field, Marks),
+            new Need("PlayerGolfer+TerrainLayerNormalizedSwingPower", "isOutOfLevelBounds", Kind.Field, Marks),
+            new Need("PlayerGolfer+TerrainLayerNormalizedSwingPower", "isPotentialHazard", Kind.Field, Marks),
+            new Need("PlayerGolfer+TerrainLayerNormalizedSwingPower", "startNormalizedPower", Kind.Field, Marks),
+            new Need("PlayerGolfer+TerrainLayerNormalizedSwingPower", "endNormalizedPower", Kind.Field, Marks),
+            new Need("PlayerGolfer+TerrainLayerNormalizedSwingPower", "IsInvalid", Kind.Method, Marks),
 
             new Need("Hotkeys", "CurrentMode", Kind.Property, Slots),
             new Need("Hotkeys", "SelectedIndex", Kind.Property, Slots),
@@ -1212,6 +1229,9 @@ namespace ReplayViewer
         }
 
         internal static bool Works(string feature) => !_brokenFeatures.Contains(feature);
+
+        /// <summary>Everything a feature needs is there, and it can't be used all the same.</summary>
+        internal static void Lose(string feature) => _brokenFeatures.Add(feature);
 
         /// <summary>The features this version of the game lacks something for.</summary>
         internal static IEnumerable<string> BrokenFeatures => _brokenFeatures;

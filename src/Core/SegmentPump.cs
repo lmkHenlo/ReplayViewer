@@ -252,8 +252,8 @@ namespace ReplayViewer
 
         private static ReplayInfo NotFinished(ReplayInfo info)
         {
+            info.PartialReason = info.Partial ? Unfinished + ", " + info.PartialReason : Unfinished;
             info.Partial = true;
-            info.PartialReason = Unfinished;
             return info;
         }
 

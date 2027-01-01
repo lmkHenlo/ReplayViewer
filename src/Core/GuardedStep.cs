@@ -5,24 +5,42 @@ namespace ReplayViewer
     /// <summary>
     /// One step of the plugin's work. If it throws (for example a game member it reads was renamed in an update),
     /// it is logged once with its name, its clean-up runs, and it is turned off for the session, so the error isn't
-    /// logged every frame and the other steps still run.
+    /// logged every frame and the other steps still run. A step with more chances than one can be given the next with
+    /// <see cref="Again"/>: one moment in which something wasn't there needn't cost the rest of the day.
     /// </summary>
     internal sealed class GuardedStep
     {
         internal readonly string Name;
         private readonly Action _body;
         private readonly Action _onFail;
+        private readonly int _chances;
+        private int _failures;
 
         internal bool Off { get; private set; }
 
         /// <summary>What went wrong, once it is off.</summary>
         internal string Problem { get; private set; }
 
-        internal GuardedStep(string name, Action body, Action onFail = null)
+        /// <summary>It has failed as often as it may.</summary>
+        internal bool IsOver => _failures >= _chances;
+
+        /// <param name="chances">How often it may fail before it stays off for the session.</param>
+        internal GuardedStep(string name, Action body, Action onFail = null, int chances = 1)
         {
+            _chances = chances;
             Name = name;
             _body = body;
             _onFail = onFail;
+        }
+
+        /// <summary>What it failed in is over, so it may run again. Whether it does.</summary>
+        internal bool Again()
+        {
+            if (!Off || IsOver)
+                return false;
+            Off = false;
+            Problem = null;
+            return true;
         }
 
         /// <summary>Runs the step when it may fail: nothing is logged or turned off.</summary>
@@ -53,8 +71,9 @@ namespace ReplayViewer
             catch (Exception e)
             {
                 Off = true;
+                _failures++;
                 Problem = MessageTally.Causes(e);
-                Plugin.Log?.LogError($"Turned off for this session: {Name} failed ({Problem}).\n{e.StackTrace}");
+                Plugin.Log?.LogError($"Turned off {(IsOver ? "for this session" : "until the next match")}: {Name} failed ({Problem}).\n{e.StackTrace}");
                 try
                 {
                     _onFail?.Invoke();

@@ -35,7 +35,7 @@ namespace ReplayViewer
         private static readonly Stack<HeardSound> _spares = new Stack<HeardSound>();
         private static readonly (IntPtr Handle, Transform On, int Frame)[] _attached = new (IntPtr, Transform, int)[Waiting];
         private static int _nextAttached, _limit = Few, _thread;
-        private static bool _on;
+        private static bool _on, _isListening;
         private static Exception _problem;
         private static long _cost;
 
@@ -55,13 +55,20 @@ namespace ReplayViewer
             After(Manager, "FindOrAddAttachedInstance", nameof(AfterAttaching));
             After(Manager, "DetachInstanceFromGameObject", nameof(AfterDetaching));
             After(Engine, "start", nameof(AfterStart));
-            _on = true;
+            _on = _isListening = true;
         }
 
         private static void After(string type, string method, string patch)
         {
             MethodInfo found = GameAccess.Method(type, method) ?? throw new MissingMethodException(type, method);
             Plugin.Harmony.Patch(found, postfix: new HarmonyMethod(typeof(SoundLog), patch));
+        }
+
+        /// <summary>Somebody needs it again after <see cref="Quit"/>. What the game told meanwhile is lost.</summary>
+        internal static void Resume()
+        {
+            _problem = null;
+            _on = _isListening;
         }
 
         /// <summary>Nobody needs it any more.</summary>

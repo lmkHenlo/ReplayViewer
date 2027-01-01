@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Unity.Collections;
 using UnityEngine;
@@ -30,6 +31,10 @@ namespace ReplayViewer
         {
             Patch("SetFlagIconInternal", nameof(AfterFlag));
             Patch("HideFlagIconInternal", nameof(AfterNoFlag));
+        }
+
+        internal static void ListenToMarks()
+        {
             Patch("SetTerrainLayersInternal", nameof(Listed.AfterMarks), typeof(Listed));
             Patch("HideTerrainLayersInternal", nameof(AfterNoMarks));
         }
@@ -74,14 +79,37 @@ namespace ReplayViewer
         /// </summary>
         private static class Listed
         {
+            private static bool _isOff;
+
+            /// <summary>
+            /// This runs in the middle of the game's own aiming, so nothing may get out. What is named here is all that has to be there
+            /// for that: the rest is in a method of its own, as one that names a member that is gone can't run at all.
+            /// </summary>
             internal static void AfterMarks(Component __instance, NativeList<PlayerGolfer.TerrainLayerNormalizedSwingPower> __0)
             {
-                LookAt(__instance);
+                if (_isOff)
+                    return;
+                try
+                {
+                    Read(__instance, __0);
+                }
+                catch (Exception e)
+                {
+                    _isOff = true;
+                    Marks = 0;
+                    Plugin.Log?.LogError($"Turned off for this session: {GameAccess.Marks} failed ({MessageTally.Causes(e)}).\n{e.StackTrace}");
+                }
+            }
+
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            private static void Read(Component meter, NativeList<PlayerGolfer.TerrainLayerNormalizedSwingPower> marks)
+            {
+                LookAt(meter);
                 Marks = 0;
                 // The game has sorted them by kind, those that aren't in use last.
-                for (int i = 0; i < __0.Length && !__0[i].IsInvalid(); i++)
+                for (int i = 0; i < marks.Length && !marks[i].IsInvalid(); i++)
                 {
-                    PlayerGolfer.TerrainLayerNormalizedSwingPower one = __0[i];
+                    PlayerGolfer.TerrainLayerNormalizedSwingPower one = marks[i];
                     if (one.layer >= 0 || one.levelHazard >= 0 || one.outOfBoundsHazard >= 0)
                         Add(new GroundMark
                         {

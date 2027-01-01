@@ -21,6 +21,11 @@ namespace ReplayViewer
         private const int SegmentTicks = 2 * Ticks.PerSecond;
         /// <summary>How long quitting waits for the disk, for everything together, in milliseconds.</summary>
         private const int ClosingWait = 2000;
+        /// <summary>
+        /// How many matches something may fail in before it isn't tried again. What is really broken fails in the first frame of
+        /// each, and costs no more than that.
+        /// </summary>
+        private const int Chances = 3;
         /// <summary>How much of a frame goes to getting the level's things ready before a hole, by the <see cref="Stopwatch"/>: 0.3 ms.</summary>
         internal static readonly long PrepareTime = Stopwatch.Frequency * 3 / 10000;
         /// <summary>Their methods are compiled at the game's start: some are first used in the middle of a hole.</summary>
@@ -40,6 +45,8 @@ namespace ReplayViewer
 
         /// <summary>Where the replays are.</summary>
         internal static string Folder => Path.Combine(BepInEx.Paths.BepInExRootPath, "Replays");
+
+        private const string Details = " Details are in the log.";
 
         /// <summary>Kept, as making it anew every frame would leave garbage.</summary>
         private static readonly Action<string> OnScreen = Notices.Show;
@@ -73,11 +80,13 @@ namespace ReplayViewer
         private readonly EffectCapture _effects;
         private readonly ThingGroup[] _groups;
 
-        private readonly GuardedStep _everything, _writing;
+        private readonly GuardedStep _everything, _writing, _waiting;
         private readonly GuardedStep _who, _bodies, _slots, _scores, _outfits, _records, _icons, _happened, _ball, _view, _heard, _exitCause;
         /// <summary>What was on your screen, each kind of thing on its own.</summary>
         private readonly GuardedStep[] _screen;
         private readonly List<GuardedStep> _steps = new List<GuardedStep>();
+        /// <summary>What can't be recorded in this version of the game.</summary>
+        private readonly List<string> _lacking = new List<string>();
 
         private readonly string _folder = Folder;
         private readonly Reports _reports;
@@ -104,6 +113,8 @@ namespace ReplayViewer
         private long _thingsCost;
         /// <summary>The practice run that needs you was done in this scene, and in any since the game started.</summary>
         private bool _practised, _everPractised;
+        /// <summary>A failure between two matches was told.</summary>
+        private bool _saidBroken;
         private bool _listening, _ready, _inMatch, _wanted, _onHole, _disposed, _loginLost;
 
         internal Recorder()
@@ -125,8 +136,9 @@ namespace ReplayViewer
             if (GameAccess.Works(GameAccess.Sounds))
                 _sounds = new SoundCapture(this);
 
-            _everything = new GuardedStep(GameAccess.Matches, Step, GiveUp);
-            _writing = new GuardedStep("reporting on saved replays", LookAtFiles);
+            _everything = new GuardedStep(GameAccess.Matches, Step, GiveUp, Chances);
+            _waiting = new GuardedStep("waiting for the next match", WaitForNext);
+            _writing = new GuardedStep("reporting on saved replays", LookAtFiles, null, Chances);
             _who = Part(GameAccess.Players, _players.Follow);
             _bodies = Part(GameAccess.Animation, _animations.Save);
             _slots = Part(GameAccess.Items, _items.Save);
@@ -177,8 +189,17 @@ namespace ReplayViewer
                 if (Settings.RecordMatches.Value)
                     new GuardedStep("practising at the game's start", PractiseAtStart).Try();
             }
+            if (_everything.Off && !_everything.IsOver)
+                _waiting.Run();
             _everything.Run();
             _writing.Run();
+        }
+
+        /// <summary>Recording failed. Once this match is over, the next may be recorded again.</summary>
+        private void WaitForNext()
+        {
+            if (!SingletonNetworkBehaviour<CourseManager>.HasInstance || SingletonBehaviour<DrivingRangeManager>.HasInstance)
+                _everything.Again();
         }
 
         /// <summary>When the game quits or the plugin goes: ends the match as left and gives the disk 2 seconds in all.</summary>
@@ -486,7 +507,16 @@ namespace ReplayViewer
             HoleInfo info = _reader.Read(_phase.HoleNumber);
             Spent(FirstFrame.Reading);
             if (_match == null)
+            {
+                // Which hole it is can't be found out later, and without that nobody can ever watch it.
+                if (string.IsNullOrEmpty(info.Guid))
+                    throw new InvalidOperationException("the hole can't be told");
+                _writing.Again();
+                foreach (GuardedStep step in _steps)
+                    if (step.Again() && step == _heard)
+                        _sounds.Resume();
                 StartMatch(info);
+            }
             foreach (string note in _reader.Notes)
                 _match.Report?.Note(note);
             if (GameManager.LocalPlayerInfo == null)
@@ -512,6 +542,11 @@ namespace ReplayViewer
         private void StartMatch(HoleInfo info)
         {
             var description = new MatchDescription { ModVersion = Plugin.Release, StartedUtc = DateTime.UtcNow };
+            foreach (string feature in _lacking)
+                description.Lacks(feature);
+            foreach (GuardedStep step in _steps)
+                if (step.Off)
+                    description.Lacks(step.Name);
             _pictures.NewMatch();
             _reader.Describe(description, info);
             Spent(FirstFrame.Reading);
@@ -593,13 +628,30 @@ namespace ReplayViewer
         {
             _onHole = false;
             Out = null;
+            string said = null;
             if (_match != null)
             {
+                _match.IsBroken = true;
                 CloseMatch("recording stopped on hole " + _phase.HoleNumber);
-                // When the game quits there is nobody left to read it.
-                if (!_disposed)
-                    Notices.Show("Recording stopped because of an error. Details are in the log.");
+                said = "Recording stopped because of an error.";
             }
+            else if (_inMatch)
+                said = "This match isn't recorded because of an error.";
+            else if (_everything.IsOver && !_saidBroken)
+            {
+                _saidBroken = true;
+                said = "Matches can't be recorded because of an error.";
+            }
+            // When the game quits there is nobody left to read it.
+            if (said != null && !_disposed)
+            {
+                said += _everything.IsOver ? " Nothing more is recorded until you restart the game." : Details;
+                if (_saidBroken)
+                    MenuNotice.Say(said);
+                else
+                    Notices.Show(said);
+            }
+            _inMatch = false;
             StartOver();
         }
 
@@ -686,7 +738,7 @@ namespace ReplayViewer
                     continue;
                 _closing.RemoveAt(i);
                 // Not after recording itself failed either: then nobody knows what is worth keeping.
-                if (file.IsSaved && !_everything.Off)
+                if (file.IsSaved && !file.IsBroken && !_everything.Off)
                     _cleanup.Start(Settings.ReplaysToKeep.Value);
             }
             _cleanup.Look();
@@ -697,10 +749,25 @@ namespace ReplayViewer
         internal GuardedStep Part(string feature, Action body, Action onFail = null)
         {
             if (!GameAccess.Works(feature))
+            {
+                _lacking.Add(feature);
                 return null;
-            var step = new GuardedStep(feature, body, onFail);
+            }
+            var step = new GuardedStep(feature, body, () =>
+            {
+                Tell(feature);
+                onFail?.Invoke();
+            }, Chances);
             _steps.Add(step);
             return step;
+        }
+
+        /// <summary>A replay that lacks something says so, and so does the screen: nobody reads the log of a match that seems fine.</summary>
+        private void Tell(string feature)
+        {
+            _match?.Description.Lacks(feature);
+            if (!_disposed && MatchDescription.What(feature) != null)
+                Notices.Show($"{char.ToUpperInvariant(feature[0])}{feature.Substring(1)} stopped because of an error.{Details}");
         }
 
         private static void Run(GuardedStep step) => step?.Run();

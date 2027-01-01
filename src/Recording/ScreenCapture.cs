@@ -169,8 +169,9 @@ namespace ReplayViewer
 
         /// <param name="kind">What it is when there is anything in it.</param>
         /// <param name="at">Its place among the items.</param>
+        /// <param name="inventory">Whose items they are. As a component only, as the next.</param>
         /// <param name="shown">One of the game's slots. As a component only: the methods here are looked at when the game starts, which ends it if one names a type that is gone.</param>
-        private static ItemSlot Read(Component shown, SlotKind kind, PlayerInventory items, int at)
+        private static ItemSlot Read(Component shown, SlotKind kind, Component inventory, int at)
         {
             if (!shown.gameObject.activeSelf)
                 return default;
@@ -182,8 +183,9 @@ namespace ReplayViewer
                 slot.Kind = SlotKind.Unknown;
             if (slot.Kind != SlotKind.Item)
                 return slot;
-            if (items == null)
+            if (inventory == null)
                 return new ItemSlot { Kind = SlotKind.Empty, IsGrey = slot.IsGrey };
+            var items = (PlayerInventory)inventory;
             slot.Item = (int)GameAccess.ItemFields.Item(items, at).itemType;
             items.GetUsesForSlot(at, out slot.Uses, out slot.MaxUses);
             return slot;

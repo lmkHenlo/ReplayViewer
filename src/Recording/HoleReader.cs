@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Mirror;
 using UnityEngine.Localization;
+using Object = UnityEngine.Object;
 
 namespace ReplayViewer
 {
@@ -25,12 +26,12 @@ namespace ReplayViewer
             // Each reads in a method of its own, so that a member an update removed fails inside the try.
             Try("the game's version", () => info.GameVersion = _version ??= GameVersionLabel.GetVersion());
             Try("the game mode", () => info.Mode = MatchSetupMenu.CurrentGameMode == GameMode.Teams ? HoleInfo.Teams : RowText.UsualMode);
-            Try("the hole's scene", () => info.Guid = Hole().Scene.Guid);
-            Try("the hole's par", () => info.Par = Hole().Par);
-            Try("the hole's name", () => info.Name = Words(Hole().GetLocalizedName()));
-            Try("the hole's course", () => info.Course = Words(Hole().ParentCourse.LocalizedName));
-            Try("the wind's direction", () => info.WindAngle = Wind().NetworkcurrentWindAngle);
-            Try("the wind's speed", () => info.WindSpeed = Wind().NetworkcurrentWindSpeed);
+            Try("the hole's scene", () => info.Guid = ((HoleData)Hole()).Scene.Guid);
+            Try("the hole's par", () => info.Par = ((HoleData)Hole()).Par);
+            Try("the hole's name", () => info.Name = Words(((HoleData)Hole()).GetLocalizedName()));
+            Try("the hole's course", () => info.Course = Words(((HoleData)Hole()).ParentCourse.LocalizedName));
+            Try("the wind's direction", () => info.WindAngle = ((WindManager)Wind()).NetworkcurrentWindAngle);
+            Try("the wind's speed", () => info.WindSpeed = ((WindManager)Wind()).NetworkcurrentWindSpeed);
             Try("the highest wind speed", () => info.MaxWindSpeed = WindManager.MaxPossibleWindSpeed);
             Try("the random number of the ambient effects", () => info.AmbientSeed = AmbientSeed());
             Try("the random number of the shuffled objects", () => info.ShuffleSeed = ShuffleSeed());
@@ -65,9 +66,11 @@ namespace ReplayViewer
             return info;
         }
 
-        private static HoleData Hole() => GameManager.AllCourses.allHoles[CourseManager.CurrentHoleGlobalIndex];
+        // As what every game has them be, and not by their own types: these methods are looked at when the game starts, and it would
+        // end there if an update had removed a type that one of them gives.
+        private static Object Hole() => GameManager.AllCourses.allHoles[CourseManager.CurrentHoleGlobalIndex];
 
-        private static WindManager Wind() => SingletonNetworkBehaviour<WindManager>.Instance;
+        private static Object Wind() => SingletonNetworkBehaviour<WindManager>.Instance;
 
         private static int AmbientSeed() =>
             SingletonNetworkBehaviour<AmbientVfxManager>.HasInstance ? SingletonNetworkBehaviour<AmbientVfxManager>.Instance.Networkseed : 0;

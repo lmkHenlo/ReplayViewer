@@ -13,6 +13,9 @@ namespace ReplayViewer
         private static readonly int IsVisible = Animator.StringToHash("Is Visible");
         private static readonly GuardedStep _waking = new GuardedStep("reading the main menu as it wakes up", PatchWaking);
         private static readonly GuardedStep _hiding = new GuardedStep(GameAccess.MenuHiding, PatchHiding);
+        /// <summary>This runs in the game's own method, every frame that the list is open, so nothing may get out.</summary>
+        private static readonly GuardedStep _hidden = new GuardedStep(GameAccess.MenuHiding, Hide);
+        private static Component _menu;
         private static bool _isPatched;
 
         internal static void Watch()
@@ -45,10 +48,12 @@ namespace ReplayViewer
 
         private static void AfterUpdate(MainMenu __instance)
         {
-            if (ReplayListScreen.IsOpen && !_hiding.Off)
-                Hide(__instance);
+            if (!ReplayListScreen.IsOpen || _hidden.Off)
+                return;
+            _menu = __instance;
+            _hidden.Run();
         }
 
-        private static void Hide(MainMenu menu) => GameAccess.MenuHidingFields.Animator(menu).SetBool(IsVisible, false);
+        private static void Hide() => GameAccess.MenuHidingFields.Animator((MainMenu)_menu).SetBool(IsVisible, false);
     }
 }
