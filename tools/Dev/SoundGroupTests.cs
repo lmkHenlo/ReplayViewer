@@ -14,6 +14,7 @@ namespace ReplayViewer.Dev
             Volumes();
             Filters();
             MuffledHearing();
+            NothingIsLeftInAFilter();
             BackdropsGoOn();
             TheSoundTab();
         }
@@ -117,6 +118,38 @@ namespace ReplayViewer.Dev
                     Check(Muffling.Of(kind, group, 0).Equals(Tone.AsItIs) || Math.Abs(Muffling.Of(kind, group, 0).High) < 1e-4 && Muffling.Of(kind, group, 1).Level <= 0, $"{kind} changes {group} by nothing when there's none of it");
         }
 
+        private static void NothingIsLeftInAFilter()
+        {
+            foreach (string muffles in new[] { null, "event:/Ambience/Underwater", "snapshot:/ice", "snapshot:/camera flash", "snapshot:/electromagnet shield muffled" })
+            {
+                var data = new SegmentData();
+                data.Hears(1, 1, SoundChange.Starts, Charging);
+                if (muffles != null)
+                    data.Hears(2, 1, SoundChange.Starts, muffles);
+                HoleTimeline hole = HoleWith(data);
+                double Jump(Func<double, (double, double)> replay) => Roughest(Aloud(new Heard(hole, key => key.About.Name == Charging ? Humming(key) : Noise.Clip(new float[480])) { Replay = replay }, 2).Skip(20000).ToArray());
+                double steady = Jump(wall => (3 + wall, 1)), most = 0;
+                for (int i = 0; i < 6; i++)
+                {
+                    double at = 1 + i * .0137;
+                    foreach (Func<double, (double, double)> after in new Func<double, (double, double)>[] { wall => (3 + at, 0), wall => (3 + 2 * at - wall, -1), wall => (3 + at + 4 * (wall - at), 4), wall => (20 + wall, 1) })
+                        most = Math.Max(most, Jump(wall => wall < at ? (3 + wall, 1) : after(wall)));
+                }
+                Check(most < 1.2 * steady + .001, $"with {muffles ?? "nothing"} a pause, reverse, another speed and a jump come without a click: {most:0.0000}, usually {steady:0.0000}");
+            }
+            var filter = new ToneFilter();
+            float[] left = new float[480], right = new float[480];
+            for (int i = 0; i < 300; i++)
+            {
+                for (int k = 0; k < 480; k++)
+                    left[k] = right[k] = i < 50 ? (float)Math.Sin(k * .1) : 0;
+                filter.Go(left, right, new Tone(3, 0, -40, 1200, 0));
+                if (i == 50)
+                    Check(left.Any(x => x != 0), "what was in a filter rings on for a moment");
+            }
+            Check(left.Concat(right).All(x => x == 0), "and then it is silent for good, without numbers that are too small for the processor");
+        }
+
         private static void BackdropsGoOn()
         {
             // A tone that is there all the time, in step with the feed.
@@ -125,7 +158,7 @@ namespace ReplayViewer.Dev
             HoleTimeline hole = HoleWith(new SegmentData());
             mixer.Play(hole, SoundPlan.Of(hole.Sounds, hole.Length, About), null);
             mixer.Levels = new SoundLevels { Overall = 1, Ambience = 1 };
-            var track = new BackdropFeed.Track(SoundGroup.Ambience);
+            var track = new BackdropFeed.Track(SoundGroup.Ambience) { Begins = 9600 };
             BackdropFeed feed = mixer.Backdrops;
             feed.Tracks = new[] { track };
             void Fill(long until)
@@ -161,7 +194,8 @@ namespace ReplayViewer.Dev
             Fill(200 * 480);
             Make(60);
             double usual = .4 * 2 * Math.PI * 250 / 48000;
-            Check(Enumerable.Range(40 * 480, 20 * 480).All(i => Math.Abs(heard[i] - At(i)) < 1e-3), "a backdrop comes in and then is as it is");
+            Check(heard.Take(9600).All(x => x == 0) && heard.Skip(9600).Take(1440).Max() < .1 && heard.Skip(9600).Take(9600).Max() > .2, "it comes in once there is something to hear");
+            Check(Enumerable.Range(55 * 480, 5 * 480).All(i => Math.Abs(heard[i] - At(i)) < 1e-3), "a backdrop comes in and then is as it is");
             // Another speed: what was ready is made anew.
             next -= 5;
             rate = -4;
@@ -179,7 +213,7 @@ namespace ReplayViewer.Dev
             Check(Enumerable.Range((from + 2) * 480, 15 * 480).All(i => Math.Abs(heard[i] - At(stood + i - from * 480)) < 1e-3), "and goes on from there");
             // Too little is ready.
             Make(150);
-            Check(feed.Gaps == 1 && heard.Skip(heard.Count - 4800).All(x => x == 0), $"when nothing is ready it's silent, and that is counted: {feed.Gaps}");
+            Check(feed.Gaps == 1 && heard.Skip(heard.Count - 4800).All(x => x == 0) && Roughest(heard) < 1.1 * usual, $"when nothing is ready it fades out, and that is counted: {feed.Gaps} {Roughest(heard):0.0000}");
             Fill(feed.Written + 48000);
             Make(20);
             Check(heard.Skip(heard.Count - 2400).Max() > .3, "and comes back");

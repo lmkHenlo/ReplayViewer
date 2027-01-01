@@ -15,6 +15,12 @@ namespace ReplayViewer
         internal FmodException(RESULT result, string what) : base($"{what}: {result}") => Result = result;
     }
 
+    /// <summary>A copy has nothing in it that can be heard.</summary>
+    internal sealed class SilentException : Exception
+    {
+        internal SilentException() : base("It is silent.") { }
+    }
+
     /// <summary>The hidden engine itself doesn't go on. No other sound can be copied after this.</summary>
     internal sealed class EngineStoppedException : Exception
     {

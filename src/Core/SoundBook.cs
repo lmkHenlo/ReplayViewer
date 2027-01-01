@@ -64,7 +64,14 @@ namespace ReplayViewer
         internal SoundPlaceTrack Place;
         internal readonly List<SoundValueTrack> Values = new List<SoundValueTrack>();
 
-        internal SoundValueTrack Value(uint node) => Values.Find(v => v.Node == node);
+        internal SoundValueTrack Value(uint node)
+        {
+            // Asked for all the time while a replay is heard, so it leaves nothing behind.
+            foreach (SoundValueTrack one in Values)
+                if (one.Node == node)
+                    return one;
+            return null;
+        }
 
         /// <summary>How much of the way from one sample to the next is behind.</summary>
         internal static float Fraction(int from, int to, int time)

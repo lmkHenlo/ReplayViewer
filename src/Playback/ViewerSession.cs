@@ -341,7 +341,8 @@ namespace ReplayViewer
         /// <summary>The hole that is shown has sounds. True as long as none is.</summary>
         internal bool HasSounds { get; private set; } = true;
 
-        internal void ToggleMute() => IsMuted = !IsMuted;
+        /// <summary>Not in a replay without sounds, where nobody would see it.</summary>
+        internal void ToggleMute() => IsMuted ^= HasSounds;
 
         /// <summary>Begins the clean recording view or ends it. Lines that come up during it wait for its end.</summary>
         internal void ToggleClean()

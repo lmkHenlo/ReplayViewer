@@ -72,6 +72,7 @@ namespace ReplayViewer
                 Open();
             _time = (int)Math.Min(Math.Max(time, 0), hole.Length);
             _maker.GoTo(_time, _backward = backward);
+            _backdrop?.GoTo(_time, Settings.PlayMusic.Value);
             _maker.Want(hole, about);
         });
 
@@ -186,6 +187,8 @@ namespace ReplayViewer
             {
                 _maker = null;
                 _backdrop = null;
+                maker?.StopSoon();
+                backdrop?.StopSoon();
                 // An engine that is still used must not be let go of, nor one while another is used.
                 bool isStill = maker == null || maker.Stop(Patience);
                 isStill &= backdrop == null || backdrop.Stop(Patience);

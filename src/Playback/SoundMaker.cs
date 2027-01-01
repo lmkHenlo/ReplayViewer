@@ -92,10 +92,13 @@ namespace ReplayViewer
             }
         }
 
+        /// <summary>It should end, and nobody waits for that yet.</summary>
+        internal void StopSoon() => _stop = true;
+
         /// <summary>False when it doesn't end in time. The second engine must stay then.</summary>
         internal bool Stop(int milliseconds)
         {
-            _stop = true;
+            StopSoon();
             return !_thread.IsAlive || _thread.Join(milliseconds);
         }
 
@@ -244,7 +247,8 @@ namespace ReplayViewer
                     _bad.Add(any);
                     GiveUp(key, other.Clip);
                     _report.Failed(key.About.Name, MessageTally.Causes(e));
-                    if (++_failures == MostFailures)
+                    // The settings that one had in the match can make it silent, which says nothing about the others.
+                    if (!(e is SilentException && key.Script?.Of != null) && ++_failures == MostFailures)
                         throw new EngineStoppedException($"{MostFailures} sounds in a row couldn't be copied.", e);
                 }
             if (_first.Remove(key) && _first.Count == 0)

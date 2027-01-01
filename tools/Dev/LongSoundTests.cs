@@ -15,6 +15,7 @@ namespace ReplayViewer.Dev
             LongSoundsAreHeard();
             SoundsThatChange();
             CopiesForOneSound();
+            WaitingHoldsNoCopies();
             LongSoundsOfAFileMadeByHand();
         }
 
@@ -215,6 +216,53 @@ namespace ReplayViewer.Dev
             Check(asked == 4 && tight.IsFull, $"without room for the next one nobody tries again and again: {asked}");
             tight.At(Ticks.From(100));
             Check(tight.Next()?.Script.Begin == Ticks.From(110), "until the replay has gone on");
+        }
+
+        /// <summary>In reverse all that began earlier waits for its turn. Until then it holds no copy, as the shelf couldn't get rid of it.</summary>
+        private static void WaitingHoldsNoCopies()
+        {
+            var data = new SegmentData();
+            for (int i = 0; i < 20; i++)
+                Sounding(data, i + 1, Engine, i * 20, i * 20 + 19, i * 20 + 19, true, (i * 20, 0), (i * 20 + 10, 1));
+            SoundPlan plan = Plan(data, 400);
+            const int Length = 48000;
+            var shelf = new ClipShelf(5 * new SoundClip(new float[Length], new float[Length]).Bytes);
+            var mixer = new SoundMixer(shelf);
+            mixer.Play(HoleWith(data, 400), plan, null);
+            shelf.Want(plan);
+            var all = new List<WeakReference>();
+            var hop = new float[960];
+            int n = 0;
+            void Fill()
+            {
+                for (CopyKey next = shelf.Next(); next != null; next = shelf.Next())
+                {
+                    var clip = new SoundClip(new float[Length], new float[Length]);
+                    all.Add(new WeakReference(clip));
+                    shelf.Put(next, clip);
+                }
+            }
+            void At(double time, double rate)
+            {
+                shelf.At(Ticks.From(time));
+                Fill();
+                long stamp = (long)((100 + n++ * .01) * Stopwatch.Frequency);
+                mixer.Clock.Post(stamp, Ticks.PerSecond * time, rate);
+                mixer.Render(hop, stamp, false);
+            }
+            shelf.GoTo(Ticks.From(395), true);
+            int most = 0;
+            for (double time = 395; time > 5; time -= .04)
+            {
+                At(time, -4);
+                if (n % 500 != 0)
+                    continue;
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                most = Math.Max(most, all.Count(one => one.IsAlive));
+            }
+            Check(all.Count >= 20 && most <= 7, $"of {all.Count} copies no more than {most} are kept at once, where there is room for 5");
         }
 
         private static void LongSoundsOfAFileMadeByHand()

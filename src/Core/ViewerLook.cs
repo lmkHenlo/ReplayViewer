@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ReplayViewer
 {
-    /// <summary>The buttons of the bar at the bottom, in the order that they have there. The last four are at its right.</summary>
+    /// <summary>The buttons of the bar at the bottom, in the order that they have there. The last five are at its right.</summary>
     internal enum BarButton { BackFar, Back5, Reverse, Play, On5, OnFar, Speed, PreviousEvent, NextEvent, Options, Mute, Record, Hide, Back }
 
     /// <summary>

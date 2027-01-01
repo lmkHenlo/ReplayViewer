@@ -186,12 +186,16 @@ namespace ReplayViewer
                 (_nextHole, _nextPlan, _nextCounts, _isOther) = (null, null, null, false);
             }
             foreach (Group group in _groups)
+            {
+                if (isAnew)
+                    group.Filter.Forget();
                 if (group.IsUsed)
                 {
                     Array.Clear(group.Left, 0, Hop);
                     Array.Clear(group.Right, 0, Hop);
                     group.IsUsed = false;
                 }
+            }
             if (isOther || isAnew)
                 Clock.Stop();
             bool runs = Clock.Next(heardAt, out double time, out bool isNew);
@@ -306,7 +310,8 @@ namespace ReplayViewer
             for (int i = _going.Count - 1; i >= 0; i--)
             {
                 Going one = _going[i];
-                if (one.Clip == null)
+                // In reverse they wait here for long, and the shelf needs the room of a copy until it's their turn.
+                if (one.Clip == null && !(IsBackward && time > one.Sound.Latest - 3 * behind))
                 {
                     one.Clip = _shelf.Find(one.Sound.Copy);
                     if (one.Clip != null)

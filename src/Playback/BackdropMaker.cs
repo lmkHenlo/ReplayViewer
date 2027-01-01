@@ -22,7 +22,7 @@ namespace ReplayViewer
         /// <summary>In samples: more than the engine ever makes at once.</summary>
         private const int MostAtOnce = 8192;
         /// <summary>In milliseconds of real time.</summary>
-        private const int Rest = 4, MostToBegin = 10000;
+        private const int Rest = 4, MostToBegin = 10000, MostInAStep = 50;
         private const string Panning = "Panning", HurryUp = "Hurry Up", Wind = "Wind Speed";
 
         private sealed class Playing
@@ -37,7 +37,8 @@ namespace ReplayViewer
             internal float[] Values;
             internal float Panned = float.NaN;
             internal bool IsLeaving;
-            internal long Since;
+            /// <summary>In milliseconds, while the engine's time went by.</summary>
+            internal double Waited;
         }
 
         private readonly SecondEngine _engine;
@@ -61,6 +62,8 @@ namespace ReplayViewer
         private SoundPlan _plan;
         /// <summary>The engine's clock at the beginning of the feed.</summary>
         private long _base;
+        /// <summary>When the engine's time went by last, by the Stopwatch.</summary>
+        private long _stepped;
 
         /// <summary>On the game's thread, as everything but its work.</summary>
         internal BackdropMaker(FMOD.System game, BackdropFeed feed, SoundReport report)
@@ -100,10 +103,20 @@ namespace ReplayViewer
                 (_time, _right, _hasMusic) = (time, right, hasMusic);
         }
 
+        /// <summary>The next hole begins there. Until it's shown nobody says where the camera is.</summary>
+        internal void GoTo(int time, bool hasMusic)
+        {
+            lock (_lock)
+                (_time, _hasMusic) = (time, hasMusic);
+        }
+
+        /// <summary>It should end, and nobody waits for that yet.</summary>
+        internal void StopSoon() => _stop = true;
+
         /// <summary>False when it doesn't end in time. Its engine must stay then.</summary>
         internal bool Stop(int milliseconds)
         {
-            _stop = true;
+            StopSoon();
             return !_thread.IsAlive || _thread.Join(milliseconds);
         }
 
@@ -132,8 +145,10 @@ namespace ReplayViewer
             }
             finally
             {
-                lock (_lock)
-                    _feed.Tracks = Array.Empty<BackdropFeed.Track>();
+                // After an error what is ready is still heard, and its end fades out.
+                if (_problem == null)
+                    lock (_lock)
+                        _feed.Tracks = Array.Empty<BackdropFeed.Track>();
                 foreach (Playing one in _all)
                     LetGo(one);
                 _all.Clear();
@@ -146,24 +161,29 @@ namespace ReplayViewer
             int time;
             Vector3 right;
             bool hasMusic;
+            bool isOther;
             lock (_lock)
             {
-                (time, right, hasMusic) = (_time, _right, _hasMusic);
-                if (_isOther)
+                (time, right, hasMusic, isOther) = (_time, _right, _hasMusic, _isOther);
+                if (isOther)
                 {
                     (_hole, _plan, _isOther) = (_nextHole, _nextPlan, false);
                     (_nextHole, _nextPlan) = (null, null);
-                    _known.Clear();
-                    foreach (Playing one in _all)
-                        LetGo(one);
-                    _all.Clear();
                 }
+            }
+            // Not in the lock, as the game's thread can wait for that.
+            if (isOther)
+            {
+                _known.Clear();
+                foreach (Playing one in _all)
+                    LetGo(one);
+                _all.Clear();
             }
             if (_plan != null)
                 foreach (Backdrop one in _plan.Backdrops)
                 {
                     bool isWanted = one.IsThere(time, _plan.Length) && (hasMusic || one.Group != SoundGroup.Music);
-                    Playing playing = _all.Find(p => p.Of == one && !p.IsLeaving);
+                    Playing playing = PlayingOf(one);
                     if (isWanted && playing == null)
                         Begin(one, time);
                     else if (!isWanted && playing != null)
@@ -187,6 +207,14 @@ namespace ReplayViewer
             }
         }
 
+        private Playing PlayingOf(Backdrop of)
+        {
+            foreach (Playing one in _all)
+                if (one.Of == of && !one.IsLeaving)
+                    return one;
+            return null;
+        }
+
         private void Begin(Backdrop of, int time)
         {
             if (!_known.TryGetValue(of.Of, out SoundAbout about))
@@ -201,7 +229,7 @@ namespace ReplayViewer
             {
                 // Music that hurries already has no need for the way there.
                 float[] values = Array.ConvertAll(about.Settings, setting => of.ValueAt(setting, time) is float value && value > 0 && setting.Name == HurryUp ? setting.Most : of.ValueAt(setting, time));
-                _all.Add(new Playing { Of = of, About = about, Values = values, Instance = _engine.Make(about, values), Since = Stopwatch.GetTimestamp() });
+                _all.Add(new Playing { Of = of, About = about, Values = values, Instance = _engine.Make(about, values) });
             }
             catch (FmodException e)
             {
@@ -284,6 +312,13 @@ namespace ReplayViewer
                     Clear(one.Track.Right, place);
                     one.Tap.At((ulong)clock);
                 }
+            long now = Stopwatch.GetTimestamp();
+            // While enough is ready nothing goes by, and a sound can't come up either.
+            double passed = Math.Min((now - _stepped) * 1000.0 / Stopwatch.Frequency, MostInAStep);
+            _stepped = now;
+            foreach (Playing one in _all)
+                if (one.Track == null)
+                    one.Waited += passed;
             _engine.Step();
             foreach (Playing one in _all)
                 if (one.Tap?.Problem != null)
@@ -305,7 +340,7 @@ namespace ReplayViewer
         {
             if (!one.Instance.getChannelGroup(out one.Group).Ok())
             {
-                if ((Stopwatch.GetTimestamp() - one.Since) * 1000 / Stopwatch.Frequency < MostToBegin)
+                if (one.Waited < MostToBegin)
                     return false;
                 GiveUp(one.Of, new TimeoutException("It never came up."));
                 LetGo(one);
@@ -335,6 +370,7 @@ namespace ReplayViewer
         private static void Keep(BackdropFeed.Track track, float[] samples, int length, int channels, long place)
         {
             int second = channels > 1 ? 1 : 0;
+            bool isNew = track.Begins == long.MaxValue;
             if (place < 0)
                 return;
             for (int i = 0; i < Math.Min(length, MostAtOnce); i++)
@@ -342,6 +378,11 @@ namespace ReplayViewer
                 int at = (int)((place + i) % BackdropFeed.Room);
                 track.Left[at] = samples[i * channels];
                 track.Right[at] = samples[i * channels + second];
+                if (isNew && (Math.Abs(track.Left[at]) > SoundTap.Quiet || Math.Abs(track.Right[at]) > SoundTap.Quiet))
+                {
+                    track.Begins = place + i;
+                    isNew = false;
+                }
             }
         }
 

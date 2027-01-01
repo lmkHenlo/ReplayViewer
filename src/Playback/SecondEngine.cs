@@ -379,7 +379,7 @@ namespace ReplayViewer
             if (tap.Problem != null)
                 throw new EngineStoppedException("Listening in failed.", tap.Problem);
             if (tap.LastLoud < 0)
-                throw new InvalidOperationException("It is silent.");
+                throw new SilentException();
             // One that ends may be over before the part that is kept, and then nothing of it is heard there.
             int from = begin + script.From, length = script.Stop < 0 ? script.Length : Math.Min(script.Length, Math.Max(tap.LastLoud + 1 - from, 1));
             (float[] left, float[] right) = tap.Take(from, length);
@@ -389,7 +389,7 @@ namespace ReplayViewer
         private static SoundClip Cut(SoundTap tap, int length, bool isStream)
         {
             if (tap.LastLoud < 0)
-                throw new InvalidOperationException("It is silent.");
+                throw new SilentException();
             (float[] left, float[] right) = tap.Take(0, Math.Min(length, tap.LastLoud + 1));
             if (!isStream)
                 return new SoundClip(left, right);

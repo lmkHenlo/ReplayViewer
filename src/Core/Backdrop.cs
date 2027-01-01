@@ -59,6 +59,11 @@ namespace ReplayViewer
             /// <summary>How loud it is. Only for the mixer, but for whoever waits until it's silent.</summary>
             internal volatile float Now;
 
+            private long _begins = long.MaxValue;
+
+            /// <summary>The place where there is something to hear for the first time. It comes in from there, as opening a file takes a while.</summary>
+            internal long Begins { get => Interlocked.Read(ref _begins); set => Interlocked.Exchange(ref _begins, value); }
+
             internal Track(SoundGroup group) => Group = group;
         }
 
@@ -108,19 +113,22 @@ namespace ReplayViewer
                 _gain = 0;
                 return;
             }
-            if (Written < place + Stretcher.Hop)
+            // With the last that there is it fades out.
+            long ready = Written - place;
+            bool isShort = ready < 2 * Stretcher.Hop;
+            if (isShort && runs && _gain > 0)
+                Gaps++;
+            if (ready < Stretcher.Hop)
             {
-                if (runs && _gain > 0)
-                    Gaps++;
                 _gain = 0;
                 return;
             }
-            float to = runs ? 1 : 0;
+            float to = runs && !isShort ? 1 : 0;
             if (_gain == 0 && to == 0)
                 return;
             foreach (Track one in tracks)
             {
-                float before = one.Now, now = before + Math.Min(Math.Max(one.Volume - before, -Glide), Glide);
+                float before = one.Now, aim = place + Stretcher.Hop > one.Begins ? one.Volume : 0, now = before + Math.Min(Math.Max(aim - before, -Glide), Glide);
                 one.Now = now;
                 if (before > 0 || now > 0)
                     add(one, (int)(place % Room), before * _gain, now * to);

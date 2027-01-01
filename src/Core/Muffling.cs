@@ -38,8 +38,10 @@ namespace ReplayViewer
 
         internal readonly Kind What;
         private readonly Sound _of;
+        /// <summary>How much at each time. Null when that isn't known.</summary>
+        private readonly SoundValueTrack _amount;
 
-        private Muffling(Kind what, Sound of) => (What, _of) = (what, of);
+        private Muffling(Kind what, Sound of) => (What, _of, _amount) = (what, of, what == Kind.Water ? of.Value(_inWater) : what == Kind.Flash ? of.Value(_flash) : null);
 
         /// <summary>Null for a sound that muffles nothing.</summary>
         internal static Muffling By(Sound sound)
@@ -69,8 +71,7 @@ namespace ReplayViewer
             int end = _of.Stopped >= 0 ? _of.Stopped : _of.To;
             if (time < _of.From || time >= end + goes)
                 return 0;
-            SoundValueTrack amount = What == Kind.Water ? _of.Value(_inWater) : What == Kind.Flash ? _of.Value(_flash) : null;
-            float value = amount == null || amount.Count == 0 ? 1 : amount.At((int)Math.Min(time, int.MaxValue));
+            float value = _amount == null || _amount.Count == 0 ? 1 : _amount.At((int)Math.Min(time, int.MaxValue));
             return Math.Min(Math.Max(value, 0), 1) * (float)Math.Min(1, Math.Min((time - _of.From) / comes, 1 - (time - end) / goes));
         }
 
@@ -118,6 +119,13 @@ namespace ReplayViewer
                 _b = by.B2 * x - by.A2 * y;
                 return y;
             }
+
+            /// <summary>After a sound it sinks toward 0 without getting there, and the processor is slow with such small numbers.</summary>
+            internal void Settle()
+            {
+                if (Math.Abs(_a) < 1e-15f && Math.Abs(_b) < 1e-15f)
+                    _a = _b = 0;
+            }
         }
 
         private struct Shape
@@ -136,6 +144,20 @@ namespace ReplayViewer
         private sealed class Side
         {
             internal Half Low1, Low2, Rest1, Rest2, Middle1, Middle2, High1, High2;
+
+            internal void Forget() => Low1 = Low2 = Rest1 = Rest2 = Middle1 = Middle2 = High1 = High2 = default;
+
+            internal void Settle()
+            {
+                Low1.Settle();
+                Low2.Settle();
+                Rest1.Settle();
+                Rest2.Settle();
+                Middle1.Settle();
+                Middle2.Settle();
+                High1.Settle();
+                High2.Settle();
+            }
         }
 
         private readonly Side _left = new Side(), _right = new Side();
@@ -146,6 +168,13 @@ namespace ReplayViewer
 
         /// <summary>It still changes something.</summary>
         internal bool IsOn => _wet > 0;
+
+        /// <summary>What comes next has nothing to do with what was there. Without this the end of that would be heard in it.</summary>
+        internal void Forget()
+        {
+            _left.Forget();
+            _right.Forget();
+        }
 
         internal void Go(float[] left, float[] right, in Tone to)
         {
@@ -181,6 +210,7 @@ namespace ReplayViewer
                 float share = _wet + (wet - _wet) * by;
                 samples[i] = x + share * (y - x);
             }
+            of.Settle();
         }
     }
 }
