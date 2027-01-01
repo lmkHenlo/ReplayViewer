@@ -2,9 +2,9 @@
 
 A BepInEx 5 mod for Super Battle Golf that records the matches you play and plays them back offline, forward or in reverse.
 
-> **This is a beta (0.1.0-beta.2).** Things can still go wrong or change, and a later version may not read replays made with this one. Made for game version 1.5.1-868.
+Version 0.1.0, made for game version 1.5.1-868. When an update of the game takes away something that the mod uses, a message in the main menu says what doesn't work until the mod is updated, too.
 
-It records every match you play to `BepInEx/Replays`, whether you host or join. Only you need the mod, and nothing is sent to anyone. **Replays** in the main menu lists them (see [The list of replays](#the-list-of-replays)).
+It records every match you play to `BepInEx/Replays`, whether you host or join, unless you turn `RecordMatches` off. Only you need the mod, and nothing is sent to anyone. **Replays** in the main menu lists them (see [The list of replays](#the-list-of-replays)).
 
 In a replay, players, balls, carts, tees, the flag, item boxes, hazards, traffic, ice and items move as they did, forward or in reverse, from 0.25x to 4x. You see it through your own camera, any other player's, a golfer's own eyes, or a camera that you fly (see [Views](#views)). Your own view has what was on your screen: crosshairs and lock-on marks, the swing meter, item slots, tints and flashes. When you follow another player, you see their item slots, swing meter and crosshair (see [What is on the screen](#what-is-on-the-screen)). Everyone's name is over their head. Footprints, hits, explosions, smoke and fire play in both directions, and the texts over heads are there in the language you played in. Panels around the match have a timeline, the players and a list of what happened: hits, knockouts, falls, deflected balls, finishes, quick chat, and who joined or left (see [The panels](#the-panels)). You hear the match from where the camera is, at every speed and in reverse (see [Sound](#sound)). C takes everything off the picture, for recording a video. Esc goes back to the list.
 
@@ -14,14 +14,10 @@ A replay holds the names and the small profile pictures of everyone in the match
 
 You need [BepInExPack 5.4.2305](https://thunderstore.io/c/super-battle-golf/p/BepInEx/BepInExPack/) for Super Battle Golf.
 
-- **r2modman:** download `lmkHenlo-ReplayViewer-0.1.0-beta.2.zip` from the [releases](https://github.com/lmkHenlo/ReplayViewer/releases). In your profile, open Settings, pick **Import local mod** and choose the zip. r2modman shows it as 0.1.0, as it knows no betas.
+- **r2modman:** download `lmkHenlo-ReplayViewer-0.1.0.zip` from the [releases](https://github.com/lmkHenlo/ReplayViewer/releases). In your profile, open Settings, pick **Import local mod** and choose the zip. If you have a beta, import it all the same: r2modman calls those 0.1.0, too.
 - **By hand:** put `ReplayViewer.dll` from the zip into `BepInEx/plugins`.
 
-You can change the viewer and its keys while you watch a replay ([the options](#the-options)). All settings are in `BepInEx/config/com.lmkhenlo.replayviewer.cfg` once the game has run with the mod. Removing the mod leaves your replays in `BepInEx/Replays`.
-
-## What isn't in the beta yet
-
-- Trails while a replay runs in reverse.
+You can change the viewer and its keys while you watch a replay ([the options](#the-options)). All settings are in `BepInEx/config/com.lmkhenlo.replayviewer.cfg` once the game has run with the mod. Removing the mod leaves your replays in `BepInEx/Replays`. That folder is in your r2modman profile, so deleting the profile deletes them. Copy the ones you want to keep first.
 
 ## If something goes wrong
 
@@ -55,9 +51,11 @@ The newest 99 are kept. When a match has been saved, the oldest replays over tha
 - The mod knows its own replays by their names and start times in `BepInEx/Replays/recorded-here.txt`. If you rename a replay, it counts as somebody else's and stays. Without that file nothing is deleted.
 - The log says which replays were deleted, and which couldn't be.
 
+A match with 24 players takes about 84 MB an hour, and one with fewer players takes less. 99 long matches of that size are about 7 GB.
+
 ## Views
 
-A replay opens on what you saw. From there you can go to any other view while it plays, and the camera glides from one to the next.
+A replay opens on what you saw. From there you can go to any other view while it plays, and the camera glides from one to the next. `GlideSeconds` sets how long that takes, and 0 cuts straight there. `LookSensitivity` sets how far the mouse turns the camera.
 
 | View | What it shows |
 | --- | --- |
@@ -66,7 +64,7 @@ A replay opens on what you saw. From there you can go to any other view while it
 | First person | The match from a golfer's own eyes, yours or anyone's, with their arms, club and body. It isn't what they saw, as the game shows them from behind |
 | Third person | The same player, with a camera that you turn around them |
 | Ball | The same around their ball |
-| Free camera | A camera that floats anywhere, even through walls. `FreeCameraSoftness` sets how much it floats, and 0 makes it follow the keys and the mouse exactly. `WidestFreeCamera` (100 degrees) is how far it zooms out, or your field of view in the game when that is wider |
+| Free camera | A camera that floats anywhere, even through walls. `FreeCameraSoftness` sets how much it floats, and 0 makes it follow the keys and the mouse exactly. `FreeCameraSpeed` is how fast it flies. `WidestFreeCamera` (100 degrees) is how far it zooms out, or your field of view in the game when that is wider |
 
 In first person your eyes look where your camera did, but at most 60 degrees to the side of your body: when your camera was turned further around, they turn back toward straight ahead. While you looked through the scope of your railgun, you look through it again. For other players, left and right come from how they moved, as in their own view. Up and down is known only while they aim most items, and is level otherwise.
 
@@ -109,7 +107,7 @@ C, or the button with the red dot, takes everything off the picture so that you 
 
 - **Gone:** the panels, names, texts over heads, crosshairs, lock-on marks, the swing meter, item slots, the wind, the bar toward the hole, distance markers, the line of a shot, the time, the mod's messages and the mouse pointer.
 - **Still there:** the match, and in your own view or through your own eyes the camera flashes, explosion flashes, the smoke bomb's tint and the old television.
-- The keys work as ever, but N does nothing, and the mouse turns the camera in third person, around the ball and in the free camera. It goes on when the next hole begins. The game's loading screen shows in between.
+- The keys work as ever, but N, B and L do nothing, and the mouse turns the camera in third person, around the ball and in the free camera. It goes on when the next hole begins. The game's loading screen shows in between.
 - C or Esc ends it and brings back what was there before. Messages that came up meanwhile show then. A second Esc goes back to the list.
 
 What other programs or mods draw over the game stays.
@@ -160,6 +158,8 @@ Replays from before sounds were saved are silent. They say so when you open them
 
 ### What replays don't show
 
+Trails are only drawn while a replay runs forward. In reverse, when a frame has too many effects to play, the oldest are hidden: `EffectBudgetMs` is how many milliseconds of a frame they may take.
+
 The game never sends some things about other players, so a replay can't have them:
 
 - How far up or down they looked, except while they aimed most items. With a few, such as a storm or a wall, it isn't known.
@@ -201,18 +201,20 @@ While the panels show, the mouse is a pointer. Press N to hide them, and it turn
 | A side button of the mouse (hold) | Cut to the next view instead of gliding there |
 | Esc | Back to the list of replays. It closes an open menu or the options first, and ends the clean recording view first |
 
+Steam takes its screenshots with F12, so that key does both until you change one of them.
+
 All keys can be changed in [the options](#the-options), and so can the side button. The clicks on the match and turning the wheel can't. Without a key for going back, Esc does it. Without a key for the panels, you can still click Hide, and then the key for going back shows them again first. The places you save are in `BepInEx/Replays/camera-spots.txt`, a line for each.
 
 The middle button and the side buttons of the mouse can be set for everything that a key can, also with Ctrl, Shift or Alt. The viewer calls them Mouse 3, 4 and 5. Both side buttons cut to the next view at first. When you use one for something else with Ctrl, Shift or Alt, the window doesn't ask, so clear it under **Cut to the next view**, or it does both.
 
 The viewer calls each key by what is printed on it, whatever language your keyboard has. The table above, and the names in the settings file, go by the places on a US keyboard: on a French one, `Z` is the key with the W on it. A key whose print has a long name, like the circumflex of a French keyboard, keeps the name that it has on a US one.
 
-In the settings file a second key stands after a bar, and the buttons are `MiddleButton`, `BackButton` and `ForwardButton`: `PlayPause = LeftCtrl+P | BackButton`. The keys for the players and the spots are lists: `Players = F1 | Numpad1, F2, F3`. `CutButtons` can have more than two, separated by commas.
+In the settings file a second key stands after a bar, and the buttons are `MiddleButton`, `BackButton` and `ForwardButton`: `PlayPause = LeftCtrl+P | BackButton`. The keys for the players and the spots are lists: `Players = F1 | Numpad1, F2, F3`. `CutButtons` can have more than two, separated by commas. Keys can also be written the way the viewer shows them: `Ctrl+R`, `1`, `Esc`, `Mouse 4`. Letters count by their places on a US keyboard there, too. A key that isn't understood is named on the screen when you open a replay, and the action has its usual key until you change it.
 
 ## Building
 
 - Windows: `pwsh ./build.ps1` (PowerShell 7). Pass `-GameDir` or `-BepInExCore` if yours are elsewhere.
-- Linux or macOS with the .NET 8 SDK: `./build.sh`. `./dev.sh test` runs the tests and `./dev.sh check` confirms the game still has what the mod uses, as it was. After an update of the game, look at what it names, and write down the new state with `./dev.sh check save`. Set `MANAGED` and `BEPINEX_CORE` to the game's `Managed` folder and BepInEx's `core` folder.
+- Linux or macOS with the .NET 8 SDK: `./build.sh`. `./dev.sh test` runs the tests and `./dev.sh check` confirms the game still has what the mod uses, as it was, and that the version is the same in all files. After an update of the game, look at what it names, and write down the new state with `./dev.sh check save`. Set `MANAGED` and `BEPINEX_CORE` to the game's `Managed` folder and BepInEx's `core` folder.
 
 ## Credits
 

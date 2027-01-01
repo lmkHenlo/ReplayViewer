@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Dev build on Linux/macOS with the .NET SDK's C# compiler (the same compiler build.ps1 uses on Windows).
 #   ./build.sh
-# MANAGED and BEPINEX_CORE point at the game's Managed folder and BepInEx's core folder. DEV=1 defines DEV_BUILD.
-# DEV_LABEL=<name> makes a test build: its log and its reports begin with that name. Never for a release.
+# MANAGED and BEPINEX_CORE point at the game's Managed folder and BepInEx's core folder.
+# DEV_LABEL=<name> makes a test build: its log and its reports begin with that name. DEV=1 makes one that always writes reports
+# (DEV_BUILD), called "dev" when it has no other name. package.ps1 takes neither.
 set -euo pipefail
 MANAGED="${MANAGED:-/mnt/user-data/uploads/Super Battle Golf/Super Battle Golf_Data/Managed}"
 CORE="${BEPINEX_CORE:-/home/claude/refs/bepinex/BepInEx/core}"
@@ -13,7 +14,7 @@ REFS=()
 for f in "$MANAGED"/*.dll; do REFS+=("-r:$f"); done
 REFS+=("-r:$CORE/BepInEx.dll" "-r:$CORE/0Harmony.dll")
 DEFINES=()
-if [ "${DEV:-}" = 1 ]; then DEFINES+=("-define:DEV_BUILD"); fi
+if [ "${DEV:-}" = 1 ]; then DEFINES+=("-define:DEV_BUILD"); DEV_LABEL="${DEV_LABEL:-dev}"; fi
 mkdir -p "$HERE/bin" "$HERE/obj"
 LABEL=()
 if [ -n "${DEV_LABEL:-}" ]; then

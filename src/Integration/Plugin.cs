@@ -15,8 +15,8 @@ namespace ReplayViewer
         public const string Name = "Replay Viewer";
         /// <summary>What BepInEx is told. It takes numbers only, and doesn't load a plugin with anything else in it.</summary>
         public const string Version = "0.1.0";
-        /// <summary>The whole version, by semver.org: before a release it says which beta this is.</summary>
-        public const string Release = Version + "-beta.2";
+        /// <summary>The whole version, by semver.org: a beta has more after the numbers, such as <c>Version + "-beta.2"</c>.</summary>
+        public const string Release = Version;
 
         /// <summary>The same with the label of a test build.</summary>
         internal static readonly string Build = TestBuild.Name(Release, TestBuild.Label(typeof(Plugin).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()));

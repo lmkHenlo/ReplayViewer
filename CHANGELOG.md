@@ -2,7 +2,9 @@
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.0] - not released yet
+
+The first release. What is new since beta 2, whose replays still open:
 
 ### Added
 
@@ -40,7 +42,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - When an update of the game takes away something that the mod uses, only what needs it stops, and a message in the main menu says what that is. Before, some changes could have stopped the game itself, or the recording of every golfer.
 - A hole that is too long for the memory, in a very large lobby, opens with its end missing and says so. Before, it didn't open.
 - A replay file that was made to do harm can't freeze the game or fill its memory.
-- Keys are called by what is printed on your keyboard, also when it isn't a US one.
+- Keys are called by what is printed on your keyboard, also when it isn't a US one. In the settings file they can be written the way the viewer shows them, such as `Ctrl+R`, `1` or `Mouse 4`, and a key that isn't understood is named on the screen.
+- When another part of the game fails just before recording, the frame it misses is recorded right after it. Before, a replay could have a gap that nothing mentioned.
+- A replay that a full or a slow disk cut short says so in the list. Before, it said that the game closed.
+- Joining a match in the middle no longer costs a long frame as you arrive.
+- When the settings file can't be written, the mod works with the settings it has, and a message in the main menu says so. Before, it didn't start.
 
 ## [0.1.0-beta.2] - 2026-12-26
 

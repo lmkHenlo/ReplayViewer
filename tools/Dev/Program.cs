@@ -35,7 +35,9 @@ namespace ReplayViewer.Dev
                         Console.Error.WriteLine("check needs the game's Managed folder.");
                         return 2;
                     }
-                    return GameCheck.Run(args[1], args.Length > 2 && args[2] != "save" ? args[2] : null, Path.Combine("bin", "ReplayViewer.dll"), args[args.Length - 1] == "save");
+                    bool isReady = ReleaseCheck.Run("", Console.Out);
+                    int missing = GameCheck.Run(args[1], args.Length > 2 && args[2] != "save" ? args[2] : null, Path.Combine("bin", "ReplayViewer.dll"), args[args.Length - 1] == "save");
+                    return missing != 0 ? missing : isReady ? 0 : 1;
                 case "inspect":
                 case "sample":
                     if (args.Length < 2)

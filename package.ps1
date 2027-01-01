@@ -16,13 +16,15 @@ if ($Matches[1] -ne $manifest.version_number) { throw "Plugin.Version $($Matches
 $release = $manifest.version_number
 if ($plugin -match 'Release = Version \+ "([^"]*)"') { $release += $Matches[1] }
 $changelog = Get-Content (Join-Path $PSScriptRoot "CHANGELOG.md") -Raw
-if ($changelog -notmatch "## \[$([regex]::Escape($release))\]") { throw "CHANGELOG.md has no entry for $release." }
+if ($changelog -notmatch "(?m)^## \[$([regex]::Escape($release))\] - \d{4}-\d\d-\d\d\s*$") { throw "CHANGELOG.md has no entry for $release with the day of its release." }
 
 $dll = Join-Path $PSScriptRoot "bin/ReplayViewer.dll"
 if (-not (Test-Path $dll)) { throw "Build the DLL first: $dll is missing." }
 # A build for trying things out has a label, which build.sh writes into it as an attribute: 1, 0, the length of its key, and the key.
 $bytes = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($dll))
-if ($bytes.Contains("$([char]1)$([char]0)$([char]9)TestBuild")) { throw "$dll is a test build. Build it again without DEV_LABEL." }
+if ($bytes.Contains("$([char]1)$([char]0)$([char]9)TestBuild")) { throw "$dll is a test build. Build it again without DEV and DEV_LABEL." }
+$newest = Get-ChildItem -Recurse -Filter *.cs (Join-Path $PSScriptRoot "src") | Sort-Object LastWriteTimeUtc | Select-Object -Last 1
+if ((Get-Item $dll).LastWriteTimeUtc -lt $newest.LastWriteTimeUtc) { throw "$dll is older than $($newest.Name). Build it again." }
 
 $stage = Join-Path ([IO.Path]::GetTempPath()) ("replayviewer-package-" + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
