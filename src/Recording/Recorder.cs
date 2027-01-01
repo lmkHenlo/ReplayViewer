@@ -26,6 +26,8 @@ namespace ReplayViewer
         /// each, and costs no more than that.
         /// </summary>
         private const int Chances = 3;
+        /// <summary>How long a hole waits for your number, in seconds.</summary>
+        private const double LongestUnknown = 2;
         /// <summary>How much of a frame goes to getting the level's things ready before a hole, by the <see cref="Stopwatch"/>: 0.3 ms.</summary>
         internal static readonly long PrepareTime = Stopwatch.Frequency * 3 / 10000;
         /// <summary>Their methods are compiled at the game's start: some are first used in the middle of a hole.</summary>
@@ -113,6 +115,10 @@ namespace ReplayViewer
         private long _thingsCost;
         /// <summary>The practice run that needs you was done in this scene, and in any since the game started.</summary>
         private bool _practised, _everPractised;
+        /// <summary>When you were there without a number, before the first practice run. 0 when that hasn't happened.</summary>
+        private double _unknownSince;
+        /// <summary>The frame in which it was last called, and how many it was called late for in this match.</summary>
+        private int _lastFrame, _late;
         /// <summary>Since recording failed, the match it failed in was seen to be over.</summary>
         private bool _isOut;
         private bool _listening, _ready, _inMatch, _wanted, _onHole, _disposed, _loginLost;
@@ -187,6 +193,7 @@ namespace ReplayViewer
 
         public void OnPostPostLateBUpdate()
         {
+            _lastFrame = Time.frameCount;
             if (!_listening)
             {
                 Listen();
@@ -197,6 +204,21 @@ namespace ReplayViewer
                 _waiting.Run();
             _everything.Run();
             _writing.Run();
+        }
+
+        /// <summary>
+        /// The game calls its parts one after another, this one last, and when one of them fails it calls none of the rest. To be
+        /// called at the beginning of every frame: it makes up for the last one. Little has moved since.
+        /// </summary>
+        internal void CatchUp()
+        {
+            if (!_listening || _disposed || Time.frameCount - _lastFrame < 2)
+                return;
+            if (_onHole && _late++ == 0)
+                Note("Another part of the game failed just before recording. What it missed is recorded a frame late.");
+            OnPostPostLateBUpdate();
+            // It counts for the frame that is over. This one is still to come.
+            _lastFrame--;
         }
 
         /// <summary>
@@ -369,7 +391,20 @@ namespace ReplayViewer
         /// The first scene of a session can be a hole that is going on already. That starts a frame later then, as the practice
         /// run comes first: all of it at once would take longer than any other frame.
         /// </summary>
-        private bool MustPractise() => !_everPractised && Settings.RecordMatches.Value && AmHere();
+        /// <remarks>
+        /// When you join a hole that is going on, your number comes some frames after you, and without it there is nobody to practise on.
+        /// </remarks>
+        private bool MustPractise()
+        {
+            if (_everPractised || !Settings.RecordMatches.Value || GameManager.LocalPlayerInfo == null)
+                return false;
+            if (AmHere())
+                return true;
+            double now = Time.realtimeSinceStartup;
+            if (_unknownSince == 0)
+                _unknownSince = now;
+            return now - _unknownSince < LongestUnknown;
+        }
 
         private static bool AmHere()
         {
@@ -631,6 +666,9 @@ namespace ReplayViewer
                 var off = new List<string>(TurnedOff());
                 _match.Report.TurnedOff = () => off;
             }
+            if (_late > 0)
+                _match.Report?.Say($"{_late} frames were recorded late.");
+            _late = 0;
             _match.Finish(partial);
             _closing.Add(_match);
             _match = null;

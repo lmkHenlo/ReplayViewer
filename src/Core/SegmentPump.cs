@@ -17,6 +17,9 @@ namespace ReplayViewer
         /// <summary>What a replay says until it is finished, so that one left by a crash needs nothing more.</summary>
         private const string Unfinished = "the game closed";
 
+        /// <summary>The same for the replay itself, for the list.</summary>
+        private static string ReasonOf(string failed) => failed == DiskFull ? "the disk was full" : failed == TooSlow ? "the disk was too slow" : "the file couldn't be written";
+
         /// <summary>Four minutes of play.</summary>
         private const int MostWaiting = 120;
         private const int Spares = 4;
@@ -54,6 +57,9 @@ namespace ReplayViewer
         private readonly ByteWriter _packed = new ByteWriter(1 << 16);
         private Stream _stream;
         private ReplayWriter _writer;
+        /// <summary>The newest description that was saved, and what else makes it partial.</summary>
+        private ReplayInfo _last;
+        private string _otherReason;
 
         /// <param name="open">Makes the empty file; called on the pump's thread.</param>
         /// <param name="report">
@@ -210,6 +216,18 @@ namespace ReplayViewer
 
             try
             {
+                // In place of "the game closed". The file is opened again, as what couldn't be written may still wait in the stream.
+                // The description has its place in it already, so this needs no room on the disk.
+                if (_failed != null && _writer != null && _stream is FileStream file)
+                    ReplayReader.SaveInfo(file.Name, Partial(_last, ReasonOf(_failed)));
+            }
+            catch (Exception)
+            {
+                // The reason before stays. The failure that matters is the one that the player is told of.
+            }
+
+            try
+            {
                 if (_failed != null)
                     _report?.Invoke(_failed, _cause);
             }
@@ -250,9 +268,16 @@ namespace ReplayViewer
             }
         }
 
-        private static ReplayInfo NotFinished(ReplayInfo info)
+        private ReplayInfo NotFinished(ReplayInfo info)
         {
-            info.PartialReason = info.Partial ? Unfinished + ", " + info.PartialReason : Unfinished;
+            _last = info;
+            _otherReason = info.Partial ? info.PartialReason : null;
+            return Partial(info, Unfinished);
+        }
+
+        private ReplayInfo Partial(ReplayInfo info, string reason)
+        {
+            info.PartialReason = _otherReason == null ? reason : reason + ", " + _otherReason;
             info.Partial = true;
             return info;
         }
@@ -304,6 +329,7 @@ namespace ReplayViewer
                     break;
 
                 case Task.Finish:
+                    // Should this fail, the one before stays, with the reason for it.
                     _writer.SaveInfo(job.Description);
                     break;
             }

@@ -63,6 +63,11 @@ namespace ReplayViewer
                 Begin(GameAccess.ReplaysButton, StartMenu);
             if (StartWords.Of(GameAccess.BrokenFeatures) is string trouble)
                 MenuNotice.Say(trouble);
+            if (Settings.NewProblem() is Exception problem)
+            {
+                Log.LogWarning($"The settings file couldn't be written ({MessageTally.Causes(problem)}).");
+                MenuNotice.Say("Replay Viewer can't write its settings file, so changes to its settings won't last.");
+            }
             Log.LogInfo($"{Name} {Release} ready");
         }
 
@@ -87,6 +92,7 @@ namespace ReplayViewer
             // The game calls the last to register first. Registered before anything of the game's is, this one comes after
             // all of them, the camera included.
             BUpdate.RegisterCallback(_recorder);
+            Home.AddComponent<MissedFrames>();
         }
 
         private static void StartMenu() => Home.AddComponent<MenuButton>();

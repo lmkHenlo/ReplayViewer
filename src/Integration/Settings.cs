@@ -69,6 +69,13 @@ namespace ReplayViewer
             _file = cfg;
             _isFailing = false;
             _newProblem = null;
+            // BepInEx writes the file for each of them, and throws when it can't. They count all the same then.
+            ChangeUnsaved(() => BindAll(cfg));
+            Save();
+        }
+
+        private static void BindAll(ConfigFile cfg)
+        {
             RecordMatches = cfg.Bind("General", "RecordMatches", true, "Save a replay of every match you play.");
             ReplaysToKeep = cfg.Bind("General", "ReplaysToKeep", 99, new ConfigDescription("How many replays to keep; older ones are deleted. 0 keeps all. Pinned replays and replays recorded by someone else are never deleted.", new AcceptableValueRange<int>(0, 10000)));
             ReplayListColors = cfg.Bind("General", "ReplayListColors", ListPreset.Graphite, "The colors of the replay list. The squares under Replay list at its bottom left change them, too.");
@@ -101,7 +108,7 @@ namespace ReplayViewer
             ShowShotPreview = cfg.Bind("Viewer", "ShowShotPreview", false, "Show the line of a shot while the player who recorded the replay aims it. The game doesn't send where others aim.");
 
             _allKeys.Clear();
-            ThirdPerson = Key(cfg, "ThirdPerson", "Space", "Switches between the player's view and third person. Clear a key setting to turn that key off. Any of them can have a second key that does the same, after a bar: Space | Tab. MiddleButton, BackButton and ForwardButton are the middle and side buttons of the mouse, for any of them.");
+            ThirdPerson = Key(cfg, "ThirdPerson", "Space", "Switches between the player's view and third person. Clear a key setting to turn that key off. Any of them can have a second key that does the same, after a bar: Space | Tab. MiddleButton, BackButton and ForwardButton are the middle and side buttons of the mouse, for any of them. Keys can also be written the way the viewer shows them: Ctrl+R, 1, Esc, Mouse 4.");
             FirstPerson = Key(cfg, "FirstPerson", "F", "Switches between first person, through the player's own eyes, and the view before.");
             // Not "Ball" in the file: early builds saved B as that, which is for something else.
             Ball = Key(cfg, "BallView", "V", "Switches between the player and their ball.");

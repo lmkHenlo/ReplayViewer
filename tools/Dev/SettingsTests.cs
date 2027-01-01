@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -16,8 +17,9 @@ namespace ReplayViewer.Dev
             Check(KeyChord.TryParse("LeftCtrl+P", out var c) && c.Modifier == Key.LeftCtrl && c.Main == Key.P, "a key with a modifier");
             Check(KeyChord.TryParse(" leftctrl + p ", out c) && c.Modifier == Key.LeftCtrl && c.Main == Key.P, "any case, spaces around +");
             Check(KeyChord.TryParse("Space", out c) && c.Modifier == Key.None && c.Main == Key.Space, "a key alone");
-            Check(!KeyChord.TryParse("1", out _) && KeyChord.TryParse("digit1", out _), "Digit1 is a key name, 1 is not");
-            string[] bad = { "17", "-1", "+1", "", null, "None", "Bee", "A,B", "LeftCtrl+", "+P", "LeftCtrl+1", "A+B+C", "IMESelected", "imeselected", "LeftCtrl+IMESelected", "IMESelected+A" };
+            NamesAsShown();
+            UnwritableAtTheStart();
+            string[] bad = { "17", "-1", "+1", "", " ", null, "None", "Bee", "A,B", "LeftCtrl+", "+P", "LeftCtrl+17", "Mouse", "Mouse 0", "Mouse 6", "Num", "Mouse 4+A", "A+B+C", "IMESelected", "imeselected", "LeftCtrl+IMESelected", "IMESelected+A" };
             foreach (string text in bad)
                 Check(!KeyChord.TryParse(text, out _), $"'{text}' is refused");
 
@@ -254,6 +256,45 @@ ShowShotPreview = false
             }
         }
 
+        /// <summary>A file that can't be written mustn't keep the mod from starting.</summary>
+        private static void UnwritableAtTheStart()
+        {
+            string inTheWay = Sample.TempPath("txt");
+            File.WriteAllText(inTheWay, "");
+            Settings.Bind(new ConfigFile(Path.Combine(inTheWay, "settings.cfg"), false));
+            Check(Settings.AllKeys.Count > 30 && Settings.RecordMatches.Value && Settings.Reports != null && Settings.NewProblem() != null, "without a place for the file every setting has its default, and somebody is told");
+
+            string path = Sample.TempPath("cfg");
+            Settings.Bind(new ConfigFile(path, false));
+            Check(Settings.NewProblem() == null && InFile(path)["Keys.Reverse"] == "R" && InFile(path)["Advanced.Reports"] == "false", "it is written once all of them are there");
+            Settings.Reverse.Entry.Value = "T";
+            Check(InFile(path)["Keys.Reverse"] == "T", "and at each change from then on");
+        }
+
+        /// <summary>What the viewer calls a key can be written into the file.</summary>
+        private static void NamesAsShown()
+        {
+            string Read(string text) => KeyPair.TryParse(text, out KeyPair pair, out string problem) ? pair.ToString() : "not: " + problem;
+            foreach ((string shown, string wanted) in new[]
+                     {
+                         ("1", "Digit1"), ("Ctrl+P", "LeftCtrl+P"), ("ctrl + r", "LeftCtrl+R"), ("Shift", "LeftShift"), ("Alt+1", "LeftAlt+Digit1"), ("Esc", "Escape"), ("Up", "UpArrow"), ("Left", "LeftArrow"),
+                         (".", "Period"), (",", "Comma"), ("-", "Minus"), ("Shift+,", "LeftShift+Comma"), ("Mouse 4", "BackButton"), ("mouse5", "ForwardButton"), ("Ctrl+Mouse 3", "LeftCtrl+MiddleButton"),
+                         ("Num 1", "Numpad1"), ("Page Up", "PageUp"), ("Left Bracket", "LeftBracket"), ("Return", "Enter"), ("Control+P", "LeftCtrl+P"), ("Right Ctrl", "RightCtrl"), ("1 | Num 1", "Digit1 | Numpad1"),
+                     })
+                Check(Read(shown) == wanted, $"\"{shown}\" is {wanted}: {Read(shown)}");
+            Check(Read("Mouse 1").StartsWith("not: ") && Read("Mouse 1").Contains("clicking"), "clicks stay clicks: " + Read("Mouse 1"));
+            string wrong = "";
+            foreach (Key key in Enum.GetValues(typeof(Key)))
+                if (((KeyOrButton)key).IsUsable)
+                {
+                    var chord = new KeyChord { Main = key };
+                    bool isRead = KeyChord.TryParse(chord.Name, out KeyChord named) & KeyChord.TryParse(chord.Hint, out KeyChord hinted);
+                    if (!isRead || named.Name != chord.Name || hinted.Hint != chord.Hint)
+                        wrong += " " + chord.Name;
+                }
+            Check(wrong == "", "every key can be written the way it is shown:" + wrong);
+        }
+
         /// <summary>A file can't have a null in it, but another mod can set one.</summary>
         private static void NullIsEmpty()
         {
@@ -343,7 +384,7 @@ ShowShotPreview = false
                 List<string> lines = Logged(() => Settings.Bind(new ConfigFile(path, true)));
                 Check(Settings.CutButtons.Parses && lines.Count == 0 && Says(Settings.CutButtons) == keys && InFile(path)["Keys.CutButtons"] == text.Trim(), $"\"{text}\" is {keys}, and stays as it is: {Says(Settings.CutButtons)}");
             }
-            File.WriteAllText(path, "[Keys]\nCutButtons = BackButton, 3\n");
+            File.WriteAllText(path, "[Keys]\nCutButtons = BackButton, 33\n");
             Settings.Bind(new ConfigFile(path, false));
             Check(!Settings.CutButtons.Parses && Says(Settings.CutButtons) == "BackButton | ForwardButton", "a number is no name");
 
@@ -361,7 +402,7 @@ ShowShotPreview = false
         {
             string path = Sample.TempPath("cfg");
             File.WriteAllText(path, "[Keys]\nPlayPause = LeftCtrl+P | BackButton\nZoom = middlebutton\nReverse = LeftShift + ForwardButton\nPlayers = F1 | MiddleButton, BackButton\n"
-                + "Panels = LeftButton\nBallView = V | LeftCtrl+RightButton\nEventList = BackButton+L\nCleanView = Mouse4\n");
+                + "Panels = LeftButton\nBallView = V | LeftCtrl+RightButton\nEventList = BackButton+L\nCleanView = Mouse 9\n");
             Dictionary<string, string> before = InFile(path);
             List<string> lines = Logged(() => Settings.Bind(new ConfigFile(path, true)));
             Check(Says(Settings.PlayPause) == "LeftCtrl+P | BackButton" && Settings.PlayPause.Actions[0].Second.Main == MouseButton.Back && Settings.PlayPause.Actions[0].Second.Main.Key == Key.None, "a mouse button beside a key: " + Says(Settings.PlayPause));
@@ -369,7 +410,7 @@ ShowShotPreview = false
             Check(Says(Settings.Reverse) == "LeftShift+ForwardButton" && Settings.Reverse.Hint == "Shift+Mouse 5", "one with Shift: " + Settings.Reverse.Hint);
             Check(Says(Settings.Players) == "F1 | MiddleButton, BackButton", "and in a list: " + Says(Settings.Players));
             Check(new[] { Settings.Panels, Settings.Ball }.All(k => !k.Parses) && Only(Settings.Panels) == Key.N && Only(Settings.Ball) == Key.V && lines.Any(l => l.Contains("Panels") && l.Contains("\"LeftButton\" is for clicking")) && lines.Any(l => l.Contains("BallView") && l.Contains("\"LeftCtrl+RightButton\" is for clicking")), "the left and the right one are the default, and it is said why: " + string.Join(" / ", lines));
-            Check(!Settings.EventList.Parses && !Settings.CleanView.Parses && lines.Count == 4, "a button isn't held with a key, and has only its own name");
+            Check(!Settings.EventList.Parses && !Settings.CleanView.Parses && lines.Count == 4, "a button isn't held with a key, and there is no ninth");
             Dictionary<string, string> after = InFile(path);
             Check(before.All(old => after[old.Key] == old.Value), "the file keeps every one as it was written");
             foreach (MouseButton button in System.Enum.GetValues(typeof(MouseButton)))
@@ -403,7 +444,7 @@ ShowShotPreview = false
                 lines.Clear();
                 Settings.Ball.Entry.Value = "G";
                 Check(Settings.Ball.Parses && Only(Settings.Ball) == Key.G && lines.Count == 0, "an edited key takes effect at once");
-                Settings.Ball.Entry.Value = "7";
+                Settings.Ball.Entry.Value = "77";
                 Check(!Settings.Ball.Parses && Only(Settings.Ball) == Key.V && lines.Count == 1, "an edit to a bad name falls back and is logged");
             }
             finally

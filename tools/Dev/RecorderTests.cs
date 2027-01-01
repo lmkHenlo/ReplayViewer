@@ -492,10 +492,12 @@ namespace ReplayViewer.Dev
             var full = PumpToDisk(failsOnWrite: 3);
             Check(full.Messages == 1 && Readable(full.File, segments: 2), "a full disk stops recording with one message and keeps what was saved");
             Check(full.Message == Full, "and the message says the disk is full");
+            Check(InfoOf(full.File).PartialReason == "the disk was full", "and so does the replay: " + InfoOf(full.File).PartialReason);
             Check(InfoOf(PumpKilledAfter(holes: 1)).PartialReason == "the game closed", "a crash leaves a replay tagged Partial");
 
             var broken = PumpToDisk(2, new NullReferenceException());
             Check(broken.Messages == 1 && broken.Message == Unwritable && Readable(broken.File, 1), "any other error stops recording the same way");
+            Check(InfoOf(broken.File).PartialReason == "the file couldn't be written", "its replay doesn't say that the game closed: " + InfoOf(broken.File).PartialReason);
 
             SameAsSent();
             OnDisk();

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
@@ -52,12 +53,15 @@ namespace ReplayViewer
 
         public override int GetHashCode() => Button == null ? (int)Key : -1 - (int)Button.Value;
 
-        /// <summary>Reads Input System key names and names like "BackButton", any case.</summary>
+        /// <summary>
+        /// Reads Input System key names and names like "BackButton", any case. What the viewer calls them counts as well, such as "Esc",
+        /// "1" and "Mouse 4", as that is what people see.
+        /// </summary>
         internal static bool TryParse(string text, out KeyOrButton read)
         {
             string name = text.Trim();
             foreach (MouseButton button in Buttons)
-                if (string.Equals(name, Written(button), StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(name, Written(button), StringComparison.OrdinalIgnoreCase) || string.Equals(Plain(name), Plain(Numbered(button)), StringComparison.OrdinalIgnoreCase))
                 {
                     read = button;
                     return true;
@@ -70,16 +74,46 @@ namespace ReplayViewer
         internal static bool TryKey(string text, out Key key)
         {
             key = Key.None;
-            string s = text.Trim();
+            string s = Plain(text);
             // Enum.TryParse also takes numbers and comma lists: "1" would read as Space.
             return s.Length > 0 && char.IsLetter(s[0]) && s.IndexOf(',') < 0
-                   && Enum.TryParse(s, true, out key) && IsKey(key);
+                   && Enum.TryParse(s, true, out key) && IsKey(key) || TryShown(s, out key);
         }
+
+        /// <summary>
+        /// The other way round from <see cref="NameOf"/> and <see cref="MarkOf"/>, with a few names that are on many keyboards. Of two keys
+        /// with one name it is the left one, or the one that isn't on the number pad. Letters go by their places on a US keyboard, as all
+        /// names in the file do.
+        /// </summary>
+        private static bool TryShown(string text, out Key key)
+        {
+            key = Key.None;
+            foreach (Key marked in Marked)
+                if (text == MarkOf(marked))
+                    key = marked;
+            if (key != Key.None)
+                return true;
+            if (_shown == null)
+            {
+                _shown = new Dictionary<string, Key>(StringComparer.OrdinalIgnoreCase) { { "Control", Key.LeftCtrl }, { "Return", Key.Enter }, { "Del", Key.Delete }, { "Ins", Key.Insert } };
+                foreach (Key one in (Key[])Enum.GetValues(typeof(Key)))
+                    if (IsKey(one) && !_shown.ContainsKey(Plain(NameOf(one))))
+                        _shown.Add(Plain(NameOf(one)), one);
+            }
+            return _shown.TryGetValue(text, out key);
+        }
+
+        private static Dictionary<string, Key> _shown;
+
+        /// <summary>"Page Up" is PageUp.</summary>
+        private static string Plain(string name) => name.Trim().Replace(" ", "");
 
         /// <summary>As the settings have it.</summary>
         public override string ToString() => Button != null ? Written(Button.Value) : Written(Key);
 
         private static string Written(MouseButton button) => button + "Button";
+
+        private static string Numbered(MouseButton button) => "Mouse " + (Array.IndexOf(Buttons, button) + 1);
 
         /// <summary>A few keys have several names, and which of them the runtime gives is up to it.</summary>
         private static string Written(Key key) => key == Key.RightAlt ? nameof(Key.RightAlt) : key == Key.LeftMeta ? nameof(Key.LeftMeta) : key == Key.RightMeta ? nameof(Key.RightMeta) : key.ToString();
@@ -91,7 +125,7 @@ namespace ReplayViewer
         internal static Func<Key, string> Printed;
 
         /// <summary>The key as it is printed on a keyboard, short enough for a button, or the number of a mouse button.</summary>
-        internal string Hint => Button != null ? "Mouse " + (Array.IndexOf(Buttons, Button.Value) + 1) : PrintOf(Key) ?? MarkOf(Key) ?? NameOf(Key);
+        internal string Hint => Button != null ? Numbered(Button.Value) : PrintOf(Key) ?? MarkOf(Key) ?? NameOf(Key);
 
         /// <summary>The same with marks in words, for where they stand by themselves: "Comma" is easier to see than ",".</summary>
         internal string Name => Button != null ? Hint : PrintOf(Key) is string print ? WordFor(print) : NameOf(Key);

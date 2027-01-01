@@ -38,6 +38,8 @@ namespace ReplayViewer
         internal string Hint { get; private set; }
         /// <summary>False when the text names a key that doesn't exist, so <see cref="Actions"/> are the default ones.</summary>
         internal bool Parses { get; private set; }
+        /// <summary>For the player, what is wrong with the text when it isn't understood. Null when nothing is.</summary>
+        internal string Problem { get; private set; }
 
         internal KeySetting(ConfigEntry<string> entry, bool list, bool held, bool any)
         {
@@ -67,6 +69,9 @@ namespace ReplayViewer
                 Plugin.Log?.LogWarning($"Setting {Name}: {problem}. Using the default: {Entry.DefaultValue}.");
                 keys = Defaults;
             }
+            Problem = Parses ? null : $"Key setting {Name}: {problem}. It is {Entry.DefaultValue} until you change it.";
+            if (!Parses)
+                Notices.Show(Problem);
             Actions = keys;
             HasKey = Array.Exists(keys, one => one.HasKey);
             Hint = keys.Length == 0 ? "" : keys[0].Hint;
