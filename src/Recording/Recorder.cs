@@ -56,7 +56,7 @@ namespace ReplayViewer
         /// <summary>What this hole's captures add to.</summary>
         internal SegmentData Out;
 
-        private readonly MatchPhase _phase = new MatchPhase();
+        private MatchPhase _phase = new MatchPhase();
         private readonly ArrivalWait _wait = new ArrivalWait();
         private readonly RecordedThings _things;
 
@@ -82,11 +82,11 @@ namespace ReplayViewer
 
         private readonly GuardedStep _everything, _writing, _waiting;
         private readonly GuardedStep _who, _bodies, _slots, _scores, _outfits, _records, _icons, _happened, _ball, _view, _heard, _exitCause;
+        /// <summary>What listens in the game's own methods can't stop anything there, so what went wrong comes out here.</summary>
+        private readonly GuardedStep[] _listeners;
         /// <summary>What was on your screen, each kind of thing on its own.</summary>
         private readonly GuardedStep[] _screen;
         private readonly List<GuardedStep> _steps = new List<GuardedStep>();
-        /// <summary>What can't be recorded in this version of the game.</summary>
-        private readonly List<string> _lacking = new List<string>();
 
         private readonly string _folder = Folder;
         private readonly Reports _reports;
@@ -113,8 +113,8 @@ namespace ReplayViewer
         private long _thingsCost;
         /// <summary>The practice run that needs you was done in this scene, and in any since the game started.</summary>
         private bool _practised, _everPractised;
-        /// <summary>A failure between two matches was told.</summary>
-        private bool _saidBroken;
+        /// <summary>Since recording failed, the match it failed in was seen to be over.</summary>
+        private bool _isOut;
         private bool _listening, _ready, _inMatch, _wanted, _onHole, _disposed, _loginLost;
 
         internal Recorder()
@@ -154,7 +154,11 @@ namespace ReplayViewer
                 Part(GameAccess.ScreenEffects, _display.SaveEffects), Part(GameAccess.FlashTeams, _display.SaveFlashTeam), Part(GameAccess.Crosshairs, _display.SaveCrosshair),
                 Part(GameAccess.Meter, _display.SaveMeter), Part(GameAccess.Slots, _display.SaveSlots), Part(GameAccess.Preview, _display.SavePreview), Part(GameAccess.LockOns, _lockOns.Save),
             };
-            _heard = _sounds == null ? null : Part(GameAccess.Sounds, _sounds.Save, _sounds.Quit);
+            _heard = _sounds == null ? null : Part(GameAccess.Sounds, _sounds.Save, _sounds.Quit, _sounds.Resume);
+            _listeners = new[]
+            {
+                Part(GameAccess.Marks, MeterLog.Check, null, MeterLog.Resume), ListensFor(GameAccess.Feed), ListensFor(GameAccess.QuickChats), ListensFor(GameAccess.Overhead),
+            };
             _exitCause = Part(GameAccess.ExitCause, SeeWhyExiting);
 
             _share = new RigShare(this);
@@ -195,10 +199,15 @@ namespace ReplayViewer
             _writing.Run();
         }
 
-        /// <summary>Recording failed. Once this match is over, the next may be recorded again.</summary>
+        /// <summary>
+        /// Recording failed. When the next match comes, it may be recorded again. Between two holes of this one there is no course
+        /// either, so the match is over only at the driving range or when nobody is connected.
+        /// </summary>
         private void WaitForNext()
         {
-            if (!SingletonNetworkBehaviour<CourseManager>.HasInstance || SingletonBehaviour<DrivingRangeManager>.HasInstance)
+            if (!NetworkClient.isConnected || SingletonBehaviour<DrivingRangeManager>.HasInstance)
+                _isOut = true;
+            else if (_isOut && SingletonNetworkBehaviour<CourseManager>.HasInstance)
                 _everything.Again();
         }
 
@@ -511,10 +520,6 @@ namespace ReplayViewer
                 // Which hole it is can't be found out later, and without that nobody can ever watch it.
                 if (string.IsNullOrEmpty(info.Guid))
                     throw new InvalidOperationException("the hole can't be told");
-                _writing.Again();
-                foreach (GuardedStep step in _steps)
-                    if (step.Again() && step == _heard)
-                        _sounds.Resume();
                 StartMatch(info);
             }
             foreach (string note in _reader.Notes)
@@ -542,7 +547,7 @@ namespace ReplayViewer
         private void StartMatch(HoleInfo info)
         {
             var description = new MatchDescription { ModVersion = Plugin.Release, StartedUtc = DateTime.UtcNow };
-            foreach (string feature in _lacking)
+            foreach (string feature in GameAccess.BrokenFeatures)
                 description.Lacks(feature);
             foreach (GuardedStep step in _steps)
                 if (step.Off)
@@ -617,16 +622,26 @@ namespace ReplayViewer
         private void CloseMatch(string partial)
         {
             Application.logMessageReceived -= OnUnityMessage;
+            if (_match.Report != null)
+            {
+                // It is written once the file is, and by then all of it may be on again.
+                var off = new List<string>(TurnedOff());
+                _match.Report.TurnedOff = () => off;
+            }
             _match.Finish(partial);
             _closing.Add(_match);
             _match = null;
             _saidLeftOut.Clear();
+            // Already now: the sounds listen from here on for what goes on when the next hole begins.
+            _writing.Again();
+            foreach (GuardedStep step in _steps)
+                step.Again();
         }
 
         /// <summary>Recording itself failed. What was saved so far is kept.</summary>
         private void GiveUp()
         {
-            _onHole = false;
+            _onHole = _isOut = false;
             Out = null;
             string said = null;
             if (_match != null)
@@ -635,24 +650,25 @@ namespace ReplayViewer
                 CloseMatch("recording stopped on hole " + _phase.HoleNumber);
                 said = "Recording stopped because of an error.";
             }
-            else if (_inMatch)
+            else if (IsInCourse())
                 said = "This match isn't recorded because of an error.";
-            else if (_everything.IsOver && !_saidBroken)
-            {
-                _saidBroken = true;
+            else if (_everything.IsOver)
                 said = "Matches can't be recorded because of an error.";
-            }
             // When the game quits there is nobody left to read it.
             if (said != null && !_disposed)
-            {
-                said += _everything.IsOver ? " Nothing more is recorded until you restart the game." : Details;
-                if (_saidBroken)
-                    MenuNotice.Say(said);
-                else
-                    Notices.Show(said);
-            }
+                Notices.Show(said + (_everything.IsOver ? " Nothing more is recorded until you restart the game." : Details));
             _inMatch = false;
+            // The next match isn't a part of this one.
+            _phase = new MatchPhase();
             StartOver();
+        }
+
+        /// <summary>In a hole or before its tee-off. False when that can't be told: it may be what failed.</summary>
+        private static bool IsInCourse()
+        {
+            bool isIn = false;
+            new GuardedStep("looking for a course", () => isIn = SingletonNetworkBehaviour<CourseManager>.HasInstance && !SingletonBehaviour<DrivingRangeManager>.HasInstance).Try();
+            return isIn;
         }
 
         private void MoveClock() => Now = Math.Max(Now, Ticks.From(Time.timeAsDouble - _start));
@@ -687,6 +703,8 @@ namespace ReplayViewer
                 foreach (GuardedStep part in _screen)
                     Run(part);
             }
+            foreach (GuardedStep listener in _listeners)
+                Run(listener);
             if (_heard != null && _heard.Run())
                 _stats?.AddSounds(_sounds.Cost, Now);
         }
@@ -746,28 +764,28 @@ namespace ReplayViewer
         }
 
         /// <summary>A step for a feature; null when this version of the game lacks something for it.</summary>
-        internal GuardedStep Part(string feature, Action body, Action onFail = null)
+        internal GuardedStep Part(string feature, Action body, Action onFail = null, Action onAgain = null)
         {
             if (!GameAccess.Works(feature))
-            {
-                _lacking.Add(feature);
                 return null;
-            }
-            var step = new GuardedStep(feature, body, () =>
+            GuardedStep step = null;
+            step = new GuardedStep(feature, body, () =>
             {
-                Tell(feature);
+                Tell(step);
                 onFail?.Invoke();
-            }, Chances);
+            }, Chances, onAgain);
             _steps.Add(step);
             return step;
         }
 
+        private GuardedStep ListensFor(string feature) => Part(feature, () => EventLog.Check(feature), null, () => EventLog.Resume(feature));
+
         /// <summary>A replay that lacks something says so, and so does the screen: nobody reads the log of a match that seems fine.</summary>
-        private void Tell(string feature)
+        private void Tell(GuardedStep step)
         {
-            _match?.Description.Lacks(feature);
-            if (!_disposed && MatchDescription.What(feature) != null)
-                Notices.Show($"{char.ToUpperInvariant(feature[0])}{feature.Substring(1)} stopped because of an error.{Details}");
+            _match?.Description.Lacks(step.Name);
+            if (!_disposed && MatchDescription.What(step.Name) != null)
+                Notices.Show($"{char.ToUpperInvariant(step.Name[0])}{step.Name.Substring(1)} stopped because of an error{(step.IsOver ? " until you restart the game" : "")}.{Details}");
         }
 
         private static void Run(GuardedStep step) => step?.Run();

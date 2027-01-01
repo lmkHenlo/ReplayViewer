@@ -26,11 +26,8 @@ namespace ReplayViewer.Dev
         private static readonly string[] Game = { "GameAssembly", "SharedAssembly" };
         private static readonly string[] Libraries = { "GameAssembly", "SharedAssembly", "Mirror", "AraTrail", "FMODUnity" };
 
-        /// <summary>
-        /// Types that may be named in the signatures of what is compiled at the start: nothing is recorded at all without the first,
-        /// and the other is the network library's most basic one.
-        /// </summary>
-        private static readonly string[] NamedAtTheStart = { "PlayerInfo", "Mirror.NetworkIdentity" };
+        /// <summary>The network library's most basic type. Without it there is no match at all.</summary>
+        private const string Basic = "Mirror.NetworkIdentity";
 
         private readonly List<string> _problems = new List<string>();
         private readonly DefaultAssemblyResolver _resolver = new DefaultAssemblyResolver();
@@ -310,27 +307,41 @@ namespace ReplayViewer.Dev
 
         /// <summary>
         /// The recorder has the methods of some classes compiled when the game starts. The runtime ends the whole game when the signature of one
-        /// of them, or a field, names a type that isn't there.
+        /// of them, or a field, names a type that isn't there. Those that need a feature to work are left out without it, and may name
+        /// what that feature needs.
         /// </summary>
         private int LookAtTheStart()
         {
-            MethodDefinition made = _plugin.GetType("ReplayViewer.Recorder").Methods.Single(m => m.Name == ".cctor");
-            TypeDefinition[] compiled = made.Body.Instructions.Where(i => i.OpCode == OpCodes.Ldtoken && i.Operand is TypeReference).Select(i => ((TypeReference)i.Operand).Resolve()).ToArray();
-            foreach (TypeDefinition type in compiled)
-            {
-                foreach (FieldDefinition field in type.Fields)
-                    Look(field.FieldType, type.Name + "." + field.Name);
-                foreach (MethodDefinition method in type.Methods)
-                    foreach (TypeReference named in method.Parameters.Select(p => p.ParameterType).Append(method.ReturnType))
-                        Look(named, type.Name + "." + method.Name);
-            }
-            return compiled.Length;
+            int looked = Compiled("Recorder", ".cctor", GameAccess.Matches, GameAccess.Players) + Compiled("SoundCapture", "UsedLater", GameAccess.Sounds);
+            foreach ((string listener, string feature) in new[] { ("FromFeed", GameAccess.Feed), ("FromQuickChat", GameAccess.QuickChats), ("FromOverhead", GameAccess.Overhead) })
+                looked += LookAtCompiled(_plugin.GetType("ReplayViewer.EventLog/" + listener), feature);
+            int listed = NamedIn(_plugin.GetType("ReplayViewer.EventLog").NestedTypes.Single(t => t.Name.StartsWith("<Listeners>")).Methods.Single(m => m.Name == "MoveNext")).Count();
+            if (listed != 3)
+                _problems.Add($"nothing: EventLog.Listeners gives {listed} classes, and this check knows of 3");
+            return looked;
+
+            int Compiled(string type, string method, params string[] features) =>
+                NamedIn(_plugin.GetType("ReplayViewer." + type).Methods.Single(m => m.Name == method)).Sum(one => LookAtCompiled(one, features));
+        }
+
+        private static IEnumerable<TypeDefinition> NamedIn(MethodDefinition method) =>
+            method.Body.Instructions.Where(i => i.OpCode == OpCodes.Ldtoken && i.Operand is TypeReference).Select(i => ((TypeReference)i.Operand).Resolve());
+
+        private int LookAtCompiled(TypeDefinition type, params string[] features)
+        {
+            var needed = new HashSet<string>(GameAccess.Needs.Where(need => features.Contains(need.Feature)).Select(need => need.Type.Replace('+', '/'))) { Basic };
+            foreach (FieldDefinition field in type.Fields)
+                Look(field.FieldType, field.Name);
+            foreach (MethodDefinition method in type.Methods)
+                foreach (TypeReference named in method.Parameters.Select(p => p.ParameterType).Append(method.ReturnType))
+                    Look(named, method.Name);
+            return 1;
 
             void Look(TypeReference named, string where)
             {
                 foreach (TypeReference one in Parts(named))
-                    if (IsFrom(one, Libraries) && !NamedAtTheStart.Contains(one.FullName))
-                        _problems.Add($"nothing: {one.FullName} is there, but {where} is compiled at the start and mustn't name it");
+                    if (IsFrom(one, Libraries) && !needed.Contains(one.FullName) && !needed.Contains(one.DeclaringType?.FullName ?? ""))
+                        _problems.Add($"nothing: {one.FullName} is there, but {type.Name}.{where} is compiled at the start and mustn't name it, unless {string.Join(" or ", features)} needs it");
             }
         }
 

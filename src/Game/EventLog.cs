@@ -24,8 +24,8 @@ namespace ReplayViewer
         internal const int Most = 200;
 
         private static readonly List<ToldEvent> _told = new List<ToldEvent>(16);
-        /// <summary>What has failed is off for good.</summary>
-        private static readonly HashSet<string> _off = new HashSet<string>();
+        /// <summary>What has failed, by its feature. It doesn't listen until somebody resumes it.</summary>
+        private static readonly Dictionary<string, Exception> _failed = new Dictionary<string, Exception>();
 
         /// <summary>In the order they came.</summary>
         internal static IReadOnlyList<ToldEvent> Told => _told;
@@ -65,23 +65,23 @@ namespace ReplayViewer
                 _told.Add(told);
         }
 
-        /// <summary>Nothing that goes wrong here may get into the game, which goes on with its own work after it.</summary>
-        private static void Fail(string feature, Exception e)
+        /// <summary>Nothing that goes wrong here may get into the game, which goes on with its own work after it. <see cref="Check"/> tells of it.</summary>
+        private static void Fail(string feature, Exception e) => _failed[feature] = e;
+
+        /// <summary>Passes on what went wrong while listening.</summary>
+        internal static void Check(string feature)
         {
-            if (!_off.Add(feature))
-                return;
-            string line = $"Turned off for this session: {feature} failed ({MessageTally.Causes(e)}).";
-            if (Recorder.Current is object)
-                Recorder.Current.Note(line);
-            else
-                Plugin.Log?.LogWarning(line);
+            if (_failed.TryGetValue(feature, out Exception problem))
+                throw new InvalidOperationException("listening to the game failed", problem);
         }
+
+        internal static void Resume(string feature) => _failed.Remove(feature);
 
         private static class FromFeed
         {
             internal static void AfterMessage(InfoFeed.IMessageData __0)
             {
-                if (_off.Contains(GameAccess.Feed))
+                if (_failed.ContainsKey(GameAccess.Feed))
                     return;
                 try
                 {
@@ -146,7 +146,7 @@ namespace ReplayViewer
             /// <summary>It runs for messages from people you have muted, too, and for ones the game doesn't have. Then nothing shows.</summary>
             internal static void AfterMessage(TextChatManager __instance, QuickChatMessageType __0, PlayerInfo __1)
             {
-                if (_off.Contains(GameAccess.QuickChats))
+                if (_failed.ContainsKey(GameAccess.QuickChats))
                     return;
                 try
                 {
@@ -165,7 +165,7 @@ namespace ReplayViewer
             /// <summary>For somebody who can't be seen the game shows none.</summary>
             internal static void AfterText(PlayerInfo __instance, string __0, bool __1)
             {
-                if (_off.Contains(GameAccess.Overhead))
+                if (_failed.ContainsKey(GameAccess.Overhead))
                     return;
                 try
                 {

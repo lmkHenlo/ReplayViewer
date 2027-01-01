@@ -93,6 +93,8 @@ namespace ReplayViewer
             new Need("CourseManager", "CurrentHoleCourseIndex", Kind.Property, Matches),
             new Need("BNetworkManager", "IsChangingScene", Kind.Property, Matches),
             new Need("GameManager", "CurrentCourse", Kind.Property, Matches),
+            new Need("HoleData", null, Kind.Type, Matches),
+            new Need("CourseData", "Holes", Kind.Property, Matches),
             new Need("GameManager", "LocalPlayerInfo", Kind.Property, Matches),
             new Need("Mirror.NetworkClient", "isConnected", Kind.Property, Matches),
 
@@ -265,6 +267,9 @@ namespace ReplayViewer
             new Need("FMODUnity.RuntimeManager", "DetachInstanceFromGameObject", Kind.Method, Sounds),
             new Need("FMODUnity.RuntimeManager", "StudioSystem", Kind.Property, Sounds),
             new Need("FMOD.GUID", "Data1", Kind.Field, Sounds),
+            new Need("FMOD.RESULT", null, Kind.Type, Sounds),
+            new Need("FMOD.Studio.STOP_MODE", null, Kind.Type, Sounds),
+            new Need("FMOD.Studio.EventDescription", null, Kind.Type, Sounds),
             new Need("PauseMenu", "IsPaused", Kind.Property, Sounds),
             new Need("FMODUnity.RuntimeManager", "CoreSystem", Kind.Property, PlaySounds),
             new Need("FMODUnity.RuntimeManager", "StudioSystem", Kind.Property, PlaySounds),

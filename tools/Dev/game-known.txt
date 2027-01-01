@@ -380,6 +380,7 @@ Property CameraGameplaySettings.WallAimDistanceAddition 82424f3e
 Property CameraGameplaySettings.WallAimVerticalTrackingOffset 82424f3e
 Property CameraModuleController.CurrentModuleType 839dc44a
 Property ControllerSelectable.Selectable edf91092
+Property CourseData.Holes 5e32749f
 Property CourseData.VolumeProfile 356df20b
 Property CourseData.WallPrefabVariantType d5a2143d
 Property CourseData.WindBackroundColor 94a8e6fd

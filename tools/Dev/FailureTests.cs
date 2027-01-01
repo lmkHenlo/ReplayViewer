@@ -17,26 +17,31 @@ namespace ReplayViewer.Dev
 
         private static void AnotherChance()
         {
-            int runs = 0, undone = 0;
+            int runs = 0, undone = 0, resumed = 0;
             bool fails = true;
             var step = new GuardedStep("recording balls", () =>
             {
                 runs++;
                 if (fails)
                     throw new InvalidOperationException("gone for a moment");
-            }, () => undone++, 3);
-            Check(!step.Again(), "what works needs no other chance");
+            }, () => undone++, 3, () => resumed++);
+            step.Again();
+            Check(resumed == 0, "what works needs no other chance");
             step.Run();
             Check(step.Off && !step.IsOver && !step.Run() && runs == 1, "a failure turns it off for now");
             fails = false;
-            Check(step.Again() && !step.Off && step.Problem == null && step.Run() && runs == 2, "in the next match it works again");
+            step.Again();
+            Check(!step.Off && step.Problem == null && resumed == 1 && step.Run() && runs == 2, "in the next match it works again");
             fails = true;
             step.Run();
-            Check(step.Again() && !step.Run() && step.Off && step.IsOver && undone == 3, "three failures are enough");
-            Check(!step.Again() && step.Off && step.Problem == "InvalidOperationException: gone for a moment", "then it stays off, and still says why");
+            step.Again();
+            Check(!step.Run() && step.Off && step.IsOver && undone == 3, "three failures are enough");
+            step.Again();
+            Check(step.Off && resumed == 2 && step.Problem == "InvalidOperationException: gone for a moment", "then it stays off, and still says why");
             var once = new GuardedStep("the list", () => throw new Exception());
             once.Run();
-            Check(once.IsOver && !once.Again(), "everything else has one chance, as before");
+            once.Again();
+            Check(once.IsOver && once.Off, "everything else has one chance, as before");
         }
 
         private static void PartsMissing()

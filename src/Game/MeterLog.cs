@@ -18,6 +18,8 @@ namespace ReplayViewer
         /// at all could be recorded.
         /// </summary>
         private static Component _meter;
+        /// <summary>What went wrong while listening to the marks. They aren't listened to until somebody resumes it.</summary>
+        private static Exception _problem;
 
         internal static bool HasFlag { get; private set; }
         internal static float FlagYaw { get; private set; }
@@ -38,6 +40,15 @@ namespace ReplayViewer
             Patch("SetTerrainLayersInternal", nameof(Listed.AfterMarks), typeof(Listed));
             Patch("HideTerrainLayersInternal", nameof(AfterNoMarks));
         }
+
+        /// <summary>Passes on what went wrong while listening to the marks.</summary>
+        internal static void Check()
+        {
+            if (_problem != null)
+                throw new InvalidOperationException("listening to the swing meter failed", _problem);
+        }
+
+        internal static void Resume() => _problem = null;
 
         private static void Patch(string method, string patch, Type of = null) =>
             Plugin.Harmony.Patch(GameAccess.Method(nameof(SwingPowerBarUi), method) ?? throw new MissingMethodException(nameof(SwingPowerBarUi), method),
@@ -79,15 +90,13 @@ namespace ReplayViewer
         /// </summary>
         private static class Listed
         {
-            private static bool _isOff;
-
             /// <summary>
             /// This runs in the middle of the game's own aiming, so nothing may get out. What is named here is all that has to be there
             /// for that: the rest is in a method of its own, as one that names a member that is gone can't run at all.
             /// </summary>
             internal static void AfterMarks(Component __instance, NativeList<PlayerGolfer.TerrainLayerNormalizedSwingPower> __0)
             {
-                if (_isOff)
+                if (_problem != null)
                     return;
                 try
                 {
@@ -95,9 +104,8 @@ namespace ReplayViewer
                 }
                 catch (Exception e)
                 {
-                    _isOff = true;
+                    _problem = e;
                     Marks = 0;
-                    Plugin.Log?.LogError($"Turned off for this session: {GameAccess.Marks} failed ({MessageTally.Causes(e)}).\n{e.StackTrace}");
                 }
             }
 

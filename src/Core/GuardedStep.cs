@@ -12,7 +12,7 @@ namespace ReplayViewer
     {
         internal readonly string Name;
         private readonly Action _body;
-        private readonly Action _onFail;
+        private readonly Action _onFail, _onAgain;
         private readonly int _chances;
         private int _failures;
 
@@ -25,22 +25,24 @@ namespace ReplayViewer
         internal bool IsOver => _failures >= _chances;
 
         /// <param name="chances">How often it may fail before it stays off for the session.</param>
-        internal GuardedStep(string name, Action body, Action onFail = null, int chances = 1)
+        /// <param name="onAgain">What to do before it may run again after a failure.</param>
+        internal GuardedStep(string name, Action body, Action onFail = null, int chances = 1, Action onAgain = null)
         {
             _chances = chances;
             Name = name;
             _body = body;
             _onFail = onFail;
+            _onAgain = onAgain;
         }
 
-        /// <summary>What it failed in is over, so it may run again. Whether it does.</summary>
-        internal bool Again()
+        /// <summary>What it failed in is over, so it may run again, unless it has failed as often as it may.</summary>
+        internal void Again()
         {
             if (!Off || IsOver)
-                return false;
+                return;
             Off = false;
             Problem = null;
-            return true;
+            _onAgain?.Invoke();
         }
 
         /// <summary>Runs the step when it may fail: nothing is logged or turned off.</summary>
