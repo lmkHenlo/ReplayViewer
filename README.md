@@ -6,7 +6,7 @@ A BepInEx 5 mod for Super Battle Golf that records the matches you play and play
 
 It records every match you play to `BepInEx/Replays`, whether you host or join. Only you need the mod, and nothing is sent to anyone. **Replays** in the main menu lists them (see [The list of replays](#the-list-of-replays)).
 
-In a replay, players, balls, carts, tees, the flag, item boxes, hazards, traffic, ice and items move as they did, forward or in reverse, from 0.25x to 4x. You see it through your own camera, any other player's, a golfer's own eyes, or a camera that you fly (see [Views](#views)). Your own view has what was on your screen: crosshairs and lock-on marks, the swing meter, item slots, tints and flashes. When you follow another player, you see their item slots, swing meter and crosshair (see [What is on the screen](#what-is-on-the-screen)). Everyone's name is over their head. Footprints, hits, explosions, smoke and fire play in both directions, and the texts over heads are there in the language you played in. Panels around the match have a timeline, the players and a list of what happened: hits, knockouts, falls, deflected balls, finishes, quick chat, and who joined or left (see [The panels](#the-panels)). C takes everything off the picture, for recording a video. Esc goes back to the list.
+In a replay, players, balls, carts, tees, the flag, item boxes, hazards, traffic, ice and items move as they did, forward or in reverse, from 0.25x to 4x. You see it through your own camera, any other player's, a golfer's own eyes, or a camera that you fly (see [Views](#views)). Your own view has what was on your screen: crosshairs and lock-on marks, the swing meter, item slots, tints and flashes. When you follow another player, you see their item slots, swing meter and crosshair (see [What is on the screen](#what-is-on-the-screen)). Everyone's name is over their head. Footprints, hits, explosions, smoke and fire play in both directions, and the texts over heads are there in the language you played in. Panels around the match have a timeline, the players and a list of what happened: hits, knockouts, falls, deflected balls, finishes, quick chat, and who joined or left (see [The panels](#the-panels)). You hear the match from where the camera is, at every speed and in reverse (see [Sound](#sound)). C takes everything off the picture, for recording a video. Esc goes back to the list.
 
 A replay holds the names and the small profile pictures of everyone in the match, so whoever you give one to gets those as well. It also holds who did what to whom, what everyone had in their item slots, and the quick chat messages you saw. What people type or say is never saved, and neither are account numbers.
 
@@ -21,7 +21,6 @@ You can change the viewer and its keys while you watch a replay ([the options](#
 
 ## What isn't in the beta yet
 
-- Sound. Replays are silent.
 - Trails while a replay runs in reverse.
 
 ## If something goes wrong
@@ -85,7 +84,7 @@ Hold H and turn the wheel to zoom, in all views but your own and a railgun's sco
 | Hole, at the top right (`ShowHoleSign`) | Its number, its name and its par |
 | Events, at the left | What happened in each hole of the replay: who hit whom, and with what. Click a hole to open or close it, and an event to go to 5 seconds before it, or 5 seconds after it in reverse. Under the event you clicked it says more, with buttons to watch it from the players in it. The two menus on top pick a player, and hits, knockouts, scores or quick chat. The wheel scrolls the list. L or the arrow at its edge hides it until you close the replay, and a small tab at the edge of the screen brings it back. With `StartWithEventList` off, a replay opens without the list |
 | Timeline, at the bottom | Click or drag it to go to another time. Its marks are the events: red for hits and knockouts, green flags for finishes, purple for the rest. The tall ones are those that the menus of the list pick, and the others are short and gray |
-| Buttons under it | Skip 5 seconds back or ahead, or 20 (`LongSkipSeconds`, 10 to 60), reverse, play or pause, pick the speed (`FinerSpeeds` adds 1.25x and 1.75x), and go to the previous or next event. In the middle are the views: the player's own, first person, third person, their ball, or the free camera. At the right you open the options, start the clean recording view, hide the panels or go back to the list of replays |
+| Buttons under it | Skip 5 seconds back or ahead, or 20 (`LongSkipSeconds`, 10 to 60), reverse, play or pause, pick the speed (`FinerSpeeds` adds 1.25x and 1.75x), and go to the previous or next event. In the middle are the views: the player's own, first person, third person, their ball, or the free camera. At the right you open the options, mute the sound, start the clean recording view, hide the panels or go back to the list of replays |
 
 Keep the mouse on a button to see what it does and which key does the same, or on a player to see a name that is cut short.
 
@@ -93,9 +92,10 @@ N hides them all. Names above players stay. `ShowTime` shows the time at the top
 
 ### The options
 
-B, or **Options** at the bottom right, opens a window with two tabs. The replay goes on meanwhile, and what you change shows at once and is saved. B, Esc or the cross closes it.
+B, or **Options** at the bottom right, opens a window with three tabs. The replay goes on meanwhile, and what you change shows or is heard at once and is saved. B, Esc or the cross closes it.
 
 - **Viewer** has everything about the panels, what is shown over the match, the speeds, first person and the camera. The window also opens while the panels are hidden, so that you can see what shows then.
+- **Sound** has the volumes (see [Sound](#sound)).
 - **Controls** has the keys. Each action has two boxes, **Key** and **Alternative**, and both keys do the same. Click a box and press a key, with Ctrl, Shift or Alt if you like, or the middle or a side button of the mouse. Ctrl, Shift or Alt alone only works for actions that you hold. Esc or a click elsewhere leaves it as it was.
   - If something else has that key, the window says what. **Use it here** takes it from there, and the other action gets the key that was in your box, if there was one and it can have it.
   - With the mouse on a row, the x in a box clears that key, and **Default** puts the row back.
@@ -137,6 +137,27 @@ While you were out of a hole and watched somebody, your screen was about them. Y
 
 In first person, what hangs on the golfer's own head or over it isn't shown, such as the stars of a knockout or a crown. Everybody else's is, and so are the shields, smoke and fire around the golfer.
 
+### Sound
+
+A replay plays the sounds of the match with the game's own sound files. The replay itself only says which sounds there were, where and when, so it holds no sound, and never what anyone said in voice chat.
+
+- You hear everything from where the camera is. A few sounds were only for the player who recorded the replay, such as charging a swing or a shot that just misses. You hear those in their own view and through their own eyes, as well as how water, ice, camera flashes and an electromagnet shield muffled their hearing.
+- At other speeds and in reverse the sounds keep their pitch. Wind, city noise and music always go on forward at normal speed, and stand still while the replay does.
+- The volumes of a replay are its own. The game's volumes don't change it, and a replay never changes the game's.
+
+| In the Sound tab | At first | What it's for |
+| --- | --- | --- |
+| Overall volume (`SoundVolume`) | 50% | All of it |
+| Effects (`EffectsVolume`) | 100% | Swings, steps, items, carts and everything else of the match |
+| Announcer (`AnnouncerVolume`) | 100% | The announcer's voice |
+| Ambience (`AmbienceVolume`) | 100% | Wind, city noise and the like |
+| Music (`PlayMusic`) | Off | The music of the match |
+| Music volume (`MusicVolume`) | 100% | How loud the music is while it's on |
+
+M, or the speaker beside the red dot, mutes a replay and brings its sound back. The volumes stay as they are. It counts for every replay until you press it again or close the game.
+
+Replays from before sounds were saved are silent. They say so when you open them, and their speaker is gray.
+
 ### What replays don't show
 
 The game never sends some things about other players, so a replay can't have them:
@@ -172,6 +193,7 @@ While the panels show, the mouse is a pointer. Press N to hide them, and it turn
 | Wheel, or Up and Down | The speed, from 0.25x to 4x. Over a panel the wheel scrolls that instead |
 | Left, Right | 5 seconds back or ahead, or 20 with Shift (`LongSkipSeconds`) |
 | Comma, Period | The previous or next event |
+| M | Mute the sound, or bring it back |
 | N | Hide or show the panels |
 | L | Hide or show the list of events |
 | C | Begin or end the clean recording view |

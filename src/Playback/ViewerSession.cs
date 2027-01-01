@@ -29,6 +29,7 @@ namespace ReplayViewer
         private const string NoHoles = "None of this replay's holes are in this version of the game.";
         private const string NoSuchHole = "This hole isn't in this version of the game.";
         private const string PartsLost = "Parts of this hole are damaged and can't be shown.";
+        private const string NoSounds = "No sound was saved with this replay.";
         private const string EndsEarly = "This replay ends early: the file wasn't finished.";
         private const string MatchBegan = "This replay was closed because a match began.";
         private const string Failed = "This replay was closed because of an error. Details are in the log.";
@@ -333,6 +334,14 @@ namespace ReplayViewer
                     break;
             }
         }
+
+        /// <summary>No sound is played, in any replay, until somebody turns it on again or the game closes.</summary>
+        internal static bool IsMuted { get; private set; }
+
+        /// <summary>The hole that is shown has sounds. True as long as none is.</summary>
+        internal bool HasSounds { get; private set; } = true;
+
+        internal void ToggleMute() => IsMuted = !IsMuted;
 
         /// <summary>Begins the clean recording view or ends it. Lines that come up during it wait for its end.</summary>
         internal void ToggleClean()
@@ -829,11 +838,14 @@ namespace ReplayViewer
             Book.Keep(number, new HoleEvents(_events, hole.Info.Players, hole.LostBlocks > 0));
             _panels.Begin();
             HoleShown?.Invoke();
+            HasSounds = hole.Sounds.Count > 0;
             if (hole.LostBlocks > 0)
                 Notices.Say(PartsLost);
             if (_hasShown)
                 return;
             _hasShown = true;
+            if (!HasSounds && hole.LostBlocks == 0)
+                Notices.Say(NoSounds);
             if (_missing > 0)
                 Notices.Say(_missing == 1 ? "1 hole of this replay isn't in this version of the game." : _missing + " holes of this replay aren't in this version of the game.");
             if (_replay.CutOff)

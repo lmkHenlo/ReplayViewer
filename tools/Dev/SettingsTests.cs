@@ -27,10 +27,18 @@ namespace ReplayViewer.Dev
             Check(Settings.FreeCameraSpeed.Value == 12f && Settings.FreeCameraSoftness.Value == 0.8f && Settings.LookSensitivity.Value == 1f, "free camera speed and look sensitivity");
             Check(Settings.GlideSeconds.Value == 0.35f && Settings.ShowNames.Value, "glide and names");
             Check(Settings.EffectBudgetMs.Value == 4f && !Settings.Reports.Value, "advanced defaults");
+            SoundLevels levels = Settings.SoundLevels, usual = SoundLevels.Usual;
+            Check(levels.Equals(usual), "a replay is as loud as the game at first, without music");
+            Settings.PlayMusic.Value = true;
+            Settings.MusicVolume.Value = 40;
+            Settings.SoundVolume.Value = 250;
+            Check(Settings.SoundLevels.Of(SoundGroup.Music) == .4f && Settings.SoundLevels.Overall == 1, "music has its own volume, and none is over 100%");
+            Settings.PlayMusic.Value = false;
+            Check(Settings.SoundLevels.Of(SoundGroup.Music) == 0 && Settings.MusicVolume.Value == 40, "turned off it keeps it");
             Settings.ReplaysToKeep.Value = 20000;
             Check(Settings.ReplaysToKeep.Value == 10000, "replays kept is clamped to 10000");
 
-            Check(Settings.AllKeys.Count == 33, "every key setting is listed");
+            Check(Settings.AllKeys.Count == 34, "every key setting is listed");
             Check(Settings.AllKeys.All(k => k.Parses), "every default key exists");
             Check(Settings.AllKeys.Where(k => k.Held).Select(k => k.Name).SequenceEqual(new[] { "FlyFaster", "FlySlower", "SaveSpot", "Zoom", "SkipFurther", "CutButtons" }), "the held keys, which Ctrl, Shift or Alt can be by themselves");
             Check(Settings.Players.Actions.Select(k => k.First.Main.Key).SequenceEqual(Enumerable.Range(0, 12).Select(i => Key.F1 + i)), "F1 to F12 watch players, in order");
@@ -157,7 +165,7 @@ ShowShotPreview = false
             string lost = string.Join(", ", before.Where(old => !after.TryGetValue(old.Key, out string value) || value != old.Value).Select(old => old.Key));
             Check(before.Count == 43 && lost == "", "the file keeps every value: " + lost);
             string gained = string.Join(", ", after.Where(entry => !before.ContainsKey(entry.Key)).Select(entry => entry.Key + " = " + entry.Value).OrderBy(line => line, System.StringComparer.Ordinal));
-            Check(gained == "Keys.CleanView = C, Keys.EventList = L, Keys.FirstPerson = F, Keys.Options = B, Viewer.FinerSpeeds = false, Viewer.FirstPersonBody = true, Viewer.FirstPersonHeadMovement = 0, Viewer.LongSkipSeconds = 20, Viewer.ShowCrosshairs = true, Viewer.ShowHoleSign = true, Viewer.ShowItemSlots = true, Viewer.ShowPlayerRow = true, Viewer.ShowScreenEffects = true, Viewer.ShowSwingMeter = true, Viewer.ShowTexts = true, Viewer.ShowTime = false, Viewer.StartWithEventList = true, Viewer.ViewerColors = Graphite, Viewer.WidestFreeCamera = 100, Viewer.ZoomSmoothness = 0, Viewer.ZoomStep = 1", "and gains only the new ones: " + gained);
+            Check(gained == "Keys.CleanView = C, Keys.EventList = L, Keys.FirstPerson = F, Keys.Mute = M, Keys.Options = B, Sound.AmbienceVolume = 100, Sound.AnnouncerVolume = 100, Sound.EffectsVolume = 100, Sound.MusicVolume = 100, Sound.PlayMusic = false, Sound.SoundVolume = 50, Viewer.FinerSpeeds = false, Viewer.FirstPersonBody = true, Viewer.FirstPersonHeadMovement = 0, Viewer.LongSkipSeconds = 20, Viewer.ShowCrosshairs = true, Viewer.ShowHoleSign = true, Viewer.ShowItemSlots = true, Viewer.ShowPlayerRow = true, Viewer.ShowScreenEffects = true, Viewer.ShowSwingMeter = true, Viewer.ShowTexts = true, Viewer.ShowTime = false, Viewer.StartWithEventList = true, Viewer.ViewerColors = Graphite, Viewer.WidestFreeCamera = 100, Viewer.ZoomSmoothness = 0, Viewer.ZoomStep = 1", "and gains only the new ones: " + gained);
         }
 
         /// <summary>The reports name every setting that somebody has changed, with what it is now.</summary>

@@ -204,6 +204,8 @@ namespace ReplayViewer
                 _session.Shows.TogglePanels();
             if (IsPressed(Settings.EventList))
                 _panels.ToggleList();
+            if (IsPressed(Settings.Mute))
+                _session.ToggleMute();
             if (IsPressed(Settings.CleanView))
                 _session.ToggleClean();
 

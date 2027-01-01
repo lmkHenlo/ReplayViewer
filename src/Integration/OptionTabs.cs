@@ -10,7 +10,8 @@ namespace ReplayViewer
         /// <summary>What is on the button that puts all of its settings back, and what is said of that.</summary>
         internal readonly string ResetWords, ResetFoot;
         /// <summary>What is said while there is nothing else to say.</summary>
-        internal readonly string General;
+        internal virtual string General => _general;
+        private readonly string _general;
         /// <summary>Another list when there are others.</summary>
         internal OptionRow[] Rows { get; private set; }
         /// <summary>Of all rows together, with what is free above and below.</summary>
@@ -22,7 +23,7 @@ namespace ReplayViewer
             Name = name;
             ResetWords = resetWords;
             ResetFoot = resetFoot;
-            General = general;
+            _general = general;
             Put(rows);
         }
 
@@ -81,7 +82,7 @@ namespace ReplayViewer
     /// <summary>What is in the options window. It stays on its tab and its place from hole to hole, until the replay closes.</summary>
     internal sealed class OptionTabs
     {
-        internal readonly OptionTab[] All = { Viewer(), new KeyTab() };
+        internal readonly OptionTab[] All = { Viewer(), Sound(), new KeyTab() };
 
         /// <summary>The number of the one that is open.</summary>
         internal int Number;
@@ -128,5 +129,26 @@ namespace ReplayViewer
             new SliderRow("Free camera softness", Settings.FreeCameraSoftness, .1f, " s", "About how long the free camera takes to reach its speed. Higher floats more. With 0 it follows the keys and the mouse exactly."),
             new SliderRow("Mouse sensitivity", Settings.LookSensitivity, .1f, "", "How far the mouse turns the camera. 1 is as far as in a match."),
             new SliderRow("Glide time", Settings.GlideSeconds, .05f, " s", "How long the camera glides from one view to the next. 0 cuts straight there."));
+
+        private static OptionTab Sound() => new SoundTab("Sound", "Reset this tab", "Puts everything in this tab back to how it was at first.", "Changes are heard right away and are saved.",
+            new HeadingRow("Volume"),
+            new SliderRow("Overall volume", Settings.SoundVolume, 5, "%", "How loud the replay is. The volumes that you have set in the game don't change it."),
+
+            new HeadingRow("Balance"),
+            new SliderRow("Effects", Settings.EffectsVolume, 5, "%", "Swings, steps, items, carts and everything else of the match."),
+            new SliderRow("Announcer", Settings.AnnouncerVolume, 5, "%", "The voice that calls out what happens."),
+            new SliderRow("Ambience", Settings.AmbienceVolume, 5, "%", "Such as wind and city noise."),
+
+            new HeadingRow("Music"),
+            new SwitchRow("Music", Settings.PlayMusic, "The music of the match. It plays forward and at normal speed, whatever the replay does."),
+            new SliderRow("Music volume", Settings.MusicVolume, 5, "%", "How loud the music is while it's on."));
+    }
+
+    /// <summary>The Sound tab, which says so while nothing can be heard.</summary>
+    internal sealed class SoundTab : OptionTab
+    {
+        internal SoundTab(string name, string resetWords, string resetFoot, string general, params OptionRow[] rows) : base(name, resetWords, resetFoot, general, rows) { }
+
+        internal override string General => ViewerSession.IsMuted ? "The sound is muted. The speaker in the bar brings it back." : base.General;
     }
 }

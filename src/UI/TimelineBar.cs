@@ -101,6 +101,7 @@ namespace ReplayViewer
         private readonly Image _edge, _back, _rail, _done;
         private readonly RawImage _marks;
         private readonly Image[] _knob = new Image[ViewerLook.Knob.Length], _dividers = new Image[3], _record = new Image[3];
+        private readonly Image _speaker, _waves, _mutedCross;
         private readonly LeftOne[] _left = new LeftOne[ViewerLook.LeftButtons];
         private readonly RightOne[] _right;
         private PanelBox _reverseBox, _playBox;
@@ -115,7 +116,7 @@ namespace ReplayViewer
         private ViewerPalette _marksPalette;
         private double _shownTime = -1;
         private int _shownLength;
-        private bool _isReverse, _isPlaying, _hasOptions;
+        private bool _isReverse, _isPlaying, _hasOptions, _isMuted, _hasSounds;
         private float _speed;
         private float[] _allSpeeds;
         /// <summary>In that order, and as the menu has them, the fastest on top.</summary>
@@ -153,9 +154,11 @@ namespace ReplayViewer
             _time = new TimeTexts(kit, Part, ViewerLook.NowText, ViewerLook.LengthText);
             _right = new[]
             {
-                new RightOne(kit, Part, BarButton.Options, Settings.Options, "Options", opens: true),
+                new RightOne(kit, Part, BarButton.Options, Settings.Options, "Options", opens: true), new RightOne(kit, Part, BarButton.Mute, Settings.Mute, null),
                 new RightOne(kit, Part, BarButton.Record, Settings.CleanView, null), new RightOne(kit, Part, BarButton.Hide, Settings.Panels, "Hide"), new RightOne(kit, Part, BarButton.Back, Settings.Back, "Back"),
             };
+            RectTransform mute = RightOf(BarButton.Mute).Box.Part;
+            (_speaker, _waves, _mutedCross) = (kit.Shape("Speaker", mute, default, Symbol.Speaker), kit.Shape("Waves", mute, default, Symbol.SpeakerWaves), kit.Shape("Cross", mute, default, Symbol.Cross));
             for (int i = 0; i < _record.Length; i++)
                 _record[i] = kit.Shape("Disc", RightOf(BarButton.Record).Box.Part, default, Symbol.Dot);
         }
@@ -279,6 +282,10 @@ namespace ReplayViewer
                 _right[i].Open.Put(ViewerLook.OpenBox(places[i].All.Width));
                 UiKit.Put(_right[i].OpenLine.rectTransform, ViewerLook.OpenLine(places[i].All.Width));
             }
+            Place muteAt = RightOf(BarButton.Mute).At.Words;
+            PanelKit.PutShape(_speaker, ViewerLook.Speaker(muteAt));
+            PanelKit.PutShape(_waves, ViewerLook.Speaker(muteAt));
+            PanelKit.PutShape(_mutedCross, ViewerLook.SpeakerCross(muteAt));
             for (int i = 0; i < _record.Length; i++)
                 PanelKit.PutShape(_record[i], ViewerLook.RecordDisc(RightOf(BarButton.Record).At.Words, i));
             Repaint();
@@ -302,9 +309,11 @@ namespace ReplayViewer
             // The clock can have been moved since this frame's time was taken.
             if (clock.Time != _shownTime || clock.Length != _shownLength)
                 ShowTime(clock);
-            if (clock.Reverse != _isReverse || clock.Playing != _isPlaying || clock.Speed != _speed || Session.Shows.HasOptions != _hasOptions)
+            if (clock.Reverse != _isReverse || clock.Playing != _isPlaying || clock.Speed != _speed || Session.Shows.HasOptions != _hasOptions || ViewerSession.IsMuted != _isMuted || Session.HasSounds != _hasSounds)
                 Repaint();
             _hasOptions = Session.Shows.HasOptions;
+            _isMuted = ViewerSession.IsMuted;
+            _hasSounds = Session.HasSounds;
             _isReverse = clock.Reverse;
             _isPlaying = clock.Playing;
             _speed = clock.Speed;
@@ -387,6 +396,12 @@ namespace ReplayViewer
                 PanelBox.Switch(one.OpenLine, isOpen);
                 one.OpenLine.color = Palette.Hot;
             }
+            bool isMuted = Session.HasSounds && _isMuted;
+            _speaker.color = Session.HasSounds ? Palette.Text : Palette.FaintText;
+            _waves.color = Palette.Text;
+            _mutedCross.color = Palette.Record;
+            PanelBox.Switch(_waves, Session.HasSounds && !isMuted);
+            PanelBox.Switch(_mutedCross, isMuted);
             _record[0].color = Palette.Text;
             _record[1].color = Palette.OnHot;
             _record[2].color = Palette.Record;
@@ -444,6 +459,8 @@ namespace ReplayViewer
                     return "Next event";
                 case BarButton.Options:
                     return _hasOptions ? "Close the options" : "Open the options";
+                case BarButton.Mute:
+                    return !Session.HasSounds ? "No sound was saved" : _isMuted ? "Unmute" : "Mute";
                 case BarButton.Record:
                     return "Clean view for recording";
                 case BarButton.Hide:
@@ -477,6 +494,8 @@ namespace ReplayViewer
                     return Settings.NextEvent.Hint;
                 case BarButton.Options:
                     return Settings.Options.Hint;
+                case BarButton.Mute:
+                    return Settings.Mute.Hint;
                 case BarButton.Record:
                     return Settings.CleanView.Hint;
                 case BarButton.Hide:
@@ -526,6 +545,9 @@ namespace ReplayViewer
                     break;
                 case BarButton.Options:
                     Session.ToggleOptions();
+                    break;
+                case BarButton.Mute:
+                    Session.ToggleMute();
                     break;
                 case BarButton.Record:
                     Session.ToggleClean();

@@ -842,6 +842,11 @@ namespace ReplayViewer.Dev
             Check(At(ahead, 56, 32) > 200 && At(ahead, 10, 32) == 0 && At(ahead, 13, 8) > 200 && At(ahead, 13, 55) > 200, "an arrow of two lines");
             Check(Enumerable.Range(0, 64 * 64).All(i => Math.Abs(back[i] - ahead[i / 64 * 64 + 63 - i % 64]) <= 16), "and the same in a mirror");
             Check(At(hollow, 35, 32) == 0 && At(hollow, 8, 32) > 100 && At(hollow, 56, 32) == 255 && At(hollow, 30, 43) > 100, "one of which only the edge is there");
+            byte[] speaker = Alpha(Symbol.Speaker), waves = Alpha(Symbol.SpeakerWaves);
+            int Column(byte[] of, int x) => Enumerable.Range(0, 64).Count(y => of[y * 64 + x] > 127);
+            Check(Column(speaker, 30) > 2 * Column(speaker, 8) && Column(speaker, 8) > 10 && Column(speaker, 40) == 0 && Enumerable.Range(0, 64).All(x => Enumerable.Range(0, 64).All(y => System.Math.Abs(speaker[y * 64 + x] - speaker[(63 - y) * 64 + x]) < 20)), "a speaker opens to the right, and its halves are alike");
+            int thick = Enumerable.Range(0, 64).Count(x => waves[32 * 64 + x] > 127);
+            Check(Column(waves, 20) == 0 && thick > 6 && thick < 16 && Enumerable.Range(0, 64 * 64).All(i => speaker[i] < 128 || waves[i] < 128), "its waves are beside it: " + thick);
             byte[] plus = Alpha(Symbol.Plus);
             Check(At(plus, 32, 6) == 255 && At(plus, 6, 32) == 255 && At(plus, 57, 31) == 255 && At(plus, 20, 20) == 0 && At(plus, 32, 1) == 0, "a plus");
             Check(At(flag, 7, 6) > 100 && At(flag, 7, 30) > 200 && At(flag, 52, 41) > 50 && At(flag, 40, 10) == 0 && At(flag, 20, 45) == 255, "and a flag");

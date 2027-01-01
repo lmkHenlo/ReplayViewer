@@ -242,6 +242,8 @@ namespace ReplayViewer.Dev
             Check(AreApart(at.Select(one => one.All)) && at[0].Divider.Width == 0 && at[1].Divider.X == at[1].All.X && at[2].Divider.X == at[2].All.X, "with lines between them");
             Check(Near(at[1].Key.X, 12, .01) && at[1].Key.Width == 18 && Near(at[1].Words.X, 37, .01) && Near(at[2].Key.Width, 27, .01) && at[0].Words.Width == 18, "each with its key at the left");
             Check(Enumerable.Range(0, 3).All(disc => IsIn(ViewerLook.RecordDisc(at[0].Words, disc), at[0].Words)), "the symbol for recording is in the place of a word");
+            Place speaker = ViewerLook.Speaker(at[0].Words), cross = ViewerLook.SpeakerCross(at[0].Words);
+            Check(IsIn(speaker, new Place(0, 0, at[0].All.Width, 36)) && speaker.X > at[0].Key.Right + 4 && cross.X > speaker.X + speaker.Width / 2 && cross.Right < at[0].All.Width - 8 && Near(cross.Y + cross.Height / 2, 18, .01), "so is the speaker, with the cross in place of its waves");
             at = ViewerLook.RightButtons(new float[] { 0, 33, 34 }, new float[] { 0, 0, 0 }, 1920, 1080);
             Check(at.All(one => one.Key.Width == 0 && one.Words.X == 12) && at[2].All.Width == 58, "without a key only the word is there, and it can be pressed all the same");
         }
@@ -249,20 +251,20 @@ namespace ReplayViewer.Dev
         /// <summary>Everything in the row under the time line, with the longest texts that there can be.</summary>
         private static void LongTextsInTheBar()
         {
-            // "Options", nothing, "Hide" and "Back".
-            float[] words = { 56, 0, 33, 34 };
+            // "Options", the two symbols, "Hide" and "Back".
+            float[] words = { 56, 0, 0, 33, 34 };
             foreach ((float width, float height) in Screens)
             {
                 Vector2 size = ViewerLook.Size(width, height);
                 // "59:39:08", which is as long as a hole in a file can be.
                 const float now = 116, length = 89;
                 Place[] views = ViewerLook.Views(new[] { ViewerLook.MostView, 92, 95, 28, 93 }, size.x, size.y, ViewerLook.Length(now, length, size.y).Right);
-                ViewerLook.RightButton[] right = ViewerLook.RightButtons(words, Enumerable.Repeat(200f, 4).ToArray(), size.x, size.y);
+                ViewerLook.RightButton[] right = ViewerLook.RightButtons(words, Enumerable.Repeat(200f, 5).ToArray(), size.x, size.y);
                 IEnumerable<Place> all = Left.Select(one => ViewerLook.LeftButton(one, size.y)).Append(ViewerLook.Now(now, size.y)).Append(ViewerLook.Length(now, length, size.y)).Concat(views).Concat(right.Select(one => one.All));
                 Check(AreApart(all) && all.All(one => IsIn(one, ViewerLook.Bar(size.x, size.y))), $"nothing in the bar overlaps on {width} x {height}: {string.Join(" ", all.Skip(9).Select(Say))}");
-                Check(right[0].All.X - views[^1].Right >= 8 && right.All(one => one.Key.Width <= ViewerLook.MostKey + 8 && one.Key.Width >= 80 && one.Key.Right < one.Words.X), $"long keys get less until there is some room beside the views: {right[0].Key.Width} on {width} x {height}");
-                ViewerLook.RightButton[] mixed = ViewerLook.RightButtons(words, new float[] { 8, 8, 95, 19 }, size.x, size.y);
-                Check(mixed[2].Key.Width == 103 && mixed[0].Key.Width == 18 && mixed[3].Key.Width == 27, "one long key beside short ones is all there");
+                Check(right[0].All.X - views[^1].Right >= 8 && right.All(one => one.Key.Width <= ViewerLook.MostKey + 8 && one.Key.Width >= 55 && one.Key.Right < one.Words.X), $"long keys get less until there is some room beside the views: {right[0].Key.Width} on {width} x {height}");
+                ViewerLook.RightButton[] mixed = ViewerLook.RightButtons(words, new float[] { 8, 8, 8, 95, 19 }, size.x, size.y);
+                Check(mixed[3].Key.Width == 103 && mixed[0].Key.Width == 18 && mixed[4].Key.Width == 27, "one long key beside short ones is all there");
                 Check(IsIn(ViewerLook.OpenBox(right[0].All.Width), new Place(0, 0, right[0].All.Width, 36)) && IsIn(ViewerLook.OpenLine(right[0].All.Width), ViewerLook.OpenBox(right[0].All.Width)), "what marks an open window is on its button");
                 Check(Near((views[0].X + views[^1].Right) / 2, size.x / 2, .01) && views.Zip(views.Skip(1), (a, b) => Near(a.Right, b.X, .01)).All(x => x) && views.All(view => ViewerLook.ViewWords(view.Width).Right <= view.Width), "the views are in the middle, one next to the other");
                 // A hole of 9:59:59 and one of 59:59.

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ReplayViewer
 {
     /// <summary>The shapes that the panels need and the game has no picture of.</summary>
-    internal enum Symbol { Dot, Left, Right, Up, Down, ChevronLeft, ChevronRight, HollowLeft, Flag, Cross, Plus }
+    internal enum Symbol { Dot, Left, Right, Up, Down, ChevronLeft, ChevronRight, HollowLeft, Flag, Cross, Plus, Speaker, SpeakerWaves }
 
     /// <summary>Which corners of a box are round.</summary>
     internal enum Corners { All, Top, TopRight, Right, Bottom }
@@ -84,9 +84,24 @@ namespace ReplayViewer
                     return IsOnArm(Math.Abs(x - .5f) * CrossSize, Math.Abs(y - .5f) * CrossSize);
                 case Symbol.Plus:
                     return Math.Min(Math.Abs(x - .5f), Math.Abs(y - .5f)) <= PlusLine / 2 && Math.Max(Math.Abs(x - .5f), Math.Abs(y - .5f)) <= .5f;
+                case Symbol.Speaker:
+                    // A box with a horn that opens to the right.
+                    return x >= 0 && x <= .5f && Math.Abs(y - .5f) <= Math.Max(.16f, .16f + (x - .2f) * .87f);
+                case Symbol.SpeakerWaves:
+                    return IsOnWave(x, y, .27f) || IsOnWave(x, y, .5f);
                 default:
                     return IsInFlag(Mathf.LerpUnclamped(FlagBounds.xMin, FlagBounds.xMax, x), Mathf.LerpUnclamped(FlagBounds.yMin, FlagBounds.yMax, y));
             }
+        }
+
+        /// <summary>Whether a point is on a wave that comes out of the speaker: a part of a circle with round ends.</summary>
+        private static bool IsOnWave(float x, float y, float radius)
+        {
+            const float thick = .1f, from = .45f, turn = .85f;
+            x -= from;
+            y = Math.Abs(y - .5f);
+            float angle = Math.Min((float)Math.Atan2(y, x), turn), offX = x - radius * (float)Math.Cos(angle), offY = y - radius * (float)Math.Sin(angle);
+            return offX * offX + offY * offY <= thick * thick / 4;
         }
 
         /// <summary>Whether a point is on the arm of a cross that goes up to the right, from its middle.</summary>

@@ -1308,9 +1308,9 @@ namespace ReplayViewer.Dev
                 made.Note("Something.");
             report.Sound = made.Lines;
             string text = report.Text();
-            Check(text.Contains("  Sounds: 5,865, of which 5,600 can be played yet, with 230 copies. Ready for its first seconds after 1,234 ms, all of them never, but there was no room for some.\n"), "the report says what a hole has");
+            Check(text.Contains("  Sounds: 5,865, of which 5,600 can be played, with 230 copies. Ready for its first seconds after 1,234 ms, all of them never, but there was no room for some.\n"), "the report says what a hole has");
             Check(text.Contains("Played 3,000. No copy was there for 2 when they began, 3 had to give way to louder ones, 4 were out of hearing. At most 40 could be heard at once, and 32 were."), "what became of it");
-            Check(text.Contains("For a later version: SFX/Golf Cart/Engine 12, Ambience/Wind 1.\n") && !text.Contains("Not in this version"), "and what isn't played yet, most first");
+            Check(text.Contains("Too many to play: SFX/Golf Cart/Engine 12, Ambience/Wind 1.\n") && !text.Contains("Not in this version"), "and what isn't played yet, most first");
             Check(text.Contains("2 copies with 6 s of sound made in 0.1 s (100 times faster than they play, 50 ms at most), 1 failed.") && text.Contains("SFX/Gone can't be copied: It is silent.") && text.IndexOf("Something.") == text.LastIndexOf("Something."), "and how the copies were made, each note once");
             Check(quiet.Sounds.Lines().Count() == 0, "but nothing of a hole without any");
         }

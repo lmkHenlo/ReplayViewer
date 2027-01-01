@@ -131,9 +131,9 @@ namespace ReplayViewer
                 LookAtListener(camera);
             Transform ear = camera.transform;
             _mixer.Ear(ear.position, ear.rotation, isOwn);
-            SoundLevels levels = SoundLevels.Usual;
+            SoundLevels levels = ViewerSession.IsMuted ? default : Settings.SoundLevels;
             _mixer.Levels = levels;
-            _backdrop?.Follow(time, ear.right, levels.Music > 0);
+            _backdrop?.Follow(time, ear.right, Settings.PlayMusic.Value);
             // The time goes by how long the last frame took, so it is the one of this frame's beginning.
             _mixer.Clock.Post(_frame, time, rate);
             // While it stands still it stays as it was.
@@ -157,7 +157,7 @@ namespace ReplayViewer
             if (_shelf.Count > 0)
                 yield return FormattableString.Invariant($"{_shelf.Count} copies are kept, {_shelf.Size / 1e6:0.0} MB.");
             if (_out != null)
-                yield return FormattableString.Invariant($"On the way to the speakers: at least {_out.Least:0.0} ms ready, {_out.Gaps} gaps, 10 ms made in {_out.Slowest:0.00} ms at most, begun anew {_mixer.Clock.Starts} times.");
+                yield return FormattableString.Invariant($"On the way to the speakers: at least {_out.Least:0.0} ms ready, {_out.Gaps} gaps, 10 ms made in {_out.Slowest:0.00} ms at most, begun anew {_mixer.Clock.Starts} times. {_mixer.Backdrops.Gaps} gaps in wind, music and the like.");
             if (Fmod.Kept > 0)
                 yield return $"The sound engine kept {Fmod.Kept} effects.";
             if (Direct.Problem != null)

@@ -20,6 +20,8 @@ namespace ReplayViewer
         internal static ConfigEntry<float> GlideSeconds;
         internal static ConfigEntry<bool> FirstPersonBody;
         internal static ConfigEntry<int> FirstPersonHeadMovement;
+        internal static ConfigEntry<int> SoundVolume, EffectsVolume, AnnouncerVolume, AmbienceVolume, MusicVolume;
+        internal static ConfigEntry<bool> PlayMusic;
         internal static ConfigEntry<bool> ShowPlayerRow, ShowHoleSign, StartWithEventList, ShowTime;
         internal static ConfigEntry<bool> ShowNames, ShowTexts, ShowCrosshairs, ShowSwingMeter, ShowItemSlots, ShowScreenEffects;
         internal static ConfigEntry<bool> ShowWind, ShowProgressBar, ShowDistanceMarkers, ShowShotPreview;
@@ -28,10 +30,20 @@ namespace ReplayViewer
         internal static KeySetting FlyForward, FlyLeft, FlyBack, FlyRight, FlyDown, FlyUp, FlyFaster, FlySlower;
         internal static KeySetting GoToHole, Spots, SaveSpot, Zoom;
         internal static KeySetting PlayPause, Reverse, Faster, Slower, SkipBack, SkipForward, SkipFurther;
-        internal static KeySetting PreviousEvent, NextEvent, Panels, Options, EventList, CleanView, Back, CutButtons;
+        internal static KeySetting PreviousEvent, NextEvent, Panels, Options, EventList, CleanView, Mute, Back, CutButtons;
 
         internal static ConfigEntry<float> EffectBudgetMs;
         internal static ConfigEntry<bool> Reports;
+
+        /// <summary>How loud a replay and its groups are.</summary>
+        internal static SoundLevels SoundLevels => new SoundLevels
+        {
+            Overall = SoundVolume.Value / 100f,
+            Effects = EffectsVolume.Value / 100f,
+            Announcer = AnnouncerVolume.Value / 100f,
+            Ambience = AmbienceVolume.Value / 100f,
+            Music = PlayMusic.Value ? MusicVolume.Value / 100f : 0,
+        };
 
         /// <summary>Whether check reports are written: when the setting says so, and always in a build made for checking.</summary>
         internal static bool ReportsOn =>
@@ -120,10 +132,18 @@ namespace ReplayViewer
             Panels = Key(cfg, "Panels", "N", "Hide or show the panels. While they are hidden, the mouse turns the camera, and the item slots show.");
             Options = Key(cfg, "Options", "B", "Open or close the options.");
             EventList = Key(cfg, "EventList", "L", "Hide or show the list of events.");
+            Mute = Key(cfg, "Mute", "M", "Mute the sound of the replay, or bring it back.");
             CleanView = Key(cfg, "CleanView", "C", "Take everything off the picture so you can record it: panels, names, the display, messages and the mouse pointer. Press it again, or the Back key, to bring everything back.");
             Back = Key(cfg, "Back", "Escape", "Go back to the replay list. An open menu closes first, and the clean recording view ends first. Panels that you have hidden come back first if they have no key of their own.");
 
             CutButtons = Add(cfg, "CutButtons", "BackButton, ForwardButton", "Hold so the camera cuts straight to the next view: any number of mouse buttons (MiddleButton, BackButton, ForwardButton) and keys, separated by commas. LeftButton and RightButton work only here. Empty means none.", list: false, held: true, any: true);
+
+            SoundVolume = cfg.Bind("Sound", "SoundVolume", 50, new ConfigDescription("How loud a replay is as a whole, in percent. The game's own volumes don't count in a replay.", new AcceptableValueRange<int>(0, 100)));
+            EffectsVolume = cfg.Bind("Sound", "EffectsVolume", 100, new ConfigDescription("How loud swings, steps, items, carts and everything else of the match is in a replay, in percent.", new AcceptableValueRange<int>(0, 100)));
+            AnnouncerVolume = cfg.Bind("Sound", "AnnouncerVolume", 100, new ConfigDescription("How loud the announcer is in a replay, in percent.", new AcceptableValueRange<int>(0, 100)));
+            AmbienceVolume = cfg.Bind("Sound", "AmbienceVolume", 100, new ConfigDescription("How loud wind, city noise and the like are in a replay, in percent.", new AcceptableValueRange<int>(0, 100)));
+            PlayMusic = cfg.Bind("Sound", "PlayMusic", false, "Play the music of the match in a replay. It always plays forward and at normal speed.");
+            MusicVolume = cfg.Bind("Sound", "MusicVolume", 100, new ConfigDescription("How loud the music is in a replay, in percent.", new AcceptableValueRange<int>(0, 100)));
 
             EffectBudgetMs = cfg.Bind("Advanced", "EffectBudgetMs", 4f, new ConfigDescription("The most milliseconds a frame spends on playing effects backwards. When it doesn't fit, the oldest effects are hidden.", new AcceptableValueRange<float>(1f, 16f)));
             Reports = cfg.Bind("Advanced", "Reports", false, "Write check reports to BepInEx/Replays/reports, for troubleshooting.");

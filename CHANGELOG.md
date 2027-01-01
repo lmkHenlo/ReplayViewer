@@ -8,12 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The viewer has panels in place of the plain buttons: every player's golfer and strokes along the top, the hole with its name and par, a list of events for every hole of the replay, and a bar with all buttons, the time and a timeline that you can click and drag, with a mark for each event. The list can be filtered by player and kind, and a click on an event goes there and offers to watch it from the players in it. What the mouse is on says what it does, and which key does the same.
 - A first person view: F (`FirstPerson`) or its button shows the match from a golfer's own eyes, for every player and also in replays you already have. With `FirstPersonBody` off, their arms, club and body don't show, and `FirstPersonHeadMovement` lets the picture follow the small movements of their head, which it doesn't at first. How far up or down other players looked is known only while they aimed most items. While they aim a railgun you look through its scope, as they most likely did.
+- Sound. Replays save which sounds a match had, where and when, and play them with the game's own sound files, at every speed and in reverse, at their usual pitch. You hear them from where the camera is. Voice chat is never saved. Replays you already have stay silent, and say so.
+- A Sound tab in the options with volumes for replays alone: `SoundVolume` for all of it, `EffectsVolume`, `AnnouncerVolume` and `AmbienceVolume`, and the music of the match, which is off at first (`PlayMusic`, `MusicVolume`).
+- M (`Mute`) or the speaker in the bar mutes replays and brings their sound back.
 - L (`EventList`) or the arrow at the edge of the list of events hides it, until you close the replay.
 - The panels come in the same eight looks as the list of replays, with a choice of their own: the squares under Viewer at the bottom left of the list, those in the options window, or `ViewerColors`.
 - Four more looks for the list of replays and the viewer: Peach, Mint, Sky and Lava.
 - Names above players, in the colors of the teams in a team match. They stay when the panels are hidden, aren't drawn behind them, and `ShowNames` turns them off.
 - A clean recording view: C (`CleanView`) or the button with the red dot takes everything off the picture but the match, for recording a video. C or Esc brings it all back.
-- A window for the options: B (`Options`) or its button in the bar opens it while the replay goes on. One tab has all settings of the viewer, with switches and sliders that show what they do at once. The other has the keys: click a box and press a key. If something else has that key, it says what, and can take it from there.
+- A window for the options: B (`Options`) or its button in the bar opens it while the replay goes on. One tab has all settings of the viewer, with switches and sliders that show what they do at once. Another has the keys: click a box and press a key. If something else has that key, it says what, and can take it from there.
 - Each action can have a second key that does the same. In the settings file it stands after a bar: `Space | Tab`.
 - More settings for the viewer. A change counts at once, also in a replay that is open:
   - `ShowPlayerRow` and `ShowHoleSign` for the panels, and `StartWithEventList` for whether a replay opens with the list of events.

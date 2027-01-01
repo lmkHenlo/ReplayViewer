@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -13,6 +14,8 @@ namespace ReplayViewer.Dev
             Volumes();
             Filters();
             MuffledHearing();
+            BackdropsGoOn();
+            TheSoundTab();
         }
 
         private static void GroupsOfSounds()
@@ -112,6 +115,103 @@ namespace ReplayViewer.Dev
             foreach (SoundGroup group in Enum.GetValues(typeof(SoundGroup)))
                 foreach (Muffling.Kind kind in Enum.GetValues(typeof(Muffling.Kind)))
                     Check(Muffling.Of(kind, group, 0).Equals(Tone.AsItIs) || Math.Abs(Muffling.Of(kind, group, 0).High) < 1e-4 && Muffling.Of(kind, group, 1).Level <= 0, $"{kind} changes {group} by nothing when there's none of it");
+        }
+
+        private static void BackdropsGoOn()
+        {
+            // A tone that is there all the time, in step with the feed.
+            float At(long place) => (float)(.4 * Math.Sin(2 * Math.PI * 250 * place / 48000));
+            var mixer = new SoundMixer(new ClipShelf());
+            HoleTimeline hole = HoleWith(new SegmentData());
+            mixer.Play(hole, SoundPlan.Of(hole.Sounds, hole.Length, About), null);
+            mixer.Levels = new SoundLevels { Overall = 1, Ambience = 1 };
+            var track = new BackdropFeed.Track(SoundGroup.Ambience);
+            BackdropFeed feed = mixer.Backdrops;
+            feed.Tracks = new[] { track };
+            void Fill(long until)
+            {
+                for (long i = feed.Written; i < until; i++)
+                    track.Left[i % BackdropFeed.Room] = track.Right[i % BackdropFeed.Room] = At(i);
+                feed.Written = until;
+            }
+            var heard = new List<float>();
+            long Stamp(int hop) => (long)((50 + hop * .01) * System.Diagnostics.Stopwatch.Frequency);
+            var made = new float[960];
+            int next = 0;
+            double clock = 0;
+            double rate = 1;
+            // As the way to the speakers does it.
+            void Make(int hops, bool isAnew = false)
+            {
+                for (int i = 0; i < hops; i++, next++)
+                {
+                    mixer.Clock.Post(Stamp(next), 100000 + clock, rate);
+                    clock += rate * 100;
+                    mixer.Render(made, Stamp(next), isAnew && i == 0);
+                    for (int k = 0; k < 480; k++)
+                    {
+                        float now = made[2 * k];
+                        if (next * 480 + k < heard.Count)
+                            heard[next * 480 + k] = now + (isAnew && i == 0 ? (1 - (k + 1f) / 480) * heard[next * 480 + k] : 0);
+                        else
+                            heard.Add(now);
+                    }
+                }
+            }
+            Fill(200 * 480);
+            Make(60);
+            double usual = .4 * 2 * Math.PI * 250 / 48000;
+            Check(Enumerable.Range(40 * 480, 20 * 480).All(i => Math.Abs(heard[i] - At(i)) < 1e-3), "a backdrop comes in and then is as it is");
+            // Another speed: what was ready is made anew.
+            next -= 5;
+            rate = -4;
+            Make(30, true);
+            Check(Enumerable.Range(50 * 480, 30 * 480).All(i => Math.Abs(heard[i] - At(i)) < 1e-3), "another speed is made anew from the same place, and nothing of that is heard");
+            next -= 5;
+            rate = 0;
+            Make(20, true);
+            Check(heard.Skip(81 * 480).All(x => x == 0) && Roughest(heard) < 1.1 * usual, $"a pause is silent without a click: {Roughest(heard):0.0000}");
+            long stood = feed.Read;
+            Check(stood == 80 * 480, $"it stands where it was heard last: {stood / 480.0}");
+            rate = 1;
+            int from = next;
+            Make(20);
+            Check(Enumerable.Range((from + 2) * 480, 15 * 480).All(i => Math.Abs(heard[i] - At(stood + i - from * 480)) < 1e-3), "and goes on from there");
+            // Too little is ready.
+            Make(150);
+            Check(feed.Gaps == 1 && heard.Skip(heard.Count - 4800).All(x => x == 0), $"when nothing is ready it's silent, and that is counted: {feed.Gaps}");
+            Fill(feed.Written + 48000);
+            Make(20);
+            Check(heard.Skip(heard.Count - 2400).Max() > .3, "and comes back");
+            track.Volume = 0;
+            Make(40);
+            Check(track.Now == 0 && heard.Skip(heard.Count - 480).All(x => x == 0), "one that should go fades out");
+
+            var data = new SegmentData();
+            data.Hears(1, 0, SoundChange.GoesOn, "event:/Ambience/Wind", 5);
+            data.Hears(2, 5, SoundChange.Starts, "event:/Music/City Theme");
+            data.Hears(2, 9, SoundChange.Stops);
+            SoundPlan plan = SoundPlan.Of(Book(data, 20), Ticks.From(20), (name, _) => new SoundAbout { Name = name });
+            string There(double at) => string.Join(" ", plan.Backdrops.Where(b => b.IsThere(Ticks.From(at), plan.Length)).Select(b => b.Group));
+            Check(There(0) == "Ambience" && There(6) == "Ambience Music" && There(9.5) == "Ambience" && There(20) == "Ambience" && plan.All.Count == 0, "what goes on behind a hole is there when it was: " + There(6));
+        }
+
+        private static void TheSoundTab()
+        {
+            Controls();
+            var tabs = new OptionTabs();
+            OptionTab tab = tabs.All[1];
+            Check(string.Join(" ", tabs.All.Select(one => one.Name)) == "Viewer Sound Controls", "the Sound tab is between the others");
+            Check(tab.Rows.Where(row => !(row is HeadingRow)).Select(row => row.Words).SequenceEqual(new[] { "Overall volume", "Effects", "Announcer", "Ambience", "Music", "Music volume" }), "with a row for each volume");
+            tab.Press(tab.Rows.OfType<SwitchRow>().Single(), 1);
+            Settings.EffectsVolume.Value = 30;
+            Settings.ShowWind.Value = true;
+            Check(Settings.PlayMusic.Value && InFile(_optionsFile)["Sound.PlayMusic"] == "true", "a click on the switch turns music on, and is saved");
+            tab.PutBack();
+            Check(!Settings.PlayMusic.Value && Settings.EffectsVolume.Value == 100 && Settings.ShowWind.Value, "its button puts back what is in it, and nothing else");
+            Settings.ShowWind.Value = false;
+            foreach (OptionRow row in tab.Rows)
+                Check(row is HeadingRow || row.Foot.EndsWith(".") && row.Foot.Length < 125, $"what there is to say of {row.Words} is short");
         }
     }
 }

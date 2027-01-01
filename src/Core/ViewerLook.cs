@@ -5,7 +5,7 @@ using UnityEngine;
 namespace ReplayViewer
 {
     /// <summary>The buttons of the bar at the bottom, in the order that they have there. The last four are at its right.</summary>
-    internal enum BarButton { BackFar, Back5, Reverse, Play, On5, OnFar, Speed, PreviousEvent, NextEvent, Options, Record, Hide, Back }
+    internal enum BarButton { BackFar, Back5, Reverse, Play, On5, OnFar, Speed, PreviousEvent, NextEvent, Options, Mute, Record, Hide, Back }
 
     /// <summary>
     /// Every place and size of the viewer's panels. The numbers are for a screen of 1920 x 1080. Another shape is wider or
@@ -437,7 +437,7 @@ namespace ReplayViewer
         internal const float MostKey = 110;
         /// <summary>How wide the views get, about, with <see cref="MostView"/>, and how far away the buttons stay from them.</summary>
         private const float WidestViews = 670, BesideViews = 8;
-        private const float RecordSize = 18, BesideKey = 7, BesideDivider = 12;
+        private const float RecordSize = 18, SpeakerSize = 20, BesideKey = 7, BesideDivider = 12;
         internal static readonly TextLook KeyText = new TextLook(Lettering.Heavy, KeyHeight * .68f, Side.Center), RightText = new TextLook(Lettering.Medium, 16);
 
         /// <summary>Where one of them is, and what is in it from its top left.</summary>
@@ -466,7 +466,7 @@ namespace ReplayViewer
 
         private static float RightWidth(float word, float key) => (key > 0 ? KeyWidth(key, KeyHeight) + BesideKey : 0) + (word > 0 ? word : RecordSize) + 2 * BesideDivider;
 
-        /// <param name="words">How wide the word of each is, from the left, or 0 for the symbol of the recording button.</param>
+        /// <param name="words">How wide the word of each is, from the left, or 0 for a symbol.</param>
         /// <param name="keys">How wide the name of its key is, or 0 without one.</param>
         internal static RightButton[] RightButtons(IReadOnlyList<float> words, IReadOnlyList<float> keys, float width, float height)
         {
@@ -497,6 +497,16 @@ namespace ReplayViewer
         {
             float size = disc == 0 ? RecordSize : disc == 1 ? 14 : 9;
             return new Place(words.X + (words.Width - size) / 2, words.Y + (words.Height - size) / 2, size, size);
+        }
+
+        /// <summary>The speaker with its waves, in the place for its word.</summary>
+        internal static Place Speaker(Place words) => new Place(words.X + (words.Width - SpeakerSize) / 2, words.Y + (words.Height - SpeakerSize) / 2, SpeakerSize, SpeakerSize);
+
+        /// <summary>The cross that is there in place of its waves while it's muted.</summary>
+        internal static Place SpeakerCross(Place words)
+        {
+            Place all = Speaker(words);
+            return new Place(all.X + all.Width * .57f, all.Y + (all.Height - all.Width * .5f) / 2, all.Width * .5f, all.Width * .5f);
         }
 
         /// <param name="text">How wide its name is.</param>
