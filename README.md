@@ -129,7 +129,7 @@ What other programs or mods draw over the game stays.
 | Distance markers (`ShowDistanceMarkers`) | Flag and ball | Flag and their ball | Flag and the golfer's ball | Flag and ball; from the ball only the flag | Flag |
 | Line of a shot (`ShowShotPreview`) | As you saw it | No | Only yours | Only yours | No |
 
-The last four are off until you turn on their setting, and the others are on until you turn it off. The swing meter always has its own wind. Replays from before 0.1.0 miss most of the ground on your own swing meter when the game ran faster than 60 frames a second. There it is worked out, too. While the panels show, the item slots and the bar toward the hole are hidden, as the panels are in their place, the swing meter stands beside the list of events, the countdown is in the middle under the players, and the wind is at the top right. Press N to hide the panels, and everything is where the game has it.
+The last four are off until you turn on their setting, and the others are on until you turn it off. The swing meter always has its own wind. Replays from before 0.1.0 miss most of the ground on your own swing meter when the game ran faster than 60 frames a second. There it is worked out, too. While the panels show, the item slots, the bar toward the hole and the wind are hidden, as the panels are in their place, the swing meter stands beside the list of events, and the countdown is in the middle under the players. Press N to hide the panels, and everything is where the game has it.
 
 Names are in the colors of the teams in a team match. Far away they are smaller and fade, as in a match. They stay when you hide the panels with N. A name or a text over a head that would be behind a panel isn't shown.
 

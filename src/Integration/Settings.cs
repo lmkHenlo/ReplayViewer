@@ -103,7 +103,7 @@ namespace ReplayViewer
             ShowItemSlots = cfg.Bind("Viewer", "ShowItemSlots", true, "Show the item slots of the player you follow. They only show while the panels are hidden.");
             ShowScreenEffects = cfg.Bind("Viewer", "ShowScreenEffects", true, "Show the effects over your own view, and over first person through your own eyes: the smoke bomb's tint, camera flashes, explosion flashes and the old television. They are a part of the clean recording view, too.");
             ShowCountdown = cfg.Bind("Viewer", "ShowCountdown", true, "Show the countdown to the end of the hole, which begins once somebody has finished it. Replays from before this setting don't have them.");
-            ShowWind = cfg.Bind("Viewer", "ShowWind", false, "Show the wind: at the top right while the panels show, else at the top left. The swing meter keeps its own.");
+            ShowWind = cfg.Bind("Viewer", "ShowWind", false, "Show the wind at the top left while the panels are hidden. The swing meter keeps its own.");
             ShowProgressBar = cfg.Bind("Viewer", "ShowProgressBar", false, "Show the bar toward the hole at the top left, with everyone's picture, and the strokes of the player you follow. It only shows while the panels are hidden.");
             ShowDistanceMarkers = cfg.Bind("Viewer", "ShowDistanceMarkers", false, "Show the markers over the flag and over the ball of the player you follow, with how far away they are. From the ball and the free camera only the flag has one.");
             ShowShotPreview = cfg.Bind("Viewer", "ShowShotPreview", false, "Show the line of a shot while the player who recorded the replay aims it. The game doesn't send where others aim.");

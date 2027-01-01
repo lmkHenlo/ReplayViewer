@@ -17,9 +17,6 @@ namespace ReplayViewer
         /// <summary>Something is there that can be before a name, if only what shows while the panels are hidden.</summary>
         internal bool CanCover { get; private set; }
 
-        /// <summary>Where the wind is, from the top, in the panels' units.</summary>
-        internal float WindTop;
-
         /// <summary>They show now.</summary>
         /// <param name="scale">The pixels to one of their units.</param>
         /// <param name="isAll">False for what stands by itself while the others are hidden. The display doesn't make room for that.</param>

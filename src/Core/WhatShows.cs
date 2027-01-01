@@ -53,6 +53,8 @@ namespace ReplayViewer
                 // The cards say the strokes, and the time line is in the place of the slots.
                 case GameAccess.ShowSlots:
                 case GameAccess.ShowProgress:
+                // The game has the wind on the bar toward the hole.
+                case GameAccess.ShowWindSign:
                 // The panels have a countdown of their own.
                 case GameAccess.ShowCountdown:
                     return !IsClean && !hasPanels;

@@ -796,11 +796,11 @@ namespace ReplayViewer.Dev
         /// <summary>All that is on the display whether or not the panels are there, by the features' names.</summary>
         private static readonly string[] OnDisplay =
         {
-            GameAccess.ShowFade, GameAccess.ShowWindSign, GameAccess.ShowMeter, GameAccess.ShowLockOns, GameAccess.ShowCrosshairs, GameAccess.ShowOverhead,
+            GameAccess.ShowFade, GameAccess.ShowMeter, GameAccess.ShowLockOns, GameAccess.ShowCrosshairs, GameAccess.ShowOverhead,
             GameAccess.ShowMarkers, GameAccess.ShowPreview, GameAccess.ShowNames,
         };
         /// <summary>What the panels are in the place of.</summary>
-        private static readonly string[] BehindPanels = { GameAccess.ShowSlots, GameAccess.ShowProgress, GameAccess.ShowCountdown };
+        private static readonly string[] BehindPanels = { GameAccess.ShowSlots, GameAccess.ShowProgress, GameAccess.ShowWindSign, GameAccess.ShowCountdown };
         private static readonly string[] InThePicture = { GameAccess.ShowScreenEffects, GameAccess.ShowSparkles };
 
         private static void CleanRecording()
@@ -813,7 +813,7 @@ namespace ReplayViewer.Dev
                     shows.TogglePanels();
                 void IsAsBefore(string when) => Check(!shows.IsClean && shows.HasPanels == !hidden && shows.IsHidden == hidden && shows.HasTimeAlone == hidden && OnDisplay.All(Has) && InThePicture.All(Has) && BehindPanels.All(part => Has(part) == hidden), when + from);
                 bool Has(string part) => shows.Has(part, shows.HasPanels);
-                IsAsBefore("the slots and the bar toward the hole show without the panels, and all else always, names too");
+                IsAsBefore("the slots, the bar toward the hole and the wind show without the panels, and all else always, names too");
                 Check(shows.ToggleClean(10) && shows.IsClean, "it begins" + from);
                 foreach (string part in OnDisplay.Concat(BehindPanels))
                     Check(!Has(part), part + " goes" + from);

@@ -35,7 +35,7 @@ The first release. What is new since beta 2, whose replays still open:
 ### Changed
 
 - A new icon: a clapperboard in celadon on dark gray, from Font Awesome Free.
-- While the panels show, the item slots and the bar toward the hole are hidden, the swing meter stands beside the list of events, the countdown is in the middle under the players, and the wind is at the top right.
+- While the panels show, the item slots, the bar toward the hole and the wind (`ShowWind`) are hidden, the swing meter stands beside the list of events, and the countdown is in the middle under the players.
 - The mod's messages show above the bar while the panels are there.
 - Comma and period (`PreviousEvent`, `NextEvent`) also switch to the player who did what comes, as a click in the list of events does.
 

@@ -1,4 +1,3 @@
-using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -93,18 +92,16 @@ namespace ReplayViewer
     }
 
     /// <summary>
-    /// The wind, which is the same for everyone, so it shows in every view. The game has it at the top left. While the viewer's
-    /// panels show it is at the right, under the line of the hole. It is only shown when the setting says so.
+    /// The wind, which is the same for everyone, so it shows in every view, at the top left as in the game. The viewer's panels
+    /// are in its place, so it is only there without them, and when the setting says so.
     /// </summary>
     internal sealed class WindDisplay : CopiedPart
     {
-        private readonly ScreenKit _kit;
         private readonly Camera _camera;
         private readonly WindSign _sign;
 
         internal WindDisplay(ScreenKit kit)
         {
-            _kit = kit;
             _camera = kit.Camera;
             HoleProgressBarUi original = ScreenCanvas.Find<HoleProgressBarUi>(), copy = kit.Canvas.Copy(original);
             Shown = copy.gameObject;
@@ -120,19 +117,12 @@ namespace ReplayViewer
                     part.gameObject.SetActive(false);
             ScreenCanvas.Part<TextMeshProUGUI>(copy, "strokesLabel").alpha = 0;
             kit.Canvas.Show(Shown, original.transform.parent, original.transform.GetSiblingIndex());
-            Moved = Beside(kit.Canvas, Shown.transform, sign, () => kit.Panels);
         }
-
-        /// <param name="whole">The copy, of which only the sign is seen.</param>
-        internal static MovedPart Beside(ScreenCanvas canvas, Transform whole, RectTransform sign, Func<PanelRoom> panels) =>
-            new MovedPart(canvas, whole, () => canvas.PointOf(sign, new Vector2(1, 0)), screen => ViewerLook.Wind(screen, panels().WindTop));
 
         internal override void Show(int time, in WhoseScreen whose)
         {
-            if (!Switch(whose.IsOn))
-                return;
-            _sign.Show(time, _camera);
-            MakeRoom(_kit.Panels.IsTaken);
+            if (Switch(whose.IsOn))
+                _sign.Show(time, _camera);
         }
     }
 }

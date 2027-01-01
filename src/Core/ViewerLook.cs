@@ -154,21 +154,6 @@ namespace ReplayViewer
 
         internal static Place CountdownWord(Place box) => new Place(0, OvertimeTop, box.Width, OvertimeHeight);
 
-        /// <summary>As wide as the wind gets at most, about. The game makes it, and its text can be in any language.</summary>
-        private const float WidestWind = 260;
-
-        /// <summary>
-        /// Where the wind begins: under that line, or at the top without it. Where the players could be in its way it is under
-        /// them, too.
-        /// </summary>
-        /// <param name="hole">Without any width when it isn't there.</param>
-        /// <param name="rowEnd">Where the players end.</param>
-        internal static float WindTop(Place hole, float rowEnd, float width)
-        {
-            float under = hole.Width > 0 ? hole.Bottom + 6 : Top;
-            return rowEnd + Apart > width - Margin - WidestWind ? Mathf.Max(under, RowTop + CardHeight + Apart) : under;
-        }
-
         // The list of events, at the left.
         private const float ListTop = 98, ListWidth = 380, InList = 8, UnderLines = 10, AboveBar = 16;
         /// <summary>Where the first of its lines begins.</summary>
@@ -599,10 +584,6 @@ namespace ReplayViewer
 
         /// <summary>Beside the list, whether that shows or not.</summary>
         internal static Vector2 MeterMiddle(Vector2 screen) => new Vector2(478, screen.y - BarHeight - 300);
-
-        /// <summary>The top right of the wind sign.</summary>
-        /// <param name="top">What <see cref="WindTop"/> says.</param>
-        internal static Vector2 Wind(Vector2 screen, float top) => new Vector2(screen.x - Margin, top);
 
         /// <summary>How far a part of the display goes to get to a place among the panels. The display has units of its own.</summary>
         /// <param name="own">Where it is by itself, from the display's top left.</param>

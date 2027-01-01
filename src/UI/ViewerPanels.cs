@@ -495,7 +495,6 @@ namespace ReplayViewer
                 }
                 Room.Set(i, CoveredBy(i));
             }
-            Room.WindTop = ViewerLook.WindTop(CoveredBy(Hole), CoveredBy(Players).Right, _pixelsWide / _scale);
         }
 
         private Place CoveredBy(int number) => _all[number].IsOn ? _all[number].Now.Covered : default;

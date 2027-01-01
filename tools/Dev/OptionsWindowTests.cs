@@ -41,8 +41,7 @@ namespace ReplayViewer.Dev
                 Place window = OptionsLook.Window(size.x, size.y), inside = new Place(0, 0, window.Width, window.Height);
                 Check(Near(window.Right, size.x - 24, .01) && Near(window.Bottom, ViewerLook.Bar(size.x, size.y).Y - 16, .01) && window.Y == 180, "it is at the right, down to 16 above the bar" + on);
                 Check(ViewerLook.HideTab(ViewerLook.Events(5000, size.y)).Right < window.X - 500, "far from the list of events" + on);
-                // The hole and the wind at their lowest.
-                Check(window.Y >= ViewerLook.WindTop(new Place(1400, 98, 400, 34), size.x, size.x) + 40, "and under the wind" + on);
+                Check(window.Y >= ViewerLook.Hole(new float[] { 70, 107, 48 }, size.x, size.x, new Place[3], new Place[3]).Bottom + 40, "and under the hole at its lowest" + on);
                 Place said = ViewerLook.Said(5000, 32, 0, size.x, size.y);
                 Check(said.Right - ViewerLook.SaidPadding / 2 <= window.X, "the words of the mod's longest line aren't behind it" + on);
 
@@ -172,8 +171,8 @@ namespace ReplayViewer.Dev
         {
             OptionTab tab = ViewerTab();
             string all = string.Join(" / ", tab.Rows.Select(row => row is HeadingRow ? row.Words.ToUpperInvariant() : row.Words));
-            Check(all == "LOOK / Colors / PANELS / Player row / Event list at the start / Hole, name and par / WHILE THE PANELS ARE HIDDEN / Item slots / Progress bar / Time / IN THE MATCH / Names above players / Texts above heads / Crosshairs / Swing meter / "
-                + "Screen effects / Countdown / Wind / Distance markers / Shot preview / PLAYBACK / Length of the long skip / Finer speeds / FIRST PERSON / Arms, club and body / Head movement / CAMERA / Zoom step / Zoom smoothness / Widest free camera view / Free camera speed / Free camera softness / Mouse sensitivity / Glide time", "the rows of the picture, in its order: " + all);
+            Check(all == "LOOK / Colors / PANELS / Player row / Event list at the start / Hole, name and par / WHILE THE PANELS ARE HIDDEN / Item slots / Progress bar / Wind / Time / IN THE MATCH / Names above players / Texts above heads / Crosshairs / Swing meter / "
+                + "Screen effects / Countdown / Distance markers / Shot preview / PLAYBACK / Length of the long skip / Finer speeds / FIRST PERSON / Arms, club and body / Head movement / CAMERA / Zoom step / Zoom smoothness / Widest free camera view / Free camera speed / Free camera softness / Mouse sensitivity / Glide time", "the rows of the picture, in its order: " + all);
             Check(tab.Rows.Zip(tab.Rows.Skip(1), (a, b) => Near(b.Y - a.Y, a is HeadingRow ? 36 : 32, .001)).All(same => same) && tab.Rows[0].Y == 2 && Near(tab.Height, 7 * 36 + 27 * 32 + 12, .01), "one under the other: " + tab.Height);
             // Each row changes one setting, and none is forgotten.
             var changed = new List<string>();

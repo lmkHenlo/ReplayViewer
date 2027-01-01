@@ -101,6 +101,7 @@ namespace ReplayViewer
             new HeadingRow("While the panels are hidden"),
             new SwitchRow("Item slots", Settings.ShowItemSlots, new FootWords("The items of the player you follow. They show once you hide the panels with {0}.", Settings.Panels, "The items of the player you follow. They show once you hide the panels.")),
             new SwitchRow("Progress bar", Settings.ShowProgressBar, "At the top left: how far everyone is from the hole, and the strokes of the player you follow."),
+            new SwitchRow("Wind", Settings.ShowWind, "At the top left. The swing meter keeps its own."),
             new SwitchRow("Time", Settings.ShowTime, "The time of the replay, at the top right."),
 
             new HeadingRow("In the match"),
@@ -110,7 +111,6 @@ namespace ReplayViewer
             new SwitchRow("Swing meter", Settings.ShowSwingMeter, "That of the player you follow."),
             new SwitchRow("Screen effects", Settings.ShowScreenEffects, "In your own view and through your own eyes: the smoke bomb's tint, flashes and the old television. Also in the clean recording view."),
             new SwitchRow("Countdown", Settings.ShowCountdown, "The seconds that are left for the hole, once the match counts them down. Only in replays from this version on."),
-            new SwitchRow("Wind", Settings.ShowWind, "At the top right, or at the top left while the panels are hidden. The swing meter keeps its own."),
             new SwitchRow("Distance markers", Settings.ShowDistanceMarkers, "How far away the flag is, and the ball of the player you follow."),
             new SwitchRow("Shot preview", Settings.ShowShotPreview, "The line of a shot, only for the player who recorded the replay. The game doesn't send where others aim."),
 
