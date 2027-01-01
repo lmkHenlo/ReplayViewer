@@ -84,11 +84,42 @@ namespace ReplayViewer
         /// <summary>A few keys have several names, and which of them the runtime gives is up to it.</summary>
         private static string Written(Key key) => key == Key.RightAlt ? nameof(Key.RightAlt) : key == Key.LeftMeta ? nameof(Key.LeftMeta) : key == Key.RightMeta ? nameof(Key.RightMeta) : key.ToString();
 
+        /// <summary>
+        /// What is printed on a key of the keyboard that is used now, or null. The engine names keys by their place on a US
+        /// keyboard, and on others something else is there: where that has its M, a French one has a comma.
+        /// </summary>
+        internal static Func<Key, string> Printed;
+
         /// <summary>The key as it is printed on a keyboard, short enough for a button, or the number of a mouse button.</summary>
-        internal string Hint => Button != null ? "Mouse " + (Array.IndexOf(Buttons, Button.Value) + 1) : MarkOf(Key) ?? NameOf(Key);
+        internal string Hint => Button != null ? "Mouse " + (Array.IndexOf(Buttons, Button.Value) + 1) : PrintOf(Key) ?? MarkOf(Key) ?? NameOf(Key);
 
         /// <summary>The same with marks in words, for where they stand by themselves: "Comma" is easier to see than ",".</summary>
-        internal string Name => Button != null ? Hint : NameOf(Key);
+        internal string Name => Button != null ? Hint : PrintOf(Key) is string print ? WordFor(print) : NameOf(Key);
+
+        /// <summary>
+        /// A letter or a mark, for the keys that have those. Null for others, whose names are the same on most keyboards, and when
+        /// the keyboard only has a long name for it.
+        /// </summary>
+        private static string PrintOf(Key key)
+        {
+            if (!(key >= Key.A && key <= Key.Z || key >= Key.OEM1 && key <= Key.OEM5 || MarkOf(key) != null))
+                return null;
+            string print = Printed?.Invoke(key)?.Trim();
+            return print?.Length == 1 && !char.IsControl(print[0]) ? print.ToUpperInvariant() : null;
+        }
+
+        private static string WordFor(string print)
+        {
+            foreach (Key key in Marked)
+                if (MarkOf(key) == print)
+                    return NameOf(key);
+            return print == ":" ? "Colon" : print;
+        }
+
+        private static readonly Key[] Marked =
+        {
+            Key.Comma, Key.Period, Key.Slash, Key.Backslash, Key.Semicolon, Key.Quote, Key.Backquote, Key.LeftBracket, Key.RightBracket, Key.Minus, Key.Equals,
+        };
 
         /// <summary>What is on a key that has only a mark, or null.</summary>
         private static string MarkOf(Key key)

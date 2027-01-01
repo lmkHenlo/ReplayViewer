@@ -60,6 +60,7 @@ namespace ReplayViewer
             _session = session;
             _panels = panels;
             Spots.ReadAgain();
+            KeyPrints.Look();
         }
 
         /// <summary>For the free camera: in metres a second to the right, up and ahead.</summary>
@@ -71,6 +72,7 @@ namespace ReplayViewer
         internal void Read()
         {
             Flying = Vector3.zero;
+            KeyPrints.Look();
             bool elsewhere = IsElsewhere;
             Mouse mouse = Mouse.current;
             // While the options are open they have all keys, so that one can be pressed there for an action.

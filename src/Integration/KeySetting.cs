@@ -72,6 +72,13 @@ namespace ReplayViewer
             Hint = keys.Length == 0 ? "" : keys[0].Hint;
         }
 
+        /// <summary>Its keys are called something else from now on. They are another list for that, so that whoever shows them sees it.</summary>
+        internal void Rename()
+        {
+            Actions = (KeyPair[])Actions.Clone();
+            Hint = Actions.Length == 0 ? "" : Actions[0].Hint;
+        }
+
         private bool TryRead(string text, out KeyPair[] keys, out string problem)
         {
             if (TakesAny)

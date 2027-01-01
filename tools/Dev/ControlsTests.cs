@@ -16,6 +16,7 @@ namespace ReplayViewer.Dev
         {
             RowsOfTheKeys();
             NamesInTheBoxes();
+            OtherKeyboards();
             PartsOfARow();
             WaitingAndPressing();
             RefusedAtTheFoot();
@@ -82,6 +83,36 @@ namespace ReplayViewer.Dev
         }
 
         private static float InBox(bool isSecond, float x) => OptionsLook.KeyBox(isSecond).X + x;
+
+        /// <summary>Keys are called by what is on them, and mean the same as before.</summary>
+        private static void OtherKeyboards()
+        {
+            KeyTab tab = Controls();
+            KeyRow mute = RowOf<KeyRow>(tab, "Mute or unmute"), next = RowOf<KeyRow>(tab, "Next event");
+            string before = Settings.Mute.Hint;
+            double state = mute.State;
+            Key[] marks = { Key.M, Key.Comma, Key.Semicolon, Key.Q, Key.Period, Key.LeftBracket, Key.Digit1, Key.Space, Key.OEM1 };
+            string[] french = { ",", ";", "M", "a", ":", "ACCENT CIRCONFLEXE", "&", "ESPACE", "<" };
+            try
+            {
+                KeyOrButton.Printed = key => Array.IndexOf(marks, key) is int at && at >= 0 ? french[at] : null;
+                foreach (KeySetting setting in Settings.AllKeys)
+                    setting.Rename();
+                Check(before == "M" && Settings.Mute.Hint == "," && mute.KeyIn(false) == "Comma" && mute.State != state, "on a French keyboard the key for mute has a comma: " + mute.KeyIn(false));
+                Check(next.KeyIn(false) == "Colon" && Settings.NextEvent.Hint == ":" && Settings.PreviousEvent.Hint == ";", "and the next event is at the colon");
+                Check(((KeyOrButton)Key.Semicolon).Name == "M" && ((KeyOrButton)Key.Q).Hint == "A" && ((KeyOrButton)Key.OEM1).Name == "<", "letters are written large");
+                Check(((KeyOrButton)Key.Digit1).Hint == "1" && ((KeyOrButton)Key.Space).Name == "Space" && ((KeyOrButton)Key.W).Name == "W", "digits, words, and what the keyboard doesn't know keep their names");
+                Check(((KeyOrButton)Key.LeftBracket).Hint == "[", "so does one with a name that has no room");
+                Check(Settings.Mute.Actions[0].First.ToString() == "M" && Settings.Mute.Text.Trim() == "M", "the settings go by the place");
+            }
+            finally
+            {
+                KeyOrButton.Printed = null;
+                foreach (KeySetting setting in Settings.AllKeys)
+                    setting.Rename();
+            }
+            Check(Settings.Mute.Hint == "M" && mute.KeyIn(false) == "M", "another keyboard names them anew");
+        }
 
         private static void PartsOfARow()
         {

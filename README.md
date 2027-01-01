@@ -205,6 +205,8 @@ All keys can be changed in [the options](#the-options), and so can the side butt
 
 The middle button and the side buttons of the mouse can be set for everything that a key can, also with Ctrl, Shift or Alt. The viewer calls them Mouse 3, 4 and 5. Both side buttons cut to the next view at first. When you use one for something else with Ctrl, Shift or Alt, the window doesn't ask, so clear it under **Cut to the next view**, or it does both.
 
+The viewer calls each key by what is printed on it, whatever language your keyboard has. The table above, and the names in the settings file, go by the places on a US keyboard: on a French one, `Z` is the key with the W on it.
+
 In the settings file a second key stands after a bar, and the buttons are `MiddleButton`, `BackButton` and `ForwardButton`: `PlayPause = LeftCtrl+P | BackButton`. The keys for the players and the spots are lists: `Players = F1 | Numpad1, F2, F3`. `CutButtons` can have more than two, separated by commas.
 
 ## Building

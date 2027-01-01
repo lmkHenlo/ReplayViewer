@@ -36,6 +36,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - An Esc that closes a message of the game's no longer closes the replay as well.
 - When another player comes back on the course, their view points the right way at once.
+- When something of a match can't be recorded because of an error, a message says so, the replay's row in the list says what it is without, and the next match tries it again. Before, it stayed off until you restarted the game, and only the log said so.
+- When an update of the game takes away something that the mod uses, only what needs it stops, and a message in the main menu says what that is. Before, some changes could have stopped the game itself, or the recording of every golfer.
+- A hole that is too long for the memory, in a very large lobby, opens with its end missing and says so. Before, it didn't open.
+- A replay file that was made to do harm can't freeze the game or fill its memory.
+- Keys are called by what is printed on your keyboard, also when it isn't a US one.
 
 ## [0.1.0-beta.2] - 2026-12-26
 
