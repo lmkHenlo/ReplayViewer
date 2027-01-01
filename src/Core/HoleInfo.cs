@@ -44,7 +44,8 @@ namespace ReplayViewer
             return outfit;
         }
 
-        private static bool IsKey(string key)
+        /// <summary>Whether it can be a cosmetic of the game's at all, or is nothing.</summary>
+        internal static bool IsKey(string key)
         {
             if (key == "")
                 return true;

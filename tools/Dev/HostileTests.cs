@@ -26,6 +26,25 @@ namespace ReplayViewer.Dev
             ChosenNames();
             SpelledDifferently();
             MadeUpNumbers();
+            OddThings();
+        }
+
+        /// <summary>A player who is a ball, sizes without end and effects that the game can't have.</summary>
+        private static void OddThings()
+        {
+            HoleTimeline hole = new HoleOf().Player(1, "Mossy").Here(1, EntityKind.Ball).Step(1, StepKind.Shown, 0, 1).Pose(1, 0, Somewhere).Size(2, 0, 2_000_000).Here(2, EntityKind.Spawned).Make(5);
+            Check(Followed.Find(hole, new Watchables(hole).All.Last(), false, Ticks.From(1), out Followed ball) && ball.Aims == Stance.None && ball.P == Somewhere, "a camera can follow a player who is a ball");
+
+            var part = new SegmentData { End = 10 };
+            part.Entities.Add(new EntitySample { Id = 7, Kind = EntityKind.Spawned, Here = true, Key = "x" });
+            part.Nodes.Add(new NodeSample { Id = 7, Node = 3, R = Quaternion.identity, S = new Vector3(2_000_000, -2_000_000, 1000) });
+            part.Bursts.Add(new BurstSample { Key = "k", R = Quaternion.identity, S = Vector3.one * -1_500_000 });
+            hole = HoleTimeline.Build(new HoleInfo(), new[] { part });
+            hole.Entity(7).Node(3).At(0, out NodePose size);
+            Check(size.S == new Vector3(10_000, -10_000, 1000) && hole.Bursts.All[0].S == Vector3.one * -10_000, "nothing is endlessly big, and the biggest of the game's own is as it was: " + size.S);
+            Check(ModelSizes.LimitGolfer(new Vector3(2.2f, 300, -300)) == new Vector3(2.2f, 10, -10), "nor is a golfer");
+
+            Check(Outfit.IsKey("261598e536d472d47952aa2feb91f695") && !Outfit.IsKey("261598e536d472d47952aa2feb91f69") && !Outfit.IsKey("../../some/other/thing/of/the/gam"), "a cosmetic has a number of the game's");
         }
 
         private static ChargeRules ChargesAs => new ChargeRules

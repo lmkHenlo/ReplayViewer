@@ -197,8 +197,10 @@ namespace ReplayViewer
                 maker?.Dispose();
                 backdrop?.Dispose();
                 _lines = MakeLines().ToArray();
+                // All of them hold the copies.
                 _shelf = null;
                 _mixer = null;
+                _out = null;
             }
         }
 

@@ -70,7 +70,7 @@ namespace ReplayViewer
 
         private static Stance StanceOf(EntityTrack player, int time)
         {
-            var look = (Look)player.Step(StepKind.Look, 0).At(time);
+            var look = (Look)(player.Step(StepKind.Look, 0)?.At(time) ?? 0);
             if ((look & Look.AimingSwing) != 0)
                 return Stance.Swing;
             if ((look & Look.AimingItem) == 0)

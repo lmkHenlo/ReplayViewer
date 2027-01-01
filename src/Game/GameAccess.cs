@@ -911,7 +911,6 @@ namespace ReplayViewer
             new Need("GameManager", "UiSettings", Kind.Property, ShowOverhead),
             new Need("UiSettings", "PlayerTextPopupLocalOffset", Kind.Property, ShowOverhead),
             new Need("UiSettings", "PlayerTextPopupWorldOffset", Kind.Property, ShowOverhead),
-            new Need("GameManager", "RichTextNoParse", Kind.Method, ShowOverhead),
             new Need("CameraModuleController", "WorldToScreenPoint", Kind.Method, ShowOverhead),
 
             new Need("GameplayScreenspaceUiCanvas", null, Kind.Type, ShowNames),

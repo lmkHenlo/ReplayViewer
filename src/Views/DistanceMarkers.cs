@@ -25,7 +25,12 @@ namespace ReplayViewer
             internal string Unit;
         }
 
+        /// <summary>How often the unit is looked up, as its name is a translated one. Somebody can change it in the game's settings.</summary>
+        private const int FramesPerLook = 30;
+
         private readonly ScreenKit _kit;
+        private string _unit;
+        private int _untilLook;
         private readonly Marker _flag, _ball;
         private readonly List<EntityTrack> _balls = new List<EntityTrack>();
 
@@ -80,6 +85,13 @@ namespace ReplayViewer
 
         internal override void Show(int time, in WhoseScreen whose)
         {
+            if (whose.IsOn && _untilLook-- <= 0)
+            {
+                _untilLook = FramesPerLook;
+                string unit = GameSettings.All.General.GetLocalizedDistanceUnitName();
+                if (unit != _unit)
+                    _unit = unit;
+            }
             Vector3 from = default;
             bool measures = whose.IsOn && whose.MeasuresFrom(time, _kit.Camera.transform.position, out from);
             Show(_flag, whose.IsOn, _kit.Cup, Quaternion.identity, measures, from);
@@ -132,15 +144,14 @@ namespace ReplayViewer
                 Write(marker, Vector3.Distance(place, from));
         }
 
-        private static void Write(Marker marker, float metres)
+        private void Write(Marker marker, float metres)
         {
             int distance = GameSettings.All.General.GetDistanceInCurrentUnits(metres);
-            string unit = GameSettings.All.General.GetLocalizedDistanceUnitName();
-            if (distance == marker.Distance && unit == marker.Unit)
+            if (distance == marker.Distance && ReferenceEquals(_unit, marker.Unit))
                 return;
             marker.Distance = distance;
-            marker.Unit = unit;
-            marker.Label.text = string.Format(unit, distance);
+            marker.Unit = _unit;
+            marker.Label.text = string.Format(_unit, distance);
         }
 
         internal override void LetGo()

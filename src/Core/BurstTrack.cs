@@ -50,7 +50,7 @@ namespace ReplayViewer
                     _byName.Add(name, key);
                     Keys.Add(name);
                 }
-                All[Count++] = new Burst { Time = burst.Time, Key = key, P = burst.P, R = burst.R, S = burst.S };
+                All[Count++] = new Burst { Time = burst.Time, Key = key, P = burst.P, R = burst.R, S = ModelSizes.Limit(burst.S) };
             }
         }
 

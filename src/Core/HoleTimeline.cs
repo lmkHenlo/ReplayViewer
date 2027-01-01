@@ -334,7 +334,11 @@ namespace ReplayViewer
                 Track(_tracks.Steps, new TrackKey(s.Id, s.Node, (byte)s.Kind), e => e.Steps, k => new StepTrack { Kind = (StepKind)k.Part, Node = k.Node })?.Add(s.Time, kept, _budget);
             }
             foreach (NodeSample s in part.Nodes)
-                Track(_tracks.Nodes, new TrackKey(s.Id, s.Node), e => e.Nodes, k => new NodeTrack { Node = k.Node })?.Add(s.Time, s, _budget);
+            {
+                NodeSample sized = s;
+                sized.S = ModelSizes.Limit(s.S);
+                Track(_tracks.Nodes, new TrackKey(s.Id, s.Node), e => e.Nodes, k => new NodeTrack { Node = k.Node })?.Add(s.Time, sized, _budget);
+            }
             foreach (ShaderSample s in part.Shaders)
                 Track(_tracks.Shaders, new TrackKey(s.Id, s.Node, s.Property), e => e.Shaders, k => new ShaderTrack { Node = k.Node, Property = k.Part })?.Add(s.Time, s.V, _budget);
             foreach (CallSample s in part.Calls)

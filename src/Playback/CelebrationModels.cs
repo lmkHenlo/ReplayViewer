@@ -20,8 +20,8 @@ namespace ReplayViewer
             internal bool IsDone;
         }
 
-        /// <summary>More than the game has. A file can name anything.</summary>
-        private const int Most = 200;
+        /// <summary>More than anybody sees in one hole. A file can name anything, and the engine logs an error for each that it doesn't find.</summary>
+        private const int Most = 64;
 
         private readonly Dictionary<string, Loading> _all = new Dictionary<string, Loading>(FileText.Keys);
         private readonly Gaps _gaps;
@@ -31,7 +31,7 @@ namespace ReplayViewer
         /// <summary>Starts loading one, by the key of the cosmetic.</summary>
         internal void Begin(string cosmetic)
         {
-            if (_all.Count < Most && !_all.ContainsKey(cosmetic))
+            if (_all.Count < Most && !_all.ContainsKey(cosmetic) && Outfit.IsKey(cosmetic))
                 _all.Add(cosmetic, new Loading { About = Addressables.LoadAssetAsync<PlayerCosmeticsMetadata>(cosmetic) });
         }
 

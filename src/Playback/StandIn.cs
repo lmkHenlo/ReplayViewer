@@ -184,7 +184,7 @@ namespace ReplayViewer
                 if (_size != null)
                 {
                     _size.At(time, out NodePose bones);
-                    size = bones.S;
+                    size = ModelSizes.LimitGolfer(bones.S);
                 }
                 _bones.localScale = size;
             }

@@ -35,7 +35,7 @@ namespace ReplayViewer
             hole.Camera.At(time, out CameraPose real);
             if ((real.P - place).sqrMagnitude > Furthest * Furthest)
                 return null;
-            var look = (Look)me.Step(StepKind.Look, 0).At(time);
+            var look = (Look)(me.Step(StepKind.Look, 0)?.At(time) ?? 0);
             me.Pose.At(time, out _, out _, out int carrier, out _);
             if (carrier != 0 || (look & Look.KnockedOut) != 0)
                 return Situation.Else;

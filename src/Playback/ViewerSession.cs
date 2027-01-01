@@ -203,6 +203,9 @@ namespace ReplayViewer
             };
             _panels = new ViewerPanels(this);
             Keys = new ViewerKeys(this, _panels);
+            foreach (KeySetting setting in Settings.AllKeys)
+                if (setting.Problem != null)
+                    Notices.Show(setting.Problem);
             // Which hole is first is known once the file is open.
             _flow.Open(0, 0);
             GamePatches.Watch();
@@ -342,8 +345,21 @@ namespace ReplayViewer
         /// <summary>The hole that is shown has sounds. True as long as none is.</summary>
         internal bool HasSounds { get; private set; } = true;
 
-        /// <summary>Not in a replay without sounds, where nobody would see it.</summary>
-        internal void ToggleMute() => IsMuted ^= HasSounds;
+        /// <summary>
+        /// Not in a replay without sounds, where nobody would see it. The speaker in the bar shows which it is. Without the bar a line
+        /// says so, or a video could end up silent after a slip of a finger.
+        /// </summary>
+        internal void ToggleMute()
+        {
+            if (!HasSounds)
+                return;
+            IsMuted = !IsMuted;
+            if (Shows.HasPanels)
+                return;
+            string key = Settings.Mute.Hint, off = key == "" ? "The sound is off." : $"The sound is off. {key} brings it back.";
+            const string On = "The sound is on.";
+            Notices.ShowInstead(IsMuted ? On : off, IsMuted ? off : On);
+        }
 
         /// <summary>Begins the clean recording view or ends it. Lines that come up during it wait for its end.</summary>
         internal void ToggleClean()
@@ -935,17 +951,19 @@ namespace ReplayViewer
             Try("the panels", LetGoOfPanels);
             Try("the portraits", LetGoOfGolfers);
             Try("the sounds", LetGoOfSounds);
-            EndClean();
-            LetGoOfFile();
+            Try("the clean view", EndClean);
+            Try("the file", LetGoOfFile);
             _flow.Gone();
             Destroy(this);
             if (Reporter != null)
-                Reporter.Close(_invited);
+                Try("the report", () => Reporter.Close(_invited));
             if (_message != null)
-                Notices.Show(_message);
+                Try("its message", () => Notices.Show(_message));
             if (_invited && !_leftMenu)
                 Try("joining from the invite", GamePatches.Join);
         }
+
+        private static void HideLoading() => LoadingScreen.Hide();
 
         private void GiveBackPointer() => Keys?.Rest();
 
@@ -979,7 +997,7 @@ namespace ReplayViewer
                     Try("loading the main menu at once", LoadMenuAtOnce);
                 // In a match the loading screen is the game's.
                 if (!InMatch)
-                    LoadingScreen.Hide();
+                    Try("the loading screen", HideLoading);
                 End();
                 return;
             }

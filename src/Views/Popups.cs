@@ -72,6 +72,9 @@ namespace ReplayViewer
             var made = new Copy { Object = copy.gameObject, Place = copy.transform, Label = ScreenCanvas.Part<TextMeshProUGUI>(copy, "text") };
             _kit.Canvas.Show(made.Object, _within);
             made.Object.SetActive(false);
+            // What it says comes from a file, and tags in it must stay text. RichTextNoParse isn't enough for that: this kind of label
+            // reads \u003C as the beginning of a tag, too.
+            made.Label.richText = false;
             return made;
         }
 
@@ -128,8 +131,7 @@ namespace ReplayViewer
                 return;
             copy.Text = text;
             copy.Kind = kind;
-            // Tags in it must stay text: it comes from a file.
-            copy.Label.text = GameManager.RichTextNoParse(text);
+            copy.Label.text = text;
             copy.Label.fontSize = kind.Size;
             copy.Label.color = kind.Colour;
             copy.Around = ScreenKit.Around(copy.Label, copy.Place);
