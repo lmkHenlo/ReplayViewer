@@ -30,7 +30,8 @@ namespace ReplayViewer
 
         private static readonly ReplayList _list = new ReplayList();
         private static readonly LibraryWork _work = new LibraryWork();
-        private static readonly GuardedStep _lettering = new GuardedStep("lightening the letters of Delete", () => WarningLetters.Lighten(FullScreenMessage.Instance, DeleteText, KeepText));
+        private static readonly GuardedStep _lettering = new GuardedStep("lightening the letters of Delete", () => WarningLetters.Lighten(FullScreenMessage.Instance, _open._question, DeleteText, KeepText), WarningLetters.PutBack),
+            _letters = new GuardedStep("keeping the letters of Delete light", WarningLetters.Follow, WarningLetters.PutBack);
         private static ReplayListScreen _open;
         private static string _gameVersion;
 
@@ -176,6 +177,7 @@ namespace ReplayViewer
             // Its object may be gone already, and what it has changed isn't.
             if (_open is object)
                 _open._menuBehind.PutBack();
+            WarningLetters.PutBack();
             _open = null;
         }
 
@@ -643,6 +645,7 @@ namespace ReplayViewer
         private void Keep()
         {
             FullScreenMessage.Hide();
+            WarningLetters.PutBack();
             _question = null;
             _steps.Block(Time.frameCount);
         }
@@ -656,6 +659,7 @@ namespace ReplayViewer
 
         private void LookAtQuestion()
         {
+            _letters.Run();
             // A press of Esc is for the message, whoever has put it there.
             if (FullScreenMessage.IsDisplayingAnyMessage)
             {
