@@ -19,6 +19,8 @@ namespace ReplayViewer
         private const double MostToWait = 10, MostToStart = 3;
         /// <summary>In seconds of sound: the longest copy, and how long it has to be quiet to be over without the engine's word.</summary>
         private const double AtMost = 20, Rest = .75;
+        /// <summary>In samples: how long a sound from a file may take until it's heard, and how long one may take to end once it's told to.</summary>
+        private const int MostToOpen = SoundClip.Rate * 6 / 10, MostToEnd = 10 * SoundClip.Rate;
 
         /// <summary>The sound is at the listener, and both look the same way.</summary>
         private static readonly ATTRIBUTES_3D Here = Fmod.Here;
@@ -224,7 +226,9 @@ namespace ReplayViewer
         internal SoundClip Copy(CopyKey key)
         {
             SoundAbout about = key.About;
-            EventInstance instance = Hold(about, key.Values, out ChannelGroup group, out int place);
+            SoundScript script = key.Script;
+            float[] values = script?.Of == null ? key.Values : Array.ConvertAll(about.Settings, setting => script.ValueAt(setting, 0));
+            EventInstance instance = Hold(about, values, out ChannelGroup group, out int place);
             SoundTap tap = null;
             try
             {
@@ -241,6 +245,8 @@ namespace ReplayViewer
                 tap = new SoundTap(_core, _room);
                 group.addDSP(CHANNELCONTROL_DSP_INDEX.HEAD, tap.Dsp).Must("listening in on it");
                 ulong start = LetRun(instance, tap);
+                if (script != null)
+                    return Follow(instance, start, key, values, tap);
                 _events[about].getLength(out int length);
                 double seconds = Run(instance, start, length / 1000.0, tap);
                 _events[about].isStream(out bool isStream);
@@ -316,6 +322,54 @@ namespace ReplayViewer
             if (tap.Problem != null)
                 throw new EngineStoppedException("Listening in failed.", tap.Problem);
             return passed;
+        }
+
+        /// <summary>Does to a sound that runs what is to be done to it, and keeps the part that is wanted.</summary>
+        /// <param name="now">What its settings are.</param>
+        private SoundClip Follow(EventInstance instance, ulong start, CopyKey key, float[] now, SoundTap tap)
+        {
+            SoundScript script = key.Script;
+            SoundAbout.Setting[] settings = key.About.Settings;
+            _events[key.About].isStream(out bool isStream);
+            // Opening a file takes real time, so one that is read from a file begins when it's heard.
+            int begin = isStream ? -1 : 0, stopped = -1, last = script.From + script.Length;
+            while (true)
+            {
+                int passed = (int)(Clock() - start);
+                if (begin < 0 && (tap.FirstLoud >= 0 || passed > MostToOpen))
+                    begin = tap.FirstLoud >= 0 ? tap.FirstLoud : 0;
+                int at = passed - begin;
+                if (begin >= 0)
+                {
+                    if (at >= last || instance.getPlaybackState(out PLAYBACK_STATE state).Ok() && state == PLAYBACK_STATE.STOPPED)
+                        break;
+                    if (script.Of != null)
+                        for (int i = 0; i < settings.Length; i++)
+                        {
+                            float value = script.ValueAt(settings[i], at);
+                            if (Math.Abs(value - now[i]) > 1e-4f * (settings[i].Most - settings[i].Least))
+                                Direct.Set(instance, settings[i].Name, now[i] = value, false);
+                        }
+                    if (stopped < 0 && script.Stop >= 0 && at >= script.Stop)
+                    {
+                        Direct.Stop(instance, STOP_MODE.ALLOWFADEOUT).Must("ending it");
+                        stopped = passed;
+                    }
+                    // A few never say that they are over.
+                    if (stopped >= 0 && (passed - stopped > MostToEnd || passed - Math.Max(stopped, tap.LastLoud) > Rest * SoundClip.Rate))
+                        break;
+                }
+                tap.At(Clock());
+                Step();
+            }
+            if (tap.Problem != null)
+                throw new EngineStoppedException("Listening in failed.", tap.Problem);
+            if (tap.LastLoud < 0)
+                throw new InvalidOperationException("It is silent.");
+            // One that ends may be over before the part that is kept, and then nothing of it is heard there.
+            int from = begin + script.From, length = script.Stop < 0 ? script.Length : Math.Min(script.Length, Math.Max(tap.LastLoud + 1 - from, 1));
+            (float[] left, float[] right) = tap.Take(from, length);
+            return script.GoesRound ? SoundClip.GoingRound(left, right) : new SoundClip(left, right);
         }
 
         private static SoundClip Cut(SoundTap tap, int length, bool isStream)

@@ -44,7 +44,7 @@ namespace ReplayViewer
             _used = 0;
             _base = (long)clock;
             _next = _base;
-            LastLoud = -1;
+            FirstLoud = LastLoud = -1;
             Channels = 0;
             Problem = null;
             _on = true;
@@ -66,7 +66,8 @@ namespace ReplayViewer
             return (left, right);
         }
 
-        /// <summary>The last sample that wasn't quiet, counted from the beginning. -1 before the first.</summary>
+        /// <summary>The first and the last sample that weren't quiet, counted from the beginning. -1 before the first.</summary>
+        internal int FirstLoud { get; private set; }
         internal int LastLoud { get; private set; }
 
         public void Dispose()
@@ -140,7 +141,11 @@ namespace ReplayViewer
                 _room.Left[at + i] = _passing[i * channels];
                 _room.Right[at + i] = _passing[i * channels + second];
                 if (Math.Abs(_passing[i * channels]) >= Quiet || Math.Abs(_passing[i * channels + second]) >= Quiet)
+                {
                     LastLoud = Math.Max(LastLoud, at + i);
+                    if (FirstLoud < 0)
+                        FirstLoud = at + i;
+                }
             }
             _used = Math.Max(_used, at + length);
             _room.Used = Math.Max(_room.Used, _used);

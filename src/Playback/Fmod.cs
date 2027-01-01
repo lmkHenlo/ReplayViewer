@@ -123,15 +123,16 @@ namespace ReplayViewer
             return instance.set3DAttributes(at);
         }
 
-        internal static RESULT Set(EventInstance instance, string setting, float value)
+        /// <param name="atOnce">Else it gets there as fast as the sound's makers let it.</param>
+        internal static RESULT Set(EventInstance instance, string setting, float value, bool atOnce = true)
         {
             if (Problem == null)
                 try
                 {
-                    return FMOD_Studio_EventInstance_SetParameterByName(instance.handle, Encoding.UTF8.GetBytes(setting + "\0"), value, true);
+                    return FMOD_Studio_EventInstance_SetParameterByName(instance.handle, Encoding.UTF8.GetBytes(setting + "\0"), value, atOnce);
                 }
                 catch (Exception e) when (IsMissing(e)) { }
-            return instance.setParameterByName(setting, value, true);
+            return instance.setParameterByName(setting, value, atOnce);
         }
 
         internal static RESULT Load(FMOD.Studio.System system, string file)
