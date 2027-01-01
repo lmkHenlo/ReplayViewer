@@ -217,6 +217,8 @@ namespace ReplayViewer
                 Try(View.FirstPerson(), false);
             if (IsPressed(Settings.Ball))
                 Try(View.Ball(), true);
+            if (IsPressed(Settings.FacePlayer))
+                FacePlayer();
             if (IsPressed(Settings.PreviousPlayer))
                 Cycle(-1);
             else if (IsPressed(Settings.NextPlayer))
@@ -285,6 +287,14 @@ namespace ReplayViewer
                 _session.Clock.Faster();
             for (; steps < 0; steps++)
                 _session.Clock.Slower();
+        }
+
+        private void FacePlayer()
+        {
+            if (View.Choice.Kind != ViewKind.Free)
+                Notices.SayOnce(nameof(FacePlayer), $"{Settings.FacePlayer.Hint} works in the free camera.");
+            else
+                Try(View.ToggleFacing(), false);
         }
 
         private void UseSpot(int number, bool save)

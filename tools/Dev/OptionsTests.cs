@@ -315,10 +315,10 @@ namespace ReplayViewer.Dev
             Check(rebind.At.Is(FirstOf(Settings.Players)) && rebind.Wanted.Main == Key.F1, "and says which key it is that the first of them has");
             Check(rebind.UseHere() == Rebound.Changed && Settings.Players.Entry.Value == (string)Settings.Players.Entry.DefaultValue && Says(Settings.Reverse) == "R" && !Settings.GoToHole.HasKey && AllClashes() == "", "those lose them, and nothing else does");
 
-            rebind = Rebind("Spots = Y, T\nReverse = Digit1 | Digit2\nPlayPause = LeftCtrl+Digit3\n");
+            rebind = Rebind("Spots = Y, I\nReverse = Digit1 | Digit2\nPlayPause = LeftCtrl+Digit3\n");
             Check(rebind.PutBack(Settings.Spots) == Rebound.Clash && Clashing(rebind) == "Reverse[0], Reverse[0] second, PlayPause[0]", "both keys of one action, and what saves a spot then: " + Clashing(rebind));
             rebind.UseHere();
-            Check(Says(Settings.Reverse) == "Y | T" && !Settings.PlayPause.HasKey && AllClashes() == "", "the keys that were there go to the first of them: " + Says(Settings.Reverse));
+            Check(Says(Settings.Reverse) == "Y | I" && !Settings.PlayPause.HasKey && AllClashes() == "", "the keys that were there go to the first of them: " + Says(Settings.Reverse));
 
             rebind = Rebind("Reverse = LeftCtrl+Digit1\nSpots = Y | Digit1\nSaveSpot = LeftAlt | RightAlt\nFaster = LeftAlt+Y\n");
             Check(rebind.PutBack(Settings.SaveSpot) == Rebound.Clash && Clashing(rebind) == "Reverse[0]", "nobody is named for what was wrong before: " + Clashing(rebind));
@@ -436,10 +436,10 @@ namespace ReplayViewer.Dev
             KeyRebind rebind = Rebind();
             PressFor(rebind, FirstOf(Settings.Zoom), Key.X);
             Settings.NextPlayer.Entry.Value = "Y";
-            Settings.Reverse.Entry.Value = "X | T";
+            Settings.Reverse.Entry.Value = "X | I";
             Settings.Zoom.Entry.Value = "J | K";
             Check(rebind.UseHere() == Rebound.Clash && Clashing(rebind) == "Reverse[0]" && rebind.At.Is(FirstOf(Settings.Zoom)) && Says(Settings.Zoom) == "J | K", "something else that has the key by now is asked about before it loses it: " + Clashing(rebind));
-            Check(rebind.UseHere() == Rebound.Changed && Says(Settings.Zoom) == "X | K" && Says(Settings.Reverse) == "J | T" && Only(Settings.NextPlayer) == Key.Y && AllClashes() == "", "and what counts is how they are when it is answered: " + Says(Settings.Zoom) + ", " + Says(Settings.Reverse));
+            Check(rebind.UseHere() == Rebound.Changed && Says(Settings.Zoom) == "X | K" && Says(Settings.Reverse) == "J | I" && Only(Settings.NextPlayer) == Key.Y && AllClashes() == "", "and what counts is how they are when it is answered: " + Says(Settings.Zoom) + ", " + Says(Settings.Reverse));
 
             PressFor(rebind, FirstOf(Settings.Faster), Key.L);
             Settings.EventList.Entry.Value = "";
@@ -467,7 +467,7 @@ namespace ReplayViewer.Dev
             Directory.CreateDirectory(_optionsFile);
             Check(PressFor(rebind, FirstOf(Settings.Reverse), Key.Y) == Rebound.Changed && Settings.NewProblem() != null && Only(Settings.Reverse) == Key.Y, "a file that can't be written is told of, and the key works all the same");
             Directory.Delete(_optionsFile);
-            Check(PressFor(rebind, FirstOf(Settings.Reverse), Key.T) == Rebound.Changed && Settings.NewProblem() == null && InFile(_optionsFile)["Keys.Reverse"] == "T", "until it can be again");
+            Check(PressFor(rebind, FirstOf(Settings.Reverse), Key.I) == Rebound.Changed && Settings.NewProblem() == null && InFile(_optionsFile)["Keys.Reverse"] == "I", "until it can be again");
             file.Refresh();
             Check(file.Exists, "with everything in it");
         }

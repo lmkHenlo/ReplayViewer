@@ -56,12 +56,12 @@ namespace ReplayViewer.Dev
             KeyTab tab = Controls();
             string all = string.Join(" / ", tab.Rows.Select(row => row is HeadingRow ? row.Words.ToUpperInvariant() : row.Words));
             Check(all == "VIEWS / Player's view or third person / First person / Player or ball / Watch players 1 to 12 / Previous player / Next player / Go to the hole / Camera spots 1 to 9 / Save a spot (hold) / Zoom (hold) / Cut to the next view (hold) / Hide or show the panels / Hide or show the event list / Clean recording view / Options / "
-                + "FREE CAMERA / Fly forward / Fly left / Fly back / Fly right / Fly down / Fly up / Fly faster (hold) / Fly slower (hold) / PLAYBACK / Play or pause / Forward or reverse / Faster / Slower / Mute or unmute / Skip back / Skip forward / Long skip (hold) / Previous event / Next event / Back", "the rows of the picture, in its order: " + all);
+                + "FREE CAMERA / Face the selected player / Fly forward / Fly left / Fly back / Fly right / Fly down / Fly up / Fly faster (hold) / Fly slower (hold) / PLAYBACK / Play or pause / Forward or reverse / Faster / Slower / Mute or unmute / Skip back / Skip forward / Long skip (hold) / Previous event / Next event / Back", "the rows of the picture, in its order: " + all);
             KeySetting[] have = tab.Rows.OfType<RowOfKeys>().Select(row => row.Setting).ToArray();
             Check(have.Length == Settings.AllKeys.Count && have.Distinct().Count() == have.Length && !Settings.AllKeys.Except(have).Any(), "every key setting has exactly one row: " + string.Join(", ", Settings.AllKeys.Except(have).Select(one => one.Name)));
             Check(tab.Rows.OfType<RowOfKeys>().All(row => row is KeyListRow == row.Setting.IsList && row.Words.EndsWith("(hold)") == row.Setting.Held), "a list opens, and what is held says so");
             Check(tab.Rows.OfType<HeadingRow>().Count(row => row.HasColumns) == 1 && ((HeadingRow)tab.Rows[0]).HasColumns, "over the first rows it says what the boxes are for");
-            Check(tab.Name == "Controls" && tab.ResetWords == "Reset all keys" && Near(tab.Height, 3 * 36 + 34 * 32 + 12, .01), "its header and its height: " + tab.Height);
+            Check(tab.Name == "Controls" && tab.ResetWords == "Reset all keys" && Near(tab.Height, 3 * 36 + 35 * 32 + 12, .01), "its header and its height: " + tab.Height);
         }
 
         private static void NamesInTheBoxes()
@@ -264,11 +264,11 @@ namespace ReplayViewer.Dev
             KeyTab tab = Controls();
             ClickAndPress(tab, "Zoom (hold)", KeyRow.Key, Key.X);
             Settings.NextPlayer.Entry.Value = "Y";
-            Settings.Reverse.Entry.Value = "X | T";
+            Settings.Reverse.Entry.Value = "X | I";
             tab.UseHere();
             Check(tab.IsAsking && tab.Says == "X is already used by Forward or reverse." && Settings.Zoom.Entry.Value == "H", "whoever has the key by now is asked about: " + tab.Says);
             tab.UseHere();
-            Check(!tab.IsAsking && Settings.Zoom.Entry.Value == "X" && Settings.Reverse.Entry.Value == "H | T", "before it loses it");
+            Check(!tab.IsAsking && Settings.Zoom.Entry.Value == "X" && Settings.Reverse.Entry.Value == "H | I", "before it loses it");
         }
 
         private static void NoKeyLeft()
@@ -308,7 +308,7 @@ namespace ReplayViewer.Dev
             OptionRow[] closed = tab.Rows;
             var list = RowOf<KeyListRow>(tab, "Watch players 1 to 12");
             tab.Press(list, KeyListRow.Itself);
-            Check(list.IsOpen && tab.Rows.Length == closed.Length + 12 && Near(tab.Height, 3 * 36 + 46 * 32 + 12, .01) && !ReferenceEquals(tab.Rows, closed), "a click opens a list, with a row for each");
+            Check(list.IsOpen && tab.Rows.Length == closed.Length + 12 && Near(tab.Height, 3 * 36 + 47 * 32 + 12, .01) && !ReferenceEquals(tab.Rows, closed), "a click opens a list, with a row for each");
             int at = Array.IndexOf(tab.Rows, list);
             Check(tab.Rows[at + 1].Words == "Player 1" && tab.Rows[at + 12].Words == "Player 12" && tab.Rows[at + 13].Words == "Previous player" && tab.Rows.Zip(tab.Rows.Skip(1), (a, b) => Near(b.Y - a.Y, a.Step, .001)).All(same => same), "right under it, and the others go on below");
             Check(Boxes(tab, "Player 1") == "F1|Num 1" && Boxes(tab, "Player 2") == "F2|" && Boxes(tab, "Player 3") == "|" && RowOf<KeyRow>(tab, "Player 1").IsOneOfMany && !RowOf<KeyRow>(tab, "Next player").IsOneOfMany, "with their keys");
@@ -352,7 +352,7 @@ namespace ReplayViewer.Dev
             Check(list.Words == "Watch players 1 to 12" && !tab.Rows.Any(row => row.Words == "Player 13"), "until the usual ones are back");
             Settings.Players.Entry.Value = string.Join(",", Enumerable.Repeat(" ", 5000));
             tab.Follow(3);
-            Check(list.Words == "Watch players 1 to 64" && tab.Rows.Length == 37 + 64, "a file can't make more rows than a match has players: " + tab.Rows.Length);
+            Check(list.Words == "Watch players 1 to 64" && tab.Rows.Length == 38 + 64, "a file can't make more rows than a match has players: " + tab.Rows.Length);
         }
 
         private static void MoreThatCut()

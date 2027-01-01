@@ -19,6 +19,7 @@ The first release. What is new since beta 2, whose replays still open:
 - Names above players, in the colors of the teams in a team match. They stay when the panels are hidden, aren't drawn behind them, and `ShowNames` turns them off.
 - A clean recording view: C (`CleanView`) or the button with the red dot takes everything off the picture but the match, for recording a video. C or Esc brings it all back.
 - A window for the options: B (`Options`) or its button in the bar opens it while the replay goes on. One tab has all settings of the viewer, with switches and sliders that show what they do at once. Another has the keys: click a box and press a key. If something else has that key, it says what, and can take it from there.
+- T (`FacePlayer`) keeps the free camera on the player you watched last. It turns with them while you fly and zoom, until you press it again or go to another view.
 - Each action can have a second key that does the same. In the settings file it stands after a bar: `Space | Tab`.
 - More settings for the viewer. A change counts at once, also in a replay that is open:
   - `ShowPlayerRow` and `ShowHoleSign` for the panels, and `StartWithEventList` for whether a replay opens with the list of events.

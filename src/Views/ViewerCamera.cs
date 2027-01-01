@@ -17,6 +17,8 @@ namespace ReplayViewer
         private const float UsualFov = 60;
         /// <summary>At somebody's eyes the camera draws what is as near as this, in metres: their hands and what is in them.</summary>
         private const float NearEyes = .05f;
+        /// <summary>How high above the ground a player's chest is, in metres.</summary>
+        private const float Chest = 1;
         private const string NoAim = "It can't be told where a player looked. Their view goes by where they face.";
         private const string NoEyes = "First person can't be shown in this hole. Third person is shown instead.";
         private const string NoScope = "Other players' railgun scopes can't be shown in this hole.";
@@ -77,6 +79,10 @@ namespace ReplayViewer
         private int _next;
         /// <summary>The view that the hole before ended with. Null once this one has begun, and in the first.</summary>
         private ViewKind? _kindBefore;
+        /// <summary>The time at which the one whom the free camera stays on was last seen, as of the last frame.</summary>
+        private int _facedAt;
+        /// <summary>It doesn't swing to them, as the replay jumped to where they are.</summary>
+        private bool _facesAtOnce;
 
         /// <param name="before">The one of the hole before, whose view goes on here. Null for the first.</param>
         /// <param name="chestOf">Gives the chest of a player's double, or null when they have none now.</param>
@@ -127,14 +133,18 @@ namespace ReplayViewer
             if (now == Watchables.Me && !before.IsMe && kind != ViewKind.Free)
                 kind = ViewKind.Player;
             Choice.Begin(kind, now);
-            if (kind == ViewKind.Free)
-                _zoom.Keep(_shown.Fov);
+            if (kind != ViewKind.Free)
+                return;
+            _zoom.Keep(_shown.Fov);
+            // Not on you when it was on somebody who isn't in this hole.
+            IsFacing = before.IsFacing && before.IsMe == (now == Watchables.Me) && People.All[now].Track != null;
         }
 
         /// <summary>What the next hole has to know of this one.</summary>
         internal LastView Last => new LastView
         {
             Kind = Choice.Kind, Name = People.All[Choice.Watched].Name, IsMe = Choice.Watched == Watchables.Me, Yaw = _yaw, Pitch = _pitch,
+            IsFacing = IsFacing,
         };
 
         /// <summary>It shows what the player who recorded the replay saw. While the camera is on its way there, it doesn't yet.</summary>
@@ -168,7 +178,36 @@ namespace ReplayViewer
         internal int Of => Choice.Kind == ViewKind.Free ? 0 : People.All[Choice.Watched].Id;
 
         /// <summary>The mouse can turn this view.</summary>
-        internal bool IsTurned => Choice.Kind != ViewKind.Player && Choice.Kind != ViewKind.FirstPerson;
+        internal bool IsTurned => Choice.Kind != ViewKind.Player && Choice.Kind != ViewKind.FirstPerson && !IsFacing;
+
+        /// <summary>The free camera stays on the player who was watched last, wherever it flies.</summary>
+        internal bool IsFacing { get; private set; }
+
+        /// <summary>For the free camera. Let go of them, it goes on looking where it does.</summary>
+        /// <returns>False when they are never on the hole. Then nothing has changed.</returns>
+        internal bool ToggleFacing()
+        {
+            if (!IsFacing && !(People.All[Choice.Watched].Track is EntityTrack who && LastSeen.Of(who, _time, out _facedAt)))
+                return false;
+            IsFacing = !IsFacing;
+            _facesAtOnce = false;
+            _fly.FaceAnew();
+            return true;
+        }
+
+        /// <summary>Who isn't there is faced where they were last.</summary>
+        private void Face(float realSeconds)
+        {
+            EntityTrack who = People.All[Choice.Watched].Track;
+            if (!LastSeen.Of(who, _time, out int seen) || !_hole.PlaceOf(who, seen, out Vector3 place, out _))
+                return;
+            // They are put somewhere else, such as back on the course.
+            if (who.Pose.IsBroken(_facedAt, seen))
+                _fly.FaceAnew();
+            _facedAt = seen;
+            _fly.Face(place + Vector3.up * (Chest * Followed.SizeOf(who, seen)), realSeconds, _facesAtOnce);
+            _facesAtOnce = false;
+        }
 
         /// <summary>Somebody other than the one who is watched shows on the hole now.</summary>
         internal bool AreOthersHere()
@@ -229,6 +268,7 @@ namespace ReplayViewer
                 return false;
             if (Choice.Kind == kind && Choice.Watched == watched)
                 return true;
+            IsFacing = false;
             if (Choice.Kind == ViewKind.Free)
             {
                 FlyFromHere();
@@ -270,6 +310,7 @@ namespace ReplayViewer
         internal void FlyTo(in CameraPose place)
         {
             _next = 0;
+            IsFacing = false;
             Choice.LetGo();
             _fly.Start(place);
             _zoom.Keep(place.Fov);
@@ -298,6 +339,8 @@ namespace ReplayViewer
         {
             // Closer up, the same turn moves the picture further.
             degrees *= Mathf.Min(1, _shown.Fov / _usualFov);
+            if (IsFacing)
+                return;
             if (Choice.Kind == ViewKind.Free)
                 _fly.Turn(degrees.x, degrees.y);
             else if (IsTurned && float.IsFinite(degrees.x) && float.IsFinite(degrees.y))
@@ -343,7 +386,7 @@ namespace ReplayViewer
             if (isCut)
             {
                 _glide.Stop();
-                _afresh = true;
+                _afresh = _facesAtOnce = true;
             }
             _hasScope = Recorded(out CameraPose recorded) && recorded.FirstPerson && !_viewer.Watches(time);
             if (Choice.Refresh())
@@ -395,7 +438,11 @@ namespace ReplayViewer
             _zoom.Pass(realSeconds, Settings.ZoomSmoothness.Value);
             DrawNear(EyesOf != 0);
             if (Choice.Kind == ViewKind.Free)
+            {
                 _fly.Move(flying, realSeconds, Settings.FreeCameraSoftness.Value);
+                if (IsFacing)
+                    Face(realSeconds);
+            }
             // Without anything to follow it stays where it is.
             bool isFound = Find(speed, realSeconds, out CameraPose view);
             if (isFound)
@@ -671,5 +718,7 @@ namespace ReplayViewer
         internal bool IsMe;
         /// <summary>In degrees, of third person and the ball.</summary>
         internal float Yaw, Pitch;
+        /// <summary>The free camera stayed on them.</summary>
+        internal bool IsFacing;
     }
 }

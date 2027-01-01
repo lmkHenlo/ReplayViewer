@@ -27,6 +27,9 @@ namespace ReplayViewer.Dev
             Gliding();
             Flying();
             Floating();
+            Facing();
+            FacingWhoMoves();
+            FacingFromAbove();
             Zooming();
             SmoothZooming();
             Spots();
@@ -702,6 +705,134 @@ namespace ReplayViewer.Dev
             Fly(fly, ahead, 1, float.NaN);
             Vector3 there = Fly(fly, ahead, 1);
             Check(float.IsFinite(there.x) && (there - stop).magnitude > 5, "and it gets over what is no number");
+        }
+
+        /// <summary>How far a camera is from looking at a place, in degrees.</summary>
+        private static double Off(FreeFly fly, Vector3 target)
+        {
+            CameraPose now = fly.Pose(60);
+            return Vector3.Angle(now.R * Vector3.forward, target - now.P);
+        }
+
+        /// <summary>The same as how far it is still to be turned, sideways and up.</summary>
+        private static double ToTurn(FreeFly fly, Vector3 target)
+        {
+            CameraPose now = fly.Pose(60);
+            Rotation.Angles(now.R, out float yaw, out float pitch);
+            Vector3 way = target - now.P;
+            Rotation.Angles(Rotation.FromAngles(Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg, -Mathf.Atan2(way.y, new Vector2(way.x, way.z).magnitude) * Mathf.Rad2Deg), out float yawTo, out float pitchTo);
+            return Math.Abs(Rotation.Between(yaw, yawTo)) + Math.Abs(pitchTo - pitch);
+        }
+
+        private static void Facing()
+        {
+            Vector3 target = new Vector3(0, 3, -20);
+            foreach (float yaw in new float[] { 1, 90, -90, 179, 180, -179 })
+            {
+                var paths = new Dictionary<int, List<float>>();
+                foreach (int fps in new[] { 30, 60, 240 })
+                {
+                    var fly = new FreeFly(Vector3.zero);
+                    fly.Start(Pose(Vector3.zero, 180 + yaw, 60));
+                    fly.FaceAnew();
+                    var path = paths[fps] = new List<float>();
+                    double first = ToTurn(fly, target), before = first, most = 0;
+                    bool nearer = true;
+                    for (int i = 1; i <= fps; i++)
+                    {
+                        fly.Move(Vector3.zero, 1f / fps, .8f);
+                        fly.Face(target, 1f / fps);
+                        double off = ToTurn(fly, target);
+                        nearer &= off <= before + .01;
+                        most = Math.Max(most, (before - off) * fps);
+                        before = off;
+                        if (i * 30 % fps == 0)
+                            path.Add((float)off);
+                        if (i == fps * 3 / 10)
+                            Check(off < first * .3, $"most of the way takes 0.3 s, from {yaw} at {fps}: {off:F1} of {first:F1} are left");
+                    }
+                    Check(nearer && before < .02, $"it turns there and stays, from {yaw} at {fps}: {before}");
+                    Check(most < first * 6, $"with no jerk: {most:F0} degrees a second for {first:F0}");
+                }
+                Check(Enumerable.Range(0, 30).All(i => Math.Abs(paths[30][i] - paths[240][i]) < .5 && Math.Abs(paths[60][i] - paths[240][i]) < .5), "the same at every frame rate");
+            }
+            var camera = new FreeFly(Vector3.zero);
+            camera.Start(Pose(Vector3.zero));
+            camera.FaceAnew();
+            camera.Face(target, .01f, true);
+            Check(Off(camera, target) < .01, "after a jump in time it looks there at once");
+            camera.Face(new Vector3(float.NaN, 0, 0), .01f);
+            camera.Face(new Vector3(float.PositiveInfinity, 0, 0), .01f);
+            Check(Off(camera, target) < .01, "and what is no place is none");
+            camera.Move(new Vector3(0, 0, 10), .5f);
+            Check(camera.Pose(60).P.z < -4.5f, "it flies toward who it looks at");
+        }
+
+        private static void FacingWhoMoves()
+        {
+            // A cart that goes by 10 m away at 20 m/s, and the camera flying itself.
+            foreach (int fps in new[] { 30, 60, 240 })
+            {
+                var fly = new FreeFly(Vector3.zero);
+                fly.Start(Pose(Vector3.zero, 200, 20));
+                fly.FaceAnew();
+                double worst = 0;
+                for (int i = 1; i <= 4 * fps; i++)
+                {
+                    float at = (float)i / fps;
+                    Vector3 cart = new Vector3(-40 + 20 * at, 1, 10);
+                    fly.Move(new Vector3(3, 0, 0), 1f / fps, .8f);
+                    fly.Face(cart, 1f / fps);
+                    if (at > .6f)
+                        worst = Math.Max(worst, Off(fly, cart));
+                }
+                Check(worst < 1, $"it stays on a cart at {fps}: {worst:F2} degrees off");
+            }
+            // They are put somewhere else: it swings there, as at first.
+            var camera = new FreeFly(Vector3.zero);
+            Vector3 here = new Vector3(0, 0, 20), there = new Vector3(20, 0, 0);
+            camera.Start(Pose(Vector3.zero));
+            camera.FaceAnew();
+            camera.Face(here, 1);
+            camera.FaceAnew();
+            camera.Face(there, .05f);
+            double soon = Off(camera, there);
+            camera.Face(there, 1);
+            Check(soon > 80 && Off(camera, there) < .01, $"who is put somewhere else is swung to: {soon:F0}");
+            // Let go of, it stays as it is.
+            Quaternion last = camera.Pose(60).R;
+            camera.Move(Vector3.zero, 1, .8f);
+            Check(Rotation.Angle(last, camera.Pose(60).R) < .01, "let go of, it keeps looking there");
+        }
+
+        private static void FacingFromAbove()
+        {
+            var fly = new FreeFly(Vector3.zero);
+            fly.Start(Pose(new Vector3(0, 20, 0)));
+            fly.FaceAnew();
+            Vector3 who = new Vector3(0, 0, 30);
+            fly.Face(who, 1);
+            double most = 0;
+            bool isSteep = false;
+            CameraPose before = fly.Pose(60);
+            // They go by right under it, and on.
+            for (int i = 0; i < 400; i++)
+            {
+                who.z = 30 - i * .15f;
+                fly.Face(who, 1 / 60f);
+                CameraPose now = fly.Pose(60);
+                most = Math.Max(most, Rotation.Angle(before.R, now.R));
+                Rotation.Angles(now.R, out _, out float pitch);
+                isSteep |= pitch > 87;
+                Check(pitch < 88.01f, "never over its head: " + pitch);
+                before = now;
+            }
+            Check(isSteep && most < 15 && Off(fly, who) < .1, $"over them it turns round without a jump: {most:F1} degrees in a frame");
+            fly.Start(Pose(Vector3.zero, 40, 10));
+            fly.FaceAnew();
+            fly.Face(new Vector3(.2f, .3f, 0), 1);
+            fly.Face(Vector3.zero, 1);
+            Check(Rotation.Angle(fly.Pose(60).R, Rotation.FromAngles(40, 10)) < .01, "nearer than half a metre it keeps looking where it does");
         }
 
         private static void Zooming()

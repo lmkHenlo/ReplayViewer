@@ -29,6 +29,7 @@ namespace ReplayViewer
         private Vector3 _speed, _wanted;
         /// <summary>What a level camera that looks the same way lacks to be the one it began as.</summary>
         private Quaternion _askew = Quaternion.identity;
+        private readonly FaceTurn _face = new FaceTurn();
 
         /// <param name="middle">Where the hole is.</param>
         internal FreeFly(Vector3 middle) => _at = _middle = middle;
@@ -55,6 +56,17 @@ namespace ReplayViewer
                 return;
             _yawLeft += yaw;
             _pitchLeft = Mathf.Clamp(_pitch + _pitchLeft + pitch, -Steepest, Steepest) - _pitch;
+        }
+
+        /// <summary>The next <see cref="Face"/> begins to turn from where it looks now.</summary>
+        internal void FaceAnew() => _face.Begin();
+
+        /// <summary>Looks at a place, or is on its way there. To be called every frame after <see cref="Move"/>, as that takes it elsewhere.</summary>
+        /// <param name="atOnce">Without a way there.</param>
+        internal void Face(Vector3 target, float realSeconds, bool atOnce = false)
+        {
+            _yawLeft = _pitchLeft = 0;
+            _face.Turn(target - _at, realSeconds, atOnce, ref _yaw, ref _pitch);
         }
 
         /// <summary>To be called every frame.</summary>

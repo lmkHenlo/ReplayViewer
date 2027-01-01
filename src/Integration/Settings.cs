@@ -28,7 +28,7 @@ namespace ReplayViewer
 
         internal static KeySetting ThirdPerson, FirstPerson, Ball, Players, PreviousPlayer, NextPlayer;
         internal static KeySetting FlyForward, FlyLeft, FlyBack, FlyRight, FlyDown, FlyUp, FlyFaster, FlySlower;
-        internal static KeySetting GoToHole, Spots, SaveSpot, Zoom;
+        internal static KeySetting FacePlayer, GoToHole, Spots, SaveSpot, Zoom;
         internal static KeySetting PlayPause, Reverse, Faster, Slower, SkipBack, SkipForward, SkipFurther;
         internal static KeySetting PreviousEvent, NextEvent, Panels, Options, EventList, CleanView, Mute, Back, CutButtons;
 
@@ -124,6 +124,7 @@ namespace ReplayViewer
             FlyUp = Key(cfg, "FlyUp", "E", "Fly the free camera up.");
             FlyFaster = Key(cfg, "FlyFaster", "LeftShift", "Hold to fly faster.", held: true);
             FlySlower = Key(cfg, "FlySlower", "LeftCtrl", "Hold to fly slower.", held: true);
+            FacePlayer = Key(cfg, "FacePlayer", "T", "Keep the free camera on the player you watched last, or let go of them.");
             GoToHole = Key(cfg, "GoToHole", "Digit0", "Move the camera to the hole.");
             Spots = Keys(cfg, "Spots", "Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9", "Go back to a saved camera spot, one key per spot, separated by commas. Each can have a second key: Digit1 | Numpad1, Digit2 | Numpad2.");
             SaveSpot = Key(cfg, "SaveSpot", "LeftCtrl", "Hold and press a spot key to save the camera there.", held: true);

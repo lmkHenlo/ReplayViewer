@@ -64,7 +64,7 @@ A replay opens on what you saw. From there you can go to any other view while it
 | First person | The match from a golfer's own eyes, yours or anyone's, with their arms, club and body. It isn't what they saw, as the game shows them from behind |
 | Third person | The same player, with a camera that you turn around them |
 | Ball | The same around their ball |
-| Free camera | A camera that floats anywhere, even through walls. `FreeCameraSoftness` sets how much it floats, and 0 makes it follow the keys and the mouse exactly. `FreeCameraSpeed` is how fast it flies. `WidestFreeCamera` (100 degrees) is how far it zooms out, or your field of view in the game when that is wider |
+| Free camera | A camera that floats anywhere, even through walls. `FreeCameraSoftness` sets how much it floats, and 0 makes it follow the keys and the mouse exactly. `FreeCameraSpeed` is how fast it flies. `WidestFreeCamera` (100 degrees) is how far it zooms out, or your field of view in the game when that is wider. T keeps it on the player you watched last while you fly and zoom, until you press it again. Their card is marked meanwhile |
 
 In first person your eyes look where your camera did, but at most 60 degrees to the side of your body: when your camera was turned further around, they turn back toward straight ahead. While you looked through the scope of your railgun, you look through it again. For other players, left and right come from how they moved, as in their own view. Up and down is known only while they aim most items, and is level otherwise.
 
@@ -187,6 +187,7 @@ While the panels show, the mouse is a pointer. Press N to hide them, and it turn
 | Left or right click on the match | Let go of the player and fly |
 | W, A, S, D, Q, E | Fly ahead, left, back, right, down and up |
 | Shift, Ctrl (hold) | Fly four times as fast, or a quarter as fast |
+| T | In the free camera: keep it on the player you watched last, or let go |
 | 0 | To the hole |
 | Ctrl+1 to Ctrl+9, 1 to 9 | Save the place of the camera, and go back there, in any replay of that hole |
 | H (hold) and the wheel | Zoom, in all views but your own and a railgun's scope in first person. H twice ends it |

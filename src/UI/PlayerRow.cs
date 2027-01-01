@@ -186,7 +186,7 @@ namespace ReplayViewer
                 Repaint();
             }
             ViewChoice choice = Session.View.Choice;
-            int watched = choice.Kind == ViewKind.Free ? Nothing : choice.Watched;
+            int watched = choice.Kind == ViewKind.Free && !Session.View.IsFacing ? Nothing : choice.Watched;
             if (watched != _watched)
             {
                 _watched = watched;

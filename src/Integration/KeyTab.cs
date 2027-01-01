@@ -44,6 +44,7 @@ namespace ReplayViewer
                 new KeyRow(this, "Options", Settings.Options),
 
                 new HeadingRow("Free camera"),
+                new KeyRow(this, "Face the selected player", Settings.FacePlayer, "Keeps the camera on the player you watched last. Press it again to let go."),
                 new KeyRow(this, "Fly forward", Settings.FlyForward),
                 new KeyRow(this, "Fly left", Settings.FlyLeft),
                 new KeyRow(this, "Fly back", Settings.FlyBack),
