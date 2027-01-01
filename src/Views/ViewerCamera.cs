@@ -211,13 +211,12 @@ namespace ReplayViewer
         /// <param name="player">Their id. 0 changes nothing.</param>
         internal void WatchNext(int player) => _next = player;
 
-        private void WatchWhoIsNext()
+        /// <summary>Apart from where it is called, as that is in every frame and this leaves something behind.</summary>
+        private void WatchNow(int id, ViewKind kind)
         {
-            int next = _next > 0 ? People.All.FindIndex(one => one.Id == _next) : -1;
-            if (next >= 0)
-                Change(() => Choice.Watch(next, _kindBefore ?? Choice.Kind));
-            _next = 0;
-            _kindBefore = null;
+            int player = People.All.FindIndex(one => one.Id == id);
+            if (player >= 0)
+                Change(() => Choice.Watch(player, kind));
         }
 
         /// <returns>False when that can't be shown now. Then nothing has changed.</returns>
@@ -337,7 +336,10 @@ namespace ReplayViewer
         {
             bool isCut = _kindBefore != null || Math.Abs((long)time - _time) > Jump;
             _time = time;
-            WatchWhoIsNext();
+            if (_next > 0)
+                WatchNow(_next, _kindBefore ?? Choice.Kind);
+            _next = 0;
+            _kindBefore = null;
             if (isCut)
             {
                 _glide.Stop();

@@ -36,6 +36,7 @@ The first release. What is new since beta 2, whose replays still open:
 - A new icon: a clapperboard in celadon on dark gray, from Font Awesome Free.
 - While the panels show, the item slots and the bar toward the hole are hidden, the swing meter stands beside the list of events, the countdown is in the middle under the players, and the wind is at the top right.
 - The mod's messages show above the bar while the panels are there.
+- Comma and period (`PreviousEvent`, `NextEvent`) also switch to the player who did what comes, as a click in the list of events does.
 
 ### Fixed
 
@@ -79,7 +80,7 @@ The first beta.
 - The effects that players wear for holing out are recorded and play back at the hole.
 - In every other view the display follows the player you watch: their item slots, their swing meter and, in their own view, the crosshair of what they aim. Everyone's item slots are saved for that.
 - Your own view has what was on your screen: the marks on what you locked on to, the crosshair of the item you aimed with the railgun's scope, the smoke bomb's tint, camera flashes with their sparkles and the flashes of explosions, the swing meter with the flag and the ground ahead, your item slots, the swing's angle, and the wind. Explosions only flash if the game's own setting for that is on.
-- What happens in a hole is saved: who hit, knocked out or eliminated whom and with what, falls, deflected balls, finishes, domination and revenge, the quick chat you saw, and who joined or left. Comma and period (`PreviousEvent`, `NextEvent`) go from one event to another, 5 seconds before you see it whichever way the replay runs, and switch to the player who did it. A line says what is coming. Chat that people type is never saved.
+- What happens in a hole is saved: who hit, knocked out or eliminated whom and with what, falls, deflected balls, finishes, domination and revenge, the quick chat you saw, and who joined or left. Comma and period (`PreviousEvent`, `NextEvent`) go from one event to another, 5 seconds before you see it whichever way the replay runs, and a line says what is coming. Chat that people type is never saved.
 - The texts that pop up over heads, such as points and penalties, show again in every view, in the language they were in.
 - A replay holds the small profile picture of each player, as the game shows it on that bar. Whoever you give a replay to gets the pictures with it, like the names. No account numbers are saved.
 - Three extras, off by default: the bar toward the hole with everyone's picture (`ShowProgressBar`) and the markers over the flag and the ball with their distance (`ShowDistanceMarkers`), both in every view, and the line of your own shots (`ShowShotPreview`).

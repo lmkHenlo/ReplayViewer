@@ -36,6 +36,8 @@ namespace ReplayViewer
     internal sealed class EventLines
     {
         private const string Reading = "Reading...", Nothing = "No events", Lost = "Parts of this hole are damaged.";
+        /// <summary>So much is seen above an event that comes into view.</summary>
+        private const int Above = 4 * ViewerLook.EventStep;
         /// <summary>So much of a hole is in view at least when it comes into view.</summary>
         private const int Comfort = ViewerLook.HeadingStep + 4 * ViewerLook.EventStep;
 
@@ -164,7 +166,11 @@ namespace ReplayViewer
                 Chosen = null;
             Open(hole);
             Refresh();
-            Reveal(hole);
+            int chosen = Chosen == null ? -1 : _lines.FindIndex(line => IsChosen(line));
+            if (chosen < 0)
+                Reveal(hole);
+            else
+                Reveal(_lines[chosen].Y, ViewerLook.EventStep, _lines[chosen].Y - Above);
         }
 
         internal void Choose(int hole, int number)
@@ -179,6 +185,7 @@ namespace ReplayViewer
             Player = player;
             Group = group;
             Filtered++;
+            _keepsChosen = false;
             Refresh();
         }
 
@@ -301,12 +308,17 @@ namespace ReplayViewer
         private void Reveal(int hole)
         {
             int y = _lines.Find(line => line.Kind == LineKind.Heading && line.Hole == hole).Y;
-            if (_room > 0 && (y < Scroll || y + Math.Min(Comfort, Height - y) > Scroll + _room))
-            {
-                ScrollTo(y);
-                _keepsChosen = false;
-                Version++;
-            }
+            Reveal(y, Math.Min(Comfort, Height - y), y);
+        }
+
+        /// <summary>Goes somewhere when not all of a stretch is seen.</summary>
+        private void Reveal(int y, int height, int to)
+        {
+            if (_room <= 0 || y >= Scroll && y + height <= Scroll + _room)
+                return;
+            ScrollTo(to);
+            _keepsChosen = false;
+            Version++;
         }
 
         /// <summary>The first line that is seen, and the one after the last.</summary>

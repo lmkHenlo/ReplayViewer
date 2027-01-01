@@ -40,6 +40,7 @@ namespace ReplayViewer.Dev
             AllLinesOpen();
             AllLinesClose();
             WhatIsInViewStays();
+            TheChosenOneStays();
             AllOfALongMatch();
             EventsOfOtherHoles();
             ReadingMakesRoom();
@@ -468,6 +469,52 @@ namespace ReplayViewer.Dev
             list.ScrollBy(-9999);
             list.OpenAll(true);
             Check(list.Scroll == 0, "nor does the list go to one that wasn't in view");
+
+            // Scrolled, with the chosen one out of view.
+            list.OpenAll(false);
+            list.Choose(4, 0);
+            list.Comes(4);
+            list.Choose(4, 29);
+            list.ScrollBy(160 - list.Scroll);
+            top = TopOf(LineKind.Event, 4, 0);
+            Check(list.Scroll == 160 && top > 0 && TopOf(LineKind.Event, 4, 29) > 600, "further down than what is seen");
+            list.OpenAll(true);
+            Check(TopOf(LineKind.Event, 4, 0) == top, $"then the top line stays: {TopOf(LineKind.Event, 4, 0)}, {top} before");
+        }
+
+        /// <summary>An event of another hole was clicked, and that hole begins.</summary>
+        private static void TheChosenOneStays()
+        {
+            var many = new HoleEvents(new EventList(Enumerable.Range(0, 30).Select(i => new MatchEvent { Time = i * 100, Kind = i % 2 == 0 ? EventKind.Finished : EventKind.ItemHit, Actor = 1, Target = 2, Text = "" }).ToArray(), At("5:00")), People(), false);
+            var list = new EventLines(12, _ => true, _ => many) { Room = 780 };
+            float TopOf(LineKind kind, int hole, int number = -1) => list.All.First(line => line.Kind == kind && line.Hole == hole && line.Event == number).Y - list.Scroll;
+            list.OpenAll(true);
+            list.ScrollBy(TopOf(LineKind.Event, 6, 28) - 400);
+            list.Choose(6, 28);
+            Check(TopOf(LineKind.Heading, 6) < 0, "its heading is above what is seen");
+            list.Comes(6);
+            Check(TopOf(LineKind.Event, 6, 28) == 400 && list.Chosen == (6, 28), $"it stays where it was clicked: {TopOf(LineKind.Event, 6, 28)}");
+            list.ScrollBy(-9999);
+            list.Comes(6);
+            float at = TopOf(LineKind.Event, 6, 28);
+            Check(at >= 0 && at + ViewerLook.EventStep <= 780, "when it was scrolled away meanwhile, it comes back into view: " + at);
+            list.Comes(2);
+            Check(list.Chosen == null && TopOf(LineKind.Heading, 2) == 0, "a hole with none chosen shows from its heading");
+            list.Choose(6, 28);
+            list.Show(null, EventGroup.Hits);
+            list.ScrollBy(-9999);
+            list.Comes(6);
+            Check(TopOf(LineKind.Heading, 6) == 0, "and so does one whose chosen event a filter hides");
+
+            // A filter takes the chosen event away: the top line stays, as ever.
+            list = new EventLines(12, _ => true, _ => many) { Room = 780 };
+            list.Comes(4);
+            list.ScrollBy(TopOf(LineKind.Heading, 4));
+            list.Choose(4, 3);
+            list.OpenAll(true);
+            Check(TopOf(LineKind.Heading, 4) == 0, "the heading is the top line");
+            list.Show(null, EventGroup.Scores);
+            Check(TopOf(LineKind.Heading, 4) == 0, $"and still is with a filter: {TopOf(LineKind.Heading, 4)}");
         }
 
         private static void AllOfALongMatch()
