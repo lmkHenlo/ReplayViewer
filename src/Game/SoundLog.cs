@@ -64,9 +64,11 @@ namespace ReplayViewer
             Plugin.Harmony.Patch(found, postfix: new HarmonyMethod(typeof(SoundLog), patch));
         }
 
-        /// <summary>Somebody needs it again after <see cref="Quit"/>. What the game told meanwhile is lost.</summary>
+        /// <summary>Somebody needs it again after <see cref="Quit"/> or a failure. What the game told meanwhile is lost.</summary>
         internal static void Resume()
         {
+            if (_problem != null)
+                Quit();
             _problem = null;
             _on = _isListening;
         }

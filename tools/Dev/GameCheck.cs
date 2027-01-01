@@ -26,8 +26,8 @@ namespace ReplayViewer.Dev
         private static readonly string[] Game = { "GameAssembly", "SharedAssembly" };
         private static readonly string[] Libraries = { "GameAssembly", "SharedAssembly", "Mirror", "AraTrail", "FMODUnity" };
 
-        /// <summary>The network library's most basic type. Without it there is no match at all.</summary>
-        private const string Basic = "Mirror.NetworkIdentity";
+        /// <summary>Types that may always be named: without the first nothing is recorded, as what is checked for matches names it, and the other is the network library's most basic one.</summary>
+        private static readonly string[] Basic = { "PlayerInfo", "Mirror.NetworkIdentity" };
 
         private readonly List<string> _problems = new List<string>();
         private readonly DefaultAssemblyResolver _resolver = new DefaultAssemblyResolver();
@@ -312,7 +312,7 @@ namespace ReplayViewer.Dev
         /// </summary>
         private int LookAtTheStart()
         {
-            int looked = Compiled("Recorder", ".cctor", GameAccess.Matches, GameAccess.Players) + Compiled("SoundCapture", "UsedLater", GameAccess.Sounds);
+            int looked = Compiled("Recorder", ".cctor", GameAccess.Matches) + Compiled("SoundCapture", "UsedLater", GameAccess.Sounds);
             foreach ((string listener, string feature) in new[] { ("FromFeed", GameAccess.Feed), ("FromQuickChat", GameAccess.QuickChats), ("FromOverhead", GameAccess.Overhead) })
                 looked += LookAtCompiled(_plugin.GetType("ReplayViewer.EventLog/" + listener), feature);
             int listed = NamedIn(_plugin.GetType("ReplayViewer.EventLog").NestedTypes.Single(t => t.Name.StartsWith("<Listeners>")).Methods.Single(m => m.Name == "MoveNext")).Count();
@@ -320,16 +320,16 @@ namespace ReplayViewer.Dev
                 _problems.Add($"nothing: EventLog.Listeners gives {listed} classes, and this check knows of 3");
             return looked;
 
-            int Compiled(string type, string method, params string[] features) =>
-                NamedIn(_plugin.GetType("ReplayViewer." + type).Methods.Single(m => m.Name == method)).Sum(one => LookAtCompiled(one, features));
+            int Compiled(string type, string method, string feature) =>
+                NamedIn(_plugin.GetType("ReplayViewer." + type).Methods.Single(m => m.Name == method)).Sum(one => LookAtCompiled(one, feature));
         }
 
         private static IEnumerable<TypeDefinition> NamedIn(MethodDefinition method) =>
             method.Body.Instructions.Where(i => i.OpCode == OpCodes.Ldtoken && i.Operand is TypeReference).Select(i => ((TypeReference)i.Operand).Resolve());
 
-        private int LookAtCompiled(TypeDefinition type, params string[] features)
+        private int LookAtCompiled(TypeDefinition type, string feature)
         {
-            var needed = new HashSet<string>(GameAccess.Needs.Where(need => features.Contains(need.Feature)).Select(need => need.Type.Replace('+', '/'))) { Basic };
+            var needed = new HashSet<string>(GameAccess.Needs.Where(need => need.Feature == feature).Select(need => need.Type.Replace('+', '/')).Concat(Basic));
             foreach (FieldDefinition field in type.Fields)
                 Look(field.FieldType, field.Name);
             foreach (MethodDefinition method in type.Methods)
@@ -341,7 +341,7 @@ namespace ReplayViewer.Dev
             {
                 foreach (TypeReference one in Parts(named))
                     if (IsFrom(one, Libraries) && !needed.Contains(one.FullName) && !needed.Contains(one.DeclaringType?.FullName ?? ""))
-                        _problems.Add($"nothing: {one.FullName} is there, but {type.Name}.{where} is compiled at the start and mustn't name it, unless {string.Join(" or ", features)} needs it");
+                        _problems.Add($"nothing: {one.FullName} is there, but {type.Name}.{where} is compiled at the start and mustn't name it, unless {feature} needs it");
             }
         }
 

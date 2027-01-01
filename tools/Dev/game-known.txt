@@ -474,6 +474,7 @@ Property LoadingScreen.IsVisible 14b01c5e
 Property LocalizationManager.CurrentLanguage fa6bbba7
 Property LockOnTarget.AsEntity c09b32fa
 Property MainOutOfBoundsHazard.Type db7d297b
+Property MatchSetupMenu.CurrentGameMode 5792e860
 Property MenuNavigation.Selected 4da60e09
 Property Mirror.NetworkClient.active 14b01c5e
 Property Mirror.NetworkClient.isConnected 14b01c5e

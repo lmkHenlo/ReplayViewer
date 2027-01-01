@@ -25,7 +25,7 @@ namespace ReplayViewer
         internal bool IsOver => _failures >= _chances;
 
         /// <param name="chances">How often it may fail before it stays off for the session.</param>
-        /// <param name="onAgain">What to do before it may run again after a failure.</param>
+        /// <param name="onAgain">What to clear before it may run again.</param>
         internal GuardedStep(string name, Action body, Action onFail = null, int chances = 1, Action onAgain = null)
         {
             _chances = chances;
@@ -35,10 +35,13 @@ namespace ReplayViewer
             _onAgain = onAgain;
         }
 
-        /// <summary>What it failed in is over, so it may run again, unless it has failed as often as it may.</summary>
+        /// <summary>
+        /// What it failed in is over, so it may run again, unless it has failed as often as it may. For one that is on, this clears what
+        /// went wrong around it since it last ran.
+        /// </summary>
         internal void Again()
         {
-            if (!Off || IsOver)
+            if (Off && IsOver)
                 return;
             Off = false;
             Problem = null;

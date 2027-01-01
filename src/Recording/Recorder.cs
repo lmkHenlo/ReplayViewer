@@ -57,7 +57,7 @@ namespace ReplayViewer
         internal SegmentData Out;
 
         private MatchPhase _phase = new MatchPhase();
-        private readonly ArrivalWait _wait = new ArrivalWait();
+        private ArrivalWait _wait = new ArrivalWait();
         private readonly RecordedThings _things;
 
         private readonly HoleReader _reader = new HoleReader();
@@ -415,6 +415,8 @@ namespace ReplayViewer
         {
             long from = Stopwatch.GetTimestamp();
             _practised = _everPractised = true;
+            if (_match == null)
+                StartAfresh();
             // Recording was turned on after the game's start.
             if (!_ready)
                 PractiseWithoutScene();
@@ -520,6 +522,7 @@ namespace ReplayViewer
                 // Which hole it is can't be found out later, and without that nobody can ever watch it.
                 if (string.IsNullOrEmpty(info.Guid))
                     throw new InvalidOperationException("the hole can't be told");
+                StartAfresh();
                 StartMatch(info);
             }
             foreach (string note in _reader.Notes)
@@ -633,6 +636,12 @@ namespace ReplayViewer
             _match = null;
             _saidLeftOut.Clear();
             // Already now: the sounds listen from here on for what goes on when the next hole begins.
+            StartAfresh();
+        }
+
+        /// <summary>What failed in the last match may run again, and what failed since costs the next one nothing.</summary>
+        private void StartAfresh()
+        {
             _writing.Again();
             foreach (GuardedStep step in _steps)
                 step.Again();
@@ -641,7 +650,10 @@ namespace ReplayViewer
         /// <summary>Recording itself failed. What was saved so far is kept.</summary>
         private void GiveUp()
         {
-            _onHole = _isOut = false;
+            bool isInCourse = IsInCourse(), isBefore = !_inMatch && !isInCourse, isLeft = _phase.Exiting;
+            _onHole = false;
+            // While the first hole loads, or before, no match is lost yet.
+            _isOut = isBefore;
             Out = null;
             string said = null;
             if (_match != null)
@@ -650,9 +662,9 @@ namespace ReplayViewer
                 CloseMatch("recording stopped on hole " + _phase.HoleNumber);
                 said = "Recording stopped because of an error.";
             }
-            else if (IsInCourse())
+            else if (isInCourse && !isLeft && (_inMatch ? _wanted : Settings.RecordMatches.Value))
                 said = "This match isn't recorded because of an error.";
-            else if (_everything.IsOver)
+            else if (isBefore && _everything.IsOver)
                 said = "Matches can't be recorded because of an error.";
             // When the game quits there is nobody left to read it.
             if (said != null && !_disposed)
@@ -660,6 +672,7 @@ namespace ReplayViewer
             _inMatch = false;
             // The next match isn't a part of this one.
             _phase = new MatchPhase();
+            _wait = new ArrivalWait();
             StartOver();
         }
 

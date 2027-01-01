@@ -131,6 +131,7 @@ namespace ReplayViewer
             new Need("CourseManager+PlayerState", "isInSpectatorMode", Kind.Field, Scores),
             new Need("CourseManager", "GetSortedPlayerStates", Kind.Method, Scores),
             new Need("CourseManager", "TeamStates", Kind.Property, Scores),
+            new Need("MatchSetupMenu", "CurrentGameMode", Kind.Property, Scores),
 
             new Need("PlayerCosmetics+Loadout", "Get", Kind.Method, Outfits),
             new Need("PlayerId", "MediumIcon", Kind.Property, Pictures),
