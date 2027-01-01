@@ -212,25 +212,31 @@ namespace ReplayViewer
         /// Goes to a time, in ticks, of another hole of the replay; one that can't be played is left alone. While
         /// something is loading, the last request wins.
         /// </summary>
-        internal void GoTo(int hole, double time)
+        /// <param name="player">The id of who is to be watched there, if they show at that time. 0 for whoever is watched now.</param>
+        internal void GoTo(int hole, double time, int player = 0)
         {
             if (_playable != null && hole >= 0 && hole < _playable.Length && _playable[hole])
-                _flow.GoTo(hole, time);
+                _flow.GoTo(hole, time, player);
         }
 
-        /// <summary>Goes to one event of any hole, early enough to see it coming in the direction it plays.</summary>
+        /// <summary>
+        /// Goes to one event of any hole, early enough to see it coming in the direction it plays, and watches who did it.
+        /// </summary>
         /// <param name="events">The hole's.</param>
-        internal void GoToEvent(int hole, EventList events, int number) => GoToAny(hole, events.Landing(events.All[number], Clock));
+        internal void GoToEvent(int hole, EventList events, int number) => GoToAny(hole, events.Landing(events.All[number], Clock), EventView.WhoOf(events.All[number]));
 
         /// <summary>Goes to where a hole starts. Playing backward, that is a little later, or it would be left again at once.</summary>
         internal void GoToStart(int hole) => GoToAny(hole, Clock.Reverse && Clock.Playing ? EventList.Early : 0);
 
-        private void GoToAny(int hole, int time)
+        private void GoToAny(int hole, int time, int player = 0)
         {
             if (hole == HoleNumber && IsShowing)
+            {
                 Clock.Seek(time);
+                View.WatchNext(player);
+            }
             else
-                GoTo(hole, time);
+                GoTo(hole, time, player);
         }
 
         /// <summary>
@@ -681,7 +687,7 @@ namespace ReplayViewer
             LoadingScreen.Show();
             // The hole whose scene was put up last, until it is shown.
             HoleTimeline up = null;
-            int number = 0;
+            int number = 0, player = 0;
             double time = 0;
             // Missed: the hole that was wanted can't be shown, so the one that is shown instead waits at its start. Going
             // back: that is the one that is up.
@@ -695,7 +701,7 @@ namespace ReplayViewer
                     missed &= goingBack;
                     goingBack = false;
                     yield return PutOn(up);
-                    time = Arrive();
+                    (time, player) = Arrive();
                     continue;
                 }
                 long from = Now();
@@ -736,12 +742,12 @@ namespace ReplayViewer
                 yield return PutUp(hole, unpacked);
                 up = hole;
                 number = wanted;
-                time = Arrive();
+                (time, player) = Arrive();
             }
             if (_flow.State != State.Showing)
                 yield break;
             if (up != null)
-                Show(up, number, time);
+                Show(up, number, time, player);
             if (missed)
                 Clock.Playing = false;
             LoadingScreen.Hide();
@@ -804,11 +810,11 @@ namespace ReplayViewer
         /// The hole that was loaded for is up. The time that is wanted by now can be one in another hole, which is loaded
         /// next.
         /// </summary>
-        private double Arrive()
+        private (double Time, int Player) Arrive()
         {
-            double time = _flow.Stale ? 0 : _flow.Wanted.Value.Time;
+            (double, int) there = _flow.Stale ? (0, 0) : (_flow.Wanted.Value.Time, _flow.WantedPlayer);
             _flow.Loaded();
-            return time;
+            return there;
         }
 
         /// <summary>
@@ -835,7 +841,8 @@ namespace ReplayViewer
             yield return one.Now.Build();
         }
 
-        private void Show(HoleTimeline hole, int number, double time)
+        /// <param name="player">The id of who is to be watched, or 0.</param>
+        private void Show(HoleTimeline hole, int number, double time, int player)
         {
             Hole = hole;
             HoleNumber = number;
@@ -843,6 +850,7 @@ namespace ReplayViewer
             Clock.Length = hole.Length;
             Clock.Seek(time);
             View = new ViewerCamera(hole, _stage.Camera, _stage.Cup, (int)Clock.Time, _before, Reporter?.Report, ChestOf);
+            View.WatchNext(player);
             _surface = GameAccess.Works(GameAccess.ShowSurface) ? LookUnderWater(_stage.Camera) : null;
             MoveAll(0);
             if (_screen?.Hole != hole)

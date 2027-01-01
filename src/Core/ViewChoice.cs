@@ -93,9 +93,13 @@ namespace ReplayViewer
         }
 
         /// <summary>The same view of another player. From the free camera it is a player's view.</summary>
-        internal bool Watch(int player)
+        internal bool Watch(int player) => Watch(player, Kind);
+
+        /// <summary>One view of a player. The free camera is nobody's, so then it is their own view.</summary>
+        internal bool Watch(int player, ViewKind kind)
         {
-            ViewKind kind = Kind == ViewKind.Free ? ViewKind.Player : Kind;
+            if (kind == ViewKind.Free)
+                kind = ViewKind.Player;
             if (player < 0 || player >= _players)
                 return false;
             if (!CanGoTo(player, kind))

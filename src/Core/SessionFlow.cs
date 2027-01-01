@@ -18,6 +18,9 @@ namespace ReplayViewer
         /// <summary>The hole to show and the time in it. Null unless something is loading.</summary>
         internal (int Hole, double Time)? Wanted { get; private set; }
 
+        /// <summary>The id of who is to be watched there, or 0.</summary>
+        internal int WantedPlayer { get; private set; }
+
         /// <summary>
         /// What is being loaded isn't wanted any more. To be asked before the old scene is taken down for it.
         /// </summary>
@@ -37,7 +40,7 @@ namespace ReplayViewer
         }
 
         /// <summary>False when it is too late for that.</summary>
-        internal bool GoTo(int hole, double time)
+        internal bool GoTo(int hole, double time, int player = 0)
         {
             if (State == State.Showing)
                 Load(hole, time);
@@ -45,6 +48,7 @@ namespace ReplayViewer
                 Wanted = (hole, time);
             else
                 return false;
+            WantedPlayer = player;
             return true;
         }
 
@@ -94,6 +98,7 @@ namespace ReplayViewer
         {
             State = next;
             Wanted = null;
+            WantedPlayer = 0;
             _hasShown |= next == State.Showing;
         }
     }

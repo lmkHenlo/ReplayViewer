@@ -24,6 +24,7 @@ namespace ReplayViewer.Dev
             EveryIcon();
             Finishes();
             JumpLines();
+            WhoOfAnEvent();
             NoTypedChat();
             EventsInTheReport();
             EventsInTheFile();
@@ -55,6 +56,18 @@ namespace ReplayViewer.Dev
 
         private static EventList Three() => Events(
             Event("1:01", EventKind.SelfElimination, Pip, 0, InfoFeedIconType.FellIntoWater), Event("1:44", EventKind.ItemHit, Mossy, Henlo), Event("2:05", EventKind.Knockout, Henlo, Pip));
+
+        /// <summary>Whose view an event leads to.</summary>
+        private static void WhoOfAnEvent()
+        {
+            foreach (EventKind kind in Enum.GetValues(typeof(EventKind)))
+            {
+                Check(EventView.WhoOf(Event("1:00", kind, Mossy, Henlo)) == Mossy, $"{kind}: who did it");
+                Check(EventView.WhoOf(Event("1:00", kind, 0, Henlo)) == Henlo, $"{kind}: whom it happened to, when it isn't known who did it");
+                Check(EventView.WhoOf(Event("1:00", kind, 0)) == 0 && EventView.WhoOf(Event("1:00", kind, -5, int.MinValue)) == 0, $"{kind}: nobody");
+            }
+            Check(EventView.WhoOf(Event("1:00", EventKind.Knockout, -1, Pip)) == Pip, "a number that only a made-up file has is nobody");
+        }
 
         private static void Jumps()
         {

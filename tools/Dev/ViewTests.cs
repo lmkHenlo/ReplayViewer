@@ -11,6 +11,7 @@ namespace ReplayViewer.Dev
         private static void ViewTests()
         {
             Choosing();
+            ToAnotherKind();
             Leaving();
             WithoutABall();
             WhoIsWatched();
@@ -78,6 +79,27 @@ namespace ReplayViewer.Dev
             v = Views(2, here: _ => false);
             Check(v.ThirdPerson() && v.Kind == ViewKind.ThirdPerson, "somebody who is hidden for a while is waited for");
             Check(!v.Cycle(+1) && Shows(v, ViewKind.ThirdPerson, 0), "with nobody to go to, nothing changes");
+        }
+
+        /// <summary>An event leads to who did it, in the kind of view that there was.</summary>
+        private static void ToAnotherKind()
+        {
+            foreach (ViewKind kind in new[] { ViewKind.Player, ViewKind.FirstPerson, ViewKind.ThirdPerson, ViewKind.Ball })
+            {
+                ViewChoice v = Views(3);
+                v.Show(kind);
+                Check(v.Watch(2, v.Kind) && Shows(v, kind, 2), kind + " stays that");
+                // The next hole can have begun with another view, as who was watched isn't there.
+                v.Begin(ViewKind.Player, 0);
+                Check(v.Watch(1, kind) && Shows(v, kind, 1), kind + " is what there was in the hole before");
+            }
+            ViewChoice free = Views(3, here: i => i != 2, ball: i => i != 1);
+            free.LetGo();
+            Check(free.Watch(1, ViewKind.Free) && Shows(free, ViewKind.Player, 1), "from the free camera it is their own view");
+            free.LetGo();
+            Check(!free.Watch(2, ViewKind.Free) && Shows(free, ViewKind.Free, 1), "and for who isn't there it stays free");
+            Check(!free.Watch(1, ViewKind.Ball) && Shows(free, ViewKind.Free, 1), "nor is there a ball that they don't have");
+            Check(free.Watch(0, ViewKind.Ball) && Shows(free, ViewKind.Ball, 0), "who has one shows it");
         }
 
         private static void Leaving()

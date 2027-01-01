@@ -16,6 +16,7 @@ namespace ReplayViewer.Dev
             OpeningAndClosing();
             HolesThatCantBeShown();
             OnlyAnotherHole();
+            WhoIsWatchedThere();
             StaleLoads();
             RequestsInAnyOrder();
             SteppingThroughWork();
@@ -133,6 +134,27 @@ namespace ReplayViewer.Dev
             f.Close();
             f.Missed();
             Check(f.State == State.Closing, "unless closing was asked");
+        }
+
+        /// <summary>An event of another hole leads to somebody there. They go with that request, and with no other.</summary>
+        private static void WhoIsWatchedThere()
+        {
+            SessionFlow f = Showing(1);
+            Check(f.WantedPlayer == 0, "nobody while it shows");
+            f.GoTo(2, 7, 31);
+            Check(f.Wanted == (2, 7) && f.WantedPlayer == 31, "who is to be watched there");
+            f.GoTo(2, 9);
+            Check(f.WantedPlayer == 0, "another time there is for nobody");
+            f.GoTo(3, 1, 32);
+            f.Loaded();
+            Check(f.Wanted == (3, 1) && f.WantedPlayer == 32, "it goes along while the hole before it is dropped");
+            f.Loaded();
+            Check(f.WantedPlayer == 0, "and is gone once it shows");
+            f.GoTo(4, 0, 33);
+            f.Missed();
+            Check(f.State == State.Showing && f.WantedPlayer == 0, "nobody of a hole that can't be shown is looked for in another");
+            f.Close();
+            Check(!f.GoTo(5, 0, 34) && f.WantedPlayer == 0, "nor is anybody once it is closed");
         }
 
         private static void StaleLoads()

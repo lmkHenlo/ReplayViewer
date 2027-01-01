@@ -73,6 +73,10 @@ namespace ReplayViewer
         private bool _afresh = true;
         private CameraPose _shown;
         private int _time;
+        /// <summary>The id of who is to be watched once it is known which time that is at, or 0.</summary>
+        private int _next;
+        /// <summary>The view that the hole before ended with. Null once this one has begun, and in the first.</summary>
+        private ViewKind? _kindBefore;
 
         /// <param name="before">The one of the hole before, whose view goes on here. Null for the first.</param>
         /// <param name="chestOf">Gives the chest of a player's double, or null when they have none now.</param>
@@ -118,6 +122,7 @@ namespace ReplayViewer
             _pitch = before.Pitch;
             int now = before.IsMe ? Watchables.Me : People.Find(before.Name);
             ViewKind kind = before.Kind;
+            _kindBefore = kind;
             // Nobody asked for you in third person.
             if (now == Watchables.Me && !before.IsMe && kind != ViewKind.Free)
                 kind = ViewKind.Player;
@@ -199,9 +204,26 @@ namespace ReplayViewer
 
         internal void LetGo() => Show(ViewKind.Free);
 
+        /// <summary>
+        /// The same view of somebody else from the next <see cref="Follow"/> on, at the time that is shown then. Who doesn't show on
+        /// the hole at that time isn't watched, and whatever view is asked for until then counts instead.
+        /// </summary>
+        /// <param name="player">Their id. 0 changes nothing.</param>
+        internal void WatchNext(int player) => _next = player;
+
+        private void WatchWhoIsNext()
+        {
+            int next = _next > 0 ? People.All.FindIndex(one => one.Id == _next) : -1;
+            if (next >= 0)
+                Change(() => Choice.Watch(next, _kindBefore ?? Choice.Kind));
+            _next = 0;
+            _kindBefore = null;
+        }
+
         /// <returns>False when that can't be shown now. Then nothing has changed.</returns>
         private bool Change(Func<bool> choose)
         {
+            _next = 0;
             ViewKind kind = Choice.Kind;
             int watched = Choice.Watched;
             if (!choose())
@@ -248,6 +270,7 @@ namespace ReplayViewer
         /// <summary>To a place where the camera flies freely.</summary>
         internal void FlyTo(in CameraPose place)
         {
+            _next = 0;
             Choice.LetGo();
             _fly.Start(place);
             _zoom.Keep(place.Fov);
@@ -312,12 +335,14 @@ namespace ReplayViewer
         /// <summary>To be called once it is known which time a frame shows, before anyone is put where they were then.</summary>
         internal void Follow(int time)
         {
-            if (Math.Abs((long)time - _time) > Jump)
+            bool isCut = _kindBefore != null || Math.Abs((long)time - _time) > Jump;
+            _time = time;
+            WatchWhoIsNext();
+            if (isCut)
             {
                 _glide.Stop();
                 _afresh = true;
             }
-            _time = time;
             _hasScope = Recorded(out CameraPose recorded) && recorded.FirstPerson && !_viewer.Watches(time);
             if (Choice.Refresh())
                 FlyFromHere();
