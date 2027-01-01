@@ -22,6 +22,7 @@ namespace ReplayViewer.Dev
             Tints();
             Crosshairs();
             Previews();
+            Countdowns();
             Teams();
             Targets();
             BarPlaces();
@@ -56,11 +57,38 @@ namespace ReplayViewer.Dev
                 (ScreenSlots.RailgunCharge, 12), (ScreenSlots.FireballCharging, 13), (ScreenSlots.MeterOpen, 14), (ScreenSlots.MeterPhase, 15), (ScreenSlots.MeterPower, 16), (ScreenSlots.MeterPercent, 17),
                 (ScreenSlots.FlagShown, 18), (ScreenSlots.FlagYaw, 19), (ScreenSlots.FlagPower, 20), (ScreenSlots.MarkCount, 21), (ScreenSlots.HotbarMode, 22), (ScreenSlots.Selected, 23),
                 (ScreenSlots.Angle, 24), (ScreenSlots.AngleShown, 25), (ScreenSlots.Watched, 26), (ScreenSlots.PreviewShown, 27), (ScreenSlots.PreviewX, 28), (ScreenSlots.PreviewY, 29),
-                (ScreenSlots.PreviewZ, 30), (ScreenSlots.PreviewYaw, 31), (ScreenSlots.PreviewPitch, 32), (ScreenSlots.Hotkeys, 40), (ScreenSlots.SmallHotkeys, 48), (ScreenSlots.Marks, 64),
+                (ScreenSlots.PreviewZ, 30), (ScreenSlots.PreviewYaw, 31), (ScreenSlots.PreviewPitch, 32), (ScreenSlots.Countdown, 33), (ScreenSlots.CountdownTime, 34), (ScreenSlots.MarksAreSaved, 35), (ScreenSlots.Hotkeys, 40), (ScreenSlots.SmallHotkeys, 48), (ScreenSlots.Marks, 64),
             };
             Check(numbers.All(one => one.Slot == one.Number), "the screen's slots keep their numbers: " + string.Join(", ", numbers.Where(one => one.Slot != one.Number)));
             Check(ScreenSlots.MostHotkeys == 8 && ScreenSlots.MostSmallHotkeys == 4 && ScreenSlots.MostMarks == 24 && ScreenSlots.Count == 136, "and so do those there are many of");
             Check(RigTables.LockedOn == 26 && RigTables.Calls.All(call => call.Number != 26), "what was locked on has a number that no script's call has");
+        }
+
+        private static void Countdowns()
+        {
+            ScreenTrack match = Screen((33, 0, 0), (34, 10, 12), (33, 10, 1), (34, 11, 11), (34, 12, 10), (34, 13, 9), (34, 14, 0), (33, 14.5, 2), (34, 14.5, 30), (34, 15.5, 29), (33, 20, 0));
+            EndCountdown At(double seconds) => EndCountdown.At(match, Ticks.From(seconds), 10);
+            Check(!At(0).IsShown && !At(9.99).IsShown && At(10).IsShown && At(10).Seconds == 12 && At(11.5).Seconds == 11, "the countdown comes once it runs, and says what it said then");
+            Check(!At(11.9).IsUrgent && At(12).IsUrgent && At(14.2).IsUrgent && At(14.2).Seconds == 0, "its last seconds stand out");
+            Check(At(14.5).IsOvertime && At(14.5).Seconds == 30 && At(15.6).Seconds == 29 && !At(15.6).IsUrgent && !At(13).IsOvertime, "then comes the overtime, which doesn't");
+            Check(EndCountdown.At(Screen((33, 0, 2), (34, 0, 3)), 50, 10) is var late && late.IsOvertime && !late.IsUrgent, "not even its last seconds, as in the game");
+            Check(!At(20).IsShown && !At(99).IsShown, "and it goes with the hole");
+            var back = new List<int>();
+            for (double at = 15.9; at > 10; at--)
+                back.Add(At(at).Seconds);
+            Check(back.SequenceEqual(new[] { 29, 30, 9, 10, 11, 12 }), "in reverse it counts up: " + string.Join(", ", back));
+            var pop = new Ease(.5f, EaseKind.In);
+            Check(At(12).Pop(1.5f, pop) == 1.5f && Near(At(12.25).Pop(1.5f, pop), 1.375, 1e-3) && At(12.5).Pop(1.5f, pop) == 1 && At(11).Pop(1.5f, pop) == 1 && At(14.5).Pop(1.5f, pop) == 1, "each of its last seconds begins larger");
+            Check(EndCountdown.At(Screen((33, 0, 1), (34, 0, 5)), 20, 10).Pop(1.5f, pop) == 1, "but not one that a hole begins with");
+
+            Check(!EndCountdown.At(new ScreenTrack(), 50, 10).IsShown && !EndCountdown.IsIn(new ScreenTrack()) && !EndCountdown.IsIn(Screen((33, 0, 0))) && EndCountdown.IsIn(match), "a replay from before it was saved has none");
+            Check(!EndCountdown.At(Screen((33, 0, 1)), 50, 10).IsShown, "nor does one whose seconds are lost");
+            foreach (float bad in new[] { float.NaN, float.PositiveInfinity, -5, 1e30f })
+            {
+                EndCountdown odd = EndCountdown.At(Screen((33, 0, 1), (34, 0, bad)), 50, 10);
+                Check(odd.Seconds >= 0 && odd.Seconds <= 9999, $"no other number than one that can be shown comes from {bad}: {odd.Seconds}");
+                EndCountdown.At(Screen((33, 0, bad), (34, 0, 5)), 50, 10);
+            }
         }
 
         private static void Eases()

@@ -109,6 +109,7 @@ namespace ReplayViewer
             new SwitchRow("Crosshairs", Settings.ShowCrosshairs, "And the marks on what you locked on to."),
             new SwitchRow("Swing meter", Settings.ShowSwingMeter, "That of the player you follow."),
             new SwitchRow("Screen effects", Settings.ShowScreenEffects, "In your own view and through your own eyes: the smoke bomb's tint, flashes and the old television. Also in the clean recording view."),
+            new SwitchRow("Countdown", Settings.ShowCountdown, "The seconds that are left after somebody has finished the hole. Only in replays from this version on."),
             new SwitchRow("Wind", Settings.ShowWind, "At the top right, or at the top left while the panels are hidden. The swing meter keeps its own."),
             new SwitchRow("Distance markers", Settings.ShowDistanceMarkers, "How far away the flag is, and the ball of the player you follow."),
             new SwitchRow("Shot preview", Settings.ShowShotPreview, "The line of a shot, only for the player who recorded the replay. The game doesn't send where others aim."),

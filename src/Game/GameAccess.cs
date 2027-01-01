@@ -45,7 +45,7 @@ namespace ReplayViewer
         internal const string Matches = "recording matches", Players = "recording players", Animation = "recording animations",
             Scores = "recording scores", Outfits = "recording outfits", Pictures = "recording players' pictures", Balls = "recording balls", View = "recording your camera",
             ScreenEffects = "recording screen effects", FlashTeams = "recording the team colours of explosion flashes", Crosshairs = "recording crosshairs",
-            Items = "recording everyone's items", LockOns = "recording what you lock on to", Meter = "recording the swing meter", Marks = "recording the grounds on the swing meter", Slots = "recording your item slots", Preview = "recording the line of a shot",
+            Items = "recording everyone's items", LockOns = "recording what you lock on to", Meter = "recording the swing meter", Marks = "recording the grounds on the swing meter", Slots = "recording your item slots", Preview = "recording the line of a shot", Countdown = "recording the countdown to the end of a hole",
             Events = "recording what happens", Feed = "recording hits, knockouts and finishes", QuickChats = "recording quick chat", Overhead = "recording texts over heads", Sounds = "recording sounds",
             Objects = "recording carts and other objects", Hazards = "recording pendulums and lava spitters",
             ThrownItems = "recording thrown items", HitTees = "recording tees that fly off", Ice = "recording ice around frozen things", HeldItems = "recording items in hand",
@@ -69,7 +69,7 @@ namespace ReplayViewer
             ShowStars = "showing stars over players who are knocked out", ShowCelebrations = "showing effects for holing out",
             ShowScreenEffects = "showing effects over your screen", ShowSparkles = "showing the sparkles of camera flashes", ShowFade = "fading the display in camera flashes", ShowWindSign = "showing how strong the wind is", ShowMeter = "showing the swing meter",
             ShowCharges = "showing how far others draw back a swing or charge an item", ShowSlots = "showing item slots", ShowLockOns = "showing what you locked on to", ShowCrosshairs = "showing crosshairs",
-            ShowProgress = "showing the bar toward the hole", ShowMarkers = "showing distance markers", ShowGroundAhead = "working out the ground on swing meters", ShowPreview = "showing the line of a shot",
+            ShowProgress = "showing the bar toward the hole", ShowMarkers = "showing distance markers", ShowGroundAhead = "working out the ground on swing meters", ShowPreview = "showing the line of a shot", ShowCountdown = "showing the countdown to the end of a hole",
             ShowOverhead = "showing texts over heads", ShowNames = "names above players", ShowSurface = "the look under water and lava",
             ShowGolfers = "golfer portraits",
             HeadParts = "hiding only the head in first person", HeadExtras = "hiding what an outfit has on the head in first person", CrosshairSpots = "looking at what is aimed at in first person", EyeRoom = "keeping first person out of walls", OthersScope = "looking through another player's railgun scope",
@@ -220,6 +220,10 @@ namespace ReplayViewer
             new Need("SwingTrajectoryPreview", "isVisible", Kind.Field, Preview),
             new Need("SwingTrajectoryPreview", "worldOrigin", Kind.Field, Preview),
             new Need("SwingTrajectoryPreview", "direction", Kind.Field, Preview),
+
+            new Need("MatchEndCountdown", "isVisible", Kind.Field, Countdown),
+            new Need("MatchEndCountdown", "isInOvertime", Kind.Field, Countdown),
+            new Need("MatchEndCountdown", "displayedTime", Kind.Field, Countdown),
 
             new Need("InfoFeed", "ShowMessage", Kind.Method, Feed),
             new Need("InfoFeed+IMessageData", null, Kind.Type, Feed),
@@ -705,6 +709,16 @@ namespace ReplayViewer
             new Need("CanvasAspectWidthScaler", null, Kind.Type, ShowFade),
             new Need("HudManager", "canvasGroup", Kind.Field, ShowFade),
 
+            new Need("GameplayScreenspaceUiCanvas", null, Kind.Type, ShowCountdown),
+            new Need("UiVisibilityController", null, Kind.Type, ShowCountdown),
+            new Need("CanvasAspectWidthScaler", null, Kind.Type, ShowCountdown),
+            new Need("MatchEndCountdown", "time", Kind.Field, ShowCountdown),
+            new Need("MatchEndCountdown", "overtimeLabel", Kind.Field, ShowCountdown),
+            new Need("MatchEndCountdown", "preOvertimeUrgencyThreshold", Kind.Field, ShowCountdown),
+            new Need("MatchEndCountdown", "urgencyPopSizeFactor", Kind.Field, ShowCountdown),
+            new Need("MatchEndCountdown", "urgencyPopDuration", Kind.Field, ShowCountdown),
+            new Need("MatchEndCountdown", "urgencyColor", Kind.Field, ShowCountdown),
+
             new Need("GameplayScreenspaceUiCanvas", null, Kind.Type, ShowWindSign),
             new Need("UiVisibilityController", null, Kind.Type, ShowWindSign),
             new Need("CanvasAspectWidthScaler", null, Kind.Type, ShowWindSign),
@@ -1147,6 +1161,13 @@ namespace ReplayViewer
             internal static readonly AccessTools.FieldRef<SwingTrajectoryPreview, bool> IsVisible = AccessTools.FieldRefAccess<SwingTrajectoryPreview, bool>("isVisible");
             internal static readonly AccessTools.FieldRef<SwingTrajectoryPreview, Vector3> From = AccessTools.FieldRefAccess<SwingTrajectoryPreview, Vector3>("worldOrigin");
             internal static readonly AccessTools.FieldRef<SwingTrajectoryPreview, Vector3> Direction = AccessTools.FieldRefAccess<SwingTrajectoryPreview, Vector3>("direction");
+        }
+
+        internal static class CountdownFields
+        {
+            internal static readonly AccessTools.FieldRef<MatchEndCountdown, bool> IsVisible = AccessTools.FieldRefAccess<MatchEndCountdown, bool>("isVisible");
+            internal static readonly AccessTools.FieldRef<MatchEndCountdown, bool> IsOvertime = AccessTools.FieldRefAccess<MatchEndCountdown, bool>("isInOvertime");
+            internal static readonly AccessTools.FieldRef<MatchEndCountdown, int> Seconds = AccessTools.FieldRefAccess<MatchEndCountdown, int>("displayedTime");
         }
 
         internal static class ChatFields

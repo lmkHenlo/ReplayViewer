@@ -137,6 +137,23 @@ namespace ReplayViewer
 
         internal static Place LengthAlone(float now, float length) => new Place(NowAlone(now).Right + BesideTime, 1, length, HoleHeight);
 
+        // The countdown to the end of the hole, in the middle under the players.
+        private const float CountdownWidth = 96, CountdownHeight = 54, CountdownPadding = 16, OvertimeTop = 7, OvertimeHeight = 18;
+        internal static readonly TextLook CountdownText = new TextLook(Lettering.Heading, 38, Side.Center), OvertimeText = new TextLook(Lettering.Medium, 15, Side.Center);
+
+        /// <param name="number">How wide the number is.</param>
+        /// <param name="word">How wide the word above it is, or 0 when there is none.</param>
+        internal static Place Countdown(float number, float word, float width)
+        {
+            float all = Mathf.Max(CountdownWidth, Mathf.Max(number, word) + 2 * CountdownPadding);
+            return new Place((width - all) / 2, ListTop, all, CountdownHeight + (word > 0 ? OvertimeHeight : 0));
+        }
+
+        // In it, from its top left.
+        internal static Place CountdownNumber(Place box) => new Place(0, box.Height - CountdownHeight, box.Width, CountdownHeight);
+
+        internal static Place CountdownWord(Place box) => new Place(0, OvertimeTop, box.Width, OvertimeHeight);
+
         /// <summary>As wide as the wind gets at most, about. The game makes it, and its text can be in any language.</summary>
         private const float WidestWind = 260;
 

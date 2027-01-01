@@ -20,6 +20,7 @@ namespace ReplayViewer.Dev
             PanelPlaces();
             PartsOfACard();
             LineOfTheHole();
+            CountdownUnderThePlayers();
             PlacesInTheList();
             NamesInALine();
             BelowAnEvent();
@@ -614,6 +615,20 @@ namespace ReplayViewer.Dev
             Check(Now(505) == "y" && Now(506.1) == "", "letting go of nothing changes nothing");
         }
 
+        private static void CountdownUnderThePlayers()
+        {
+            Place usual = ViewerLook.Countdown(50, 0, 1920), overtime = ViewerLook.Countdown(50, 65, 1920), long_ = ViewerLook.Countdown(120, 0, 2560);
+            Check(usual.X == 912 && usual.Width == 96 && usual.Y == 98 && usual.Height == 54, "the countdown is in the middle, right under the players: " + usual.X + ", " + usual.Y);
+            Check(overtime.X + overtime.Width / 2 == 960 && overtime.Y == usual.Y && overtime.Height == 72 && overtime.Width >= 65 + 32, "the word for the overtime makes it higher");
+            Check(long_.X + long_.Width / 2 == 1280 && long_.Width == 152, "a longer number makes it wider");
+            foreach (Place box in new[] { usual, overtime, long_ })
+                Check(ViewerLook.CountdownNumber(box).Bottom == box.Height && ViewerLook.CountdownNumber(box).Width == box.Width, "the number has all of its width, at the bottom");
+            Check(ViewerLook.CountdownWord(overtime).Bottom <= ViewerLook.CountdownNumber(overtime).Y + 8, "and the word is above it");
+            // The widest line of a hole, under a full row.
+            Place hole = ViewerLook.Hole(new[] { 80f, ViewerLook.MostHoleName, 60 }, 1890, 1920, new Place[3], new Place[3]);
+            Check(hole.X > ViewerLook.Countdown(160, 70, 1920).Right && ViewerLook.Events(2000, 1080).Right < usual.X, "neither the hole nor the list of events is in its way, not even on the narrowest screen");
+        }
+
         // ---- the clean recording view ----
 
         /// <summary>All that is on the display whether or not the panels are there, by the features' names.</summary>
@@ -623,7 +638,7 @@ namespace ReplayViewer.Dev
             GameAccess.ShowMarkers, GameAccess.ShowPreview, GameAccess.ShowNames,
         };
         /// <summary>What the panels are in the place of.</summary>
-        private static readonly string[] BehindPanels = { GameAccess.ShowSlots, GameAccess.ShowProgress };
+        private static readonly string[] BehindPanels = { GameAccess.ShowSlots, GameAccess.ShowProgress, GameAccess.ShowCountdown };
         private static readonly string[] InThePicture = { GameAccess.ShowScreenEffects, GameAccess.ShowSparkles };
 
         private static void CleanRecording()
@@ -924,6 +939,8 @@ namespace ReplayViewer.Dev
                             texts = Math.Min(texts, new[] { p.Text, p.Dim, p.Hot }.Min(text => Contrast(text, ground)));
                             marks = Math.Min(marks, new[] { p.Hit, p.Finish, p.Other }.Min(mark => Contrast(mark, ground)));
                         }
+                        // The last seconds of the countdown are in large letters.
+                        marks = Math.Min(marks, Contrast(p.Hit, grounds[0]));
                         // The question about a key that something else has is written in it.
                         texts = Math.Min(texts, Contrast(p.Hit, grounds[2]));
                     }

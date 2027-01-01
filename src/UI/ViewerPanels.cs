@@ -128,6 +128,7 @@ namespace ReplayViewer
             {
                 Make("the hole and its par", () => new HoleSign(_kit, _session)),
                 Make("the row of players", () => new PlayerRow(_kit, _session, _portraits)),
+                Make("the countdown", () => new CountdownBox(_kit, _session)),
                 Make("the mod's lines on the panels", () => new SaidLines(_kit, _session)),
                 Make("the list of events", () => _events = new EventPanel(_kit, _session, _lines, _menu)),
                 Make("the bar at the bottom", () => new TimelineBar(_kit, _session, _menu, _lines)),

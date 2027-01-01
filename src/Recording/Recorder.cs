@@ -158,7 +158,7 @@ namespace ReplayViewer
             _screen = new[]
             {
                 Part(GameAccess.ScreenEffects, _display.SaveEffects), Part(GameAccess.FlashTeams, _display.SaveFlashTeam), Part(GameAccess.Crosshairs, _display.SaveCrosshair),
-                Part(GameAccess.Meter, _display.SaveMeter), Part(GameAccess.Slots, _display.SaveSlots), Part(GameAccess.Preview, _display.SavePreview), Part(GameAccess.LockOns, _lockOns.Save),
+                Part(GameAccess.Meter, _display.SaveMeter), Part(GameAccess.Slots, _display.SaveSlots), Part(GameAccess.Preview, _display.SavePreview), Part(GameAccess.Countdown, _display.SaveCountdown), Part(GameAccess.LockOns, _lockOns.Save),
             };
             _heard = _sounds == null ? null : Part(GameAccess.Sounds, _sounds.Save, _sounds.Quit, _sounds.Resume);
             _listeners = new[]

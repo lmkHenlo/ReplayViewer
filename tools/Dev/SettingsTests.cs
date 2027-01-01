@@ -55,7 +55,7 @@ namespace ReplayViewer.Dev
 
             Check(!Settings.ShowProgressBar.Value && !Settings.ShowDistanceMarkers.Value && !Settings.ShowShotPreview.Value && !Settings.ShowWind.Value, "the wind and the three extras are off by default");
 
-            Check(Settings.ShowPlayerRow.Value && Settings.ShowHoleSign.Value && Settings.StartWithEventList.Value && !Settings.ShowTime.Value, "all panels are there by default, and the time only with them");
+            Check(Settings.ShowPlayerRow.Value && Settings.ShowHoleSign.Value && Settings.StartWithEventList.Value && Settings.ShowCountdown.Value && !Settings.ShowTime.Value, "all panels are there by default, and the time only with them");
             Check(Settings.LongSkipSeconds.Value == 20 && !Settings.FinerSpeeds.Value, "the long skip is 20 seconds, and there are the usual speeds");
             Check(InRange(Settings.LongSkipSeconds, 10, 60), "it can be from 10 to 60");
             Check(Settings.ZoomStep.Value == 1 && Settings.ZoomSmoothness.Value == 0 && Settings.WidestFreeCamera.Value == Zoom.Widest, "the zoom is as it was before it had settings");
@@ -167,7 +167,7 @@ ShowShotPreview = false
             string lost = string.Join(", ", before.Where(old => !after.TryGetValue(old.Key, out string value) || value != old.Value).Select(old => old.Key));
             Check(before.Count == 43 && lost == "", "the file keeps every value: " + lost);
             string gained = string.Join(", ", after.Where(entry => !before.ContainsKey(entry.Key)).Select(entry => entry.Key + " = " + entry.Value).OrderBy(line => line, System.StringComparer.Ordinal));
-            Check(gained == "Keys.CleanView = C, Keys.EventList = L, Keys.FirstPerson = F, Keys.Mute = M, Keys.Options = B, Sound.AmbienceVolume = 100, Sound.AnnouncerVolume = 100, Sound.EffectsVolume = 100, Sound.MusicVolume = 100, Sound.PlayMusic = false, Sound.SoundVolume = 50, Viewer.FinerSpeeds = false, Viewer.FirstPersonBody = true, Viewer.FirstPersonHeadMovement = 0, Viewer.LongSkipSeconds = 20, Viewer.ShowCrosshairs = true, Viewer.ShowHoleSign = true, Viewer.ShowItemSlots = true, Viewer.ShowPlayerRow = true, Viewer.ShowScreenEffects = true, Viewer.ShowSwingMeter = true, Viewer.ShowTexts = true, Viewer.ShowTime = false, Viewer.StartWithEventList = true, Viewer.ViewerColors = Graphite, Viewer.WidestFreeCamera = 100, Viewer.ZoomSmoothness = 0, Viewer.ZoomStep = 1", "and gains only the new ones: " + gained);
+            Check(gained == "Keys.CleanView = C, Keys.EventList = L, Keys.FirstPerson = F, Keys.Mute = M, Keys.Options = B, Sound.AmbienceVolume = 100, Sound.AnnouncerVolume = 100, Sound.EffectsVolume = 100, Sound.MusicVolume = 100, Sound.PlayMusic = false, Sound.SoundVolume = 50, Viewer.FinerSpeeds = false, Viewer.FirstPersonBody = true, Viewer.FirstPersonHeadMovement = 0, Viewer.LongSkipSeconds = 20, Viewer.ShowCountdown = true, Viewer.ShowCrosshairs = true, Viewer.ShowHoleSign = true, Viewer.ShowItemSlots = true, Viewer.ShowPlayerRow = true, Viewer.ShowScreenEffects = true, Viewer.ShowSwingMeter = true, Viewer.ShowTexts = true, Viewer.ShowTime = false, Viewer.StartWithEventList = true, Viewer.ViewerColors = Graphite, Viewer.WidestFreeCamera = 100, Viewer.ZoomSmoothness = 0, Viewer.ZoomStep = 1", "and gains only the new ones: " + gained);
         }
 
         /// <summary>The reports name every setting that somebody has changed, with what it is now.</summary>

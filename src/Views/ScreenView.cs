@@ -50,6 +50,7 @@ namespace ReplayViewer
                 new One { Feature = GameAccess.ShowSparkles, IsWanted = flashes, Setting = Settings.ShowScreenEffects, Make = kit => new FlashSparkles(kit) },
                 new One { Feature = GameAccess.ShowFade, IsWanted = flashes, Setting = Settings.ShowScreenEffects, Make = kit => new DisplayFade(kit) },
                 new One { Feature = GameAccess.ShowWindSign, IsWanted = hole.Info.WindSpeed > 0, Setting = Settings.ShowWind, Make = kit => new WindDisplay(kit) },
+                new One { Feature = GameAccess.ShowCountdown, IsWanted = EndCountdown.IsIn(hole.Screen), Setting = Settings.ShowCountdown, Make = kit => new CountdownSign(kit) },
                 new One { Feature = GameAccess.ShowMeter, IsWanted = true, Setting = Settings.ShowSwingMeter, Make = kit => new SwingMeter(kit) },
                 new One { Feature = GameAccess.ShowSlots, IsWanted = true, Setting = Settings.ShowItemSlots, Make = kit => new ItemSlots(kit) },
                 new One { Feature = GameAccess.ShowLockOns, IsWanted = LockOns.Any(hole), Setting = Settings.ShowCrosshairs, Make = kit => new LockOnMarks(kit) },

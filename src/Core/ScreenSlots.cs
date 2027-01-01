@@ -47,6 +47,9 @@ namespace ReplayViewer
         /// </summary>
         internal const byte PreviewShown = 27, PreviewX = 28, PreviewY = 29, PreviewZ = 30, PreviewYaw = 31, PreviewPitch = 32;
 
+        /// <summary>The countdown to the end of the hole: see <see cref="EndCountdown"/>, and the seconds it says.</summary>
+        internal const byte Countdown = 33, CountdownTime = 34;
+
         /// <summary>
         /// Whether the meter's marks of the ground are saved whenever they change. Replays from before this have no such slot: in
         /// a fast game most of their marks are missing, and others stay for too long.

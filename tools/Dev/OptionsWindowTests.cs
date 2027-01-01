@@ -170,8 +170,8 @@ namespace ReplayViewer.Dev
             OptionTab tab = ViewerTab();
             string all = string.Join(" / ", tab.Rows.Select(row => row is HeadingRow ? row.Words.ToUpperInvariant() : row.Words));
             Check(all == "LOOK / Colors / PANELS / Player row / Event list at the start / Hole, name and par / WHILE THE PANELS ARE HIDDEN / Item slots / Progress bar / Time / IN THE MATCH / Names above players / Texts above heads / Crosshairs / Swing meter / "
-                + "Screen effects / Wind / Distance markers / Shot preview / PLAYBACK / Length of the long skip / Finer speeds / FIRST PERSON / Arms, club and body / Head movement / CAMERA / Zoom step / Zoom smoothness / Widest free camera view / Free camera speed / Free camera softness / Mouse sensitivity / Glide time", "the rows of the picture, in its order: " + all);
-            Check(tab.Rows.Zip(tab.Rows.Skip(1), (a, b) => Near(b.Y - a.Y, a is HeadingRow ? 36 : 32, .001)).All(same => same) && tab.Rows[0].Y == 2 && Near(tab.Height, 7 * 36 + 26 * 32 + 12, .01), "one under the other: " + tab.Height);
+                + "Screen effects / Countdown / Wind / Distance markers / Shot preview / PLAYBACK / Length of the long skip / Finer speeds / FIRST PERSON / Arms, club and body / Head movement / CAMERA / Zoom step / Zoom smoothness / Widest free camera view / Free camera speed / Free camera softness / Mouse sensitivity / Glide time", "the rows of the picture, in its order: " + all);
+            Check(tab.Rows.Zip(tab.Rows.Skip(1), (a, b) => Near(b.Y - a.Y, a is HeadingRow ? 36 : 32, .001)).All(same => same) && tab.Rows[0].Y == 2 && Near(tab.Height, 7 * 36 + 27 * 32 + 12, .01), "one under the other: " + tab.Height);
             // Each row changes one setting, and none is forgotten.
             var changed = new List<string>();
             foreach (OptionRow row in tab.Rows)
@@ -183,7 +183,7 @@ namespace ReplayViewer.Dev
                 changed.AddRange(Settings.Changed().Except(before).Select(line => line.Split(' ')[0]));
             }
             string[] ofTheViewer = InFile(_optionsFile).Keys.Where(name => name.StartsWith("Viewer.")).OrderBy(name => name).ToArray();
-            Check(changed.Count == 26 && changed.OrderBy(name => name).SequenceEqual(ofTheViewer), "every setting of the viewer has a row, and no other one has: " + string.Join(", ", ofTheViewer.Except(changed).Concat(changed.Except(ofTheViewer))));
+            Check(changed.Count == 27 && changed.OrderBy(name => name).SequenceEqual(ofTheViewer), "every setting of the viewer has a row, and no other one has: " + string.Join(", ", ofTheViewer.Except(changed).Concat(changed.Except(ofTheViewer))));
         }
 
         private static void FootOfTheRows()

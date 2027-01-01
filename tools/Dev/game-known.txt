@@ -183,6 +183,15 @@ Field MainMenu.animator aa96457b
 Field MainMenu.startGameButton feffc5a6
 Field MainMenuButton.defaultFontSize 82424f3e
 Field MainMenuButton.defaultWidth 82424f3e
+Field MatchEndCountdown.displayedTime f92d023a
+Field MatchEndCountdown.isInOvertime 14b01c5e
+Field MatchEndCountdown.isVisible 14b01c5e
+Field MatchEndCountdown.overtimeLabel f5165a1f
+Field MatchEndCountdown.preOvertimeUrgencyThreshold f92d023a
+Field MatchEndCountdown.time 371257ec
+Field MatchEndCountdown.urgencyColor 94a8e6fd
+Field MatchEndCountdown.urgencyPopDuration 82424f3e
+Field MatchEndCountdown.urgencyPopSizeFactor 82424f3e
 Field MenuNavigation.defaultSelection 4da60e09
 Field Mirror.NetworkIdentity.sceneId 34303ee0
 Field Mirror.NetworkManager.offlineScene fa6bbba7

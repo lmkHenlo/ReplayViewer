@@ -209,6 +209,16 @@ namespace ReplayViewer
             Set(ScreenSlots.PreviewPitch, Mathf.Atan2(way.y, Mathf.Sqrt(way.x * way.x + way.z * way.z)) * Mathf.Rad2Deg, AngleSteps);
         }
 
+        /// <summary>The same for everyone in the match, and sent to everyone.</summary>
+        internal void SaveCountdown()
+        {
+            MatchEndCountdown countdown = SingletonNetworkBehaviour<MatchEndCountdown>.HasInstance ? SingletonNetworkBehaviour<MatchEndCountdown>.Instance : null;
+            bool isShown = countdown != null && GameAccess.CountdownFields.IsVisible(countdown);
+            if (isShown)
+                Set(ScreenSlots.CountdownTime, Mathf.Max(GameAccess.CountdownFields.Seconds(countdown), 0));
+            Set(ScreenSlots.Countdown, !isShown ? EndCountdown.None : GameAccess.CountdownFields.IsOvertime(countdown) ? EndCountdown.Overtime : EndCountdown.Running);
+        }
+
         private void Set(int slot, bool isOn) => Set(slot, isOn ? 1 : 0);
 
         /// <summary>Saves a value when it changed by enough to be seen.</summary>

@@ -28,11 +28,12 @@ The first release. What is new since beta 2, whose replays still open:
   - `ZoomStep` and `ZoomSmoothness` for the zoom, and `WidestFreeCamera` for how far the free camera zooms out.
 - The middle and side buttons of the mouse can be set for everything that a key can (`MiddleButton`, `BackButton`, `ForwardButton`), and `CutButtons` takes keys as well.
 - The check reports name the settings that you have changed.
+- The countdown that begins once somebody has finished a hole is recorded and shown, overtime included. `ShowCountdown` turns it off. Replays you already have don't have it.
 - The swing meter of other players has the ground ahead and the flag, in every replay. The game doesn't send those, so they are worked out.
 
 ### Changed
 
-- While the panels show, the item slots and the bar toward the hole are hidden, the swing meter stands beside the list of events, and the wind is at the top right.
+- While the panels show, the item slots and the bar toward the hole are hidden, the swing meter stands beside the list of events, the countdown is in the middle under the players, and the wind is at the top right.
 - The mod's messages show above the bar while the panels are there.
 
 ### Fixed

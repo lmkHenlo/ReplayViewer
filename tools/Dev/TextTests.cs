@@ -30,6 +30,8 @@ namespace ReplayViewer.Dev
             ["ViewerLook.YouText"] = new[] { At(("card", ViewerLook.YouBox.Height)) },
             ["ViewerLook.HoleText"] = new[] { At(("number", HoleLine().Height)), At(("par", HoleLine().Height)) },
             ["ViewerLook.HoleNameText"] = new[] { At(("name", HoleLine().Height)) },
+            ["ViewerLook.CountdownText"] = new[] { At(("box", ViewerLook.CountdownNumber(ViewerLook.Countdown(50, 0, 1920)).Height)) },
+            ["ViewerLook.OvertimeText"] = new[] { At(("box", ViewerLook.CountdownWord(ViewerLook.Countdown(50, 60, 1920)).Height)) },
             ["ViewerLook.FilterText"] = new[] { At(("filter", ViewerLook.FilterWords.Height)) },
             ["ViewerLook.HeadingText"] = new[] { At(("heading", ViewerLook.HeadingWords.Height)) },
             ["ViewerLook.RefusalText"] = new[] { At(("heading", ViewerLook.Refusal.Height)) },

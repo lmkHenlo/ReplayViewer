@@ -80,6 +80,7 @@ Hold H and turn the wheel to zoom, in all views but your own and a railgun's sco
 | --- | --- |
 | Players, along the top (`ShowPlayerRow`) | Everyone's golfer in their outfit, or their profile picture if that can't be drawn, with their strokes, a flag for whoever has finished the hole, and a line in the color of their team. Click one to watch them. When there are more than fit, use the arrows or the wheel |
 | Hole, at the top right (`ShowHoleSign`) | Its number, its name and its par |
+| Countdown, in the middle under the players (`ShowCountdown`) | The seconds that are left after somebody has finished the hole, in red for the last ones, and those of the overtime. Replays from before 0.1.0 don't have it |
 | Events, at the left | What happened in each hole of the replay: who hit whom, and with what. Click a hole to open or close it, and an event to go to 5 seconds before it, or 5 seconds after it in reverse. Under the event you clicked it says more, with buttons to watch it from the players in it. The two menus on top pick a player, and hits, knockouts, scores or quick chat. The wheel scrolls the list. L or the arrow at its edge hides it until you close the replay, and a small tab at the edge of the screen brings it back. With `StartWithEventList` off, a replay opens without the list |
 | Timeline, at the bottom | Click or drag it to go to another time. Its marks are the events: red for hits and knockouts, green flags for finishes, purple for the rest. The tall ones are those that the menus of the list pick, and the others are short and gray |
 | Buttons under it | Skip 5 seconds back or ahead, or 20 (`LongSkipSeconds`, 10 to 60), reverse, play or pause, pick the speed (`FinerSpeeds` adds 1.25x and 1.75x), and go to the previous or next event. In the middle are the views: the player's own, first person, third person, their ball, or the free camera. At the right you open the options, mute the sound, start the clean recording view, hide the panels or go back to the list of replays |
@@ -122,12 +123,13 @@ What other programs or mods draw over the game stays.
 | Crosshair (`ShowCrosshairs`) | As you saw it | Theirs, for what they aim | The golfer's, for what they aim | No | No |
 | Lock-on marks (`ShowCrosshairs`) | As you saw them | No | Only yours | Only yours | No |
 | Tints, flashes and the old television (`ShowScreenEffects`) | As you saw them | No | Only yours | No | No |
+| Countdown after somebody has finished (`ShowCountdown`) | Yes | Yes | Yes | Yes | Yes |
 | Wind (`ShowWind`) | Yes | Yes | Yes | Yes | Yes |
 | Bar toward the hole (`ShowProgressBar`) | Yes | Yes, with their strokes | Yes, with the golfer's strokes | Yes, with the strokes of the player you follow | Yes, without strokes |
 | Distance markers (`ShowDistanceMarkers`) | Flag and ball | Flag and their ball | Flag and the golfer's ball | Flag and ball; from the ball only the flag | Flag |
 | Line of a shot (`ShowShotPreview`) | As you saw it | No | Only yours | Only yours | No |
 
-The last four are off until you turn on their setting, and the others are on until you turn it off. The swing meter always has its own wind. Replays from before 0.1.0 miss most of the ground on your own swing meter when the game ran faster than 60 frames a second. There it is worked out, too. While the panels show, the item slots and the bar toward the hole are hidden, as the panels are in their place, the swing meter stands beside the list of events, and the wind is at the top right. Press N to hide the panels, and everything is where the game has it.
+The last four are off until you turn on their setting, and the others are on until you turn it off. The swing meter always has its own wind. Replays from before 0.1.0 miss most of the ground on your own swing meter when the game ran faster than 60 frames a second. There it is worked out, too. While the panels show, the item slots and the bar toward the hole are hidden, as the panels are in their place, the swing meter stands beside the list of events, the countdown is in the middle under the players, and the wind is at the top right. Press N to hide the panels, and everything is where the game has it.
 
 Names are in the colors of the teams in a team match. Far away they are smaller and fade, as in a match. They stay when you hide the panels with N. A name or a text over a head that would be behind a panel isn't shown.
 
