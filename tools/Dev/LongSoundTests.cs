@@ -222,13 +222,13 @@ namespace ReplayViewer.Dev
         private static void WaitingHoldsNoCopies()
         {
             var data = new SegmentData();
-            for (int i = 0; i < 20; i++)
+            for (int i = 0; i < 50; i++)
                 Sounding(data, i + 1, Engine, i * 20, i * 20 + 19, i * 20 + 19, true, (i * 20, 0), (i * 20 + 10, 1));
-            SoundPlan plan = Plan(data, 400);
+            SoundPlan plan = Plan(data, 1000);
             const int Length = 48000;
-            var shelf = new ClipShelf(5 * new SoundClip(new float[Length], new float[Length]).Bytes);
+            var shelf = new ClipShelf(12 * new SoundClip(new float[Length], new float[Length]).Bytes);
             var mixer = new SoundMixer(shelf);
-            mixer.Play(HoleWith(data, 400), plan, null);
+            mixer.Play(HoleWith(data, 1000), plan, null);
             shelf.Want(plan);
             var all = new List<WeakReference>();
             var hop = new float[960];
@@ -250,11 +250,14 @@ namespace ReplayViewer.Dev
                 mixer.Clock.Post(stamp, Ticks.PerSecond * time, rate);
                 mixer.Render(hop, stamp, false);
             }
-            shelf.GoTo(Ticks.From(395), true);
+            // Those of the beginning are there already when the replay jumps to its end and turns.
+            for (int i = 0; i < 300; i += 10)
+                At(i, 1);
+            shelf.GoTo(Ticks.From(995), true);
             int most = 0;
-            for (double time = 395; time > 5; time -= .04)
+            for (double time = 995; time > 5; time -= .08)
             {
-                At(time, -4);
+                At(time, -8);
                 if (n % 500 != 0)
                     continue;
                 GC.Collect();
@@ -262,7 +265,7 @@ namespace ReplayViewer.Dev
                 GC.Collect();
                 most = Math.Max(most, all.Count(one => one.IsAlive));
             }
-            Check(all.Count >= 20 && most <= 7, $"of {all.Count} copies no more than {most} are kept at once, where there is room for 5");
+            Check(all.Count >= 50 && most <= 14, $"of {all.Count} copies no more than {most} are kept at once, where there is room for 12");
         }
 
         private static void LongSoundsOfAFileMadeByHand()
