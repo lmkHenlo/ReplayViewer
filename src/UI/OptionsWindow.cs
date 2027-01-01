@@ -324,7 +324,6 @@ namespace ReplayViewer
             private readonly KeyListRow _row;
             /// <summary>All of its keys in one box, for while it is closed.</summary>
             private readonly PanelBox _box;
-            private readonly TextMeshProUGUI _open;
             private readonly Image _down, _up;
 
             internal KeyListView(PanelKit kit, Transform within, KeyListRow row) : base(kit, within, row, OptionsLook.RowWords)
@@ -332,7 +331,6 @@ namespace ReplayViewer
                 _row = row;
                 _box = new PanelBox(kit, "Box", Part, ViewerLook.SmallRadius, OptionsLook.KeyText);
                 _box.Put(OptionsLook.KeyBox(false));
-                _open = UiKit.Label("Open", Part, OptionsLook.OneByOne, OptionsLook.BesideKeyText, "One by one");
                 _down = kit.Shape("Down", Part, OptionsLook.OpensArrow(false), Symbol.Down);
                 _up = kit.Shape("Up", Part, OptionsLook.OpensArrow(true), Symbol.Up);
             }
@@ -345,10 +343,9 @@ namespace ReplayViewer
                 _box.Colour = isLit ? palette.KeyBoxInRow : palette.KeyBox;
                 _box.Label.text = _row.Keys;
                 _box.Label.color = palette.Text;
-                PanelBox.Switch(_open, !isOpen);
                 PanelBox.Switch(_down, !isOpen);
                 PanelBox.Switch(_up, isOpen);
-                _open.color = _down.color = _up.color = part == KeyListRow.Itself ? palette.Text : palette.Dim;
+                _down.color = _up.color = part == KeyListRow.Itself ? palette.Text : palette.Dim;
             }
         }
 

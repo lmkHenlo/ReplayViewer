@@ -133,10 +133,8 @@ namespace ReplayViewer
         internal static readonly Place RowMark = new Place(RowBox.X, RowBox.Y, 3, RowBox.Height);
         /// <summary>The words of a row that is one of many, and stands under those.</summary>
         internal static readonly Place InnerWords = new Place(RowWords.X + 16, 0, RowWords.Width - 16, RowStep);
-        /// <summary>At the right of a row that opens.</summary>
-        internal static readonly Place OneByOne = new Place(End - 22 - 74, 0, 74, RowStep);
-
-        internal static Place OpensArrow(bool isOpen) => ViewerLook.Arrow(new Vector2(End - 10, RowStep / 2), 4.5f, isOpen ? Symbol.Up : Symbol.Down);
+        /// <summary>On a row that opens: in the middle of where other rows have their second box.</summary>
+        internal static Place OpensArrow(bool isOpen) => ViewerLook.Arrow(new Vector2(KeyBox(true).X + KeyWidth / 2, RowStep / 2), 4.5f, isOpen ? Symbol.Up : Symbol.Down);
 
         // The foot: a line or two about what the mouse is on.
         internal static readonly TextLook FootText = new TextLook(Lettering.Medium, 14.5f, lines: 2);

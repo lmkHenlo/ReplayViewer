@@ -99,8 +99,11 @@ namespace ReplayViewer.Dev
             Check(new[] { rests, over, cross, plus }.All(one => IsIn(one, inside)) && Near(rests.X + rests.Width / 2, 46, .01) && Near(plus.X + plus.Width / 2, 46, .01), "in a box the key and the plus are in its middle");
             Check(Near(over.X + over.Width / 2, 39, .01) && AreApart(new[] { over, cross }) && OptionsLook.ClearFrom > over.X + over.Width / 2 && OptionsLook.ClearFrom < cross.X, "with the mouse on it the key moves over for the cross");
             Check(IsIn(OptionsLook.RowMark, lit) && OptionsLook.RowMark.Right < OptionsLook.RowWords.X, "the mark is at the row's left");
-            Place arrow = OptionsLook.OpensArrow(false);
-            Check(AreApart(new[] { first, OptionsLook.OneByOne, arrow }) && IsIn(arrow, lit) && IsIn(OptionsLook.OpensArrow(true), lit), "a row that opens has words and an arrow in place of the second box");
+            foreach (bool isOpen in new[] { false, true })
+            {
+                Place arrow = OptionsLook.OpensArrow(isOpen);
+                Check(AreApart(new[] { first, arrow }) && IsIn(arrow, lit) && Near(arrow.X + arrow.Width / 2, second.X + second.Width / 2, .01) && Near(arrow.Y + arrow.Height / 2, second.Y + second.Height / 2, .51), "a row that opens has an arrow in the middle of the second box's place: " + Say(arrow));
+            }
             Check(PartsAreFew(), "the window has numbers for all parts of a row");
         }
 
