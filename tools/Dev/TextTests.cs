@@ -76,7 +76,7 @@ namespace ReplayViewer.Dev
             ["ListLook.UnderText"] = new[] { At(("row", ListLook.Under.Height)) },
             ["ListLook.FileNameText"] = new[] { At(("row", ListLook.FileName(1000).Height)) },
             ["ListLook.ProblemText"] = new[] { At(("row", ListLook.Problem(1000).Height)) },
-            ["ListLook.NoteText"] = new[] { At(("row", ListLook.Note(1000, false).Height / 3), ("over a tag", ListLook.Note(1000, true).Height)), At(("field", ListLook.Field(1000).Height)) },
+            ["ListLook.NoteText"] = new[] { At(("row", ListLook.Note(1000, 0).Height / 3), ("over a tag", ListLook.Note(1000, 1).Height)), At(("field", ListLook.Field(1000).Height)) },
             ["ListLook.TagText"] = new[] { At(("tag", ListLook.Tag(1000, 50, true).Height)) },
             ["ListLook.DateText"] = new[] { At(("row", ListLook.Date(1000).Height)) },
             ["ListLook.LengthText"] = new[] { At(("row", ListLook.Length(1000).Height)) },

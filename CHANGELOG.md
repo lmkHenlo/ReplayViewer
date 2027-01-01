@@ -49,6 +49,8 @@ The first release. What is new since beta 2, whose replays still open:
 - A replay file that was made to do harm can't freeze the game or fill its memory.
 - Keys are called by what is printed on your keyboard, also when it isn't a US one. The settings file also takes `Ctrl+R`, `1`, `Esc` or `Mouse 4`, as the viewer shows them, and a key that isn't understood is named on the screen.
 - When another part of the game fails just before recording, that frame is recorded all the same. Before, a replay could have a gap that nothing mentioned.
+- The replay list says all of why a replay is partial, on two lines when it is long. Before, the end was cut off.
+- The letters of "Delete", when the mod asks whether to delete a replay, are white. They were gray, which was hard to read.
 - A replay that a full or a slow disk cut short says so in the list. Before, it said that the game closed.
 - Joining a match in the middle costs a shorter frame as you arrive.
 - When the settings file can't be written, the mod works with the settings it has, and a message in the main menu says so. Before, it didn't start.

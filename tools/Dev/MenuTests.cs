@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using UnityEngine;
 
@@ -92,6 +93,7 @@ namespace ReplayViewer.Dev
             LongLists();
             Rows();
             ListPlaces();
+            EveryReasonShowsWhole();
             Binder();
             Squares();
             Contrast();
@@ -302,7 +304,7 @@ namespace ReplayViewer.Dev
             Place row = ListLook.Row(0, view.Width), heading = ListLook.Heading(0, view.Width);
             Check(Close(left + row.X, 524, .1) && Close(left + row.Right, 1854, .1) && Close(left + heading.X, 530, .1) && Close(left + heading.Right, 1854, .1), "from edge to edge");
             Place pill = ListLook.Pill(row.Width), date = ListLook.Date(row.Width);
-            Check(Close(524 + pill.X, 1675.5, .1) && Close(524 + date.Right, 1654.5, .1) && Close(524 + ListLook.Note(row.Width, false).X, 1038.5, .1) && Close(ListLook.Note(row.Width, false).Width, 395, .1) && Close(524 + ListLook.Name.X, 744.5, .1), "with what is in them");
+            Check(Close(524 + pill.X, 1675.5, .1) && Close(524 + date.Right, 1654.5, .1) && Close(524 + ListLook.Note(row.Width, 0).X, 1038.5, .1) && Close(ListLook.Note(row.Width, 0).Width, 395, .1) && Close(524 + ListLook.Name.X, 744.5, .1), "with what is in them");
 
             Check(new[] { 174, 268.5, 363 }.Select((y, i) => Close(ListLook.Filter((ListFilter)i, false).Y, y, .01)).All(x => x), "the filters are under the title");
             Check(ListLook.Tag(row.Width, 376, false).Width == 400 && ListLook.Tag(row.Width, 5000, false).Right < date.X, "the longest tag has room for its text and stays off the date");
@@ -317,7 +319,7 @@ namespace ReplayViewer.Dev
                 Check(line.Y >= buttons[0].Bottom && line.Bottom <= height && line.X == panel.X && Close(line.Right, panel.Right, .1) && ListLook.Line(100, width, height).Width == 124, on + "the line is below them");
                 view = ListLook.View(panel);
                 row = ListLook.Row(0, view.Width);
-                Place note = ListLook.Note(row.Width, true), tag = ListLook.Tag(row.Width, 5000, true), length = ListLook.Length(row.Width);
+                Place note = ListLook.Note(row.Width, 1), tag = ListLook.Tag(row.Width, 5000, true), length = ListLook.Length(row.Width);
                 Check(ListLook.Name.Right <= note.X && note.Right <= ListLook.Date(row.Width).X && tag.Right <= length.X && length.Right < ListLook.Pill(row.Width).X && ListLook.Pill(row.Width).Right < row.Width, on + "nothing in a row covers another");
                 Check(note.Bottom <= tag.Y && tag.Bottom < ListLook.RowHeight, on + "a tag fits under a note");
                 Check(ListLook.Track(view).X > view.X + row.Right - 1, on + "the bar is beside the rows");
@@ -333,7 +335,7 @@ namespace ReplayViewer.Dev
             Fits(ListLook.UnderText, ListLook.Under, "what is under them");
             Fits(ListLook.FileNameText, ListLook.FileName(row.Width), "file names");
             Fits(ListLook.ProblemText, ListLook.Problem(row.Width), "problems");
-            Fits(ListLook.NoteText, ListLook.Note(row.Width, true), "notes");
+            Fits(ListLook.NoteText, ListLook.Note(row.Width, 1), "notes");
             Fits(ListLook.NoteText, ListLook.Field(row.Width).Inside(ListLook.FieldBorder), "typing them");
             Fits(ListLook.TagText, ListLook.Tag(row.Width, 10, true), "tags");
             Fits(ListLook.DateText, ListLook.Date(row.Width), "dates");
@@ -344,6 +346,54 @@ namespace ReplayViewer.Dev
             Check(ListLook.Tag(1330, 100, false).Width == 124 && Close(ListLook.Tag(1330, 100, false).Y, 41.5, .01), "a tag is as wide as its text");
             Check(Close(ListLook.Picture(16 / 9f).Width, 195, .01) && ListLook.Picture(16 / 9f).Height > 102 && ListLook.Picture(16 / 9f).Y < 0 && ListLook.Picture(4).Height == 102 && ListLook.Picture(0).Height == 102, "pictures fill their tile");
             Check(ListLook.Handle(800, 700) == 1 && ListLook.Handle(800, 1600) == .5f && ListLook.Handle(800, 250000) == .08f, "the bar's handle stays big enough to grab");
+        }
+
+        /// <summary>A replay that isn't whole says why, and all of it.</summary>
+        private static void EveryReasonShowsWhole()
+        {
+            // The game's letters are 7.9 to 8.6 wide on average, in texts like these.
+            const float letter = 8.7f;
+            float Wide(string text) => text.Length * letter;
+            string[] joined = { "", "joined on hole 18" }, stopped = { "", "left on hole 18", "connection lost after hole 18", "recording stopped on hole 18" }, never = { "the game closed", "the disk was too slow", "the file couldn't be written" };
+            string[] features = typeof(GameAccess).GetFields(BindingFlags.Static | BindingFlags.NonPublic).Where(f => f.IsLiteral && f.FieldType == typeof(string)).Select(f => MatchDescription.What((string)f.GetRawConstantValue())).Where(what => what != null).OrderByDescending(what => what.Length).ToArray();
+            Check(features.Length > 30, "all that can be missing: " + features.Length);
+            string Without(int count) => count == 0 ? "" : "without " + InWords.Some(features.Take(count).ToArray());
+            string[] reasons = joined.SelectMany(a => stopped.Concat(never).SelectMany(b => new[] { 0, 1, 2, 4, features.Length }.Select(c => string.Join(", ", new[] { a, b, Without(c) }.Where(part => part != "")))))
+                .Concat(features.Select(what => "without " + what)).Where(reason => reason != "").Select(reason => "Partial: " + reason).ToArray();
+            Check(reasons.Max(Wide) > 1500, "a very long one is among them");
+            foreach ((float width, float height) in new[] { (1920f, 1080f), (1920f, 1200f), (2520f, 1080f), (1920f, 1440f) })
+            {
+                float row = ListLook.Row(0, ListLook.View(ListLook.Panel(width, height)).Width).Width;
+                foreach (bool underNote in new[] { false, true })
+                    foreach (string reason in reasons)
+                    {
+                        TagShape tag = TagShape.Of(reason, row, underNote, Wide);
+                        string what = $"{width} x {height}, {(underNote ? "under a note" : "alone")}: {tag.Text}";
+                        string[] lines = tag.Text.Split('\n');
+                        float room = tag.Box.Width - 2 * ListLook.TagPadding + .01f;
+                        bool isWhole = string.Join(" ", lines) == reason && lines.Length == tag.Lines && lines.All(line => Wide(line) * tag.Size / ListLook.TagText.Size <= room);
+                        bool hasPlace = tag.Box.Height >= tag.Lines * tag.Size * 1.2f && tag.Box.Right <= ListLook.Date(row).X - 7.9f && tag.Box.Y >= (underNote ? ListLook.Note(row, tag.Lines).Bottom : 7.9f) && tag.Box.Bottom <= ListLook.RowHeight - 5.4f;
+                        if (!isWhole || !hasPlace)
+                            Check(false, $"{what}, {tag.Size} in {Say(tag.Box)}");
+                    }
+                Check(true, "every reason is whole, and in its row");
+            }
+            const float usual = 1330;
+            foreach (bool underNote in new[] { false, true })
+            {
+                TagShape brief = TagShape.Of("Partial: joined on hole 5", usual, underNote, Wide), two = TagShape.Of("Partial: joined on hole 1, connection lost after hole 9", usual, underNote, Wide);
+                Check(brief.Lines == 1 && Same(brief.Box, ListLook.Tag(usual, Wide(brief.Text), underNote)) && brief.Size == ListLook.TagText.Size, "a short one is as it was");
+                Check(two.Text == "Partial: joined on hole 1,\nconnection lost after hole 9" && two.Size == ListLook.TagText.Size && Close(two.Box.Width, 28 * letter + 24, .01), "a longer one has two lines of about the same length, in the same letters: " + two.Text);
+            }
+            string older = RowText.Tag(new ReplayInfo { GameVersion = "SBG 1.5.0-850-steam" }, "SBG 1.5.1-868-steam");
+            Check(TagShape.Of(older, usual, false, text => text.Length * 8.61f).Lines == 1, "what is said of an older version has one line");
+            // Only a file that was made up says more, or in words without end.
+            foreach (string odd in new[] { "Partial: " + new string('W', 280), string.Concat(Enumerable.Repeat("so much to say ", 40)), new string(' ', 200), "a\nb\n\n\nc" + new string('d', 60), "Partial: " + string.Concat(Enumerable.Repeat("\ud83d\ude00", 100)) })
+                foreach (bool underNote in new[] { false, true })
+                {
+                    TagShape tag = TagShape.Of(odd, usual, underNote, Wide);
+                    Check(tag.Box.Right <= ListLook.Date(usual).X && tag.Box.Bottom <= ListLook.RowHeight && tag.Box.Y >= 0 && tag.Text.Split('\n').All(line => Wide(line) * tag.Size / ListLook.TagText.Size <= tag.Box.Width - 2 * ListLook.TagPadding + .01f), "whatever a file says stays in the row: " + Say(tag.Box));
+                }
         }
 
         /// <summary>The strip, the page and the rings of the panel.</summary>

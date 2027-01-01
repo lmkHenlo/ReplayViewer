@@ -201,12 +201,31 @@ namespace ReplayViewer
 
         internal static Place Problem(float width) => new Place(NameX, 58, DateX(width) - 21 - NameX, 30);
 
-        internal static Place Note(float width, bool overTag) => overTag ? new Place(NoteX, 20, NoteWidth(width), 34) : new Place(NoteX, 10, NoteWidth(width), RowHeight - 20);
+        /// <param name="tagLines">How many lines the tag under it has, or 0 without one.</param>
+        internal static Place Note(float width, int tagLines) =>
+            tagLines == 0 ? new Place(NoteX, 10, NoteWidth(width), RowHeight - 20) : new Place(NoteX, tagLines == 1 ? 20 : 8, NoteWidth(width), 34);
 
-        /// <summary>A tag has no room for less than its text, so it may come closer to the date than a note.</summary>
-        /// <param name="text">How wide its text is.</param>
+        /// <summary>How wide a tag may be. It has no room for less than its text, so it may come closer to the date than a note.</summary>
+        internal static float MostTag(float width) => DateX(width) - 8 - NoteX;
+
+        /// <param name="text">How wide its text is, which has one line.</param>
         internal static Place Tag(float width, float text, bool underNote) =>
-            new Place(NoteX, underNote ? 59 : (RowHeight - TagHeight) / 2, Mathf.Min(text + 2 * TagPadding, DateX(width) - 8 - NoteX), TagHeight);
+            new Place(NoteX, underNote ? 59 : (RowHeight - TagHeight) / 2, Mathf.Min(text + 2 * TagPadding, MostTag(width)), TagHeight);
+
+        // One with more lines, under a note or by itself.
+        private const float TagTop = 42, TagEnd = 105.5f, TagEdge = 8;
+
+        private static float TagHeightOf(float size, int lines) => lines * size * LineHeights.Of(Lettering.Heavy) + TagHeight - TagText.LineHeight;
+
+        internal static int MostTagLines(float size, bool underNote) =>
+            (int)(((underNote ? TagEnd - TagTop : RowHeight - 2 * TagEdge) - TagHeight + TagText.LineHeight) / (size * LineHeights.Of(Lettering.Heavy)));
+
+        /// <param name="text">How wide its longest line is, in letters of this <paramref name="size"/>.</param>
+        internal static Place Tag(float width, float text, float size, int lines, bool underNote)
+        {
+            float height = TagHeightOf(size, lines);
+            return new Place(NoteX, ((underNote ? TagTop + TagEnd : RowHeight) - height) / 2, Mathf.Min(text + 2 * TagPadding, MostTag(width)), height);
+        }
 
         /// <summary>Where a note is typed.</summary>
         internal static Place Field(float width) => new Place(NoteX - 14, (RowHeight - 54) / 2, NoteWidth(width) + 28, 54);

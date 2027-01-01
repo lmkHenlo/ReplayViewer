@@ -61,8 +61,6 @@ namespace ReplayViewer
             _tag = UiKit.Box("Tag", _part, default, ListLook.TagRadius);
             _tagPart = _tag.rectTransform;
             _tagText = UiKit.Label("Text", _tagPart, default, ListLook.TagText);
-            // A little less at the right: a text that just fits mustn't be cut.
-            UiKit.FillText(_tagText, ListLook.TagPadding, ListLook.TagPadding - 1);
             _date = UiKit.Label("Date", _part, default, ListLook.DateText);
             _length = UiKit.Label("Length", _part, default, ListLook.LengthText);
             _pill = UiKit.Box("Result", _part, default, ListLook.PillRadius);
@@ -174,15 +172,27 @@ namespace ReplayViewer
             bool hasTag = Look.Tag.Length > 0 && !_isTyped, hasNote = Look.Note.Length > 0 && !_isTyped;
             UiKit.PutText(_fileName, ListLook.FileName(_width));
             UiKit.PutText(_problem, ListLook.Problem(_width));
-            UiKit.PutText(_note, ListLook.Note(_width, hasTag));
-            _note.text = hasNote ? Look.Note : "";
-            _tagText.text = Look.Tag;
             _tag.gameObject.SetActive(hasTag);
-            if (hasTag)
-                UiKit.Put(_tagPart, ListLook.Tag(_width, _tagText.GetPreferredValues(Look.Tag, UiKit.Endless, UiKit.Endless).x, hasNote));
+            int tagLines = hasTag ? LayTag(hasNote) : 0;
+            UiKit.PutText(_note, ListLook.Note(_width, tagLines));
+            _note.text = hasNote ? Look.Note : "";
             UiKit.PutText(_date, ListLook.Date(_width));
             UiKit.PutText(_length, ListLook.Length(_width));
             UiKit.Put(_pill.rectTransform, ListLook.Pill(_width));
+        }
+
+        /// <returns>How many lines it has.</returns>
+        private int LayTag(bool underNote)
+        {
+            // Measured in letters of the usual size.
+            _tagText.fontSize = ListLook.TagText.Size;
+            TagShape tag = TagShape.Of(Look.Tag, _width, underNote, text => _tagText.GetPreferredValues(text, UiKit.Endless, UiKit.Endless).x);
+            _tagText.fontSize = tag.Size;
+            _tagText.text = tag.Text;
+            UiKit.Put(_tagPart, tag.Box);
+            // A little less free at the right: a text that just fits mustn't be cut.
+            UiKit.PutText(_tagText, new Place(ListLook.TagPadding, 0, tag.Box.Width - 2 * ListLook.TagPadding + 1, tag.Box.Height), tag.Lines);
+            return tag.Lines;
         }
 
         public void OnPointerClick(PointerEventData eventData)
