@@ -104,6 +104,7 @@ namespace ReplayViewer
         internal readonly Sound Of;
         internal CopyKey Copy;
         internal readonly bool OnlyOwn;
+        internal readonly SoundGroup Group;
         /// <summary>When its copy begins, and when it starts to fade out, or <see cref="WithCopy"/>.</summary>
         internal readonly int From, Until;
         /// <summary>All parts of a sound have the same.</summary>
@@ -121,6 +122,7 @@ namespace ReplayViewer
             Of = of;
             Copy = copy;
             OnlyOwn = onlyOwn;
+            Group = SoundRules.GroupOf(copy.About.Name);
             Outcome = outcome;
             From = from;
             Until = until;
@@ -183,12 +185,14 @@ namespace ReplayViewer
         /// <summary>In samples: how long ends are, at most, when they begin in a copy of their own, and how long a copy is that goes round.</summary>
         private const int MostEnd = 5 * SoundClip.Rate, EndAfter = 3 * SoundClip.Rate / 2, Round = 10 * SoundClip.Rate;
         /// <summary>No hole has nearly as many copies for one sound alone. A file made by hand can.</summary>
-        private const int MostOwn = 4000;
+        private const int MostOwn = 4000, MostMufflings = 500;
 
         /// <summary>In the order they begin.</summary>
         internal readonly List<PlannedSound> All = new List<PlannedSound>();
         /// <summary>Those of them that can go on for more than <see cref="Longest"/>.</summary>
         internal readonly List<PlannedSound> Long = new List<PlannedSound>();
+        /// <summary>What muffles the others, in the player's own view.</summary>
+        internal readonly List<Muffling> Mufflings = new List<Muffling>();
         /// <summary>Those whose copy is for them alone.</summary>
         internal readonly List<PlannedSound> Own = new List<PlannedSound>();
         /// <summary>How many there are by name that this can't play yet, and that this version of the game doesn't have.</summary>
@@ -227,12 +231,22 @@ namespace ReplayViewer
             var steady = new List<(Sound Sound, CopyKey Settings, bool OnlyOwn, int End)>();
             foreach (Sound sound in sounds.All)
             {
+                bool isSnapshot = sound.Key.StartsWith("snapshot:", StringComparison.Ordinal);
+                if (Muffling.By(sound) is Muffling muffling && plan.Mufflings.Count < MostMufflings)
+                {
+                    plan.Mufflings.Add(muffling);
+                    if (isSnapshot)
+                    {
+                        plan.Playable++;
+                        continue;
+                    }
+                }
                 if (!known.TryGetValue(sound.Key, out SoundAbout one))
                 {
                     sounds.TryGetNumber(sound.Key, out SoundNameSample number);
                     known.Add(sound.Key, one = about(sound.Key, number));
                 }
-                if (one == null || sound.Key.StartsWith("snapshot:", StringComparison.Ordinal))
+                if (one == null || isSnapshot)
                 {
                     Count(plan.Unknown, sound.Key);
                     continue;

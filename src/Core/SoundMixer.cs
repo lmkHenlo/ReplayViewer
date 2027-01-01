@@ -40,6 +40,17 @@ namespace ReplayViewer
         internal int MostGoing, MostVoices;
     }
 
+    /// <summary>How loud a replay is, and each group in it. 1 is as loud as the game's makers made it.</summary>
+    internal struct SoundLevels
+    {
+        internal float Overall, Effects, Announcer, Ambience, Music;
+
+        /// <summary>As loud as the game with its sliders where they are at first.</summary>
+        internal static readonly SoundLevels Usual = new SoundLevels { Overall = .5f, Effects = 1, Announcer = 1, Ambience = 1, Music = 0 };
+
+        internal float Of(SoundGroup group) => Overall * (group == SoundGroup.Effects ? Effects : group == SoundGroup.Announcer ? Announcer : group == SoundGroup.Ambience ? Ambience : Music);
+    }
+
     /// <summary>
     /// Makes a replay's sound, 10 ms at a time: takes the copies of what can be heard now, puts each where it is around the
     /// camera and adds them up. It asks the hole itself where everything is, which any thread can do. One thread makes the
@@ -50,8 +61,6 @@ namespace ReplayViewer
         internal const int Hop = Stretcher.Hop;
         /// <summary>As many as the game's own engine plays at once.</summary>
         internal const int MostVoices = 32;
-        /// <summary>How loud all of it is: what the game's own sliders begin with.</summary>
-        internal const float Overall = .5f;
         private const int Longest = SoundPlan.Longest;
         /// <summary>No match has so many at once, nor so many in <see cref="Longest"/>, which all wait in reverse. A file made by hand can.</summary>
         private const int MostAtOnce = 1000, MostWaiting = 4000;
@@ -83,6 +92,7 @@ namespace ReplayViewer
         private Vector3 _ear;
         private Quaternion _turn = Quaternion.identity;
         private bool _isOwn = true;
+        private SoundLevels _levels = SoundLevels.Usual;
         private PanLaw _law = PanLaw.Usual();
 
         // Only for the thread that makes the sound.
@@ -94,7 +104,20 @@ namespace ReplayViewer
         private readonly Stack<Going> _spares = new Stack<Going>();
         private readonly Stack<Stretcher> _voices = new Stack<Stretcher>();
         private readonly Limiter _limiter = new Limiter();
-        private readonly float[] _left = new float[Hop], _right = new float[Hop], _oneLeft = new float[Hop], _oneRight = new float[Hop];
+        private readonly float[] _oneLeft = new float[Hop], _oneRight = new float[Hop];
+
+        /// <summary>All sounds of a group together, on their way to the others.</summary>
+        private sealed class Group
+        {
+            internal readonly float[] Left = new float[Hop], Right = new float[Hop];
+            internal readonly ToneFilter Filter = new ToneFilter();
+            /// <summary>How loud it was at the end of the last slice. Below 0 at first.</summary>
+            internal float Before = -1;
+            internal bool IsUsed;
+        }
+
+        private readonly float[] _muffled = new float[4];
+        private readonly Group[] _groups = { new Group(), new Group(), new Group(), new Group() };
 
         internal SoundMixer(ClipShelf shelf)
         {
@@ -120,6 +143,16 @@ namespace ReplayViewer
                 (_ear, _turn, _isOwn) = (at, turn, isOwn);
         }
 
+        /// <summary>From now on. It is heard with what is made next.</summary>
+        internal SoundLevels Levels
+        {
+            set
+            {
+                lock (_lock)
+                    _levels = value;
+            }
+        }
+
         /// <summary>Whether what was made for a moment isn't right any more.</summary>
         internal bool IsOff(long heardAt)
         {
@@ -140,14 +173,21 @@ namespace ReplayViewer
             SoundPlan plan;
             SoundCounts counts;
             bool isOwn, isOther;
+            SoundLevels levels;
             lock (_lock)
             {
+                levels = _levels;
                 (ear, back, isOwn) = (_ear, Rotation.Conjugate(_turn), _isOwn);
                 (hole, plan, counts, isOther) = (_nextHole, _nextPlan, _nextCounts, _isOther);
                 (_nextHole, _nextPlan, _nextCounts, _isOther) = (null, null, null, false);
             }
-            Array.Clear(_left, 0, Hop);
-            Array.Clear(_right, 0, Hop);
+            foreach (Group group in _groups)
+                if (group.IsUsed)
+                {
+                    Array.Clear(group.Left, 0, Hop);
+                    Array.Clear(group.Right, 0, Hop);
+                    group.IsUsed = false;
+                }
             if (isOther || isAnew)
                 Clock.Stop();
             bool runs = Clock.Next(heardAt, out double time, out bool isNew);
@@ -161,12 +201,52 @@ namespace ReplayViewer
                     Find(time);
                 Mix(time, ear, back, isOwn);
             }
+            Array.Clear(into, 0, 2 * Hop);
+            bool isMuffled = runs && isOwn && _plan != null && LookAtMufflings(time);
+            for (int i = 0; i < _groups.Length; i++)
+                Pour(_groups[i], isMuffled ? ToneOf((SoundGroup)i) : Tone.AsItIs, levels.Of((SoundGroup)i), into);
+            _limiter.Go(into);
+        }
+
+        /// <summary>Whether something muffles the player's hearing at a time, and how much of each kind.</summary>
+        private bool LookAtMufflings(double time)
+        {
+            Array.Clear(_muffled, 0, _muffled.Length);
+            bool any = false;
+            foreach (Muffling one in _plan.Mufflings)
+            {
+                // The same twice muffles no more than once.
+                _muffled[(int)one.What] = Math.Max(_muffled[(int)one.What], one.At(time));
+                any |= _muffled[(int)one.What] > 0;
+            }
+            return any;
+        }
+
+        private Tone ToneOf(SoundGroup group)
+        {
+            Tone all = Tone.AsItIs;
+            for (int i = 0; i < _muffled.Length; i++)
+                if (_muffled[i] > 0)
+                    all = all.And(Muffling.Of((Muffling.Kind)i, group, _muffled[i]));
+            return all;
+        }
+
+        /// <summary>Adds a group to the whole, left and right in turn.</summary>
+        private static void Pour(Group group, in Tone tone, float level, float[] into)
+        {
+            level *= ToneFilter.Loud(tone.Level);
+            float before = group.Before < 0 ? level : group.Before, by = (level - before) / Hop;
+            group.Before = level;
+            if (!group.IsUsed && !group.Filter.IsOn)
+                return;
+            group.Filter.Go(group.Left, group.Right, tone);
+            group.IsUsed = true;
             for (int i = 0; i < Hop; i++)
             {
-                into[2 * i] = Overall * _left[i];
-                into[2 * i + 1] = Overall * _right[i];
+                float now = before + by * (i + 1);
+                into[2 * i] += now * group.Left[i];
+                into[2 * i + 1] += now * group.Right[i];
             }
-            _limiter.Go(into);
         }
 
         /// <summary>Nothing goes on from here.</summary>
@@ -345,17 +425,19 @@ namespace ReplayViewer
             // The slice begins now, and its middle is what the voice is told.
             double middle = (time - one.Sound.From) / Ticks.PerSecond * SoundClip.Rate + SoundClip.Lead + Hop * Clock.Rate;
             one.Voice.Add(_oneLeft, _oneRight, middle, IsBackward ? -1 : 1, Math.Abs(Clock.Rate));
-            Pour(one.Before, one.Gains);
+            Pour(one.Sound.Group, one.Before, one.Gains);
             one.Before = one.Gains;
         }
 
-        /// <summary>Adds one voice to all, on its way from one place to the next.</summary>
-        private void Pour(in Gains from, in Gains to)
+        /// <summary>Adds one voice to its group, on its way from one place to the next.</summary>
+        private void Pour(SoundGroup of, in Gains from, in Gains to)
         {
+            Group group = _groups[(int)of];
+            group.IsUsed = true;
             const float Part = 1f / Hop;
             float ll = from.LL, lr = from.LR, rl = from.RL, rr = from.RR;
             float dll = (to.LL - ll) * Part, dlr = (to.LR - lr) * Part, drl = (to.RL - rl) * Part, drr = (to.RR - rr) * Part;
-            float[] left = _left, right = _right, oneLeft = _oneLeft, oneRight = _oneRight;
+            float[] left = group.Left, right = group.Right, oneLeft = _oneLeft, oneRight = _oneRight;
             for (int i = 0; i < left.Length; i++)
             {
                 float l = oneLeft[i], r = oneRight[i];
@@ -375,7 +457,7 @@ namespace ReplayViewer
             Array.Clear(_oneRight, 0, Hop);
             one.Voice.End(_oneLeft, _oneRight);
             if (fades)
-                Pour(one.Before, one.Before);
+                Pour(one.Sound.Group, one.Before, one.Before);
             _voices.Push(one.Voice);
             one.Voice = null;
         }

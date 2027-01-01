@@ -10,7 +10,9 @@ namespace ReplayViewer
         private const string Menus = "event:/SFX/UI/", Whistle = "event:/SFX/UI/Game Match UI/Start Whistle";
         private const string MenuAnnouncer = "event:/SFX/Announcer/Main Menu/", MenuMusic = "event:/Music/Main Menu Music", MenuMuffling = "snapshot:/menu", Water = "snapshot:/underwater";
         private const string Ambience = "event:/Ambience/", Panning = "Panning";
-        private const string WaterCamera = "event:/Ambience/Water Camera", UnderWater = "event:/Ambience/Underwater", Items = "event:/SFX/Item/", Charging = "event:/SFX/Player/Swing Charge Loop";
+        private const string WaterCamera = "event:/Ambience/Water Camera", Items = "event:/SFX/Item/", Charging = "event:/SFX/Player/Swing Charge Loop";
+        internal const string UnderWater = "event:/Ambience/Underwater";
+        private const string Announcer = "event:/SFX/Announcer/", Music = "event:/Music/";
         private const string Homing = "event:/SFX/Projectile/Homing Incoming";
 
         /// <summary>Whether a sound belongs to a menu or to talking, and not to the match.</summary>
@@ -32,6 +34,13 @@ namespace ReplayViewer
         /// </summary>
         internal static bool IsOnlyOwn(string name, bool hasPlace) =>
             name.IndexOf("whizz", StringComparison.OrdinalIgnoreCase) >= 0 || Begins(name, WaterCamera) || name == UnderWater || name == Homing || !hasPlace && (Begins(name, Items) || name == Charging);
+
+        /// <summary>
+        /// Whose volume a sound has. It is as in the game, but for the second voice that counts down, which has the volume of the
+        /// effects there.
+        /// </summary>
+        internal static SoundGroup GroupOf(string name) =>
+            Begins(name, Announcer) ? SoundGroup.Announcer : Begins(name, Music) ? SoundGroup.Music : Begins(name, Ambience) && !Begins(name, WaterCamera) && name != UnderWater ? SoundGroup.Ambience : SoundGroup.Effects;
 
         /// <summary>Whether the game works out by itself how a sound reaches the camera, and tells it with settings. Its place means nothing then.</summary>
         internal static bool IsPlacedByGame(string name) => name == Homing;

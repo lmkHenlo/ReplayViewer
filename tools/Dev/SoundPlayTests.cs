@@ -667,7 +667,7 @@ namespace ReplayViewer.Dev
                 Heard heard = new Heard(hole, _ => Noise.Clip(_click)) { Frame = frame }.Until(8);
                 double worst = starts.Max(at => Math.Abs(heard.Begins(at - .003, .3) - at) * SoundClip.Rate);
                 Check(worst <= 5 && heard.Mixer.Clock.Starts == 1, $"with {name}, every sound is there within a tenth of a millisecond: {worst:0.0} samples");
-                Check(Math.Abs(heard.PeakIn(.4, .6) - SoundMixer.Overall) < .01, "and as loud as it should be");
+                Check(Math.Abs(heard.PeakIn(.4, .6) - SoundLevels.Usual.Overall) < .01, "and as loud as it should be");
             }
 
             // What a frame says comes a little late, sometimes more and sometimes less.
@@ -699,14 +699,14 @@ namespace ReplayViewer.Dev
             HoleTimeline hole = HoleWith(data);
             // How loud it is says how far it is.
             SoundClip rising = Noise.Clip(Noise.Sound(2, t => t / 2 * Math.Sin(2 * Math.PI * 440 * t)));
-            double tone = SoundMixer.Overall * Roughest(Noise.Tone(.1)) / .5;
+            double tone = SoundLevels.Usual.Overall * Roughest(Noise.Tone(.1)) / .5;
 
             Heard paused = new Heard(hole, _ => rising) { Replay = wall => wall < 1 ? (9.5 + wall, 1) : wall < 3 ? (10.5, 0) : (7.5 + wall, 1) }.Until(4);
-            Check(Math.Abs(paused.PeakIn(.9, 1) / SoundMixer.Overall - .25) < .02 && paused.PeakIn(1.08, 3) == 0, "a pause is silent, as soon as what was made ahead is over");
-            Check(Math.Abs(paused.PeakIn(3.1, 3.2) / SoundMixer.Overall - .35) < .02 && Roughest(paused.Left) < 1.2 * tone, $"after it a sound goes on from where it was, without a click: {Roughest(paused.Left):0.0000}");
+            Check(Math.Abs(paused.PeakIn(.9, 1) / SoundLevels.Usual.Overall - .25) < .02 && paused.PeakIn(1.08, 3) == 0, "a pause is silent, as soon as what was made ahead is over");
+            Check(Math.Abs(paused.PeakIn(3.1, 3.2) / SoundLevels.Usual.Overall - .35) < .02 && Roughest(paused.Left) < 1.2 * tone, $"after it a sound goes on from where it was, without a click: {Roughest(paused.Left):0.0000}");
 
             Heard jumped = new Heard(hole, _ => rising) { Replay = wall => wall < 1 ? (9.5 + wall, 1) : (40.2 + wall, 1) }.Until(1.7);
-            Check(Math.Abs(jumped.PeakIn(1.2, 1.3) / SoundMixer.Overall - .75) < .02 && jumped.Mixer.Clock.Starts == 2 && Roughest(jumped.Left) < 1.5 * tone, "a jump into the middle of another sound plays its middle");
+            Check(Math.Abs(jumped.PeakIn(1.2, 1.3) / SoundLevels.Usual.Overall - .75) < .02 && jumped.Mixer.Clock.Starts == 2 && Roughest(jumped.Left) < 1.5 * tone, "a jump into the middle of another sound plays its middle");
             Check(jumped.Counts.Played == 2 && jumped.Counts.Late == 0, "and both were heard");
 
             // The game's thread says nothing for a second, and then goes on a tenth later than before.
@@ -754,7 +754,7 @@ namespace ReplayViewer.Dev
                 double begins = played.Begins(0), ends = 2.2 / speed - Enumerable.Reverse(played.Left).TakeWhile(x => Math.Abs(x) < .01f).Count() / (double)SoundClip.Rate;
                 double pitch = Pitch(played.Left.ToArray(), (int)(.8 / speed * SoundClip.Rate), (int)(.6 / speed * SoundClip.Rate));
                 Check(Math.Abs(begins - .1 / speed) < .015 && Math.Abs(ends - 2.1 / speed) < .02 && Math.Abs(pitch - 440) < 6, $"at {rate}x a tone is as long as its part of the replay, at its own pitch: from {begins:0.000} to {ends:0.000} s, {pitch:0.0} Hz");
-                Check(Roughest(played.Left) < 1.3 * SoundMixer.Overall * Roughest(Noise.Tone(.1)), $"and without a click: {Roughest(played.Left):0.0000}");
+                Check(Roughest(played.Left) < 1.3 * SoundLevels.Usual.Overall * Roughest(Noise.Tone(.1)), $"and without a click: {Roughest(played.Left):0.0000}");
             }
         }
 
@@ -791,7 +791,7 @@ namespace ReplayViewer.Dev
                 if (product > most)
                     (most, best) = (product, at);
             }
-            return (most / power / SoundMixer.Overall, Math.Abs(best - wanted) / 48);
+            return (most / power / SoundLevels.Usual.Overall, Math.Abs(best - wanted) / 48);
         }
 
         /// <summary>A step, and another a fifth of a second later.</summary>
@@ -899,8 +899,8 @@ namespace ReplayViewer.Dev
             HoleTimeline hole = HoleWith(data);
             // How loud it is says how far it is.
             SoundClip rising = Noise.Clip(Noise.Sound(2, t => t / 2 * Math.Sin(2 * Math.PI * 440 * t)));
-            double tone = SoundMixer.Overall * Roughest(Noise.Tone(.1)) / .5;
-            double Far(Heard heard, double at) => 2 * heard.PeakIn(at, at + .02) / SoundMixer.Overall;
+            double tone = SoundLevels.Usual.Overall * Roughest(Noise.Tone(.1)) / .5;
+            double Far(Heard heard, double at) => 2 * heard.PeakIn(at, at + .02) / SoundLevels.Usual.Overall;
 
             Heard turned = new Heard(hole, _ => rising) { Replay = wall => wall < 1.5 ? (9.5 + wall, 1) : (11 - (wall - 1.5), -1) }.Until(3);
             Check(Math.Abs(Far(turned, 1.4) - .91) < .02 && Math.Abs(Far(turned, 1.7) - .8) < .03 && Math.Abs(Far(turned, 2.2) - .3) < .03 && turned.PeakIn(2.53, 3) == 0, "a sound turns around where it is, and is over where it began");
@@ -942,7 +942,7 @@ namespace ReplayViewer.Dev
                 Heard pressed = Pressed();
                 float[] left = isAloud ? Aloud(pressed, 21) : pressed.Until(21).Left.ToArray();
                 double rough = Roughest(left), most = Peak(left);
-                Check(rough < 1.6 * SoundMixer.Overall * Roughest(Noise.Tone(.1)) && most < .75 * SoundMixer.Overall, $"keys pressed quickly make no click{(isAloud ? ", all the way to the speakers" : "")}: {rough:0.0000}, {pressed.Mixer.Clock.Starts} starts");
+                Check(rough < 1.6 * SoundLevels.Usual.Overall * Roughest(Noise.Tone(.1)) && most < .75 * SoundLevels.Usual.Overall, $"keys pressed quickly make no click{(isAloud ? ", all the way to the speakers" : "")}: {rough:0.0000}, {pressed.Mixer.Clock.Starts} starts");
                 Check(pressed.Mixer.Clock.Starts > 150 && Peak(left.Skip((int)(20.1 * SoundClip.Rate))) == 0, "and nothing is left on");
             }
         }
@@ -960,7 +960,7 @@ namespace ReplayViewer.Dev
             data.Hears(4, 29.5, SoundChange.Starts, Announcer);
             HoleTimeline hole = HoleWith(data, 30);
             Heard Back(double from, double length, double rate = -1) => new Heard(hole, _ => Noise.Clip(Noise.Tone(2))) { Replay = wall => (Math.Max(from + rate * wall, 0), from + rate * wall > 0 ? rate : 0) }.Until(length);
-            double full = .5 * SoundMixer.Overall;
+            double full = .5 * SoundLevels.Usual.Overall;
             bool Near(double a, double b) => Math.Abs(a - b) < .08 * full;
 
             Heard told = Back(12.5, 3);
@@ -1077,7 +1077,7 @@ namespace ReplayViewer.Dev
             Heard heard = new Heard(hole, key => Noise.Clip(Enumerable.Repeat(Loud(key), 48000).ToArray())).Until(1.5);
             // It isn't quite at the camera.
             Gains here = PanLaw.Usual().At(new Vector3(0, 2, -3), 1) * PanLaw.Fall(0, 1, 150, 3.6056f);
-            double wanted = Enumerable.Range(0, 32).Sum(i => .01 * (1 - .01 * i)) * (here.LL + here.RL) * SoundMixer.Overall;
+            double wanted = Enumerable.Range(0, 32).Sum(i => .01 * (1 - .01 * i)) * (here.LL + here.RL) * SoundLevels.Usual.Overall;
             Check(heard.Counts.MostVoices == 32 && heard.Counts.MostGoing == 60 && heard.Counts.Played == 32, $"of 60 at once the 32 loudest are heard: {heard.Counts.Played}");
             Check(Math.Abs(heard.PeakIn(1.2, 1.4) / wanted - 1) < .01, $"and no others: {heard.PeakIn(1.2, 1.4):0.0000} next to {wanted:0.0000}");
             Check(heard.Until(2.5).Counts.Crowded == 28, "the rest is counted");
@@ -1101,7 +1101,7 @@ namespace ReplayViewer.Dev
                 absurd.Sets(i + 1, 1, SoundValueSample.Volume, i % 2 == 0 ? float.MaxValue : float.NaN);
             }
             Heard loud = new Heard(HoleWith(absurd), _ => Noise.Clip(Noise.Tone(.5))).Until(2);
-            Check(loud.Left.Concat(loud.Right).All(float.IsFinite) && loud.PeakIn(0, 2) <= 40 * 4 * 1.26 * .5 * SoundMixer.Overall, "whatever a file says, what comes out is a sound");
+            Check(loud.Left.Concat(loud.Right).All(float.IsFinite) && loud.PeakIn(0, 2) <= 40 * 4 * 1.26 * .5 * SoundLevels.Usual.Overall, "whatever a file says, what comes out is a sound");
 
             var late = new SegmentData();
             late.Hears(1, 1, SoundChange.Starts, Announcer);
