@@ -75,7 +75,7 @@ namespace ReplayViewer
             KeyPrints.Look();
             bool elsewhere = IsElsewhere;
             Mouse mouse = Mouse.current;
-            // While the options are open they have all keys, so that one can be pressed there for an action.
+            // While the options are open the keys of the match do nothing.
             View.Cuts = IsHeld(Settings.CutButtons) && !_session.Shows.HasOptions;
             if (_panels.IsWaiting)
                 ReadForOptions(elsewhere);
@@ -199,13 +199,16 @@ namespace ReplayViewer
             bool hadOptions = _session.Shows.HasOptions;
             if (IsPressed(Settings.Options))
                 _panels.ToggleOptions();
-            if (hadOptions || _session.Shows.HasOptions)
+            if (hadOptions != _session.Shows.HasOptions)
                 return;
-            Transport clock = _session.Clock;
             if (IsPressed(Settings.Panels))
                 _session.Shows.TogglePanels();
             if (IsPressed(Settings.EventList))
                 _panels.ToggleList();
+            // What else there is to see can be put away beside the window. All other keys are for the match.
+            if (hadOptions)
+                return;
+            Transport clock = _session.Clock;
             if (IsPressed(Settings.Mute))
                 _session.ToggleMute();
             if (IsPressed(Settings.CleanView))

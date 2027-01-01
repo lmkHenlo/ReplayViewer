@@ -91,7 +91,7 @@ N hides them all. Names above players stay. `ShowTime` shows the time at the top
 
 ### The options
 
-B, or **Options** at the bottom right, opens a window with three tabs. The replay goes on meanwhile, and what you change shows or is heard at once and is saved. B, Esc or the cross closes it.
+B, or **Options** at the bottom right, opens a window with three tabs. The replay goes on meanwhile, and what you change shows or is heard at once and is saved. N and L still hide and show the panels and the list of events beside it. B, Esc or the cross closes it.
 
 - **Viewer** has everything about the panels, what is shown over the match, the speeds, first person and the camera. The window also opens while the panels are hidden, so that you can see what shows then.
 - **Sound** has the volumes (see [Sound](#sound)).
