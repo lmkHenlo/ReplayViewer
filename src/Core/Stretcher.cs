@@ -61,6 +61,9 @@ namespace ReplayViewer
         internal void Add(float[] left, float[] right, double middle, int way, double speed)
         {
             bool kept = false;
+            // Far away from the clip it's silent wherever that is, and a place has to fit into a number.
+            if (_clip.Loop == 0)
+                middle = Math.Min(Math.Max(middle, -SoundClip.Rate), _clip.Length + SoundClip.Rate);
             double latest = double.MaxValue;
             // At normal speed everything passes as it is.
             double want = _keepHits && Math.Abs(speed - 1) >= 1e-3 ? _clip.PathAt(speed).Place(middle, out kept, out latest) : middle;

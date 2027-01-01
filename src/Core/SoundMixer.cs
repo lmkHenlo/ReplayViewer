@@ -13,11 +13,11 @@ namespace ReplayViewer
 
         internal void Count(PlannedSound sound, Became now)
         {
-            if (now <= sound.Became)
+            if (now <= sound.Outcome.Became)
                 return;
-            Of(sound.Became)--;
+            Of(sound.Outcome.Became)--;
             Of(now)++;
-            sound.Became = now;
+            sound.Outcome.Became = now;
         }
 
         private int _nothing;
@@ -52,8 +52,7 @@ namespace ReplayViewer
         internal const int MostVoices = 32;
         /// <summary>How loud all of it is: what the game's own sliders begin with.</summary>
         internal const float Overall = .5f;
-        /// <summary>No short sound of the game lasts longer. In ticks.</summary>
-        private const int Longest = 15 * Ticks.PerSecond;
+        private const int Longest = SoundPlan.Longest;
         /// <summary>No match has so many at once, nor so many in <see cref="Longest"/>, which all wait in reverse. A file made by hand can.</summary>
         private const int MostAtOnce = 1000, MostWaiting = 4000;
         /// <summary>One that is heard already counts this much more, or two that are about as loud would take turns.</summary>
@@ -182,7 +181,18 @@ namespace ReplayViewer
         private bool IsBackward => Clock.Rate < 0;
 
         /// <summary>What can be heard at a time or from then on, wherever the clock was before. In reverse that is all that has begun by then.</summary>
-        private void Find(double time) => _next = IsBackward ? _plan.FirstFrom(time) - 1 : _plan.FirstFrom(time - Longest);
+        private void Find(double time)
+        {
+            _next = IsBackward ? _plan.FirstFrom(time) - 1 : _plan.FirstFrom(time - Longest);
+            // Those that go on for longer can have begun any time before.
+            foreach (PlannedSound sound in _plan.Long)
+            {
+                if (sound.From >= (IsBackward ? time : time - Longest))
+                    break;
+                if ((IsBackward || sound.Latest > time) && _going.Count < (IsBackward ? MostWaiting : MostAtOnce))
+                    Go(sound);
+            }
+        }
 
         private void Mix(double time, Vector3 ear, Quaternion back, bool isOwn)
         {
@@ -214,7 +224,8 @@ namespace ReplayViewer
                     }
                 }
                 float left = one.Clip == null ? 1 : one.Sound.Left(time, one.Clip, _plan.Length);
-                bool isOut = left <= 0 || time >= (one.Clip == null ? one.Sound.From + (double)Longest : one.Sound.End(one.Clip));
+                // Before its time it only waits.
+                bool isOut = left <= 0 && time > one.Sound.From || time >= (one.Clip == null ? one.Sound.Latest : one.Sound.End(one.Clip));
                 if (IsBackward ? time < one.Sound.From + behind : isOut)
                 {
                     Forget(i);
@@ -275,7 +286,10 @@ namespace ReplayViewer
         {
             List<PlannedSound> all = _plan.All;
             for (; _next >= 0 && all[_next].From > time - Longest; _next--)
-                if (_going.Count < MostWaiting)
+                // These are here already.
+                if (all[_next].Latest - all[_next].From > Longest)
+                    continue;
+                else if (_going.Count < MostWaiting)
                     Go(all[_next]);
                 // The others wait until there is room.
                 else if (all[_next].From <= time)
@@ -286,9 +300,9 @@ namespace ReplayViewer
 
         private void CountLate(PlannedSound sound)
         {
-            if (!sound.WasLate)
+            if (!sound.Outcome.WasLate)
                 _counts.Late++;
-            sound.WasLate = true;
+            sound.Outcome.WasLate = true;
         }
 
         private void Go(PlannedSound sound)
@@ -320,7 +334,8 @@ namespace ReplayViewer
             if (one.Voice == null)
             {
                 one.Voice = _voices.Pop();
-                one.Voice.Begin(one.Clip, true);
+                // Only what ends by itself has hits that the whole sound is about.
+                one.Voice.Begin(one.Clip, !one.Sound.GoesOn);
                 one.Before = one.Gains;
                 _counts.Count(one.Sound, Became.Played);
                 one.WasHeard = true;
@@ -390,7 +405,7 @@ namespace ReplayViewer
         private Gains GainsOf(PlannedSound sound, int time, Vector3 ear, Quaternion back, PanLaw law)
         {
             SoundAbout about = sound.Copy.About;
-            if (!about.HasPlace)
+            if (!about.HasPlace || SoundRules.IsPlacedByGame(about.Name))
                 return Gains.AsItIs;
             SoundPlaceTrack track = sound.Of.Place;
             if (track == null || track.Count == 0)

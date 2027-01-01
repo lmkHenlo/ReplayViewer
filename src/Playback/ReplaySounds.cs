@@ -130,6 +130,8 @@ namespace ReplayViewer
             int passed = backward ? _time - time : time - _time;
             if (backward != _backward || passed < 0 || passed > Jump * Math.Max(1, Math.Abs(rate)))
                 _maker.GoTo(time, backward);
+            else
+                _shelf.At(time);
             _time = time;
             _backward = backward;
         }

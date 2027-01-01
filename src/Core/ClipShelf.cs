@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace ReplayViewer
@@ -9,9 +10,14 @@ namespace ReplayViewer
     internal sealed class ClipShelf
     {
         /// <summary>In bytes.</summary>
-        internal const long Most = 150_000_000;
+        internal const long Most = 250_000_000;
         /// <summary>A sound that began a little earlier can still be heard.</summary>
         private const int Before = 2 * Ticks.PerSecond;
+        /// <summary>
+        /// In ticks: a copy for one sound alone is made when its time is at most this far away, and first of all when it's nearer
+        /// than the second. Each can be as big as twenty others.
+        /// </summary>
+        private const int Far = 120 * Ticks.PerSecond, Near = 15 * Ticks.PerSecond;
 
         private sealed class Place
         {
@@ -24,10 +30,14 @@ namespace ReplayViewer
         private readonly long _most;
         /// <summary>What the hole needs that is shown now.</summary>
         private readonly HashSet<CopyKey> _needed = new HashSet<CopyKey>();
+        private readonly HashSet<CopyKey> _owned = new HashSet<CopyKey>();
         private SoundPlan _plan;
         /// <summary>The sound of the plan to look at first, how many have been looked at since, and whether it goes back from there.</summary>
         private int _first, _looked;
         private bool _backward;
+        /// <summary>Where the replay is, and where it was when there was no room for a copy for one sound alone.</summary>
+        private int _now, _noRoomAt;
+        private bool _hadNoRoom;
         /// <summary>How many places have each clip, as takes that turn out to be the same share one.</summary>
         private readonly Dictionary<SoundClip, int> _shared = new Dictionary<SoundClip, int>();
         private long _uses;
@@ -42,7 +52,7 @@ namespace ReplayViewer
         internal int Count { get { lock (_all) return _shared.Count; } }
 
         /// <summary>Copies that the hole needs and that there was no room for.</summary>
-        internal bool IsFull { get { lock (_all) return _full; } }
+        internal bool IsFull { get { lock (_all) return _full || _hadNoRoom; } }
 
         /// <summary>Another hole, or none. What it needs is asked for from the start on.</summary>
         internal void Want(SoundPlan plan)
@@ -52,11 +62,16 @@ namespace ReplayViewer
                 _plan = plan;
                 _first = _looked = 0;
                 _backward = false;
-                _full = false;
+                _full = _hadNoRoom = false;
+                _now = 0;
                 _needed.Clear();
+                _owned.Clear();
                 if (plan != null)
                     foreach (PlannedSound sound in plan.All)
-                        _needed.Add(sound.Copy);
+                        if (!IsForOne(sound.Copy))
+                            _needed.Add(sound.Copy);
+                        else
+                            _owned.Add(sound.Copy);
             }
         }
 
@@ -70,8 +85,18 @@ namespace ReplayViewer
                 _first = backward ? _plan.FirstFrom(time) - 1 : _plan.FirstFrom((double)time - Before);
                 _backward = backward;
                 _looked = 0;
+                _now = time;
             }
         }
+
+        /// <summary>Where the replay is by now, when it has only gone on.</summary>
+        internal void At(int time)
+        {
+            lock (_all)
+                _now = time;
+        }
+
+        private static bool IsForOne(CopyKey key) => key.Script?.Of != null;
 
         /// <summary>Null when it isn't there.</summary>
         internal SoundClip Find(CopyKey key)
@@ -97,18 +122,39 @@ namespace ReplayViewer
         {
             lock (_all)
             {
-                if (_plan == null || _full)
+                if (_plan == null)
                     return null;
                 List<PlannedSound> all = _plan.All;
-                for (; _looked < all.Count; _looked++)
+                CopyKey own = NextOwn(Near);
+                if (own != null)
+                    return own;
+                for (; !_full && _looked < all.Count; _looked++)
                 {
                     CopyKey key = all[(_first + (_backward ? all.Count - _looked : _looked)) % all.Count].Copy;
-                    if (!_all.ContainsKey(key))
+                    if (!IsForOne(key) && !_all.ContainsKey(key))
                         return key;
                 }
-                return null;
+                return NextOwn(Far);
             }
         }
+
+        /// <summary>The nearest one that is for one sound alone and isn't there, as far away as that.</summary>
+        private CopyKey NextOwn(int far)
+        {
+            if (_plan.Own.Count == 0 || _hadNoRoom && Math.Abs((long)_now - _noRoomAt) < Near)
+                return null;
+            List<PlannedSound> own = _plan.Own;
+            (double from, double to) = Window(far);
+            for (int i = 0; i < own.Count; i++)
+            {
+                PlannedSound one = own[_backward ? own.Count - 1 - i : i];
+                if (one.From <= to && one.Latest >= from && !_all.ContainsKey(one.Copy))
+                    return one.Copy;
+            }
+            return null;
+        }
+
+        private (double From, double To) Window(int far) => _backward ? ((double)_now - far, (double)_now + Before) : ((double)_now - Before, (double)_now + far);
 
         /// <summary>A copy is ready. What was used longest ago makes room for it, but nothing that this hole needs.</summary>
         internal void Put(CopyKey key, SoundClip clip)
@@ -121,6 +167,12 @@ namespace ReplayViewer
                 long size = others > 0 ? 0 : clip.Bytes;
                 while (Size + size > _most && LetGoOfOldest())
                 {
+                }
+                if (Size + size > _most && IsForOne(key))
+                {
+                    // There is room again once the replay has gone on.
+                    (_hadNoRoom, _noRoomAt) = (true, _now);
+                    return;
                 }
                 if (Size + size > _most)
                 {
@@ -144,12 +196,17 @@ namespace ReplayViewer
                     _all.Add(key, new Place());
         }
 
+        /// <summary>A copy for one sound alone that is heard in that time.</summary>
+        private bool IsSoon(CopyKey key, double from, double to) =>
+            IsForOne(key) && _plan != null && _owned.Contains(key) && key.Script.TimeOf(key.Script.From) <= to && key.Script.TimeOf(key.Script.From + key.Script.Length) >= from;
+
         private bool LetGoOfOldest()
         {
             CopyKey oldest = null;
             long used = long.MaxValue;
+            (double from, double to) = Window(Far);
             foreach (KeyValuePair<CopyKey, Place> one in _all)
-                if (one.Value.Clip != null && one.Value.Used < used && !_needed.Contains(one.Key))
+                if (one.Value.Clip != null && one.Value.Used < used && !_needed.Contains(one.Key) && !IsSoon(one.Key, from, to))
                     (oldest, used) = (one.Key, one.Value.Used);
             if (oldest == null)
                 return false;

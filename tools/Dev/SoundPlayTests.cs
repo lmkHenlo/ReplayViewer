@@ -347,6 +347,7 @@ namespace ReplayViewer.Dev
         }
 
         private const string Footstep = "event:/SFX/Player/Footstep", Announcer = "event:/SFX/Announcer/In Game/Par", Blink = "event:/SFX/Item/Land Mine/armed blink";
+        private const string Engine = "event:/SFX/Golf Cart/Engine", Stars = "event:/SFX/Player/Knocked out", Charging = "event:/SFX/Player/Swing Charge Loop";
         private static readonly uint _material = NodePath.Hash("MaterialType");
 
         /// <summary>A few of the game's sounds, as its sound engine would describe them.</summary>
@@ -359,6 +360,12 @@ namespace ReplayViewer.Dev
                 case Blink:
                     return new SoundAbout { Name = name, EndsItself = true, HasPlace = true, Farthest = 100, Settings = new[] { new SoundAbout.Setting { Node = _intensity, Name = "intensity", Most = 1 } } };
                 case "event:/Ambience/Wind":
+                    return new SoundAbout { Name = name };
+                case Engine:
+                    return new SoundAbout { Name = name, HasPlace = true, Farthest = 200, Settings = new[] { new SoundAbout.Setting { Node = _intensity, Name = "intensity", Most = 1 } } };
+                case Stars:
+                    return new SoundAbout { Name = name, HasPlace = true, Farthest = 50 };
+                case Charging:
                     return new SoundAbout { Name = name };
                 case "event:/SFX/Gone":
                     return null;
@@ -388,8 +395,7 @@ namespace ReplayViewer.Dev
             data.Hears(4, 2.5, SoundChange.Starts, "event:/SFX/Gone");
             data.Hears(5, 2.6, SoundChange.Starts, "event:/SFX/Gone");
             SoundPlan plan = Plan(data);
-            Check(plan.All.Select(s => s.Copy.About.Name).SequenceEqual(new[] { Footstep, Announcer }) && plan.All[0].Copy.Values.SequenceEqual(new[] { 7f }), "short sounds are played in the order they begin, with their settings");
-            Check(plan.Kept.Count == 1 && plan.Kept["event:/Ambience/Wind"] == 1, "one that goes on is kept for later");
+            Check(plan.All.Where(s => !s.GoesOn).Select(s => s.Copy.About.Name).SequenceEqual(new[] { Footstep, Announcer }) && plan.All.First(s => !s.GoesOn).Copy.Values.SequenceEqual(new[] { 7f }), "short sounds are played in the order they begin, with their settings");
             Check(plan.Unknown.Count == 1 && plan.Unknown["event:/SFX/Gone"] == 2, "one that this version of the game doesn't have is counted by its name");
 
             var eighths = new SoundAbout.Setting { Most = 1, First = .25f };

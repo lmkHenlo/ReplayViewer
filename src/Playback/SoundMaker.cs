@@ -183,7 +183,7 @@ namespace ReplayViewer
                 return;
             }
             SoundPlan plan = SoundPlan.Of(hole.Sounds, hole.Length, About);
-            (_current.All, _current.Playable, _current.Copies, _current.Kept, _current.Unknown) = (hole.Sounds.Count, plan.All.Count, plan.Copies, plan.Kept, plan.Unknown);
+            (_current.All, _current.Playable, _current.Copies, _current.Kept, _current.Unknown) = (hole.Sounds.Count, plan.Playable, plan.Copies, plan.Kept, plan.Unknown);
             _shelf.Want(plan);
             (int time, bool backward) at;
             lock (_lock)
@@ -227,7 +227,9 @@ namespace ReplayViewer
                     _report.Copied(clip.Seconds, Since(from) / 1000);
                     bool isSame = hasOther && AreSame(clip, other.Clip);
                     _shelf.Put(key, isSame ? other.Clip : clip);
-                    _takes[any] = !hasOther ? (clip, 0) : (other.Clip, isSame && other.Same >= 0 ? other.Same + 1 : -1);
+                    // One that goes on has no takes, and its copy can be big.
+                    if (key.Script == null)
+                        _takes[any] = !hasOther ? (clip, 0) : (other.Clip, isSame && other.Same >= 0 ? other.Same + 1 : -1);
                     _failures = 0;
                 }
                 catch (Exception e) when (!(e is OperationCanceledException || e is EngineStoppedException))

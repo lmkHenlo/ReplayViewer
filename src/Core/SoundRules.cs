@@ -10,7 +10,8 @@ namespace ReplayViewer
         private const string Menus = "event:/SFX/UI/", Whistle = "event:/SFX/UI/Game Match UI/Start Whistle";
         private const string MenuAnnouncer = "event:/SFX/Announcer/Main Menu/", MenuMusic = "event:/Music/Main Menu Music", MenuMuffling = "snapshot:/menu", Water = "snapshot:/underwater";
         private const string Ambience = "event:/Ambience/", Panning = "Panning";
-        private const string WaterCamera = "event:/Ambience/Water Camera", Items = "event:/SFX/Item/";
+        private const string WaterCamera = "event:/Ambience/Water Camera", UnderWater = "event:/Ambience/Underwater", Items = "event:/SFX/Item/", Charging = "event:/SFX/Player/Swing Charge Loop";
+        private const string Homing = "event:/SFX/Projectile/Homing Incoming";
 
         /// <summary>Whether a sound belongs to a menu or to talking, and not to the match.</summary>
         internal static bool IsLeftOut(string name) =>
@@ -27,10 +28,13 @@ namespace ReplayViewer
 
         /// <summary>
         /// Whether only the player who recorded it heard a sound because of where they were or what they held: a bullet close to
-        /// the ear, their camera going under water, aiming. In a replay it belongs to their own view.
+        /// the ear, their camera going under water, aiming, charging a swing. In a replay it belongs to their own view.
         /// </summary>
         internal static bool IsOnlyOwn(string name, bool hasPlace) =>
-            name.IndexOf("whizz", StringComparison.OrdinalIgnoreCase) >= 0 || Begins(name, WaterCamera) || !hasPlace && Begins(name, Items);
+            name.IndexOf("whizz", StringComparison.OrdinalIgnoreCase) >= 0 || Begins(name, WaterCamera) || name == UnderWater || name == Homing || !hasPlace && (Begins(name, Items) || name == Charging);
+
+        /// <summary>Whether the game works out by itself how a sound reaches the camera, and tells it with settings. Its place means nothing then.</summary>
+        internal static bool IsPlacedByGame(string name) => name == Homing;
 
         private static bool Begins(string name, string with) => name.StartsWith(with, StringComparison.Ordinal);
     }
