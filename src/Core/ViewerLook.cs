@@ -92,7 +92,7 @@ namespace ReplayViewer
         /// <summary>What is free between the players and what is beside or under them.</summary>
         private const float Apart = 16;
         private const float HoleHeight = 34, HolePadding = 12, Divider = 1;
-        internal static readonly TextLook HoleText = new TextLook(Lettering.Heading, 20), HoleNameText = new TextLook(Lettering.Medium, 17);
+        internal static readonly TextLook HoleText = new TextLook(Lettering.Heading, 20);
 
         /// <summary>
         /// Where the line of the hole is: at the top right if there is room beside the players, or else right under them. What

@@ -302,16 +302,16 @@ namespace ReplayViewer
         {
             HoleInfo hole = session.Hole.Info;
             _box = new PanelBox(kit, "Hole", Part, ViewerLook.Radius);
-            string name = string.IsNullOrWhiteSpace(hole.Name) ? "" : kit.Shorten(ViewerLook.HoleNameText, hole.Name.Trim(), ViewerLook.MostHoleName);
-            Make(0, ViewerLook.HoleText, NameOf(hole.Number));
-            Make(1, ViewerLook.HoleNameText, name);
-            Make(2, ViewerLook.HoleText, hole.Par > 0 ? "Par " + hole.Par : "");
+            string name = string.IsNullOrWhiteSpace(hole.Name) ? "" : kit.Shorten(ViewerLook.HoleText, hole.Name.Trim(), ViewerLook.MostHoleName);
+            Make(0, NameOf(hole.Number));
+            Make(1, name);
+            Make(2, hole.Par > 0 ? "Par " + hole.Par : "");
         }
 
-        private void Make(int number, in TextLook look, string text)
+        private void Make(int number, string text)
         {
-            _texts[number] = UiKit.Label("Text", _box.Part, default, look, text);
-            _widths[number] = Kit.WidthOf(look, text);
+            _texts[number] = UiKit.Label("Text", _box.Part, default, ViewerLook.HoleText, text);
+            _widths[number] = Kit.WidthOf(ViewerLook.HoleText, text);
             _dividers[number] = Kit.Box("Divider", _box.Part, default);
         }
 
