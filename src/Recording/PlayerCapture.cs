@@ -76,6 +76,7 @@ namespace ReplayViewer
 
         /// <summary>Each on its own: one that an update removed mustn't cost the players.</summary>
         private readonly GuardedStep[] _details;
+        private readonly GuardedStep _outcome;
         /// <summary>Who is being looked at, and what was seen of them.</summary>
         private SeenPlayer _looked;
         private Look _look;
@@ -83,6 +84,11 @@ namespace ReplayViewer
         internal PlayerCapture(Recorder to)
         {
             _to = to;
+            _outcome = to.Part(GameAccess.Outcome, () =>
+            {
+                if (_looked != null)
+                    Result = ReadResult(_looked);
+            });
             _details = new[]
             {
                 Detail(GameAccess.Smoked, Look.SmokeHidden, seen => seen.Player.IsSmokeBombInvisibilityActive), Detail(GameAccess.Blinded, Look.Blinded, seen => seen.Player.IsBlinded),
@@ -331,10 +337,15 @@ namespace ReplayViewer
             if (me != null && _to.Now >= _resultDue && CourseManager.MatchState == MatchState.Ended)
             {
                 _resultDue = _to.Now + Ticks.PerSecond;
-                Result = me.Spectator ? "" : ReadResult(me);
+                _looked = me;
+                Result = "";
+                if (!me.Spectator)
+                    _outcome?.Run();
+                _looked = null;
             }
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static string ReadResult(SeenPlayer me)
         {
             if (MatchSetupMenu.CurrentGameMode == GameMode.Teams)
