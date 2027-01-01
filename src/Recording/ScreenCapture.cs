@@ -125,8 +125,9 @@ namespace ReplayViewer
                 Set(ScreenSlots.FlagYaw, MeterLog.FlagYaw, AngleSteps);
                 Set(ScreenSlots.FlagPower, MeterLog.FlagPower, Fine);
             }
+            Set(ScreenSlots.MarksAreSaved, MeterLog.HearsMarks);
             // They change all the time while you turn, and nobody sees more.
-            if (!_to.PlayerTick)
+            if (!_to.SlowScreenTick)
                 return;
             Set(ScreenSlots.MarkCount, MeterLog.Marks);
             for (int i = 0; i < MeterLog.Marks; i++)

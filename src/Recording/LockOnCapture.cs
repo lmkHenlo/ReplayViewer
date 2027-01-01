@@ -67,7 +67,7 @@ namespace ReplayViewer
             bool isNew = at < 0 || _all[at].OnChest != onChest;
             var seen = new Seen { Id = id, Round = _round, OnChest = onChest, At = isNew ? Vector3.zero : _all[at].At };
             // Who rides can change seats, or isn't in theirs yet, and the mark stays on the cart.
-            bool canMove = !isNew && !onChest && target.AsEntity.IsPlayer && _to.PlayerTick;
+            bool canMove = !isNew && !onChest && target.AsEntity.IsPlayer && _to.SlowScreenTick;
             if (!onChest && (isNew || canMove))
             {
                 Vector3 now = PlaceOn(target);

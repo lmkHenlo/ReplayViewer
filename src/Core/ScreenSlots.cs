@@ -47,6 +47,12 @@ namespace ReplayViewer
         /// </summary>
         internal const byte PreviewShown = 27, PreviewX = 28, PreviewY = 29, PreviewZ = 30, PreviewYaw = 31, PreviewPitch = 32;
 
+        /// <summary>
+        /// Whether the meter's marks of the ground are saved whenever they change. Replays from before this have no such slot: in
+        /// a fast game most of their marks are missing, and others stay for too long.
+        /// </summary>
+        internal const byte MarksAreSaved = 35;
+
         /// <summary>The first of the slots at the bottom of the screen, and of the small ones above them in a cart: see <see cref="ItemSlot"/>.</summary>
         internal const byte Hotkeys = 40, SmallHotkeys = 48;
         internal const int MostHotkeys = 8, MostSmallHotkeys = 4;

@@ -103,7 +103,7 @@ namespace ReplayViewer
         /// <summary>What the practice runs since the last match cost, for the next one's report.</summary>
         private readonly List<string> _practices = new List<string>();
 
-        private TickClock _playerClock, _cameraClock;
+        private TickClock _playerClock, _cameraClock, _slowClock;
         private HoleStats _stats;
         /// <summary>How the last hole that ended left you.</summary>
         private string _result = "";
@@ -186,6 +186,11 @@ namespace ReplayViewer
         /// <summary>Whether this frame saves players and balls, and whether it saves your view.</summary>
         internal bool PlayerTick { get; private set; }
         internal bool CameraTick { get; private set; }
+        /// <summary>
+        /// Whether this is also one of the frames, as many as there are for players, for what of your screen needn't be saved more
+        /// often. Players have a clock of their own, and in a fast game its frames are seldom those of your view.
+        /// </summary>
+        internal bool SlowScreenTick { get; private set; }
         /// <summary>Whether the end of the hole was announced: the game may have hidden or cleared things already.</summary>
         internal bool Ending => _notice != Notice.None;
         /// <summary>Whether this is only a practice run, whose failures mean nothing.</summary>
@@ -455,7 +460,7 @@ namespace ReplayViewer
                 PractiseWithoutScene();
             StartOver();
             Out = new SegmentData();
-            PlayerTick = CameraTick = Practising = true;
+            PlayerTick = CameraTick = SlowScreenTick = Practising = true;
             foreach (GuardedStep step in _steps)
                 step.Try();
             _share.Step(true);
@@ -566,6 +571,7 @@ namespace ReplayViewer
             StartOver();
             _playerClock = new TickClock(PlayerRate);
             _cameraClock = new TickClock(CameraRate);
+            _slowClock = new TickClock(PlayerRate);
 
             Out = _match.Rent();
             _lap = Stopwatch.GetTimestamp();
@@ -726,6 +732,7 @@ namespace ReplayViewer
         {
             PlayerTick = playerTick;
             CameraTick = cameraTick;
+            SlowScreenTick = cameraTick && _slowClock.Step(Now);
             // Before the players: the place of one who rides is saved from the cart's.
             long from = Stopwatch.GetTimestamp();
             _objects.Follow();

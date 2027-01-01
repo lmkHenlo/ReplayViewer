@@ -61,6 +61,22 @@ namespace ReplayViewer.Dev
                 if (clock.Step(Ticks.From(i / 60.0 + random.NextDouble() * .003)))
                     ticks++;
             Check(ticks >= 3595, $"frames that come 3 ms late now and then don't lose ticks: {ticks} of 3600");
+
+            // What of the screen is saved as often as players are goes by a clock that only steps in the frames of the screen.
+            foreach (int frames in new[] { 60, 75, 120, 144, 165, 240, 400 })
+            {
+                TickClock screen = new TickClock(60), slow = new TickClock(30), players = new TickClock(30);
+                int own = 0, together = 0;
+                for (int i = 0; i < 10 * frames; i++)
+                {
+                    int now = Ticks.From((double)i / frames);
+                    bool isScreen = screen.Step(now), isPlayers = players.Step(now);
+                    own += isScreen && slow.Step(now) ? 1 : 0;
+                    together += isScreen && isPlayers ? 1 : 0;
+                }
+                Check(own >= 297 && own <= 301, $"at {frames} frames a second it is saved 30 times a second: {own} in 10 s");
+                Check(frames < 144 || together < own * 2 / 3, $"by the clock of the players much of it would be missing, as the two often step in other frames: {together} at {frames}");
+            }
         }
 
         // Names

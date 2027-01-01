@@ -25,6 +25,9 @@ namespace ReplayViewer
         internal static float FlagYaw { get; private set; }
         internal static float FlagPower { get; private set; }
         internal static int Marks { get; private set; }
+        /// <summary>It is told of the marks. Without that, there being none means nothing.</summary>
+        internal static bool HearsMarks => _listensToMarks && _problem == null;
+        private static bool _listensToMarks;
 
         /// <summary>In the order they are along the meter.</summary>
         internal static ref readonly GroundMark Mark(int i) => ref _marks[i];
@@ -39,6 +42,7 @@ namespace ReplayViewer
         {
             Patch("SetTerrainLayersInternal", nameof(Listed.AfterMarks), typeof(Listed));
             Patch("HideTerrainLayersInternal", nameof(AfterNoMarks));
+            _listensToMarks = true;
         }
 
         /// <summary>Passes on what went wrong while listening to the marks.</summary>
