@@ -35,6 +35,7 @@ The first release. What is new since beta 2, whose replays still open:
 ### Changed
 
 - A new icon: a clapperboard in celadon on dark gray, from Font Awesome Free.
+- The license is MIT No Attribution (MIT-0) from this version on. The betas stay under MIT.
 - The newest 50 replays are kept by default, not 99. A settings file that you already have keeps its number in `ReplaysToKeep`.
 - The item slots of a replay are off by default. `ShowItemSlots` turns them on.
 - While the panels show, the item slots, the bar toward the hole and the wind (`ShowWind`) are hidden, the swing meter stands beside the list of events, and the countdown is in the middle under the players.

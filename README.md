@@ -343,4 +343,4 @@ Questions, ideas and reports of what doesn't work are welcome as [issues](https:
 
 ## License
 
-[MIT](https://github.com/lmkHenlo/ReplayViewer/blob/v0.1.0/LICENSE) © 2026 lmkHenlo
+[MIT-0](https://github.com/lmkHenlo/ReplayViewer/blob/v0.1.0/LICENSE) (MIT No Attribution) © 2026 lmkHenlo. The icon stays under the license named in [Credits](#credits).
