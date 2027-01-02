@@ -2,7 +2,7 @@
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] - not released yet
+## [0.1.0] - 2027-01-01
 
 The first release. What is new since beta 2, whose replays still open:
 
