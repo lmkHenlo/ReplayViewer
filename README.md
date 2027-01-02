@@ -6,7 +6,7 @@ Version 0.1.0, made for game version 1.5.1-868. When an update of the game takes
 
 It records every match you play to `BepInEx/Replays`, whether you host or join, unless you turn `RecordMatches` off. Only you need the mod, and nothing is sent to anyone. **Replays** in the main menu lists them (see [The list of replays](#the-list-of-replays)).
 
-In a replay, players, balls, carts, tees, the flag, item boxes, hazards, traffic, ice and items move as they did, forward or in reverse, from 0.25x to 4x. You see it through your own camera, any other player's, a golfer's own eyes, or a camera that you fly (see [Views](#views)). Your own view has what was on your screen: crosshairs and lock-on marks, the swing meter, item slots, tints and flashes. When you follow another player, you see their item slots, swing meter and crosshair (see [What is on the screen](#what-is-on-the-screen)). Everyone's name is over their head. Footprints, hits, explosions, smoke and fire play in both directions, and the texts over heads are there in the language you played in. Panels around the match have a timeline, the players and a list of what happened: hits, knockouts, falls, deflected balls, finishes, quick chat, and who joined or left (see [The panels](#the-panels)). You hear the match from where the camera is, at every speed and in reverse (see [Sound](#sound)). C takes everything off the picture, for recording a video. Esc goes back to the list.
+In a replay, players, balls, carts, tees, the flag, item boxes, hazards, traffic, ice and items move as they did, forward or in reverse, from 0.25x to 4x. You see it through your own camera, any other player's, a golfer's own eyes, or a camera that you fly (see [Views](#views)). Your own view has what was on your screen: crosshairs and lock-on marks, the swing meter, tints and flashes. When you follow another player, you see their swing meter and crosshair. Item slots, the wind and more can be turned on (see [What is on the screen](#what-is-on-the-screen)). Everyone's name is over their head. Footprints, hits, explosions, smoke and fire play in both directions, and the texts over heads are there in the language you played in. Panels around the match have a timeline, the players and a list of what happened: hits, knockouts, falls, deflected balls, finishes, quick chat, and who joined or left (see [The panels](#the-panels)). You hear the match from where the camera is, at every speed and in reverse (see [Sound](#sound)). C takes everything off the picture, for recording a video. Esc goes back to the list.
 
 A replay holds the names and the small profile pictures of everyone in the match, so whoever you give one to gets those as well. It also holds who did what to whom, what everyone had in their item slots, and the quick chat messages you saw. What people type or say is never saved, and neither are account numbers.
 
@@ -44,14 +44,14 @@ A replay in duller colors can't be watched, and its row says why: the file is da
 
 ## How many replays are kept
 
-The newest 99 are kept. When a match has been saved, the oldest replays over that number are deleted, along with any check reports about them. `ReplaysToKeep` sets the number, and 0 keeps all of them. Lowering it does nothing until the next match is saved.
+The newest 50 are kept. When a match has been saved, the oldest replays over that number are deleted, along with any check reports about them. `ReplaysToKeep` sets the number, and 0 keeps all of them. Lowering it does nothing until the next match is saved.
 
 - Only replays that were recorded on this computer count, and only those are deleted. Partial ones are among them.
 - Pinned replays, and replays that somebody gave you, don't count and are never deleted. Neither are files that can't be read, or whose description is damaged.
 - The mod knows its own replays by their names and start times in `BepInEx/Replays/recorded-here.txt`. If you rename a replay, it counts as somebody else's and stays. Without that file nothing is deleted.
 - The log says which replays were deleted, and which couldn't be.
 
-A match with 24 players takes about 84 MB an hour, and one with fewer players takes less. 99 long matches of that size are about 7 GB.
+A match with 24 players takes about 84 MB an hour, and one with fewer players takes less. 50 long matches of that size are about 3.5 GB.
 
 ## Views
 
@@ -131,7 +131,7 @@ What other programs or mods draw over the game stays.
 | Distance markers (`ShowDistanceMarkers`) | Flag and ball | Flag and their ball | Flag and the golfer's ball | Flag and ball; from the ball only the flag | Flag |
 | Line of a shot (`ShowShotPreview`) | As you saw it | No | Only yours | Only yours | No |
 
-The last four are off until you turn on their setting, and the others are on until you turn it off. The swing meter always has its own wind. Replays from before 0.1.0 miss most of the ground on your own swing meter when the game ran faster than 60 frames a second. There it is worked out, too. While the panels show, the item slots, the bar toward the hole and the wind are hidden, as the panels are in their place. The swing meter stands beside the list of events, and the countdown is in the middle under the players. Press N to hide the panels, and everything is where the game has it.
+The item slots and the last four are off until you turn on their setting, and the others are on until you turn it off. The swing meter always has its own wind. Replays from before 0.1.0 miss most of the ground on your own swing meter when the game ran faster than 60 frames a second. There it is worked out, too. While the panels show, the item slots, the bar toward the hole and the wind are hidden, as the panels are in their place. The swing meter stands beside the list of events, and the countdown is in the middle under the players. Press N to hide the panels, and everything is where the game has it.
 
 Names are in the colors of the teams in a team match. Far away they are smaller and fade, as in a match. They stay when you hide the panels with N. A name or a text over a head that would be behind a panel isn't shown.
 

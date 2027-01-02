@@ -23,8 +23,8 @@ The first release. What is new since beta 2, whose replays still open:
 - Each action can have a second key that does the same. In the settings file it stands after a bar: `Space | Tab`.
 - More settings for the viewer. A change counts at once, also in a replay that is open:
   - `ShowPlayerRow` and `ShowHoleSign` for the panels, and `StartWithEventList` for whether a replay opens with the list of events.
-  - `ShowTexts`, `ShowCrosshairs`, `ShowSwingMeter`, `ShowItemSlots` and `ShowScreenEffects` for what is over the match.
-  - `ShowTime` for the time at the top right while the panels are hidden, off by default.
+  - `ShowTexts`, `ShowCrosshairs`, `ShowSwingMeter` and `ShowScreenEffects` for what is over the match.
+  - `ShowItemSlots` for the item slots and `ShowTime` for the time at the top right, both while the panels are hidden and off by default.
   - `LongSkipSeconds` for how far the long skip goes, 10 to 60 seconds, and `FinerSpeeds` for 1.25x and 1.75x.
   - `ZoomStep` and `ZoomSmoothness` for the zoom, and `WidestFreeCamera` for how far the free camera zooms out.
 - The middle and side buttons of the mouse can be set for everything that a key can (`MiddleButton`, `BackButton`, `ForwardButton`), and `CutButtons` takes keys as well.
@@ -35,6 +35,8 @@ The first release. What is new since beta 2, whose replays still open:
 ### Changed
 
 - A new icon: a clapperboard in celadon on dark gray, from Font Awesome Free.
+- The newest 50 replays are kept by default, not 99. A settings file that you already have keeps its number in `ReplaysToKeep`.
+- The item slots of a replay are off by default. `ShowItemSlots` turns them on.
 - While the panels show, the item slots, the bar toward the hole and the wind (`ShowWind`) are hidden, the swing meter stands beside the list of events, and the countdown is in the middle under the players.
 - The mod's messages have the look and the colors of the viewer, in the menu and in a match too, and show above the bar while the panels are there.
 - Comma and period (`PreviousEvent`, `NextEvent`) also switch to the player who did what comes, as a click in the list of events does.

@@ -25,7 +25,7 @@ namespace ReplayViewer.Dev
 
             Settings.Bind(new ConfigFile(Sample.TempPath("cfg"), false));
             Check(Settings.RecordMatches.Value, "matches are recorded by default");
-            Check(Settings.ReplaysToKeep.Value == 99, "99 replays are kept by default");
+            Check(Settings.ReplaysToKeep.Value == 50, "50 replays are kept by default");
             Check(Settings.FreeCameraSpeed.Value == 12f && Settings.FreeCameraSoftness.Value == 0.8f && Settings.LookSensitivity.Value == 1f, "free camera speed and look sensitivity");
             Check(Settings.GlideSeconds.Value == 0.35f && Settings.ShowNames.Value, "glide and names");
             Check(Settings.EffectBudgetMs.Value == 4f && !Settings.Reports.Value, "advanced defaults");
@@ -53,14 +53,16 @@ namespace ReplayViewer.Dev
             Check(!Settings.ShowNames.Description.Description.Contains("panels") && !Settings.Panels.Entry.Description.Description.Contains("names"), "names above players stay when the panels are hidden, and nothing says otherwise");
             Check(Says(Settings.CutButtons) == "BackButton | ForwardButton" && Settings.CutButtons.Entry.Value == "BackButton, ForwardButton" && Settings.CutButtons.Hint == "Mouse 4", "the side buttons cut by default: " + Says(Settings.CutButtons));
 
-            Check(!Settings.ShowProgressBar.Value && !Settings.ShowDistanceMarkers.Value && !Settings.ShowShotPreview.Value && !Settings.ShowWind.Value, "the wind and the three extras are off by default");
+            Check(!Settings.ShowDistanceMarkers.Value && !Settings.ShowShotPreview.Value, "the distance markers and the shot preview are off by default");
+            Check(new[] { Settings.ShowItemSlots, Settings.ShowProgressBar, Settings.ShowWind, Settings.ShowTime }.All(shows => !shows.Value && shows.Definition.Section == "Viewer"), "nothing takes the place of the panels when they are hidden, unless that is set");
+            Check(!Settings.Panels.Entry.Description.Description.Contains("slots"), "and their key doesn't promise it");
 
-            Check(Settings.ShowPlayerRow.Value && Settings.ShowHoleSign.Value && Settings.StartWithEventList.Value && Settings.ShowCountdown.Value && !Settings.ShowTime.Value, "all panels are there by default, and the time only with them");
+            Check(Settings.ShowPlayerRow.Value && Settings.ShowHoleSign.Value && Settings.StartWithEventList.Value && Settings.ShowCountdown.Value, "all panels are there by default");
             Check(Settings.LongSkipSeconds.Value == 20 && !Settings.FinerSpeeds.Value, "the long skip is 20 seconds, and there are the usual speeds");
             Check(InRange(Settings.LongSkipSeconds, 10, 60), "it can be from 10 to 60");
             Check(Settings.ZoomStep.Value == 1 && Settings.ZoomSmoothness.Value == 0 && Settings.WidestFreeCamera.Value == Zoom.Widest, "the zoom is as it was before it had settings");
             Check(InRange(Settings.ZoomStep, .25f, 3) && InRange(Settings.ZoomSmoothness, 0, 2) && InRange(Settings.WidestFreeCamera, 60, 170) && Settings.WidestFreeCamera.Value < Zoom.Most, "and has its limits, within what a camera can see");
-            Check(new[] { Settings.ShowNames, Settings.ShowTexts, Settings.ShowCrosshairs, Settings.ShowSwingMeter, Settings.ShowItemSlots, Settings.ShowScreenEffects }.All(shows => shows.Value && shows.Definition.Section == "Viewer"), "all else that was on the display is there by default");
+            Check(new[] { Settings.ShowNames, Settings.ShowTexts, Settings.ShowCrosshairs, Settings.ShowSwingMeter, Settings.ShowScreenEffects }.All(shows => shows.Value && shows.Definition.Section == "Viewer"), "all else that was on the display is there by default");
             Check(Settings.FirstPersonBody.Value && Settings.FirstPersonHeadMovement.Value == 0 && InRange(Settings.FirstPersonHeadMovement, 0, 100), "in first person the body shows and the head moves nothing, unless that is set");
 
             Colours();
@@ -71,6 +73,7 @@ namespace ReplayViewer.Dev
             EmptyMeansNone();
             KeyOfTheBall();
             FileOfBeta2();
+            FileWithTheOldDefaults();
             ChangedOnes();
             OneWrongColour();
         }
@@ -167,7 +170,18 @@ ShowShotPreview = false
             string lost = string.Join(", ", before.Where(old => !after.TryGetValue(old.Key, out string value) || value != old.Value).Select(old => old.Key));
             Check(before.Count == 43 && lost == "", "the file keeps every value: " + lost);
             string gained = string.Join(", ", after.Where(entry => !before.ContainsKey(entry.Key)).Select(entry => entry.Key + " = " + entry.Value).OrderBy(line => line, System.StringComparer.Ordinal));
-            Check(gained == "Keys.CleanView = C, Keys.EventList = L, Keys.FacePlayer = T, Keys.FirstPerson = F, Keys.Mute = M, Keys.Options = B, Sound.AmbienceVolume = 100, Sound.AnnouncerVolume = 100, Sound.EffectsVolume = 100, Sound.MusicVolume = 100, Sound.PlayMusic = false, Sound.SoundVolume = 50, Viewer.FinerSpeeds = false, Viewer.FirstPersonBody = true, Viewer.FirstPersonHeadMovement = 0, Viewer.LongSkipSeconds = 20, Viewer.ShowCountdown = true, Viewer.ShowCrosshairs = true, Viewer.ShowHoleSign = true, Viewer.ShowItemSlots = true, Viewer.ShowPlayerRow = true, Viewer.ShowScreenEffects = true, Viewer.ShowSwingMeter = true, Viewer.ShowTexts = true, Viewer.ShowTime = false, Viewer.StartWithEventList = true, Viewer.ViewerColors = Graphite, Viewer.WidestFreeCamera = 100, Viewer.ZoomSmoothness = 0, Viewer.ZoomStep = 1", "and gains only the new ones: " + gained);
+            Check(gained == "Keys.CleanView = C, Keys.EventList = L, Keys.FacePlayer = T, Keys.FirstPerson = F, Keys.Mute = M, Keys.Options = B, Sound.AmbienceVolume = 100, Sound.AnnouncerVolume = 100, Sound.EffectsVolume = 100, Sound.MusicVolume = 100, Sound.PlayMusic = false, Sound.SoundVolume = 50, Viewer.FinerSpeeds = false, Viewer.FirstPersonBody = true, Viewer.FirstPersonHeadMovement = 0, Viewer.LongSkipSeconds = 20, Viewer.ShowCountdown = true, Viewer.ShowCrosshairs = true, Viewer.ShowHoleSign = true, Viewer.ShowItemSlots = false, Viewer.ShowPlayerRow = true, Viewer.ShowScreenEffects = true, Viewer.ShowSwingMeter = true, Viewer.ShowTexts = true, Viewer.ShowTime = false, Viewer.StartWithEventList = true, Viewer.ViewerColors = Graphite, Viewer.WidestFreeCamera = 100, Viewer.ZoomSmoothness = 0, Viewer.ZoomStep = 1", "and gains only the new ones: " + gained);
+        }
+
+        /// <summary>A file that a build from before January 2, 2027 wrote has the defaults of then, and they stay.</summary>
+        private static void FileWithTheOldDefaults()
+        {
+            string path = Sample.TempPath("cfg");
+            File.WriteAllText(path, "[General]\nReplaysToKeep = 99\n[Viewer]\nShowItemSlots = true\n");
+            Settings.Bind(new ConfigFile(path, true));
+            Check(Settings.ReplaysToKeep.Value == 99 && Settings.ShowItemSlots.Value, "a settings file keeps the number of replays and the item slots it has");
+            Dictionary<string, string> after = InFile(path);
+            Check(after["General.ReplaysToKeep"] == "99" && after["Viewer.ShowItemSlots"] == "true", "also once it is written again");
         }
 
         /// <summary>The reports name every setting that somebody has changed, with what it is now.</summary>

@@ -77,7 +77,7 @@ namespace ReplayViewer
         private static void BindAll(ConfigFile cfg)
         {
             RecordMatches = cfg.Bind("General", "RecordMatches", true, "Save a replay of every match you play.");
-            ReplaysToKeep = cfg.Bind("General", "ReplaysToKeep", 99, new ConfigDescription("How many replays to keep; older ones are deleted. 0 keeps all. Pinned replays and replays recorded by someone else are never deleted.", new AcceptableValueRange<int>(0, 10000)));
+            ReplaysToKeep = cfg.Bind("General", "ReplaysToKeep", 50, new ConfigDescription("How many replays to keep; older ones are deleted. 0 keeps all. Pinned replays and replays recorded by someone else are never deleted.", new AcceptableValueRange<int>(0, 10000)));
             ReplayListColors = cfg.Bind("General", "ReplayListColors", ListPreset.Graphite, "The colors of the replay list. The squares under Replay list at its bottom left change them, too.");
 
             ViewerColors = cfg.Bind("Viewer", "ViewerColors", ListPreset.Graphite, "The colors of the viewer. The squares under Viewer at the bottom left of the replay list and those in the options window change them, too.");
@@ -100,7 +100,7 @@ namespace ReplayViewer
             ShowTexts = cfg.Bind("Viewer", "ShowTexts", true, "Show the texts above heads in a replay, such as points and penalties.");
             ShowCrosshairs = cfg.Bind("Viewer", "ShowCrosshairs", true, "Show crosshairs, and the marks on what you locked on to.");
             ShowSwingMeter = cfg.Bind("Viewer", "ShowSwingMeter", true, "Show the swing meter of the player you follow.");
-            ShowItemSlots = cfg.Bind("Viewer", "ShowItemSlots", true, "Show the item slots of the player you follow. They only show while the panels are hidden.");
+            ShowItemSlots = cfg.Bind("Viewer", "ShowItemSlots", false, "Show the item slots of the player you follow. They only show while the panels are hidden.");
             ShowScreenEffects = cfg.Bind("Viewer", "ShowScreenEffects", true, "Show the effects over your own view, and over first person through your own eyes: the smoke bomb's tint, camera flashes, explosion flashes and the old television. They are a part of the clean recording view, too.");
             ShowCountdown = cfg.Bind("Viewer", "ShowCountdown", true, "Show the countdown to the end of the hole, which begins once somebody has finished it. Replays from before this setting don't have them.");
             ShowWind = cfg.Bind("Viewer", "ShowWind", false, "Show the wind at the top left while the panels are hidden. The swing meter keeps its own.");
@@ -138,7 +138,7 @@ namespace ReplayViewer
             SkipFurther = Key(cfg, "SkipFurther", "LeftShift", "Hold to skip further: by LongSkipSeconds instead of 5 seconds.", held: true);
             PreviousEvent = Key(cfg, "PreviousEvent", "Comma", "Go to the previous event.");
             NextEvent = Key(cfg, "NextEvent", "Period", "Go to the next event.");
-            Panels = Key(cfg, "Panels", "N", "Hide or show the panels. While they are hidden, the mouse turns the camera, and the item slots show.");
+            Panels = Key(cfg, "Panels", "N", "Hide or show the panels. While they are hidden, the mouse turns the camera.");
             Options = Key(cfg, "Options", "B", "Open or close the options.");
             EventList = Key(cfg, "EventList", "L", "Hide or show the list of events.");
             Mute = Key(cfg, "Mute", "M", "Mute the sound of the replay, or bring it back.");
