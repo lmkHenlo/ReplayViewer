@@ -253,6 +253,18 @@ namespace ReplayViewer.Dev
                     Check(!now.Contains("no"), $"and so is all that comes, at {i} s: {now}");
                 }
                 Check(asked < 60, $"without copying the same again and again: {asked}");
+
+                // One for later can be in the making while the replay goes back.
+                shelf = new ClipShelf(new SoundClip(new float[480000], new float[480000]).Bytes * 9 / 2);
+                shelf.Want(plan);
+                shelf.GoTo(Ticks.From(at), backward);
+                for (int i = 0; i < 4; i++)
+                    shelf.Put(shelf.Next(), new SoundClip(new float[480000], new float[480000]));
+                CopyKey late = shelf.Next();
+                shelf.GoTo(Ticks.From(back), backward);
+                shelf.Put(late, new SoundClip(new float[480000], new float[480000]));
+                after = backward ? There(back - 15, back + 1) : There(back - 1, back + 15);
+                Check(late != null && after.Contains("yes") && !after.Contains("no"), $"also when one for later was in the making: {after}");
             }
         }
 

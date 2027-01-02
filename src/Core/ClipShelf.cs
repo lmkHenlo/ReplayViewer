@@ -172,6 +172,9 @@ namespace ReplayViewer
                 }
                 if (Size + size > _most && IsForOne(key))
                 {
+                    // It was in the making when the replay went elsewhere. What is heard there still makes its own room.
+                    if (Away(key) > Near && NextOwn(Near) != null)
+                        return;
                     // There is room again once the replay has gone on.
                     (_hadNoRoom, _noRoomAt) = (true, _now);
                     return;
