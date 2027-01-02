@@ -12,7 +12,7 @@ namespace ReplayViewer.Dev
         internal static bool Run(string root, TextWriter output)
         {
             string Text(string file) => File.ReadAllText(Path.Combine(root, file));
-            string readme = Text("README.md"), newest = Text("CHANGELOG.md").Split('\n').First(line => line.StartsWith("## ", StringComparison.Ordinal)), settings = Text("src/Integration/Settings.cs");
+            string readme = Text("README.md"), changelog = Text("CHANGELOG.md"), newest = changelog.Split('\n').First(line => line.StartsWith("## ", StringComparison.Ordinal)), settings = Text("src/Integration/Settings.cs");
             bool isGood = true;
             void Needs(bool holds, string problem)
             {
@@ -24,6 +24,9 @@ namespace ReplayViewer.Dev
             Needs(Text("thunderstore/manifest.json").Contains($"\"version_number\": \"{Plugin.Version}\""), $"thunderstore/manifest.json isn't about version {Plugin.Version}.");
             Needs(newest.StartsWith($"## [{Plugin.Release}] - ", StringComparison.Ordinal), $"CHANGELOG.md begins with \"{newest.Trim()}\" and not with {Plugin.Release}.");
             Needs(readme.Contains($"ReplayViewer-{Plugin.Release}.zip") && readme.Contains(Plugin.Release + ", made for"), $"README.md isn't about {Plugin.Release}.");
+            Needs(readme.Contains($"/blob/v{Plugin.Release}/LICENSE)"), $"The license that README.md links isn't that of {Plugin.Release}.");
+            foreach (Match version in Regex.Matches(changelog, @"(?m)^## \[([^\]]+)\]"))
+                Needs(changelog.Contains($"\n[{version.Groups[1]}]: https://github.com/lmkHenlo/ReplayViewer/releases/tag/v{version.Groups[1]}\n"), $"CHANGELOG.md has no link for {version.Groups[1]}.");
             // Those of the keys are in the options, each with what it does.
             MatchCollection names = Regex.Matches(settings, "cfg\\.Bind\\(\"\\w+\", \"(\\w+)\"");
             Needs(names.Count > 30, "No settings were found in Settings.cs.");

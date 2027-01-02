@@ -90,3 +90,7 @@ The first beta.
 - Views: your own, any other player's (rebuilt from how they moved and aimed), third person, the ball, and a free camera that floats through walls (`FreeCameraSoftness`). The camera glides from one to the next (`GlideSeconds`, or hold a `CutButtons` button to cut). A click on the match lets go of the player, and N hides the buttons so that the mouse turns the camera.
 - Keys for all of it: players, views, flying, zoom, speed, skipping, pausing and reversing. Up to nine places for the camera can be saved for each hole, in `BepInEx/Replays/camera-spots.txt`.
 - Under water, lava and fog the picture looks as it does in a match, in every view.
+
+[0.1.0]: https://github.com/lmkHenlo/ReplayViewer/releases/tag/v0.1.0
+[0.1.0-beta.2]: https://github.com/lmkHenlo/ReplayViewer/releases/tag/v0.1.0-beta.2
+[0.1.0-beta.1]: https://github.com/lmkHenlo/ReplayViewer/releases/tag/v0.1.0-beta.1
