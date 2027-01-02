@@ -37,8 +37,6 @@ namespace ReplayViewer
         private EventLines _lines;
         /// <summary>From the lowest to the one on top.</summary>
         private One[] _all = { };
-        /// <summary>The numbers of the hole's line and of the players among them.</summary>
-        private const int Hole = 0, Players = 1;
         private GameObject _root;
         /// <summary>One of them at least is seen, so the canvas is on.</summary>
         private bool _isUp;

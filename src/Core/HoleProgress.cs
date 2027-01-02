@@ -47,7 +47,7 @@ namespace ReplayViewer
     }
 
     /// <summary>
-    /// A colour for each player of a hole. The game has none: it tells players apart by their pictures, which aren't saved.
+    /// A colour for each player of a hole, for those without a picture. The game has none, as it tells players apart by their pictures.
     /// </summary>
     internal static class PlayerColours
     {
