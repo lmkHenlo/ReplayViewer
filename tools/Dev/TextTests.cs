@@ -53,6 +53,7 @@ namespace ReplayViewer.Dev
             ["ViewerLook.RightText"] = new[] { At(("bar", AtRight().Words.Height)) },
             ["ViewerLook.TipText"] = new[] { At(("words for a button", ViewerLook.TipWords(100).Height)) },
             ["ViewerLook.SaidText"] = new[] { At(("line of the mod's", ViewerLook.SaidHeightOf(100, 1920)), ("two of them", ViewerLook.SaidHeightOf(5000, 1920) / 2)) },
+            ["ViewerLook.AloneText"] = new[] { At(("line of the mod's by itself", ViewerLook.Alone(100, 1, 0, 1080).Height), ("three of them", ViewerLook.Alone(100, 3, 0, 1080).Height / 3)) },
             ["ViewerLook.MenuText"] = new[] { At(("row", ViewerLook.MenuWords(100, false).Height), ("speed", ViewerLook.MenuWords(100, true).Height)) },
 
             ["OptionsLook.TabText"] = new[] { At(("tab", OptionsLook.Tabs(new float[] { 50 })[0].Height)) },

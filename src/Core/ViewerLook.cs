@@ -562,6 +562,21 @@ namespace ReplayViewer
             return new Place((width - wide) / 2, TipOverBar(height) - SaidGap - below - high, wide, high);
         }
 
+        // The same lines without the panels, at the bottom left of whatever the game shows.
+        internal static readonly TextLook AloneText = new TextLook(SaidText.Font, SaidText.Size, Side.Left, 9);
+
+        /// <summary>How much room the letters of one have at most.</summary>
+        internal static float AloneRoom(float width) => width * .6f - SaidPadding;
+
+        /// <param name="text">How wide its text is there.</param>
+        /// <param name="lines">How many lines that takes.</param>
+        /// <param name="below">How much room the newer ones take, which are below it.</param>
+        internal static Place Alone(float text, int lines, float below, float height)
+        {
+            float high = SaidHeight + SecondLine * (lines - 1);
+            return new Place(Margin, height - Margin - below - high, text + SaidPadding, high);
+        }
+
         // Menus.
         internal const float MenuEdge = 4, MenuRow = 28, MenuGap = 4;
         private const float SpeedsWidth = 76;

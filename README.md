@@ -89,6 +89,8 @@ Keep the mouse on a button to see what it does and which key does the same, or o
 
 N hides them all. Names above players stay. `ShowTime` shows the time at the top right while they are hidden. `ShowPlayerRow` and `ShowHoleSign` turn off just that panel.
 
+The mod's own messages are above the bar while the panels show. Everywhere else, in the game's menu and in a match too, they are at the bottom left, in the colors picked for the viewer. Until the game has loaded its letters they are in plain boxes.
+
 ### The options
 
 B, or **Options** at the bottom right, opens a window with three tabs. The replay goes on meanwhile, and what you change shows or is heard at once and is saved. N and L still hide and show the panels and the list of events beside it. B, Esc or the cross closes it.

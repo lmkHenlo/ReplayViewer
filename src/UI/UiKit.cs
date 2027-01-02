@@ -40,15 +40,32 @@ namespace ReplayViewer
         internal static void Capture(MainMenu menu)
         {
             if (MissesSome())
-                Take(menu.GetComponentsInChildren<Image>(true), menu.GetComponentsInChildren<TMP_Text>(true));
+                Take(menu.GetComponentsInChildren<Image>(true), menu.GetComponentsInChildren<TMP_Text>(true), true);
         }
 
         /// <summary>The same from the scene of a hole, whose display has them too, in case some went along with the main menu.</summary>
         internal static void CaptureFromHole()
         {
             if (MissesSome())
-                Take(Object.FindObjectsByType<Image>(FindObjectsInactive.Include, FindObjectsSortMode.None), Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None));
+                Take(Object.FindObjectsByType<Image>(FindObjectsInactive.Include, FindObjectsSortMode.None), Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None), true);
         }
+
+        /// <summary>
+        /// The font for some letters, or null while it can't be told. Anywhere but in the menu or a hole there may be only some of
+        /// the game's texts, so no other font is taken in its place there.
+        /// </summary>
+        /// <param name="mayLook">Looks through all texts there are when it isn't known.</param>
+        internal static TMP_FontAsset FontOf(Lettering letters, bool mayLook)
+        {
+            if ((!_fonts.TryGetValue(letters, out TMP_FontAsset font) || font == null) && mayLook)
+            {
+                Take(NoImages, Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None), false);
+                _fonts.TryGetValue(letters, out font);
+            }
+            return font == null ? null : font;
+        }
+
+        private static readonly Image[] NoImages = { };
 
         private static bool MissesSome()
         {
@@ -60,7 +77,8 @@ namespace ReplayViewer
             return misses;
         }
 
-        private static void Take(Image[] images, TMP_Text[] texts)
+        /// <param name="isAll">These are all there will be, so what isn't among them is done without.</param>
+        private static void Take(Image[] images, TMP_Text[] texts, bool isAll)
         {
             foreach (Image image in images)
                 if (image.sprite != null && _sprites.ContainsKey(image.sprite.name))
@@ -76,6 +94,8 @@ namespace ReplayViewer
                     if (text.font.name == one.Value)
                         _fonts[one.Key] = text.font;
             }
+            if (!isAll)
+                return;
             foreach (Lettering kind in FontNames.Keys)
                 if (!_fonts.TryGetValue(kind, out TMP_FontAsset font) || font == null)
                     _fonts[kind] = other;

@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace ReplayViewer
@@ -11,10 +13,24 @@ namespace ReplayViewer
     {
         /// <summary>Null when there is no screen to write on, as in the tests.</summary>
         internal static NoticeBoard Board;
-        /// <summary>The viewer's panels show the lines, so they don't stand at the bottom left as well.</summary>
-        internal static bool AreOnPanels;
+        private static bool _areOnPanels;
         private const string TooMany = "Not everything in this hole can be shown.";
         private static NoticeLog _said = new NoticeLog();
+
+        /// <summary>The viewer's panels show the lines, so they don't stand at the bottom left as well.</summary>
+        internal static bool AreOnPanels
+        {
+            get => _areOnPanels;
+            set
+            {
+                if (_areOnPanels == value)
+                    return;
+                _areOnPanels = value;
+                // In this frame, or they would be there twice in it, or not at all.
+                if (Board is object)
+                    Board.Look();
+            }
+        }
 
         /// <summary>Shows a line and logs it.</summary>
         internal static void Say(string line)
@@ -159,33 +175,55 @@ namespace ReplayViewer
         }
     }
 
-    /// <summary>Draws the lines. It is switched off while there are none, so it costs nothing in a match.</summary>
+    /// <summary>
+    /// Has the lines at the bottom left: in the viewer's look, or in plain boxes while the game's letters can't be had. It is
+    /// switched off while there are none, so it costs nothing in a match.
+    /// </summary>
     internal sealed class NoticeBoard : MonoBehaviour
     {
-        /// <summary>Lines of text that fit on the screen's height, so that they are as readable on a bigger one.</summary>
+        /// <summary>Lines of text that fit on the screen's height in the plain boxes, so that they are as readable on a bigger one.</summary>
         private const float LinesOnScreen = 45;
-        /// <summary>How much of the screen's width one may take before it goes on below.</summary>
+        /// <summary>How much of the screen's width a plain one may take before it goes on below.</summary>
         private const float Widest = 0.6f;
+        /// <summary>Seconds until the game's texts are looked through for its letters again.</summary>
+        private const double BetweenLooks = 1;
 
         private readonly NoticeList _list = new NoticeList();
         private readonly GUIContent _text = new GUIContent();
         private GUIStyle _style;
+        private NoticeCanvas _canvas;
+        /// <summary>The lines are seen on the canvas, so the plain boxes aren't drawn.</summary>
+        private bool _isOnCanvas;
+        /// <summary>It failed, so there are only plain boxes until the game is started again.</summary>
+        private bool _cantUseCanvas;
+        private double _nextLook;
 
         internal void Show(string line, string instead)
         {
             _list.Add(line, Time.realtimeSinceStartupAsDouble, instead);
             enabled = true;
+            // Right away, or a line that comes late in a frame would be in a plain box for the rest of it.
+            Look();
         }
 
-        internal void Withdraw(string line) => _list.Remove(line);
+        internal void Withdraw(string line)
+        {
+            _list.Remove(line);
+            Look();
+        }
 
-        internal void Hold() => _list.Hold(Time.realtimeSinceStartupAsDouble);
+        internal void Hold()
+        {
+            _list.Hold(Time.realtimeSinceStartupAsDouble);
+            Look();
+        }
 
         internal void Release()
         {
             _list.Release(Time.realtimeSinceStartupAsDouble);
             // With nothing to draw it has switched itself off meanwhile.
             enabled = true;
+            Look();
         }
 
         internal IReadOnlyList<string> Now(out int version)
@@ -202,21 +240,72 @@ namespace ReplayViewer
             enabled = false;
         }
 
-        private void OnDestroy() => Notices.Board = null;
+        private void OnDestroy()
+        {
+            Notices.Board = null;
+            LetGoOfCanvas();
+        }
+
+        private void LateUpdate() => Look();
+
+        /// <summary>Shows what there is to show now.</summary>
+        internal void Look()
+        {
+            double now = Time.realtimeSinceStartupAsDouble;
+            IReadOnlyList<string> lines = _list.At(now);
+            if (lines.Count == 0)
+                enabled = false;
+            bool isOnCanvas = false;
+            if (!_cantUseCanvas)
+                try
+                {
+                    isOnCanvas = Draw(lines.Count > 0 && !Notices.AreOnPanels ? lines : None, now);
+                }
+                catch (Exception e)
+                {
+                    _cantUseCanvas = true;
+                    Plugin.Log?.LogWarning($"The mod's messages are in plain boxes until the game is started again, as the viewer's look for them failed ({MessageTally.Causes(e)}).\n{e.StackTrace}");
+                    LetGoOfCanvas();
+                }
+            _isOnCanvas = isOnCanvas;
+        }
+
+        private static readonly string[] None = { };
+
+        /// <summary>On its own, as what the canvas is made of can be missing in another version of the game.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool Draw(IReadOnlyList<string> lines, double now)
+        {
+            if (lines.Count == 0)
+            {
+                _canvas?.Hide();
+                return false;
+            }
+            bool mayLook = now >= _nextLook;
+            if (mayLook)
+                _nextLook = now + BetweenLooks;
+            _canvas ??= new NoticeCanvas();
+            return _canvas.Show(lines, _list.Version, mayLook);
+        }
+
+        private void LetGoOfCanvas()
+        {
+            try
+            {
+                _canvas?.LetGo();
+            }
+            catch (Exception)
+            {
+                // Why it failed is in the log already.
+            }
+            _canvas = null;
+        }
 
         private void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint)
+            if (_isOnCanvas || Notices.AreOnPanels || Event.current.type != EventType.Repaint)
                 return;
             IReadOnlyList<string> lines = _list.At(Time.realtimeSinceStartupAsDouble);
-            if (lines.Count == 0)
-            {
-                enabled = false;
-                return;
-            }
-            if (Notices.AreOnPanels)
-                return;
-
             int size = Mathf.RoundToInt(Screen.height / LinesOnScreen), gap = size / 2;
             if (_style == null || _style.fontSize != size)
                 _style = new GUIStyle(GUI.skin.label)

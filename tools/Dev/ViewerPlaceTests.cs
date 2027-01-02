@@ -94,6 +94,8 @@ namespace ReplayViewer.Dev
                     float high = ViewerLook.SaidHeightOf(text, w);
                     Place said = ViewerLook.Said(text, high, 0, w, h), over = ViewerLook.Said(text, high, high + ViewerLook.SaidGap, w, h);
                     Check(Near((said.X + said.Right) / 2, w / 2, .6) && said.Bottom <= ViewerLook.TipOverBar(h) && Near(said.Y - over.Bottom, ViewerLook.SaidGap, .01), "the mod's lines are above the words for the bar, one over the other" + on);
+                    Place alone = ViewerLook.Alone(Math.Min(text, ViewerLook.AloneRoom(w)), 2, 0, h), older = ViewerLook.Alone(100, 1, alone.Height + ViewerLook.SaidGap, h);
+                    Check(alone.X == 24 && Near(alone.Bottom, h - 24, .01) && alone.Right < w * .62 && older.X == 24 && Near(alone.Y - older.Bottom, ViewerLook.SaidGap, .01), "without the panels they are at the bottom left, one over the other" + on + ": " + Say(alone));
                     Check(said.X >= 560 && said.Right <= w - 560, "however long, beside the list and the swing meter" + on + ": " + Say(said));
                 }
             }
