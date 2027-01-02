@@ -1,29 +1,92 @@
-# Replay Viewer
+# Replay Viewer _(ReplayViewer)_
 
-A BepInEx 5 mod for Super Battle Golf that records the matches you play and plays them back offline, forward or in reverse.
+Records every Super Battle Golf match you play and plays it back offline, forward or in reverse.
 
-Version 0.1.0, made for game version 1.5.1-868. When an update of the game takes away something that the mod uses, a message in the main menu says what doesn't work until the mod is updated, too.
+A BepInEx 5 mod, version 0.1.0, made for game version 1.5.1-868. When an update of the game takes away something that the mod needs for recording or for opening replays, a message in the main menu says what doesn't work until the mod is updated, too.
 
 It records every match you play to `BepInEx/Replays`, whether you host or join, unless you turn `RecordMatches` off. Only you need the mod, and nothing is sent to anyone. **Replays** in the main menu lists them (see [The list of replays](#the-list-of-replays)).
 
-In a replay, players, balls, carts, tees, the flag, item boxes, hazards, traffic, ice and items move as they did, forward or in reverse, from 0.25x to 4x. You see it through your own camera, any other player's, a golfer's own eyes, or a camera that you fly (see [Views](#views)). Your own view has what was on your screen: crosshairs and lock-on marks, the swing meter, tints and flashes. When you follow another player, you see their swing meter and crosshair. Item slots, the wind and more can be turned on (see [What is on the screen](#what-is-on-the-screen)). Everyone's name is over their head. Footprints, hits, explosions, smoke and fire play in both directions, and the texts over heads are there in the language you played in. Panels around the match have a timeline, the players and a list of what happened: hits, knockouts, falls, deflected balls, finishes, quick chat, and who joined or left (see [The panels](#the-panels)). You hear the match from where the camera is, at every speed and in reverse (see [Sound](#sound)). C takes everything off the picture, for recording a video. Esc goes back to the list.
+In a replay, players, balls, carts, tees, the flag, item boxes, hazards, traffic, ice and items move as they did, forward or in reverse, from 0.25x to 4x. Footprints, hits, explosions, smoke and fire play in both directions, and the texts over heads are there in the language you played in. You hear the match from where the camera is, at every speed and in reverse (see [Sound](#sound)).
+
+You see it through your own camera, any other player's, a golfer's own eyes, or a camera that you fly (see [Views](#views)). Your own view has what was on your screen: crosshairs and lock-on marks, the swing meter, tints and flashes. When you follow another player, you see their swing meter and crosshair. Item slots, the wind and more can be turned on (see [What is on the screen](#what-is-on-the-screen)). Everyone's name is over their head.
+
+Panels around the match have a timeline, the players and a list of what happened: hits, knockouts, falls, deflected balls, finishes, quick chat, and who joined or left (see [The panels](#the-panels)). C takes everything off the picture, for recording a video. Esc goes back to the list.
+
+## Table of Contents
+
+- [Security](#security)
+- [Install](#install)
+  - [Dependencies](#dependencies)
+  - [Updating](#updating)
+  - [Removing](#removing)
+- [Usage](#usage)
+  - [The list of replays](#the-list-of-replays)
+  - [How many replays are kept](#how-many-replays-are-kept)
+  - [Views](#views)
+  - [The panels](#the-panels)
+  - [The options](#the-options)
+  - [The clean recording view](#the-clean-recording-view)
+  - [What is on the screen](#what-is-on-the-screen)
+  - [Sound](#sound)
+  - [What replays don't show](#what-replays-dont-show)
+  - [Mouse and keys](#mouse-and-keys)
+  - [If something goes wrong](#if-something-goes-wrong)
+- [How it works](#how-it-works)
+  - [Recording](#recording)
+  - [The replay file](#the-replay-file)
+  - [Playing it back](#playing-it-back)
+  - [Other players' views](#other-players-views)
+  - [After an update of the game](#after-an-update-of-the-game)
+- [Building](#building)
+- [Credits](#credits)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Security
 
 A replay holds the names and the small profile pictures of everyone in the match, so whoever you give one to gets those as well. It also holds who did what to whom, what everyone had in their item slots, and the quick chat messages you saw. What people type or say is never saved, and neither are account numbers.
 
+A replay that somebody gave you is checked while it is read, so a file that was made to do harm can't freeze the game or fill its memory.
+
 ## Install
+
+- **r2modman:** download `lmkHenlo-ReplayViewer-0.1.0.zip` from the [releases](https://github.com/lmkHenlo/ReplayViewer/releases). In your profile, open Settings, pick **Import local mod** and choose the zip.
+- **By hand:** put `ReplayViewer.dll` from the zip into `BepInEx/plugins`:
+
+```text
+Super Battle Golf/
+└── BepInEx/
+    └── plugins/
+        └── ReplayViewer.dll
+```
+
+You can change the viewer and its keys while you watch a replay ([the options](#the-options)). All settings are in `BepInEx/config/com.lmkhenlo.replayviewer.cfg` once the game has run with the mod.
+
+### Dependencies
 
 You need [BepInExPack 5.4.2305](https://thunderstore.io/c/super-battle-golf/p/BepInEx/BepInExPack/) for Super Battle Golf.
 
-- **r2modman:** download `lmkHenlo-ReplayViewer-0.1.0.zip` from the [releases](https://github.com/lmkHenlo/ReplayViewer/releases). In your profile, open Settings, pick **Import local mod** and choose the zip. If you have a beta, import it all the same: r2modman calls those 0.1.0, too.
-- **By hand:** put `ReplayViewer.dll` from the zip into `BepInEx/plugins`.
+### Updating
 
-You can change the viewer and its keys while you watch a replay ([the options](#the-options)). All settings are in `BepInEx/config/com.lmkhenlo.replayviewer.cfg` once the game has run with the mod. Removing the mod leaves your replays in `BepInEx/Replays`. That folder is in your r2modman profile, so deleting the profile deletes them. Copy the ones you want to keep first.
+Import the new zip in the same way, or put the new `ReplayViewer.dll` in the place of the old one. If you have a beta, import it all the same: r2modman calls those 0.1.0, too. Your replays stay, and so does every setting in your settings file. One from a beta still has 99 for `ReplaysToKeep`, where a new one has 50.
 
-## If something goes wrong
+### Removing
 
-Open an [issue](https://github.com/lmkHenlo/ReplayViewer/issues) and say what you did and what you saw. `BepInEx/LogOutput.log` helps most. With `Reports` on, the mod also writes reports about each match and replay to `BepInEx/Replays/reports`, with a sheet of the golfers' pictures from the players' cards. A replay file has everyone's names and pictures in it, so think before you post one.
+Removing the mod leaves your replays in `BepInEx/Replays`. That folder is in your r2modman profile, so deleting the profile deletes them. Copy the ones you want to keep first.
 
-## The list of replays
+## Usage
+
+```text
+1. Play a match. It is recorded by itself.
+2. In the main menu, click Replays.
+3. Double click a replay to watch it.
+4. In the replay: F1 to F12 watch a player, F is first person, and a click on the match lets you fly.
+   Ctrl+P pauses, R reverses, N hides the panels, B opens the options, and Esc goes back to the list.
+```
+
+The viewer needs a mouse and a keyboard. A controller works in the list of replays, but not in a replay. All keys are under [Mouse and keys](#mouse-and-keys).
+
+### The list of replays
 
 **Replays** is above Settings in the main menu. If another mod adds a button there too, all of them move closer together.
 
@@ -42,7 +105,7 @@ The squares at the bottom left change the colors. There are eight looks: Graphit
 
 A replay in duller colors can't be watched, and its row says why: the file is damaged or from a newer version of the mod, or your version of the game has none of its holes. A tag next to the name says that a replay isn't whole, or was made with another version of the game. With a controller you can go through the list, watch, pin, delete and change the colors, but typing a note takes a keyboard.
 
-## How many replays are kept
+### How many replays are kept
 
 The newest 50 are kept. When a match has been saved, the oldest replays over that number are deleted, along with any check reports about them. `ReplaysToKeep` sets the number, and 0 keeps all of them. Lowering it does nothing until the next match is saved.
 
@@ -53,7 +116,7 @@ The newest 50 are kept. When a match has been saved, the oldest replays over tha
 
 A match with 24 players takes about 84 MB an hour, and one with fewer players takes less. 50 long matches of that size are about 3.5 GB.
 
-## Views
+### Views
 
 A replay opens on what you saw. From there you can go to any other view while it plays, and the camera glides from one to the next. `GlideSeconds` sets how long that takes, and 0 cuts straight there. `LookSensitivity` sets how far the mouse turns the camera.
 
@@ -216,6 +279,55 @@ The viewer calls each key by what is printed on it, whatever language your keybo
 
 In the settings file a second key stands after a bar, and the buttons are `MiddleButton`, `BackButton` and `ForwardButton`: `PlayPause = LeftCtrl+P | BackButton`. The keys for the players and the spots are lists: `Players = F1 | Numpad1, F2, F3`. `CutButtons` can have more than two, separated by commas. Keys can also be written the way the viewer shows them: `Ctrl+R`, `1`, `Esc`, `Mouse 4`. Letters and marks count by their places on a US keyboard there, too, and one that a US keyboard doesn't have can't be written. A key that isn't understood is named on the screen when you open a replay, and the action has its usual key until you change it.
 
+### If something goes wrong
+
+Open an [issue](https://github.com/lmkHenlo/ReplayViewer/issues) and say what you did and what you saw. `BepInEx/LogOutput.log` helps most. With `Reports` on, the mod also writes reports about each match and replay to `BepInEx/Replays/reports`, with a sheet of the golfers' pictures from the players' cards. A replay file has everyone's names and pictures in it, so think before you post one.
+
+## How it works
+
+A replay isn't a video, and it isn't the match simulated again. The mod samples what the game shows, and later puts stand-ins where everything was. So it can show any moment directly, forward or in reverse, without working through what came before.
+
+### Recording
+
+Once a frame, after everything has moved, the recorder reads the state of the game on your computer. Harmony patches tell it when the game starts an effect or a sound, or shows an event. It sends nothing and changes nothing in the match, so it works whether you host or join.
+
+| What | How often |
+| --- | --- |
+| Players, balls, carts and everything else that moves | 30 times a second while it moves, and also in the frames around a hit or bounce |
+| Your camera, and what is on your screen | Up to 60 times a second |
+| Animations | Which one plays and how far through it is, as it changes |
+| Effects and sounds | Which one, where and when. No audio is saved |
+| Hits, knockouts, finishes, scores, items and quick chat | When they happen |
+
+Times are kept in steps of 0.1 ms. A value is only saved when it has changed, so what stands still takes hardly any room.
+
+Every 2 seconds the samples go to a thread of their own, which packs and writes them, so the game never waits for the disk.
+
+### The replay file
+
+An `.sbgreplay` file starts with a description that is kept twice. Pinning a replay or editing its note writes over the older copy, so a good one is always there. After it come blocks, compressed with Deflate, each with a CRC-32 checksum.
+
+In the blocks, samples are kept column by column, as differences from what was expected. The first block of a hole has how everything stood when it began, and without it that hole can't be shown. Each later block needs only that one and begins with what has changed since, so a damaged one normally costs only its own 2 seconds. After a crash the replay plays up to the last whole block. Blocks of a kind that the mod doesn't know are skipped.
+
+Since anyone can send you a replay, every size and number in it is checked before it is used, and a hole may only take a limited amount of memory.
+
+### Playing it back
+
+1. **The hole:** the mod loads the game's own scene of the hole with no match running, and unpacks that hole's samples into memory.
+2. **Players and objects:** they are copies of the game's own models with the networking taken off. Players are the wardrobe character in the recorded outfit.
+3. **Movement:** the path between two samples is a smooth curve. It has a break at a hit, and a teleport is never smoothed over.
+4. **Animations:** each one is set straight to the recorded point for the moment on screen, so a swing looks the same in both directions.
+5. **Effects:** particle systems are brought to the age they had at that moment. In reverse they are built anew as they get younger, within a time budget for each frame (`EffectBudgetMs`).
+6. **Sound:** a second, silent copy of the game's sound engine plays the sounds it needs into memory. From there the mod puts them together in overlapping slices of 20 ms, which keeps their pitch at any speed and in reverse.
+
+### Other players' views
+
+Your own view is your recorded camera. The game never sends anyone else's, so the mod works those out for the whole hole at once. While a player aims, their body turns to where their camera looks, so that direction is known. While they run, they mostly face where they look. In between it is a guess that moves smoothly from one to the other.
+
+### After an update of the game
+
+At startup the mod checks every private part of the game that it uses. If an update took one away, only the feature that needs it turns off. When that is something it records, or when replays can't be opened, the main menu says so. What a replay can't show for that reason is in the log, and mostly on the screen when you watch one.
+
 ## Building
 
 - Windows: `pwsh ./build.ps1` (PowerShell 7). Pass `-GameDir` or `-BepInExCore` if yours are elsewhere.
@@ -224,3 +336,11 @@ In the settings file a second key stands after a bar, and the buttons are `Middl
 ## Credits
 
 The mod's icon uses the [Clapperboard](https://fontawesome.com/icons/clapperboard) icon from [Font Awesome Free](https://fontawesome.com) 7.3.1 by Fonticons, Inc., licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It was recolored and put on a background.
+
+## Contributing
+
+Questions, ideas and reports of what doesn't work are welcome as [issues](https://github.com/lmkHenlo/ReplayViewer/issues). [If something goes wrong](#if-something-goes-wrong) says what helps in a report. Pull requests aren't accepted.
+
+## License
+
+[MIT](https://github.com/lmkHenlo/ReplayViewer/blob/HEAD/LICENSE) © 2026 lmkHenlo
