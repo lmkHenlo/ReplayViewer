@@ -705,10 +705,14 @@ namespace ReplayViewer
                 _scanning = null;
                 if (!IsOpen)
                     return;
-                if (problem != null)
-                    Tell(problem, ReplayFormatException.NoFolder);
                 bool isFirst = !_open._hasList;
-                _list.Fill(all ?? new List<ReplayEntry>());
+                if (problem == null)
+                    _list.Fill(all);
+                else
+                {
+                    Tell(problem, ReplayFormatException.NoFolder);
+                    _list.CantBeRead();
+                }
                 _open._hasList = true;
                 Refresh(isFirst);
             });

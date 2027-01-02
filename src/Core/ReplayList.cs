@@ -37,6 +37,7 @@ namespace ReplayViewer
         private readonly List<ListLine> _lines = new List<ListLine>();
         /// <summary>The path of the replay that is selected.</summary>
         private string _selected;
+        private bool _isUnread;
         private float _room;
         /// <summary>Where it is rolling to. Null while it stands still.</summary>
         private float? _goal;
@@ -74,8 +75,8 @@ namespace ReplayViewer
         /// <summary>Its line, or -1.</summary>
         internal int SelectedLine { get; private set; } = -1;
 
-        /// <summary>What to say when no replay is shown. Null when there are some.</summary>
-        internal string Empty => _lines.Count > 0 ? null : Filter == ListFilter.Hosted ? NoneHosted : Filter == ListFilter.Joined ? NoneJoined : NoReplays;
+        /// <summary>What to say when no replay is shown. Null when there are some, and when nobody knows.</summary>
+        internal string Empty => _lines.Count > 0 || _isUnread ? null : Filter == ListFilter.Hosted ? NoneHosted : Filter == ListFilter.Joined ? NoneJoined : NoReplays;
 
         internal bool Has(ReplayEntry entry) => _all.Contains(entry);
 
@@ -83,8 +84,12 @@ namespace ReplayViewer
         internal void Fill(List<ReplayEntry> all)
         {
             _all = all;
+            _isUnread = false;
             Lay();
         }
+
+        /// <summary>The folder couldn't be read. What is shown stays, and without any that doesn't mean that there are none.</summary>
+        internal void CantBeRead() => _isUnread = _all.Count == 0;
 
         /// <summary>Sorts the replays again after one of them was changed.</summary>
         internal void Changed() => Lay();

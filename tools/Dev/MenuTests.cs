@@ -136,6 +136,14 @@ namespace ReplayViewer.Dev
             ReplayList joined = ListOf(Listed("a", 1, host: false));
             joined.Show(ListFilter.Hosted);
             Check(joined.Empty == ReplayList.NoneHosted, "for both of them");
+            joined.Show(ListFilter.All);
+            joined.CantBeRead();
+            Check(Shown(joined) == "Recent (1), a" && SelectedIn(joined) == "a", "what is shown stays when the folder can't be read");
+            var unread = new ReplayList { Room = 800 };
+            unread.CantBeRead();
+            Check(unread.Empty == null, "and nobody is told that there are no replays");
+            unread.Fill(new List<ReplayEntry>());
+            Check(unread.Empty == ReplayList.NoReplays, "until it is known");
         }
 
         private static void Selecting()

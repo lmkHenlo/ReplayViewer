@@ -59,6 +59,7 @@ The first release. What is new since beta 2, whose replays still open:
 - A replay that a full or a slow disk cut short says so in the list. Before, it said that the game closed.
 - Joining a match in the middle costs a shorter frame as you arrive.
 - When the settings file doesn't say how many replays to keep, or not in a way that can be read, all are kept and a message in the main menu says so. Before, the usual number counted, and older replays were deleted.
+- When the folder with the replays can't be read for a moment, the list keeps what it shows. Before, it said that there were no replays.
 - When the settings file can't be written, the mod works with the settings it has, and a message in the main menu says so. Before, it didn't start.
 
 ## [0.1.0-beta.2] - 2026-12-26
