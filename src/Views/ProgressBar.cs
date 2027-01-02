@@ -46,7 +46,7 @@ namespace ReplayViewer
             _fadeIn = ScreenCanvas.Part<float>(copy, "strokesFadeInDuration");
             var within = ScreenCanvas.Part<RectTransform>(copy, "playerEntryParent");
             var model = ScreenCanvas.Part<HoleProgressBarPlayerEntryUi>(original, "playerEntryPrefab");
-            // The strokes stand beside the wind. That shows in every view, so it is a copy of its own, and only its room is needed.
+            // The strokes stand beside the wind. That has a switch and a copy of its own, and only its room is needed.
             var wind = copy.GetComponentInChildren<WindInfoUi>(true);
             if (wind != null)
             {

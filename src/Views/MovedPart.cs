@@ -21,7 +21,7 @@ namespace ReplayViewer
         private Vector2 _home, _put;
 
         /// <param name="where">
-        /// Measures the point of it that counts, as <see cref="ScreenCanvas.PointOf"/> does, but without
+        /// Measures the point of it that counts, as <see cref="ScreenCanvas.PointIn"/> does, but without
         /// what the part does by itself, such as growing. What isn't a number can't be told now, and stays as it is.
         /// </param>
         /// <param name="wanted">Where that point has to be on a screen so big, as <see cref="ViewerLook"/> says.</param>

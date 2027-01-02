@@ -185,8 +185,6 @@ namespace ReplayViewer
         private const float LinesOnScreen = 45;
         /// <summary>How much of the screen's width a plain one may take before it goes on below.</summary>
         private const float Widest = 0.6f;
-        /// <summary>Seconds until the game's texts are looked through for its letters again.</summary>
-        private const double BetweenLooks = 1;
 
         private readonly NoticeList _list = new NoticeList();
         private readonly GUIContent _text = new GUIContent();
@@ -196,7 +194,6 @@ namespace ReplayViewer
         private bool _isOnCanvas;
         /// <summary>It failed, so there are only plain boxes until the game is started again.</summary>
         private bool _cantUseCanvas;
-        private double _nextLook;
 
         internal void Show(string line, string instead)
         {
@@ -251,15 +248,14 @@ namespace ReplayViewer
         /// <summary>Shows what there is to show now.</summary>
         internal void Look()
         {
-            double now = Time.realtimeSinceStartupAsDouble;
-            IReadOnlyList<string> lines = _list.At(now);
+            IReadOnlyList<string> lines = _list.At(Time.realtimeSinceStartupAsDouble);
             if (lines.Count == 0)
                 enabled = false;
             bool isOnCanvas = false;
             if (!_cantUseCanvas)
                 try
                 {
-                    isOnCanvas = Draw(lines.Count > 0 && !Notices.AreOnPanels ? lines : None, now);
+                    isOnCanvas = Draw(lines.Count > 0 && !Notices.AreOnPanels ? lines : None);
                 }
                 catch (Exception e)
                 {
@@ -274,18 +270,15 @@ namespace ReplayViewer
 
         /// <summary>On its own, as what the canvas is made of can be missing in another version of the game.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private bool Draw(IReadOnlyList<string> lines, double now)
+        private bool Draw(IReadOnlyList<string> lines)
         {
             if (lines.Count == 0)
             {
                 _canvas?.Hide();
                 return false;
             }
-            bool mayLook = now >= _nextLook;
-            if (mayLook)
-                _nextLook = now + BetweenLooks;
             _canvas ??= new NoticeCanvas();
-            return _canvas.Show(lines, _list.Version, mayLook);
+            return _canvas.Show(lines, _list.Version);
         }
 
         private void LetGoOfCanvas()

@@ -58,14 +58,7 @@ namespace ReplayViewer
         }
 
         /// <summary>Where a point of a part is, from the top left of the display and in its units.</summary>
-        /// <param name="at">0 for the part's left and top, 1 for its right and bottom.</param>
-        internal Vector2 PointOf(RectTransform part, Vector2 at)
-        {
-            Rect its = part.rect;
-            return PointIn(part, new Vector3(Mathf.Lerp(its.xMin, its.xMax, at.x), Mathf.Lerp(its.yMax, its.yMin, at.y), 0));
-        }
-
-        /// <summary>The same for a point as the part itself has it.</summary>
+        /// <param name="inside">As the part itself has it.</param>
         internal Vector2 PointIn(Transform part, Vector3 inside)
         {
             Rect all = Root.rect;

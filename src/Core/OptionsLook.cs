@@ -11,7 +11,7 @@ namespace ReplayViewer
     {
         private const float Width = 560, Top = 180, HeaderHeight = 48, FootHeight = 50;
 
-        /// <summary>At the right, from under the wind down to a little above the bar.</summary>
+        /// <summary>At the right, from under the line of the hole down to a little above the bar.</summary>
         internal static Place Window(float width, float height) => new Place(ViewerLook.RowRight(width) - Width, Top, Width, ViewerLook.MenuLimit(height) - Top);
 
         // The header: the tabs at the left, and at the right what puts the settings back and what closes the window.

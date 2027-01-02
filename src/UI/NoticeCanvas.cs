@@ -14,20 +14,23 @@ namespace ReplayViewer
     {
         internal const string Name = "Replay Viewer messages";
 
+        /// <summary>Seconds until all of the game's texts are looked through for its letters again.</summary>
+        private const double BetweenLooks = 1;
+
         private readonly List<PanelBox> _boxes = new List<PanelBox>();
         private GameObject _root;
         private PanelKit _kit;
         private TMP_FontAsset _font;
         private ListPreset _preset;
         private int _version = -1, _wide, _high;
+        private double _nextLook;
 
         /// <summary>To be called every frame while there are lines to show here.</summary>
         /// <param name="version">Another one when they are others.</param>
-        /// <param name="mayLook">What <see cref="UiKit.FontOf"/> takes.</param>
         /// <returns>False while the game's letters can't be had. Nothing is seen of it then.</returns>
-        internal bool Show(IReadOnlyList<string> lines, int version, bool mayLook)
+        internal bool Show(IReadOnlyList<string> lines, int version)
         {
-            TMP_FontAsset font = UiKit.FontOf(ViewerLook.AloneText.Font, mayLook);
+            TMP_FontAsset font = Letters();
             if (font == null)
             {
                 Hide();
@@ -54,6 +57,16 @@ namespace ReplayViewer
             _version = version;
             _preset = preset;
             return true;
+        }
+
+        private TMP_FontAsset Letters()
+        {
+            TMP_FontAsset font = UiKit.FontOf(ViewerLook.AloneText.Font, false);
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (font != null || now < _nextLook)
+                return font;
+            _nextLook = now + BetweenLooks;
+            return UiKit.FontOf(ViewerLook.AloneText.Font, true);
         }
 
         private void Build()
@@ -113,7 +126,11 @@ namespace ReplayViewer
         internal void LetGo()
         {
             if (_root != null)
+            {
+                // It is destroyed only later, and may be drawn until then.
+                _root.SetActive(false);
                 Object.Destroy(_root);
+            }
             _root = null;
             _kit?.LetGo();
             _kit = null;
