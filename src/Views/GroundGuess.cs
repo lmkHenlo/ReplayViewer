@@ -77,10 +77,7 @@ namespace ReplayViewer
         {
             _hole = hole;
             _cup = cup;
-            _strength = 1;
-            foreach ((string name, float value) in hole.Info.Rules)
-                if (name == nameof(MatchSetupRules.Rule.SwingPower))
-                    _strength = value;
+            _strength = GroundAhead.Strength(hole.Info.Rules, nameof(MatchSetupRules.Rule.SwingPower));
             _swings = ball.GetComponentInChildren<Hittable>(true).SwingSettings;
             _body = ball.GetComponentInChildren<Rigidbody>(true);
             _radius = ball.GetComponentInChildren<SphereCollider>(true).radius;

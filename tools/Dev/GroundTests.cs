@@ -48,6 +48,15 @@ namespace ReplayViewer.Dev
             Check(At(Flies(DrawsBack(Pair(), 2, 2.8, true, state: DrawsPutt), AtTheirBall, 2.95, 0, 6), 2.5) == 0, "the animation says that it is a putt");
             Check(At(DrawsBack(Pair(), 2, 2.8, false, state: DrawsPutt), 2.5) == 0, "also when it is given up");
             Check(At(Flies(DrawsBack(Pair(), 2, 2.8, true), AtTheirBall, 2.95, 3, 9), 2.5) == 10, "nothing else is flatter than 10 degrees");
+            foreach (int degrees in new[] { 77, 80 })
+                Check(At(Flies(DrawsBack(Pair(), 2, 2.8, true), AtTheirBall, 2.95, degrees, 40), 2.5) == 45, $"what goes nearly straight up was no swing: {degrees}");
+            foreach (float down in new[] { .2f, 2 })
+            {
+                HoleOf falls = DrawsBack(Pair(), 2, 2.8, true);
+                for (int i = 0; i <= 20; i++)
+                    falls.Pose(TheirBall, 2.95 + i / 30.0, AtTheirBall + new Vector3(0, -down * i * .5f, i * .5f));
+                Check(At(falls, 2.5) == 45, $"nor was what goes down: {down} m for each ahead");
+            }
 
             Check(At(Pair(), 1) == 45 && At(DrawsBack(Pair(), 2, 2.8, true), 2.5) == 45, "without anything to go by it is what most swing at");
             HoleOf two = DrawsBack(Flies(DrawsBack(Pair(), 2, 2.8, true), AtTheirBall, 2.95, 60, 40), 8, 8.5, true);
@@ -73,6 +82,22 @@ namespace ReplayViewer.Dev
             var noBall = new ScreensOf(DrawsBack(Pair(), 2, 2.8, true).Make(20));
             Check(new SwingAngles(noBall.Hole, noBall.Hole.Entity(Other), noBall.Of(Other), _ => null).At(Ticks.From(2.5)) == 45, "nor without a ball");
             Check(new SwingAngles(noBall.Hole, noBall.Hole.Entity(You), new ScreenTrack(), _ => null).At(0) == 45, "nor for somebody who never aims");
+        }
+
+        private static void SwingsThatDiffer()
+        {
+            var swing = new SwingPlace { Player = 3, Ball = new Vector3(1, 2, 3), Yaw = 359.95f, Degrees = 45 };
+            bool Other(Func<SwingPlace, SwingPlace> change) => change(swing).IsOther(swing);
+            Check(!Other(s => s) && !Other(s => { s.Ball.x += .005f; return s; }) && !Other(s => { s.Yaw = .02f; return s; }), "what nobody could see on the meter isn't worked out again");
+            Check(Other(s => { s.Ball.z += .02f; return s; }) && Other(s => { s.Yaw = .15f; return s; }) && Other(s => { s.Degrees = 50; return s; }) && Other(s => { s.Kind = SwingKind.Giant; return s; }) && Other(s => { s.Player = 4; return s; }), "what somebody could is");
+        }
+
+        /// <summary>The rule on how far swings go is a number of the file, and what the game works out with it goes on until the ball is down.</summary>
+        private static void StrengthOfSwings()
+        {
+            float Of(params (string, float)[] rules) => GroundAhead.Strength(rules, "SwingPower");
+            Check(Of() == 1 && Of(("Wind", 3)) == 1 && Of(("Wind", 3), ("SwingPower", 1.5f)) == 1.5f && Of(("SwingPower", .25f)) == .25f, "swings are as strong as the rule says");
+            Check(Of(("SwingPower", 1e30f)) == 100 && Of(("SwingPower", -5)) == 0, "but never more than a match could have");
         }
 
         private static void BallInReach()

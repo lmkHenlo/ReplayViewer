@@ -80,6 +80,16 @@ namespace ReplayViewer
             _guess = guess;
         }
 
+        /// <summary>How strong all swings of a hole are, where 1 is usual. A file can say any number, so it stays within what the game can work with.</summary>
+        internal static float Strength(IEnumerable<(string Name, float Value)> rules, string rule)
+        {
+            float strength = 1;
+            foreach ((string name, float value) in rules)
+                if (name == rule)
+                    strength = Mathf.Clamp(value, 0, 100);
+            return strength;
+        }
+
         /// <summary>To be called in every frame that the meter shows.</summary>
         /// <param name="screen">The display that it is on.</param>
         internal void Look(int time, in WhoseScreen whose, ScreenTrack screen)

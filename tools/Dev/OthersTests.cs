@@ -30,6 +30,8 @@ namespace ReplayViewer.Dev
             OthersHoweverReached();
             AnglesOfOthers();
             BallInReach();
+            SwingsThatDiffer();
+            StrengthOfSwings();
             GroundOfEveryone();
             GroundInTheReport();
         }
