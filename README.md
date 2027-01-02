@@ -113,6 +113,8 @@ The newest 50 are kept. When a match has been saved, the oldest replays over tha
 - Pinned replays, and replays that somebody gave you, don't count and are never deleted. Neither are files that can't be read, or whose description is damaged.
 - The mod knows its own replays by their names and start times in `BepInEx/Replays/recorded-here.txt`. If you rename a replay, it counts as somebody else's and stays. Without that file nothing is deleted.
 - The log says which replays were deleted, and which couldn't be.
+- If the settings file is there but the number in it can't be read, all replays are kept, and a message in the main menu says so.
+- A new settings file has the usual number again. If you copy your replays into a new profile, set the number or pin what you want to keep before the next match.
 
 A match with 24 players takes about 84 MB an hour, and one with fewer players takes less. 50 long matches of that size are about 3.5 GB.
 

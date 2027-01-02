@@ -68,6 +68,8 @@ namespace ReplayViewer
                 Log.LogWarning($"The settings file couldn't be written ({MessageTally.Causes(problem)}).");
                 MenuNotice.Say("Replay Viewer can't write its settings file, so changes to its settings won't last.");
             }
+            if (Settings.LostNumberToKeep)
+                MenuNotice.Say("ReplaysToKeep in Replay Viewer's settings file can't be read, so all replays are kept.");
             Log.LogInfo($"{Name} {Release} ready");
         }
 

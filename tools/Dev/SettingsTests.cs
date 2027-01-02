@@ -74,6 +74,7 @@ namespace ReplayViewer.Dev
             KeyOfTheBall();
             FileOfBeta2();
             FileWithTheOldDefaults();
+            UnreadableNumberToKeep();
             ChangedOnes();
             OneWrongColour();
         }
@@ -182,6 +183,28 @@ ShowShotPreview = false
             Check(Settings.ReplaysToKeep.Value == 99 && Settings.ShowItemSlots.Value, "a settings file keeps the number of replays and the item slots it has");
             Dictionary<string, string> after = InFile(path);
             Check(after["General.ReplaysToKeep"] == "99" && after["Viewer.ShowItemSlots"] == "true", "also once it is written again");
+        }
+
+        /// <summary>Nobody knows how many somebody wanted to keep when the file doesn't say it, and what is deleted is gone.</summary>
+        private static void UnreadableNumberToKeep()
+        {
+            (int Number, bool Told) Of(string text)
+            {
+                string path = Sample.TempPath("cfg");
+                if (text != null)
+                    File.WriteAllText(path, text);
+                Settings.Bind(new ConfigFile(path, false));
+                Check(InFile(path)["General.ReplaysToKeep"] == Settings.ReplaysToKeep.Value.ToString(), "the file says the same");
+                (int, bool) now = (Settings.ReplaysToKeep.Value, Settings.LostNumberToKeep);
+                Settings.Bind(new ConfigFile(path, true));
+                Check(Settings.ReplaysToKeep.Value == now.Item1 && !Settings.LostNumberToKeep, "the next time it is as good as set, and nobody is told again");
+                return now;
+            }
+            foreach (string text in new[] { "", "[General]\nReplaysTo", "[General]\nReplaysToKeep = ", "[General]\nReplaysToKeep = all\n", "[General]\nReplaysToKeep = 99999999999\n", "[General]\nReplaysToKeep: 0\n", "\0\0\0\0", "ReplaysToKeep = 500\n", "[General]\nRecordMatches = true\n" })
+                Check(Of(text) == (0, true), $"all are kept when the file is there but doesn't say how many: {text.Replace("\n", "|")}");
+            foreach ((string text, int number) in new[] { ("0", 0), ("99", 99), (" 500 ", 500), ("-1", 0), ("20000", 10000), ("50", 50) })
+                Check(Of($"[General]\nReplaysToKeep = {text}\n") == (number, false), $"a number counts, within its limits: {text}");
+            Check(Of(null) == (50, false) && (int)Settings.ReplaysToKeep.DefaultValue == 50, "without a file it is the usual number");
         }
 
         /// <summary>The reports name every setting that somebody has changed, with what it is now.</summary>

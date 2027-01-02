@@ -160,8 +160,9 @@ namespace ReplayViewer.Dev
         private static OptionTab ViewerTab(string text = "")
         {
             _optionsFile = Sample.TempPath("cfg");
-            File.WriteAllText(_optionsFile, text);
-            Settings.Bind(new ConfigFile(_optionsFile, true));
+            if (text != "")
+                File.WriteAllText(_optionsFile, text);
+            Settings.Bind(new ConfigFile(_optionsFile, false));
             return new OptionTabs().All.Single(tab => tab.Name == "Viewer");
         }
 
@@ -317,7 +318,7 @@ namespace ReplayViewer.Dev
 
         private static void PutBackTheTab()
         {
-            OptionTab tab = ViewerTab("[General]\nRecordMatches = false\nReplayListColors = Cream\n[Viewer]\nViewerColors = Charcoal\nShowWind = true\nLongSkipSeconds = 35\nGlideSeconds = 0\nFirstPersonBody = false\nFirstPersonHeadMovement = 40\n[Keys]\nReverse = Y\n[Advanced]\nReports = true\n");
+            OptionTab tab = ViewerTab("[General]\nRecordMatches = false\nReplaysToKeep = 50\nReplayListColors = Cream\n[Viewer]\nViewerColors = Charcoal\nShowWind = true\nLongSkipSeconds = 35\nGlideSeconds = 0\nFirstPersonBody = false\nFirstPersonHeadMovement = 40\n[Keys]\nReverse = Y\n[Advanced]\nReports = true\n");
             tab.PutBack();
             string left = string.Join(", ", Settings.Changed().OrderBy(line => line, StringComparer.Ordinal));
             Check(left == "Advanced.Reports = true, General.RecordMatches = false, General.ReplayListColors = Cream, Keys.Reverse = Y", "only this tab's settings are put back: " + left);

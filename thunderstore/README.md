@@ -67,7 +67,7 @@ F12 also takes a Steam screenshot, unless you change one of the two.
 
 - **How many are kept:** the newest 50. After each match, older ones are deleted for good. Pinned replays and ones from other people never are. To change the number, close the game and set `ReplaysToKeep` in the mod's settings file. 0 keeps all.
 - **Disk space:** about 84 MB for an hour of play with 24 players, and less with fewer.
-- **Where they are:** in `BepInEx/Replays`, inside your mod manager's profile. **Open folder** in the list takes you there. Deleting the profile deletes them, so copy the ones you want first.
+- **Where they are:** in `BepInEx/Replays`, inside your mod manager's profile. **Open folder** in the list takes you there. Deleting the profile deletes them, so copy the ones you want first. A new profile keeps the newest 50 again, so pin what you want to keep.
 - **Sharing:** send someone the `.sbgreplay` file. They need this mod, too, and put the file into the same folder before they open the list. A replay holds the names, profile pictures and quick chat messages of the match, so think about who gets it.
 - **Off at first:** item slots, the wind, the progress bar, the time, distance markers, the line of your shots, and music. Turn them on in the options (B). The first four show while the panels are hidden.
 - **Other players' views:** the game doesn't send where others point their camera, so the mod works it out from how they move and aim. It's close while they aim, and a guess while they stand still.

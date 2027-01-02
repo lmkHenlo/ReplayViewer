@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using BepInEx.Configuration;
 
 namespace ReplayViewer
@@ -58,6 +60,12 @@ namespace ReplayViewer
         /// <summary>Every setting that is a key or a mouse button.</summary>
         internal static IReadOnlyList<KeySetting> AllKeys => _allKeys;
 
+        /// <summary>
+        /// The settings file didn't say how many replays to keep, or not in a way that can be read. So all are kept until somebody
+        /// sets the number again: what a guess of ours deletes is gone.
+        /// </summary>
+        internal static bool LostNumberToKeep { get; private set; }
+
         private static ConfigFile _file;
         /// <summary>The last write didn't work.</summary>
         private static bool _isFailing;
@@ -77,7 +85,15 @@ namespace ReplayViewer
         private static void BindAll(ConfigFile cfg)
         {
             RecordMatches = cfg.Bind("General", "RecordMatches", true, "Save a replay of every match you play.");
+            // BepInEx takes the usual number for one that it can't read, and says so only in its log. As a text it is what the file has.
+            var toKeep = new ConfigDefinition("General", "ReplaysToKeep");
+            string written = cfg.Bind(toKeep, "").Value;
+            cfg.Remove(toKeep);
             ReplaysToKeep = cfg.Bind("General", "ReplaysToKeep", 50, new ConfigDescription("How many replays to keep; older ones are deleted. 0 keeps all. Pinned replays and replays recorded by someone else are never deleted.", new AcceptableValueRange<int>(0, 10000)));
+            bool isRead = int.TryParse(written, NumberStyles.Integer, CultureInfo.InvariantCulture, out int number);
+            LostNumberToKeep = !isRead && File.Exists(cfg.ConfigFilePath);
+            if (isRead || LostNumberToKeep)
+                ReplaysToKeep.Value = number;
             ReplayListColors = cfg.Bind("General", "ReplayListColors", ListPreset.Graphite, "The colors of the replay list. The squares under Replay list at its bottom left change them, too.");
 
             ViewerColors = cfg.Bind("Viewer", "ViewerColors", ListPreset.Graphite, "The colors of the viewer. The squares under Viewer at the bottom left of the replay list and those in the options window change them, too.");
@@ -102,7 +118,7 @@ namespace ReplayViewer
             ShowSwingMeter = cfg.Bind("Viewer", "ShowSwingMeter", true, "Show the swing meter of the player you follow.");
             ShowItemSlots = cfg.Bind("Viewer", "ShowItemSlots", false, "Show the item slots of the player you follow. They only show while the panels are hidden.");
             ShowScreenEffects = cfg.Bind("Viewer", "ShowScreenEffects", true, "Show the effects over your own view, and over first person through your own eyes: the smoke bomb's tint, camera flashes, explosion flashes and the old television. They are a part of the clean recording view, too.");
-            ShowCountdown = cfg.Bind("Viewer", "ShowCountdown", true, "Show the countdown to the end of the hole, which begins once somebody has finished it. Replays from before this setting don't have them.");
+            ShowCountdown = cfg.Bind("Viewer", "ShowCountdown", true, "Show the countdown to the end of the hole, which begins once somebody has finished it. Replays from before this setting don't have it.");
             ShowWind = cfg.Bind("Viewer", "ShowWind", false, "Show the wind at the top left while the panels are hidden. The swing meter keeps its own.");
             ShowProgressBar = cfg.Bind("Viewer", "ShowProgressBar", false, "Show the bar toward the hole at the top left, with everyone's picture, and the strokes of the player you follow. It only shows while the panels are hidden.");
             ShowDistanceMarkers = cfg.Bind("Viewer", "ShowDistanceMarkers", false, "Show the markers over the flag and over the ball of the player you follow, with how far away they are. From the ball and the free camera only the flag has one.");
