@@ -1,5 +1,8 @@
 # Replay Viewer _(ReplayViewer)_
 
+[![license](https://img.shields.io/badge/license-MIT--0-blue.svg?style=flat-square)](LICENSE)
+[![standard-readme compliant](https://img.shields.io/badge/readme%20style-standard-brightgreen.svg?style=flat-square)](https://github.com/RichardLitt/standard-readme)
+
 Records every Super Battle Golf match you play and plays it back offline, forward or in reverse.
 
 A BepInEx 5 mod, version 0.1.0, made for game version 1.5.1-868. When an update of the game takes away something that the mod needs for recording or for opening replays, a message in the main menu says what doesn't work until the mod is updated, too.
