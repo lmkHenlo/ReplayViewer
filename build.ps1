@@ -21,10 +21,9 @@ if (-not $BepInExCore) { $BepInExCore = Join-Path $GameDir "BepInEx/core" }
 if (-not (Test-Path (Join-Path $ManagedDir "GameAssembly.dll"))) { throw "GameAssembly.dll not found in '$ManagedDir'. Pass -GameDir or -ManagedDir." }
 if (-not (Test-Path (Join-Path $BepInExCore "BepInEx.dll"))) { throw "BepInEx.dll not found in '$BepInExCore'. Pass -BepInExCore (e.g. your r2modman profile's BepInEx/core folder)." }
 
-$pwshDir = Split-Path ([System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName)
-$roslyn = Join-Path $pwshDir 'Microsoft.CodeAnalysis.CSharp.dll'
+$roslyn = Join-Path $PSHOME 'Microsoft.CodeAnalysis.CSharp.dll'
 if (-not (Test-Path $roslyn)) { throw "Run this with PowerShell 7 (pwsh), which includes the C# compiler." }
-Add-Type -Path (Join-Path $pwshDir 'Microsoft.CodeAnalysis.dll')
+Add-Type -Path (Join-Path $PSHOME 'Microsoft.CodeAnalysis.dll')
 Add-Type -Path $roslyn
 
 # The game's own assemblies (its Mono class library included) + BepInEx/Harmony.
