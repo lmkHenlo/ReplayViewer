@@ -210,6 +210,7 @@ namespace ReplayViewer.Dev
             Check(back.SequenceEqual(new[] { 510 }), "in reverse what comes before: " + string.Join(" ", back));
             shelf.GoTo(Ticks.From(15), false);
             Check(Fill().Contains(10), "after a jump what is there");
+            JumpBackOnAFullShelf();
             var tight = new ClipShelf(big.Bytes * 3 / 2);
             tight.Want(plan);
             int asked = 0;
@@ -218,6 +219,41 @@ namespace ReplayViewer.Dev
             Check(asked == 4 && tight.IsFull, $"without room for the next one nobody tries again and again: {asked}");
             tight.At(Ticks.From(100));
             Check(tight.Next()?.Script.Begin == Ticks.From(110), "until the replay has gone on");
+        }
+
+        /// <summary>Carts full of people take all the room for the next two minutes. After a jump back what is heard there goes first.</summary>
+        private static void JumpBackOnAFullShelf()
+        {
+            foreach (bool backward in new[] { false, true })
+            {
+                // A ride begins every 10 s and is heard for 10 s.
+                var data = new SegmentData();
+                for (int i = 0; i < 30; i++)
+                    Sounding(data, i + 1, Engine, 5 + i * 10, 15 + i * 10, 15.5 + i * 10, false, (5 + i * 10, 0), (10 + i * 10, 1));
+                SoundPlan plan = Plan(data, 320);
+                var shelf = new ClipShelf(new SoundClip(new float[480000], new float[480000]).Bytes * 9 / 2);
+                shelf.Want(plan);
+                int asked = 0;
+                string There(double from, double to)
+                {
+                    for (CopyKey next = shelf.Next(); next != null && asked < 500; next = shelf.Next(), asked++)
+                        shelf.Put(next, new SoundClip(new float[480000], new float[480000]));
+                    return string.Join(" ", plan.Own.Where(one => one.From < Ticks.From(to) && one.Latest > Ticks.From(from)).Select(one => shelf.Find(one.Copy) != null ? "yes" : "no"));
+                }
+                int at = backward ? 120 : 200, back = backward ? 180 : 140;
+                shelf.GoTo(Ticks.From(at), backward);
+                string before = There(at - 1, at + 1);
+                shelf.GoTo(Ticks.From(back), backward);
+                string after = backward ? There(back - 15, back + 1) : There(back - 1, back + 15);
+                Check(before.Contains("yes") && !before.Contains("no") && !after.Contains("no"), $"after a jump back on a full shelf what is heard there is copied before what comes much later, {(backward ? "in reverse" : "forward")}: {before}, then {after}");
+                for (int i = 0; i < 60; i++)
+                {
+                    shelf.At(Ticks.From(back + (backward ? -i : i)));
+                    string now = There(back + (backward ? -i : i) - .1, back + (backward ? -i : i) + .1);
+                    Check(!now.Contains("no"), $"and so is all that comes, at {i} s: {now}");
+                }
+                Check(asked < 60, $"without copying the same again and again: {asked}");
+            }
         }
 
         /// <summary>In reverse all that began earlier waits for its turn. Until then it holds no copy, as the shelf couldn't get rid of it.</summary>

@@ -86,6 +86,8 @@ namespace ReplayViewer
                 _backward = backward;
                 _looked = 0;
                 _now = time;
+                // Somewhere else there can be room again.
+                _hadNoRoom = false;
             }
         }
 
@@ -165,7 +167,7 @@ namespace ReplayViewer
                     return;
                 _shared.TryGetValue(clip, out int others);
                 long size = others > 0 ? 0 : clip.Bytes;
-                while (Size + size > _most && LetGoOfOldest())
+                while (Size + size > _most && (LetGoOfOldest() || IsForOne(key) && LetGoOfLater(key)))
                 {
                 }
                 if (Size + size > _most && IsForOne(key))
@@ -208,10 +210,32 @@ namespace ReplayViewer
             foreach (KeyValuePair<CopyKey, Place> one in _all)
                 if (one.Value.Clip != null && one.Value.Used < used && !_needed.Contains(one.Key) && !IsSoon(one.Key, from, to))
                     (oldest, used) = (one.Key, one.Value.Used);
-            if (oldest == null)
+            return LetGo(oldest);
+        }
+
+        /// <summary>
+        /// After a jump back all that is here can be for later, and what comes first has no room. So what comes last makes some. It
+        /// is copied again when it is its turn.
+        /// </summary>
+        private bool LetGoOfLater(CopyKey key)
+        {
+            CopyKey last = null;
+            double most = Math.Max(Away(key), Near);
+            foreach (KeyValuePair<CopyKey, Place> one in _all)
+                if (one.Value.Clip != null && _owned.Contains(one.Key) && Away(one.Key) is double away && away > most)
+                    (last, most) = (one.Key, away);
+            return LetGo(last);
+        }
+
+        /// <summary>In how many ticks a copy for one sound alone is heard. Below 0 when it is by now.</summary>
+        private double Away(CopyKey key) => _backward ? _now - key.Script.TimeOf(key.Script.From + key.Script.Length) : key.Script.TimeOf(key.Script.From) - _now;
+
+        private bool LetGo(CopyKey key)
+        {
+            if (key == null)
                 return false;
-            SoundClip clip = _all[oldest].Clip;
-            _all.Remove(oldest);
+            SoundClip clip = _all[key].Clip;
+            _all.Remove(key);
             if (--_shared[clip] == 0)
             {
                 _shared.Remove(clip);
