@@ -1,5 +1,5 @@
 <#
-  Builds the package for r2modman, Thunderstore and GitHub: lmkHenlo-ReplayViewer-<version>.zip with manifest.json, icon.png, README.md,
+  Builds the package for r2modman, Thunderstore and GitHub: lmkHenlo-ReplayViewer-<version>.zip with manifest.json, icon.png, README.md (the one for players, in thunderstore),
   CHANGELOG.md, LICENSE and ReplayViewer.dll at the top level (r2modman puts the DLL in BepInEx/plugins/<package>/).
 
   Build the DLL first (pwsh ./build.ps1 ...), then:
@@ -30,7 +30,7 @@ $stage = Join-Path ([IO.Path]::GetTempPath()) ("replayviewer-package-" + [Guid]:
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 try {
     Copy-Item (Join-Path $PSScriptRoot "thunderstore/manifest.json"), (Join-Path $PSScriptRoot "thunderstore/icon.png"),
-              (Join-Path $PSScriptRoot "README.md"), (Join-Path $PSScriptRoot "CHANGELOG.md"), (Join-Path $PSScriptRoot "LICENSE"), $dll -Destination $stage
+              (Join-Path $PSScriptRoot "thunderstore/README.md"), (Join-Path $PSScriptRoot "CHANGELOG.md"), (Join-Path $PSScriptRoot "LICENSE"), $dll -Destination $stage
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
     $zip = Join-Path $OutDir "lmkHenlo-ReplayViewer-$release.zip"
     if (Test-Path $zip) { Remove-Item $zip }

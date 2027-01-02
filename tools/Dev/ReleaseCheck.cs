@@ -12,7 +12,7 @@ namespace ReplayViewer.Dev
         internal static bool Run(string root, TextWriter output)
         {
             string Text(string file) => File.ReadAllText(Path.Combine(root, file));
-            string readme = Text("README.md"), changelog = Text("CHANGELOG.md"), newest = changelog.Split('\n').First(line => line.StartsWith("## ", StringComparison.Ordinal)), settings = Text("src/Integration/Settings.cs");
+            string readme = Text("README.md"), forPlayers = Text("thunderstore/README.md"), changelog = Text("CHANGELOG.md"), newest = changelog.Split('\n').First(line => line.StartsWith("## ", StringComparison.Ordinal)), settings = Text("src/Integration/Settings.cs");
             bool isGood = true;
             void Needs(bool holds, string problem)
             {
@@ -25,6 +25,9 @@ namespace ReplayViewer.Dev
             Needs(newest.StartsWith($"## [{Plugin.Release}] - ", StringComparison.Ordinal), $"CHANGELOG.md begins with \"{newest.Trim()}\" and not with {Plugin.Release}.");
             Needs(readme.Contains($"ReplayViewer-{Plugin.Release}.zip") && readme.Contains(Plugin.Release + ", made for"), $"README.md isn't about {Plugin.Release}.");
             Needs(readme.Contains($"/blob/v{Plugin.Release}/LICENSE)"), $"The license that README.md links isn't that of {Plugin.Release}.");
+            Match game = Regex.Match(readme, Regex.Escape(Plugin.Release) + @", made for game version [\w.\-]*\w");
+            Needs(game.Success && forPlayers.Contains($"Version {game.Value}.") && forPlayers.Contains($"/blob/v{Plugin.Release}/README.md)"), $"thunderstore/README.md isn't about {Plugin.Release}, or about another version of the game than README.md.");
+            Needs(!forPlayers.Contains("](#"), "thunderstore/README.md has a link to a part of itself, which does nothing on Thunderstore.");
             foreach (Match version in Regex.Matches(changelog, @"(?m)^## \[([^\]]+)\]"))
                 Needs(changelog.Contains($"\n[{version.Groups[1]}]: https://github.com/lmkHenlo/ReplayViewer/releases/tag/v{version.Groups[1]}\n"), $"CHANGELOG.md has no link for {version.Groups[1]}.");
             // Those of the keys are in the options, each with what it does.
